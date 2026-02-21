@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { getUserCount } from "@/lib/actions/user-count"
 
 function getRedirectUrl() {
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
@@ -26,11 +27,11 @@ export async function signup(formData: FormData) {
   const password = formData.get("password") as string
   const fullName = formData.get("full_name") as string
 
-  const adminClient = createAdminClient()
-
   // Check if this is the first user (will become admin)
-  const { data: existingUsers } = await adminClient.auth.admin.listUsers()
-  const isFirstUser = !existingUsers || existingUsers.users.length === 0
+  const userCount = await getUserCount()
+  const isFirstUser = userCount === 0
+
+  const adminClient = createAdminClient()
 
   if (isFirstUser) {
     // First user: auto-confirm and sign in immediately

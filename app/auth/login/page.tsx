@@ -5,19 +5,17 @@ import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { DollarSign } from "lucide-react"
 import { getSetting } from "@/lib/actions/settings"
-import { getAllProfiles } from "@/lib/actions/profiles"
+import { getUserCount } from "@/lib/actions/user-count"
 import Link from "next/link"
 
 export default async function LoginPage() {
-  const [appName, profiles] = await Promise.all([
+  const [appName, userCount] = await Promise.all([
     getSetting("app_name"),
-    getAllProfiles()
+    getUserCount()
   ])
 
-  const hasUsers = profiles.length > 0
+  const hasUsers = userCount > 0
   const displayName = appName || "Finanzas Familiares"
-  
-  console.log("[v0] Login page - profiles count:", profiles.length, "hasUsers:", hasUsers)
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
