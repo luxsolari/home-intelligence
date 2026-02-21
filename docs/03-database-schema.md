@@ -1,0 +1,545 @@
+# Esquema de Base de Datos
+
+Esta documentación describe el esquema completo de la base de datos PostgreSQL de GasFin, incluyendo tablas, relaciones, políticas RLS y funciones.
+
+## Visión General
+
+GasFin utiliza **7 tablas principales** en Supabase PostgreSQL:
+
+1. `profiles` - Perfiles de usuario
+2. `transactions` - Transacciones financieras
+3. `categories` - Categorías de transacciones
+4. `exchange_rates` - Tipos de cambio
+5. `subscriptions` - Suscripciones recurrentes
+6. `assets` - Activos e inversiones
+7. `settings` - Configuración de la aplicación
+
+## Diagrama de Relaciones
+
+```
+┌─────────────┐
+│   profiles  │
+│ (usuarios)  │
+└──────┬──────┘
+       │ 1
+       │
+       │ N
+ ┌─────┴──────────────────────────────────┐
+ │                                        │
+ │  ┌──────────────┐    ┌──────────────┐ │
+ │  │ transactions │    │  categories  │ │
+ │  └──────┬───────┘    └──────────────┘ │
+ │         │ N                            │
+ │         │ 1                            │
+ │  ┌──────┴───────┐                     │
+ │  │  categories  │                     │
+ │  └──────────────┘                     │
+ │                                        │
+ │  ┌──────────────┐                     │
+ │  │subscriptions │                     │
+ │  └──────────────┘                     │
+ │                                        │
+ │  ┌──────────────┐                     │
+ │  │   assets     │                     │
+ │  └──────────────┘                     │
+ │                                        │
+ │  ┌──────────────┐                     │
+ │  │exchange_rates│                     │
+ │  └──────────────┘                     │
+ └────────────────────────────────────────┘
+
+         ┌──────────────┐
+         │   settings   │
+         └──────────────┘
+```
+
+## Tablas Detalladas
+
+### 1. profiles
+
+Almacena información de los usuarios registrados.
+
+```sql
+CREATE TABLE public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT,
+  role TEXT DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+  avatar_color TEXT DEFAULT '#3b82f6',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK, referencia a auth.users |
+| `full_name` | TEXT | Nombre completo del usuario |
+| `role` | TEXT | Rol: 'admin' o 'member' |
+| `avatar_color` | TEXT | Color hex para avatar |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**Índices:**
+- PRIMARY KEY en `id`
+
+**RLS Policies:**
+- `profiles_select_all`: Todos los autenticados pueden leer
+- `profiles_insert_service`: Solo service_role puede insertar
+- `profiles_update_own`: Usuarios pueden actualizar su propio perfil
+- `profiles_delete_admin`: Solo admins pueden eliminar
+
+**Triggers:**
+- `handle_new_user`: Auto-crea profile al registrarse
+- `set_first_user_admin`: Primer usuario se convierte en admin
+
+### 2. transactions
+
+Registra todas las transacciones financieras.
+
+```sql
+CREATE TABLE public.transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id UUID REFERENCES public.categories(id) ON DELETE SET NULL,
+  description VARCHAR(255),
+  amount_ars NUMERIC(12, 2) NOT NULL,
+  amount_usd_oficial NUMERIC(12, 2) DEFAULT 0,
+  amount_usd_crypto NUMERIC(12, 2) DEFAULT 0,
+  transaction_type transaction_type_enum NOT NULL,
+  transaction_date DATE NOT NULL,
+  month INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  notes TEXT,
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Enum Types:**
+```sql
+CREATE TYPE transaction_type_enum AS ENUM ('expense', 'income', 'transfer');
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `category_id` | UUID | FK a categories |
+| `description` | VARCHAR(255) | Descripción breve |
+| `amount_ars` | NUMERIC(12,2) | Monto en pesos argentinos |
+| `amount_usd_oficial` | NUMERIC(12,2) | Monto en USD oficial |
+| `amount_usd_crypto` | NUMERIC(12,2) | Monto en USD crypto |
+| `transaction_type` | ENUM | 'expense', 'income', 'transfer' |
+| `transaction_date` | DATE | Fecha de la transacción |
+| `month` | INTEGER | Mes (1-12) |
+| `year` | INTEGER | Año |
+| `notes` | TEXT | Notas adicionales |
+| `created_by` | UUID | FK a profiles |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**Índices:**
+- PRIMARY KEY en `id`
+- INDEX en `category_id`
+- INDEX en `transaction_date`
+- INDEX en `(year, month)`
+- INDEX en `created_by`
+
+**RLS Policies:**
+- `transactions_select_all`: Autenticados pueden leer
+- `transactions_insert_auth`: Autenticados pueden crear
+- `transactions_update_all`: Todos pueden actualizar sus propias
+- `transactions_delete_admin`: Solo admins pueden eliminar
+
+### 3. categories
+
+Categorías para clasificar transacciones.
+
+```sql
+CREATE TABLE public.categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL,
+  type transaction_type_enum NOT NULL,
+  color VARCHAR(7) DEFAULT '#3b82f6',
+  icon VARCHAR(50) DEFAULT 'CircleDollarSign',
+  sort_order INTEGER DEFAULT 0,
+  is_active BOOLEAN DEFAULT true,
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(name, type)
+);
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `name` | VARCHAR(100) | Nombre de la categoría |
+| `type` | ENUM | Tipo: 'expense', 'income', 'transfer' |
+| `color` | VARCHAR(7) | Color hex |
+| `icon` | VARCHAR(50) | Nombre del icono de Lucide |
+| `sort_order` | INTEGER | Orden de visualización |
+| `is_active` | BOOLEAN | Si está activa |
+| `created_by` | UUID | FK a profiles |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**Constraints:**
+- UNIQUE en `(name, type)`
+
+**RLS Policies:**
+- `categories_select_all`: Todos pueden leer
+- `categories_insert_admin`: Solo admins pueden crear
+- `categories_update_admin`: Solo admins pueden actualizar
+- `categories_delete_admin`: Solo admins pueden eliminar
+
+### 4. exchange_rates
+
+Tipos de cambio históricos.
+
+```sql
+CREATE TABLE public.exchange_rates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  rate_type VARCHAR(50) NOT NULL,
+  buy_rate NUMERIC(10, 4) NOT NULL,
+  sell_rate NUMERIC(10, 4) NOT NULL,
+  spread NUMERIC(10, 4) GENERATED ALWAYS AS (sell_rate - buy_rate) STORED,
+  source VARCHAR(20) DEFAULT 'manual',
+  recorded_at DATE NOT NULL,
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Rate Types:**
+- `usd_oficial`: Dólar oficial
+- `usd_crypto`: Dólar crypto/blue
+- `usd_tarjeta`: Dólar tarjeta
+- `usd_mep`: Dólar MEP
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `rate_type` | VARCHAR(50) | Tipo de cambio |
+| `buy_rate` | NUMERIC(10,4) | Cotización de compra |
+| `sell_rate` | NUMERIC(10,4) | Cotización de venta |
+| `spread` | NUMERIC(10,4) | Diferencia (computed) |
+| `source` | VARCHAR(20) | 'api' o 'manual' |
+| `recorded_at` | DATE | Fecha de la cotización |
+| `created_by` | UUID | FK a profiles |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+
+**Índices:**
+- PRIMARY KEY en `id`
+- INDEX en `(rate_type, recorded_at)`
+
+**RLS Policies:**
+- `exchange_rates_select_all`: Todos pueden leer
+- `exchange_rates_insert_admin`: Solo admins pueden crear
+- `exchange_rates_update_admin`: Solo admins pueden actualizar
+- `exchange_rates_delete_admin`: Solo admins pueden eliminar
+
+### 5. subscriptions
+
+Suscripciones y servicios recurrentes.
+
+```sql
+CREATE TABLE public.subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  service_name VARCHAR(100) NOT NULL,
+  category VARCHAR(100),
+  description TEXT,
+  cost_usd NUMERIC(10, 2) NOT NULL,
+  cost_ars NUMERIC(10, 2) DEFAULT 0,
+  period subscription_period_enum DEFAULT 'monthly',
+  payment_method VARCHAR(50),
+  renewal_date DATE,
+  is_active BOOLEAN DEFAULT true,
+  is_trial BOOLEAN DEFAULT false,
+  trial_end_date DATE,
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Enum Types:**
+```sql
+CREATE TYPE subscription_period_enum AS ENUM ('monthly', 'annual');
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `service_name` | VARCHAR(100) | Nombre del servicio |
+| `category` | VARCHAR(100) | Categoría (streaming, software, etc) |
+| `description` | TEXT | Descripción |
+| `cost_usd` | NUMERIC(10,2) | Costo en USD |
+| `cost_ars` | NUMERIC(10,2) | Costo en ARS |
+| `period` | ENUM | 'monthly' o 'annual' |
+| `payment_method` | VARCHAR(50) | Método de pago |
+| `renewal_date` | DATE | Próxima renovación |
+| `is_active` | BOOLEAN | Si está activa |
+| `is_trial` | BOOLEAN | Si es trial |
+| `trial_end_date` | DATE | Fin del trial |
+| `created_by` | UUID | FK a profiles |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**RLS Policies:**
+- `subscriptions_select_all`: Autenticados pueden leer
+- `subscriptions_insert_auth`: Autenticados pueden crear
+- `subscriptions_update_all`: Todos pueden actualizar
+- `subscriptions_delete_admin`: Solo admins pueden eliminar
+
+### 6. assets
+
+Activos e inversiones.
+
+```sql
+CREATE TABLE public.assets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL,
+  amount_usd NUMERIC(12, 2) NOT NULL,
+  amount_ars NUMERIC(12, 2) DEFAULT 0,
+  asset_type VARCHAR(50),
+  platform VARCHAR(100),
+  notes TEXT,
+  last_updated DATE DEFAULT CURRENT_DATE,
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Asset Types:**
+- Crypto
+- Stocks
+- Bonds
+- Cash
+- Real Estate
+- Otros
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `name` | VARCHAR(100) | Nombre del activo |
+| `amount_usd` | NUMERIC(12,2) | Valor en USD |
+| `amount_ars` | NUMERIC(12,2) | Valor en ARS |
+| `asset_type` | VARCHAR(50) | Tipo de activo |
+| `platform` | VARCHAR(100) | Plataforma/broker |
+| `notes` | TEXT | Notas adicionales |
+| `last_updated` | DATE | Última actualización de valor |
+| `created_by` | UUID | FK a profiles |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**RLS Policies:**
+- `assets_select_all`: Autenticados pueden leer
+- `assets_insert_auth`: Autenticados pueden crear
+- `assets_update_all`: Todos pueden actualizar
+- `assets_delete_admin`: Solo admins pueden eliminar
+
+### 7. settings
+
+Configuración general de la aplicación.
+
+```sql
+CREATE TABLE public.settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  key VARCHAR(100) UNIQUE NOT NULL,
+  value TEXT,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `key` | VARCHAR(100) | Clave de configuración |
+| `value` | TEXT | Valor |
+| `description` | TEXT | Descripción |
+| `created_at` | TIMESTAMPTZ | Fecha de creación |
+| `updated_at` | TIMESTAMPTZ | Última actualización |
+
+**Settings existentes:**
+- `app_name`: Nombre de la aplicación
+- `theme`: Tema (light/dark)
+- Otros según necesidad
+
+**RLS Policies:**
+- `settings_select_all`: Todos pueden leer
+- `settings_insert_admin`: Solo admins pueden crear
+- `settings_update_admin`: Solo admins pueden actualizar
+- `settings_delete_admin`: Solo admins pueden eliminar
+
+## Funciones PostgreSQL
+
+### is_onboarding_complete()
+
+Verifica si hay al menos un usuario registrado (onboarding completado).
+
+```sql
+CREATE OR REPLACE FUNCTION public.is_onboarding_complete()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN EXISTS (SELECT 1 FROM public.profiles LIMIT 1);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_onboarding_complete() TO anon;
+GRANT EXECUTE ON FUNCTION public.is_onboarding_complete() TO authenticated;
+```
+
+**Uso:**
+- Determinar si mostrar mensaje de "Crear admin" o "Crear cuenta"
+- Decidir si auto-confirmar primer usuario
+
+## Triggers
+
+### handle_new_user
+
+Crea automáticamente un profile cuando se registra un usuario.
+
+```sql
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, avatar_color)
+  VALUES (
+    new.id,
+    COALESCE(new.raw_user_meta_data->>'full_name', 'Usuario'),
+    '#' || lpad(to_hex(floor(random() * 16777215)::int), 6, '0')
+  );
+  RETURN new;
+END;
+$$;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+```
+
+### set_first_user_admin
+
+Convierte al primer usuario en administrador.
+
+```sql
+CREATE OR REPLACE FUNCTION public.set_first_user_admin()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  user_count INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO user_count FROM public.profiles;
+  
+  IF user_count = 1 THEN
+    new.role := 'admin';
+  ELSE
+    new.role := 'member';
+  END IF;
+  
+  RETURN new;
+END;
+$$;
+
+CREATE TRIGGER before_profile_insert
+  BEFORE INSERT ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.set_first_user_admin();
+```
+
+## Migraciones
+
+Los scripts de migración están en `/scripts/` y deben ejecutarse en orden:
+
+1. `auth_001_setup.sql` - Setup inicial
+2. `auth_002_add_created_by.sql` - Agrega created_by
+3. `auth_003_first_user_trigger.sql` - Trigger primer admin
+4. `auth_004_fix_created_by_fk.sql` - Fix foreign keys
+
+## Índices Recomendados
+
+Para mejorar performance en queries comunes:
+
+```sql
+-- Transacciones por fecha
+CREATE INDEX idx_transactions_date ON transactions(transaction_date DESC);
+
+-- Transacciones por usuario
+CREATE INDEX idx_transactions_created_by ON transactions(created_by);
+
+-- Transacciones por mes/año
+CREATE INDEX idx_transactions_year_month ON transactions(year DESC, month DESC);
+
+-- Cotizaciones por tipo y fecha
+CREATE INDEX idx_exchange_rates_type_date ON exchange_rates(rate_type, recorded_at DESC);
+
+-- Categorías activas
+CREATE INDEX idx_categories_active ON categories(is_active) WHERE is_active = true;
+```
+
+## Backup y Restore
+
+### Backup
+
+```bash
+# Con Supabase CLI
+supabase db dump > backup.sql
+
+# Manualmente desde Supabase Dashboard
+# Project > Settings > Database > Backups
+```
+
+### Restore
+
+```bash
+# Con Supabase CLI
+supabase db push backup.sql
+
+# O ejecutar el archivo SQL en SQL Editor
+```
+
+## Consideraciones de Seguridad
+
+1. **RLS siempre habilitado**: Nunca desactivar RLS en producción
+2. **Service role key segura**: Solo en backend, nunca en cliente
+3. **Validación en servidor**: Nunca confiar solo en validación cliente
+4. **Auditoría**: created_by rastrea quién creó cada registro
+5. **Soft deletes**: Considerar implementar en lugar de DELETE físico
+
+## Performance Tips
+
+1. **Usar índices apropiados** para queries frecuentes
+2. **Limitar resultados** con LIMIT en queries grandes
+3. **Evitar SELECT ***, seleccionar solo columnas necesarias
+4. **Cachear** resultados con SWR en cliente
+5. **Pagination** para listas largas
+
+## Próximos Pasos
+
+1. Revisar [API Reference](./05-api-reference.md) para Server Actions
+2. Consultar [Development Guide](./04-development-guide.md) para patterns
+3. Ver [Troubleshooting](./10-troubleshooting.md) si hay problemas con DB

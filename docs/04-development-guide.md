@@ -1,0 +1,655 @@
+# Guía de Desarrollo
+
+Esta guía establece las convenciones, patrones y mejores prácticas para desarrollar en GasFin.
+
+## Convenciones de Código
+
+### Estructura de Archivos
+
+```
+feature/
+├── page.tsx              # Route page (Server Component)
+├── layout.tsx            # Layout (si necesario)
+├── loading.tsx           # Loading UI
+├── error.tsx             # Error boundary
+└── components/
+    ├── feature-list.tsx  # Client Component
+    ├── feature-form.tsx  # Client Component
+    └── feature-card.tsx  # Client Component
+```
+
+### Nombres de Archivos
+
+```
+// Components
+transaction-form.tsx
+user-profile-card.tsx
+
+// Server Actions
+transactions.ts
+profiles.ts
+
+// Types
+types.ts
+database.types.ts
+
+// Utils
+utils.ts
+format-currency.ts
+```
+
+### Nombres de Variables y Funciones
+
+```typescript
+// Components: PascalCase
+export function TransactionForm() {}
+export function UserProfileCard() {}
+
+// Functions: camelCase
+export async function createTransaction() {}
+export function formatCurrency() {}
+
+// Constants: SCREAMING_SNAKE_CASE
+const MAX_FILE_SIZE = 5 * 1024 * 1024
+const DEFAULT_CURRENCY = 'ARS'
+
+// Types: PascalCase
+interface Transaction {}
+type TransactionType = 'expense' | 'income'
+```
+
+## Patrones de Desarrollo
+
+### Server Components (Default)
+
+```typescript
+// app/(dashboard)/transacciones/page.tsx
+import { getTransactions } from '@/lib/actions/transactions'
+import { TransactionList } from '@/components/transacciones/transaction-list'
+
+// No "use client" = Server Component
+export default async function TransaccionesPage() {
+  // Fetch directo en el servidor
+  const transactions = await getTransactions()
+  
+  return (
+    <div>
+      <h1>Transacciones</h1>
+      <TransactionList transactions={transactions} />
+    </div>
+  )
+}
+```
+
+**Cuándo usar**:
+- Fetching de datos inicial
+- No necesita interactividad
+- Acceso a backend resources
+- SEO importante
+
+### Client Components
+
+```typescript
+// components/transacciones/transaction-form.tsx
+"use client"  // Marca como Client Component
+
+import { useState } from 'react'
+import { createTransaction } from '@/lib/actions/transactions'
+import { useRouter } from 'next/navigation'
+import { useToast } from '@/hooks/use-toast'
+
+export function TransactionForm() {
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
+  const { toast } = useToast()
+  
+  async function handleSubmit(formData: FormData) {
+    setLoading(true)
+    const result = await createTransaction(formData)
+    
+    if (result.success) {
+      toast({ title: "Transacción creada" })
+      router.refresh()  // Revalida Server Components
+    } else {
+      toast({ 
+        title: "Error", 
+        description: result.error,
+        variant: "destructive" 
+      })
+    }
+    
+    setLoading(false)
+  }
+  
+  return (
+    <form action={handleSubmit}>
+      {/* form fields */}
+      <button disabled={loading}>
+        {loading ? "Creando..." : "Crear"}
+      </button>
+    </form>
+  )
+}
+```
+
+**Cuándo usar**:
+- Necesita hooks (useState, useEffect, etc.)
+- Event handlers (onClick, onChange)
+- Browser APIs
+- Context consumers
+
+### Server Actions Pattern
+
+```typescript
+// lib/actions/feature.ts
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+
+// 1. Define schema de validación
+const featureSchema = z.object({
+  name: z.string().min(3),
+  amount: z.number().positive(),
+})
+
+// 2. Define tipos
+type FeatureInput = z.infer<typeof featureSchema>
+type FeatureResult = { success: true; data: Feature } | { success: false; error: string }
+
+// 3. Implementa Server Action
+export async function createFeature(input: FeatureInput): Promise<FeatureResult> {
+  try {
+    // Validar input
+    const validated = featureSchema.parse(input)
+    
+    // Obtener cliente autenticado
+    const supabase = await createClient()
+    
+    // Verificar autenticación
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, error: "No autenticado" }
+    }
+    
+    // Verificar permisos (si necesario)
+    const profile = await getCurrentProfile()
+    if (profile?.role !== 'admin') {
+      return { success: false, error: "No autorizado" }
+    }
+    
+    // Ejecutar operación
+    const { data, error } = await supabase
+      .from('features')
+      .insert({
+        ...validated,
+        created_by: user.id
+      })
+      .select()
+      .single()
+    
+    // Manejar error
+    if (error) {
+      console.error('[v0] Create feature error:', error)
+      return { success: false, error: error.message }
+    }
+    
+    // Revalidar cache
+    revalidatePath('/features')
+    
+    // Retornar éxito
+    return { success: true, data }
+    
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { success: false, error: "Datos inválidos" }
+    }
+    console.error('[v0] Unexpected error:', error)
+    return { success: false, error: "Error inesperado" }
+  }
+}
+```
+
+### Form Handling con React Hook Form
+
+```typescript
+"use client"
+
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+
+const schema = z.object({
+  amount: z.coerce.number().positive("El monto debe ser positivo"),
+  description: z.string().min(3, "Mínimo 3 caracteres"),
+  date: z.string(),
+})
+
+type FormData = z.infer<typeof schema>
+
+export function AdvancedForm() {
+  const form = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      amount: 0,
+      description: "",
+      date: new Date().toISOString().split('T')[0],
+    },
+  })
+  
+  async function onSubmit(data: FormData) {
+    const result = await createFeature(data)
+    
+    if (!result.success) {
+      form.setError('root', { message: result.error })
+    }
+  }
+  
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)}>
+      <input {...form.register('amount')} />
+      {form.formState.errors.amount && (
+        <p className="text-red-500">
+          {form.formState.errors.amount.message}
+        </p>
+      )}
+      
+      <button 
+        type="submit" 
+        disabled={form.formState.isSubmitting}
+      >
+        Submit
+      </button>
+    </form>
+  )
+}
+```
+
+### Data Fetching con SWR
+
+```typescript
+"use client"
+
+import useSWR from 'swr'
+
+async function fetcher(url: string) {
+  const res = await fetch(url)
+  return res.json()
+}
+
+export function LiveRates() {
+  const { data, error, mutate } = useSWR(
+    '/api/exchange-rates',
+    fetcher,
+    {
+      refreshInterval: 60000,        // Refresh cada minuto
+      revalidateOnFocus: true,       // Revalidar al enfocar tab
+      revalidateOnReconnect: true,   // Revalidar al reconectar
+    }
+  )
+  
+  if (error) return <div>Error loading rates</div>
+  if (!data) return <div>Loading...</div>
+  
+  return (
+    <div>
+      <h2>Exchange Rates</h2>
+      <button onClick={() => mutate()}>Refresh</button>
+      <pre>{JSON.stringify(data, null, 2)}</pre>
+    </div>
+  )
+}
+```
+
+## Gestión de Estado
+
+### Estado del Servidor (Preferido)
+
+```typescript
+// En Server Components: fetch directo
+const data = await getTransactions()
+
+// En Client Components: SWR
+const { data } = useSWR('/api/transactions', fetcher)
+
+// Mutaciones: Server Actions
+await createTransaction(formData)
+```
+
+### Estado UI Local
+
+```typescript
+// Para UI state simple
+const [isOpen, setIsOpen] = useState(false)
+const [loading, setLoading] = useState(false)
+
+// Para forms complejos
+const form = useForm()
+
+// Para estado compartido entre componentes cercanos
+const [state, setState] = useState()
+// Pass via props
+
+// Para estado global UI (raro)
+import { create } from 'zustand'
+
+const useUIStore = create((set) => ({
+  sidebarOpen: true,
+  toggleSidebar: () => set((state) => ({ 
+    sidebarOpen: !state.sidebarOpen 
+  })),
+}))
+```
+
+## Styling con Tailwind
+
+### Principios
+
+1. **Mobile-first**: Diseña para móvil, luego desktop
+2. **Utility classes**: Usa Tailwind directamente
+3. **Component variants**: usa cva para variantes
+4. **Semantic tokens**: Usa design tokens de globals.css
+
+### Ejemplos
+
+```typescript
+// ✅ BIEN: Mobile-first responsive
+<div className="
+  p-4               // mobile: padding 1rem
+  md:p-6            // tablet: padding 1.5rem
+  lg:p-8            // desktop: padding 2rem
+  
+  grid 
+  grid-cols-1       // mobile: 1 column
+  md:grid-cols-2    // tablet: 2 columns
+  lg:grid-cols-3    // desktop: 3 columns
+  
+  gap-4             // consistent gap
+">
+
+// ✅ BIEN: Usando semantic tokens
+<Card className="bg-card text-card-foreground border-border">
+  <h2 className="text-foreground">Title</h2>
+  <p className="text-muted-foreground">Description</p>
+</Card>
+
+// ❌ EVITAR: Valores hard-coded
+<div className="bg-[#1a1a1a] text-[14px]">
+
+// ✅ MEJOR: Usar scale de Tailwind
+<div className="bg-background text-sm">
+```
+
+### Component Variants
+
+```typescript
+import { cva } from "class-variance-authority"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center rounded-md font-medium transition-colors",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline: "border border-input bg-background hover:bg-accent",
+      },
+      size: {
+        default: "h-10 px-4 py-2",
+        sm: "h-9 px-3",
+        lg: "h-11 px-8",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+export function Button({ variant, size, className, ...props }) {
+  return (
+    <button 
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
+}
+```
+
+## Testing (Futuro)
+
+### Setup de Testing
+
+```bash
+pnpm add -D vitest @testing-library/react @testing-library/jest-dom
+```
+
+### Unit Tests
+
+```typescript
+// lib/utils.test.ts
+import { describe, it, expect } from 'vitest'
+import { formatCurrency } from './utils'
+
+describe('formatCurrency', () => {
+  it('formats ARS correctly', () => {
+    expect(formatCurrency(1234.56, 'ARS')).toBe('$1.234,56')
+  })
+  
+  it('formats USD correctly', () => {
+    expect(formatCurrency(1234.56, 'USD')).toBe('US$1,234.56')
+  })
+})
+```
+
+### Integration Tests
+
+```typescript
+// components/transaction-form.test.tsx
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { TransactionForm } from './transaction-form'
+
+describe('TransactionForm', () => {
+  it('submits form with valid data', async () => {
+    const user = userEvent.setup()
+    render(<TransactionForm />)
+    
+    await user.type(screen.getByLabelText('Amount'), '100')
+    await user.type(screen.getByLabelText('Description'), 'Test')
+    await user.click(screen.getByRole('button', { name: /submit/i }))
+    
+    await waitFor(() => {
+      expect(screen.getByText('Success')).toBeInTheDocument()
+    })
+  })
+})
+```
+
+## Performance
+
+### Optimizaciones Implementadas
+
+1. **Code Splitting**: Automático con Next.js
+2. **Image Optimization**: `next/image` para todas las imágenes
+3. **Font Optimization**: `next/font` para fuentes
+4. **Route Prefetching**: Automático con `<Link>`
+5. **Server Components**: Reduce bundle size
+
+### Best Practices
+
+```typescript
+// ✅ BIEN: Lazy load de componentes pesados
+import dynamic from 'next/dynamic'
+
+const HeavyChart = dynamic(() => import('./heavy-chart'), {
+  loading: () => <div>Loading chart...</div>,
+  ssr: false,  // No SSR si usa window/document
+})
+
+// ✅ BIEN: Memoize cálculos costosos
+import { useMemo } from 'react'
+
+function ExpensiveComponent({ data }) {
+  const processedData = useMemo(() => {
+    return expensiveCalculation(data)
+  }, [data])
+  
+  return <Chart data={processedData} />
+}
+
+// ✅ BIEN: Evitar re-renders innecesarios
+import { memo } from 'react'
+
+export const ListItem = memo(function ListItem({ item }) {
+  return <div>{item.name}</div>
+})
+
+// ✅ BIEN: Usar keys estables en listas
+{items.map(item => (
+  <ListItem key={item.id} item={item} />  // ✅ id estable
+  // ❌ key={index} - evitar si el orden cambia
+))}
+```
+
+## Seguridad
+
+### Checklist de Seguridad
+
+Antes de cada PR:
+
+- [ ] Validación de inputs en servidor (Zod)
+- [ ] Verificación de autenticación en Server Actions
+- [ ] Verificación de autorización (roles)
+- [ ] No exponer secrets en cliente
+- [ ] Sanitización de outputs (XSS)
+- [ ] RLS policies activas
+- [ ] HTTP-only cookies
+- [ ] HTTPS en producción
+
+### Ejemplos
+
+```typescript
+// ✅ BIEN: Validación en servidor
+export async function updateProfile(input: ProfileInput) {
+  const validated = profileSchema.parse(input)  // Throw si inválido
+  // ...
+}
+
+// ✅ BIEN: Verificar auth
+export async function deleteUser(userId: string) {
+  const profile = await getCurrentProfile()
+  
+  if (!profile) {
+    return { error: "No autenticado" }
+  }
+  
+  if (profile.role !== 'admin') {
+    return { error: "No autorizado" }
+  }
+  
+  // ...
+}
+
+// ✅ BIEN: Usar admin client solo cuando necesario
+const adminClient = createAdminClient()
+await adminClient.auth.admin.deleteUser(userId)  // OK
+
+const supabase = await createClient()
+await supabase.from('profiles').delete()  // Mejor, usa RLS
+```
+
+## Git Workflow
+
+### Branch Strategy
+
+```
+main                    # Production
+  └─ feature/xyz       # Feature branches
+  └─ fix/bug-123       # Bugfix branches
+  └─ docs/update       # Documentation
+```
+
+### Commit Messages
+
+```bash
+# Formato: <type>: <description>
+
+# Types:
+feat: Add transaction import feature
+fix: Fix exchange rate calculation
+docs: Update API documentation
+style: Format transaction list
+refactor: Simplify auth logic
+test: Add transaction tests
+chore: Update dependencies
+
+# Ejemplos:
+git commit -m "feat: add CSV import for transactions"
+git commit -m "fix: correct USD conversion in dashboard"
+git commit -m "docs: update database schema documentation"
+```
+
+### Pull Request Process
+
+1. Crea branch desde `main`
+2. Desarrolla feature
+3. Commit con mensajes descriptivos
+4. Push y abre PR
+5. Descripción clara del cambio
+6. Wait for review
+7. Address feedback
+8. Merge cuando approved
+
+## Debugging
+
+### Console Logs
+
+```typescript
+// Usar prefijo [v0] para logs temporales
+console.log('[v0] User data:', user)
+console.error('[v0] Error in createTransaction:', error)
+
+// Remover antes de commit
+// Buscar con: grep -r "\[v0\]" .
+```
+
+### React DevTools
+
+1. Instala extensión de browser
+2. Usa Components tab para inspeccionar props/state
+3. Usa Profiler para performance
+
+### Supabase Logs
+
+1. Ve a Dashboard > Logs > Postgres Logs
+2. Filter por nivel de error
+3. Busca queries específicas
+
+## Code Review Checklist
+
+Antes de aprobar PR:
+
+- [ ] Código sigue convenciones del proyecto
+- [ ] No hay console.logs de debug
+- [ ] Types correctos (no `any`)
+- [ ] Tests pasan (cuando existan)
+- [ ] Documentación actualizada si es necesario
+- [ ] No rompe funcionalidad existente
+- [ ] Performance es aceptable
+- [ ] Seguridad verificada
+- [ ] UI/UX es consistente
+
+## Recursos
+
+- [Next.js Docs](https://nextjs.org/docs)
+- [React Docs](https://react.dev)
+- [Supabase Docs](https://supabase.com/docs)
+- [Tailwind Docs](https://tailwindcss.com/docs)
+- [shadcn/ui](https://ui.shadcn.com)
+
+---
+
+**Última actualización**: Febrero 2026
