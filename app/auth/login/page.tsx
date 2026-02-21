@@ -16,6 +16,8 @@ export default async function LoginPage() {
 
   const hasUsers = profiles.length > 0
   const displayName = appName || "Finanzas Familiares"
+  
+  console.log("[v0] Login page - profiles count:", profiles.length, "hasUsers:", hasUsers)
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
