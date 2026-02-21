@@ -99,8 +99,12 @@ export async function deleteUser(userId: string): Promise<{ success: boolean; er
     return { success: false, error: "No podes eliminarte a vos mismo" }
   }
 
+  // Use admin client to delete user from auth
+  const { createAdminClient } = await import("@/lib/supabase/admin")
+  const adminClient = createAdminClient()
+  
   // This will cascade delete from profiles table due to FK constraint
-  const { error } = await supabase.auth.admin.deleteUser(userId)
+  const { error } = await adminClient.auth.admin.deleteUser(userId)
 
   if (error) {
     return { success: false, error: error.message }

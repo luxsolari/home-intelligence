@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +9,17 @@ import { deleteAsset } from "@/lib/actions/assets"
 import type { Asset } from "@/lib/types"
 import { AssetForm } from "./asset-form"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface AssetsListProps {
   assets: Asset[]
@@ -15,15 +27,29 @@ interface AssetsListProps {
 
 export function AssetsList({ assets }: AssetsListProps) {
   const router = useRouter()
+  const { toast } = useToast()
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [assetToDelete, setAssetToDelete] = useState<Asset | null>(null)
 
-  async function handleDelete(id: string) {
-    if (!confirm("¿Estas seguro de eliminar este activo?")) return
+  async function handleDelete() {
+    if (!assetToDelete) return
 
-    const result = await deleteAsset(id)
+    const result = await deleteAsset(assetToDelete.id)
+    setDeleteDialogOpen(false)
+    setAssetToDelete(null)
+    
     if (result.success) {
       router.refresh()
+      toast({
+        title: "Activo eliminado",
+        description: "El activo se eliminó correctamente",
+      })
     } else {
-      alert(result.error)
+      toast({
+        title: "Error al eliminar activo",
+        description: result.error,
+        variant: "destructive",
+      })
     }
   }
 
@@ -94,7 +120,14 @@ export function AssetsList({ assets }: AssetsListProps) {
                     </Button>
                   }
                 />
-                <Button variant="ghost" size="sm" onClick={() => handleDelete(asset.id)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setAssetToDelete(asset)
+                    setDeleteDialogOpen(true)
+                  }}
+                >
                   <Trash2 className="h-4 w-4 text-red-600" />
                 </Button>
               </div>
@@ -102,6 +135,23 @@ export function AssetsList({ assets }: AssetsListProps) {
           </Card>
         ))}
       </div>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminar activo</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Estas seguro de eliminar <strong>{assetToDelete?.name}</strong>? Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-expense text-expense-foreground">
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

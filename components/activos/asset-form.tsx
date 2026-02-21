@@ -11,6 +11,7 @@ import { Plus, Loader2 } from "lucide-react"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import type { Asset } from "@/lib/types"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 
 interface AssetFormProps {
   asset?: Asset
@@ -19,6 +20,7 @@ interface AssetFormProps {
 
 export function AssetForm({ asset, trigger }: AssetFormProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -43,11 +45,24 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
       if (result.success) {
         setOpen(false)
         router.refresh()
+        toast({
+          title: asset ? "Activo actualizado" : "Activo creado",
+          description: asset ? "El activo se actualizó correctamente" : "El activo se creó correctamente",
+        })
       } else {
-        alert(result.error)
+        toast({
+          title: "Error",
+          description: result.error,
+          variant: "destructive",
+        })
       }
     } catch (error) {
       console.error("[v0] Error submitting asset:", error)
+      toast({
+        title: "Error",
+        description: "Ocurrió un error inesperado",
+        variant: "destructive",
+      })
     } finally {
       setIsSubmitting(false)
     }
