@@ -52,7 +52,10 @@ export default async function LoginPage() {
           </p>
         ) : (
           <p className="text-center text-xs text-muted-foreground">
-            ¿No tienes acceso? Contacta al administrador para obtener una invitación
+            ¿No tienes cuenta?{" "}
+            <Link href="/auth/sign-up" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+              Crear cuenta
+            </Link>
           </p>
         )}
       </Card>
