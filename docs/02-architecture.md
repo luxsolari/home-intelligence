@@ -1,0 +1,424 @@
+# Arquitectura del Sistema
+
+Esta documentación describe la arquitectura técnica de GasFin, sus componentes principales y cómo interactúan entre sí.
+
+## Visión General
+
+GasFin sigue una arquitectura de **aplicación web full-stack** moderna basada en:
+
+- **Frontend**: Next.js 16 con React Server Components (RSC)
+- **Backend**: Supabase (PostgreSQL + Auth + Storage)
+- **Deployment**: Vercel con edge functions
+- **State Management**: Server-driven con SWR para caché cliente
+
+```
+┌─────────────────────────────────────────────────┐
+│                  Usuario                        │
+└─────────────────┬───────────────────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────────────────┐
+│            Vercel Edge Network                  │
+│  ┌──────────────────────────────────────────┐   │
+│  │      Next.js 16 App Router               │   │
+│  │  ┌────────────────────────────────────┐  │   │
+│  │  │  React Server Components (RSC)     │  │   │
+│  │  │  - Server Actions                  │  │   │
+│  │  │  - Streaming SSR                   │  │   │
+│  │  └────────────────────────────────────┘  │   │
+│  │  ┌────────────────────────────────────┐  │   │
+│  │  │  Client Components                 │  │   │
+│  │  │  - Interactive UI                  │  │   │
+│  │  │  - SWR data fetching               │  │   │
+│  │  └────────────────────────────────────┘  │   │
+│  └──────────────────────────────────────────┘   │
+└─────────────────┬───────────────────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────────────────┐
+│              Supabase Backend                   │
+│  ┌──────────────────────────────────────────┐   │
+│  │  PostgreSQL Database                     │   │
+│  │  - Row Level Security (RLS)              │   │
+│  │  - Triggers & Functions                  │   │
+│  └──────────────────────────────────────────┘   │
+│  ┌──────────────────────────────────────────┐   │
+│  │  Supabase Auth                           │   │
+│  │  - JWT tokens                            │   │
+│  │  - Email confirmation                    │   │
+│  └──────────────────────────────────────────┘   │
+│  ┌──────────────────────────────────────────┐   │
+│  │  Storage (futuro)                        │   │
+│  └──────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────┘
+```
+
+## Capas de la Aplicación
+
+### 1. Capa de Presentación (Frontend)
+
+#### Next.js App Router
+
+- **Rutas del Dashboard** (`app/(dashboard)/`)
+  - Protegidas por middleware de autenticación
+  - Usan React Server Components para rendering inicial
+  - Datos pre-fetched en el servidor
+
+- **Rutas de Autenticación** (`app/auth/`)
+  - Login, Sign-up, Callback
+  - Públicamente accesibles
+  - Manejo de sesiones con cookies HTTP-only
+
+#### Componentes
+
+```
+components/
+├── ui/                      # shadcn/ui base components
+│   ├── button.tsx
+│   ├── card.tsx
+│   ├── dialog.tsx
+│   └── ...
+├── dashboard/               # Dashboard específicos
+│   ├── overview-cards.tsx
+│   ├── monthly-chart.tsx
+│   └── recent-transactions.tsx
+├── transacciones/          # Módulo de transacciones
+│   ├── transaction-form.tsx
+│   └── transaction-list.tsx
+├── activos/                # Módulo de activos
+├── cotizaciones/           # Módulo de cotizaciones
+├── configuracion/          # Settings y admin
+└── importar/               # Importación de datos
+```
+
+**Principios de diseño de componentes:**
+
+- Composición sobre herencia
+- Props tipados con TypeScript
+- Server Components por defecto, Client Components cuando sea necesario
+- Separación de lógica (hooks) y presentación
+- Reutilización mediante patrones como "render props" y "compound components"
+
+### 2. Capa de Lógica de Negocio
+
+#### Server Actions (`lib/actions/`)
+
+Las Server Actions son funciones del servidor que pueden ser llamadas directamente desde componentes cliente.
+
+```typescript
+// Ejemplo: lib/actions/transactions.ts
+"use server"
+
+export async function createTransaction(data: TransactionInput) {
+  const supabase = await createClient()
+  const user = await getCurrentUser()
+  
+  // Validación
+  // Lógica de negocio
+  // Interacción con DB
+  
+  revalidatePath("/transacciones")
+  return { success: true, data }
+}
+```
+
+**Server Actions disponibles:**
+
+- `transactions.ts` - CRUD de transacciones
+- `categories.ts` - Gestión de categorías
+- `assets.ts` - Gestión de activos
+- `subscriptions.ts` - Gestión de suscripciones
+- `exchange-rates.ts` - Cotizaciones y sincronización
+- `profiles.ts` - Gestión de usuarios
+- `settings.ts` - Configuración de la app
+- `user-count.ts` - Helpers de onboarding
+
+**Ventajas de Server Actions:**
+
+- No necesitan API routes explícitos
+- Type-safe end-to-end
+- Ejecutan en el servidor (acceso a secrets)
+- Integración nativa con formularios
+- Revalidación automática de caché
+
+### 3. Capa de Acceso a Datos
+
+#### Clientes de Supabase
+
+**Server Client** (`lib/supabase/server.ts`):
+```typescript
+// Para Server Components y Server Actions
+export async function createClient() {
+  const cookieStore = await cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (cookies) => { /* ... */ }
+      }
+    }
+  )
+}
+```
+
+**Client Client** (`lib/supabase/client.ts`):
+```typescript
+// Para Client Components
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
+```
+
+**Admin Client** (`lib/supabase/admin.ts`):
+```typescript
+// Solo para operaciones administrativas
+export function createAdminClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  )
+}
+```
+
+### 4. Capa de Datos (Base de Datos)
+
+#### Supabase PostgreSQL
+
+- **7 tablas principales** (ver [Database Schema](./03-database-schema.md))
+- **Row Level Security (RLS)** habilitada en todas las tablas
+- **Triggers** para mantener integridad (ej: first_user_admin)
+- **Functions** para lógica compleja (ej: is_onboarding_complete)
+
+#### Políticas de Seguridad (RLS)
+
+Cada tabla tiene 4 políticas estándar:
+
+1. **SELECT**: Usuarios autenticados pueden leer
+2. **INSERT**: Usuarios autenticados pueden crear
+3. **UPDATE**: Todos pueden actualizar (con restricciones)
+4. **DELETE**: Solo admins pueden eliminar
+
+## Flujos de Datos
+
+### Flujo de Lectura (Optimista)
+
+```
+1. Usuario visita /dashboard
+2. Layout del dashboard (RSC) pre-fetch datos en servidor
+3. Server Action llama a Supabase con auth context
+4. RLS valida permisos
+5. Datos retornados y rendereados en servidor
+6. HTML enviado al cliente
+7. Cliente hidrata componentes interactivos
+8. SWR establece polling/revalidación
+```
+
+### Flujo de Escritura (Pesimista)
+
+```
+1. Usuario llena formulario
+2. Submit llama Server Action
+3. Server Action valida datos (Zod)
+4. Verifica autenticación
+5. Llama Supabase con createClient()
+6. RLS valida permisos de escritura
+7. Insert/Update ejecutado
+8. revalidatePath() invalida caché
+9. UI se re-renderiza con datos frescos
+10. Toast de confirmación al usuario
+```
+
+### Flujo de Autenticación
+
+```
+1. Usuario envía credenciales
+2. Server Action llama supabase.auth.signInWithPassword()
+3. Supabase valida y genera JWT + refresh token
+4. Tokens almacenados en cookies HTTP-only
+5. Redirect a dashboard
+6. Layout verifica sesión via supabase.auth.getUser()
+7. Si válida, renderea dashboard
+8. Si inválida, redirect a /auth/login
+```
+
+## Patrones de Diseño
+
+### Server Components Pattern
+
+```typescript
+// app/(dashboard)/page.tsx - Server Component
+export default async function DashboardPage() {
+  // Fetch directo en el servidor
+  const transactions = await getTransactions()
+  const balance = await getMonthlyTotals()
+  
+  return (
+    <div>
+      <OverviewCards data={balance} />
+      <TransactionList transactions={transactions} />
+    </div>
+  )
+}
+```
+
+### Client Component Pattern
+
+```typescript
+// components/transaction-form.tsx - Client Component
+"use client"
+
+import { createTransaction } from "@/lib/actions/transactions"
+
+export function TransactionForm() {
+  const [loading, setLoading] = useState(false)
+  
+  async function handleSubmit(formData: FormData) {
+    setLoading(true)
+    await createTransaction(formData)
+    setLoading(false)
+  }
+  
+  return <form action={handleSubmit}>...</form>
+}
+```
+
+### SWR Pattern (Client-side caching)
+
+```typescript
+"use client"
+
+import useSWR from "swr"
+
+export function LiveExchangeRates() {
+  const { data, error } = useSWR('/api/rates', fetcher, {
+    refreshInterval: 60000, // Refresh cada minuto
+    revalidateOnFocus: true
+  })
+  
+  if (error) return <div>Error</div>
+  if (!data) return <div>Loading...</div>
+  
+  return <div>{data.rate}</div>
+}
+```
+
+### Form Handling Pattern
+
+```typescript
+"use client"
+
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+
+const schema = z.object({
+  amount: z.number().positive(),
+  description: z.string().min(3)
+})
+
+export function FormExample() {
+  const form = useForm({
+    resolver: zodResolver(schema)
+  })
+  
+  return <form onSubmit={form.handleSubmit(onSubmit)}>...</form>
+}
+```
+
+## Decisiones Arquitectónicas
+
+### ¿Por qué Next.js 16?
+
+- React Server Components para mejor performance
+- App Router para routing moderno
+- Server Actions para eliminar API routes
+- Streaming SSR para UX mejorada
+- Edge functions para baja latencia
+
+### ¿Por qué Supabase?
+
+- PostgreSQL completo (no solo NoSQL)
+- RLS para seguridad a nivel de fila
+- Autenticación built-in
+- Real-time capabilities (futuro)
+- Excelente DX con tipos generados
+
+### ¿Por qué No Redux/Zustand?
+
+- Server Components reducen necesidad de estado global
+- SWR maneja caché y sincronización
+- URL como source of truth
+- React Context para estado UI local
+
+### ¿Por qué shadcn/ui?
+
+- Copy-paste en lugar de npm package (control total)
+- Radix UI como primitiva (a11y)
+- Tailwind para styling
+- Customizable al 100%
+
+## Seguridad
+
+### Autenticación
+
+- JWT tokens firmados por Supabase
+- Cookies HTTP-only para prevenir XSS
+- Refresh token rotation
+- Email confirmation para nuevos usuarios
+
+### Autorización
+
+- RLS policies en cada tabla
+- Verificación de roles en Server Actions
+- Admin client solo para operaciones privilegiadas
+- CORS configurado en Supabase
+
+### Validación
+
+- Zod schemas en cliente y servidor
+- Sanitización de inputs
+- Prepared statements (previene SQL injection)
+- Rate limiting (futuro)
+
+## Performance
+
+### Optimizaciones Implementadas
+
+- Server Components para inicial render
+- SWR para caché inteligente
+- Lazy loading de componentes pesados
+- Image optimization con next/image
+- Font optimization con next/font
+
+### Métricas Objetivo
+
+- **FCP**: < 1.5s
+- **LCP**: < 2.5s
+- **TTI**: < 3.5s
+- **CLS**: < 0.1
+
+## Escalabilidad
+
+### Horizontal
+
+- Vercel maneja auto-scaling
+- Supabase soporta múltiples regiones
+- Edge functions para baja latencia global
+
+### Vertical
+
+- PostgreSQL connection pooling
+- RLS policies optimizadas con índices
+- Paginación en queries grandes
+- Caché estratégica con SWR
+
+## Próximos Pasos
+
+1. Revisar [Database Schema](./03-database-schema.md) para detalles de datos
+2. Consultar [API Reference](./05-api-reference.md) para usar Server Actions
+3. Leer [Development Guide](./04-development-guide.md) para convenciones
