@@ -5,16 +5,15 @@ import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { DollarSign } from "lucide-react"
 import { getSetting } from "@/lib/actions/settings"
-import { getAllProfiles } from "@/lib/actions/profiles"
+import { isOnboardingComplete } from "@/lib/actions/user-count"
 import Link from "next/link"
 
 export default async function LoginPage() {
-  const [appName, profiles] = await Promise.all([
+  const [appName, onboardingComplete] = await Promise.all([
     getSetting("app_name"),
-    getAllProfiles()
+    isOnboardingComplete()
   ])
 
-  const hasUsers = profiles.length > 0
   const displayName = appName || "Finanzas Familiares"
 
   return (
@@ -44,7 +43,7 @@ export default async function LoginPage() {
           </Button>
         </form>
 
-        {!hasUsers ? (
+        {!onboardingComplete ? (
           <p className="text-center text-xs text-muted-foreground">
             Primera vez?{" "}
             <Link href="/auth/sign-up" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
@@ -53,7 +52,10 @@ export default async function LoginPage() {
           </p>
         ) : (
           <p className="text-center text-xs text-muted-foreground">
-            ¿No tienes acceso? Contacta al administrador para obtener una invitación
+            ¿No tienes cuenta?{" "}
+            <Link href="/auth/sign-up" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+              Crear cuenta
+            </Link>
           </p>
         )}
       </Card>
