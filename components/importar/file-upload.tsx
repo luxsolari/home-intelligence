@@ -4,19 +4,25 @@ import { useCallback, useState } from "react"
 import { Card } from "@/components/ui/card"
 import { Upload, FileText, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useToast } from "@/hooks/use-toast"
 
 interface FileUploadProps {
   onFileLoaded: (content: string, fileName: string) => void
 }
 
 export function FileUpload({ onFileLoaded }: FileUploadProps) {
+  const { toast } = useToast()
   const [isDragging, setIsDragging] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
 
   const handleFile = useCallback(
     (file: File) => {
       if (!file.name.endsWith(".csv") && !file.name.endsWith(".txt")) {
-        alert("Solo se aceptan archivos .csv o .txt")
+        toast({
+          title: "Formato no válido",
+          description: "Solo se aceptan archivos .csv o .txt",
+          variant: "destructive",
+        })
         return
       }
 
@@ -28,7 +34,7 @@ export function FileUpload({ onFileLoaded }: FileUploadProps) {
       }
       reader.readAsText(file, "UTF-8")
     },
-    [onFileLoaded],
+    [onFileLoaded, toast],
   )
 
   const handleDrop = useCallback(

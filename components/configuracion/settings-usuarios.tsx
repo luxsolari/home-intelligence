@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
 import { updateUserRole, deleteUser, type Profile } from "@/lib/actions/profiles"
+import { useToast } from "@/hooks/use-toast"
 import {
   Select,
   SelectContent,
@@ -33,6 +34,7 @@ interface SettingsUsuariosProps {
 
 export function SettingsUsuarios({ profiles, currentUserId, isAdmin }: SettingsUsuariosProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState<Profile | null>(null)
@@ -44,8 +46,16 @@ export function SettingsUsuarios({ profiles, currentUserId, isAdmin }: SettingsU
     setLoading(null)
     if (result.success) {
       router.refresh()
+      toast({
+        title: "Rol actualizado",
+        description: "El rol del usuario se actualizó correctamente",
+      })
     } else {
-      alert(result.error)
+      toast({
+        title: "Error al actualizar rol",
+        description: result.error,
+        variant: "destructive",
+      })
     }
   }
 
@@ -58,8 +68,16 @@ export function SettingsUsuarios({ profiles, currentUserId, isAdmin }: SettingsU
     setUserToDelete(null)
     if (result.success) {
       router.refresh()
+      toast({
+        title: "Usuario eliminado",
+        description: "El usuario y todos sus datos fueron eliminados",
+      })
     } else {
-      alert(result.error)
+      toast({
+        title: "Error al eliminar usuario",
+        description: result.error,
+        variant: "destructive",
+      })
     }
   }
 

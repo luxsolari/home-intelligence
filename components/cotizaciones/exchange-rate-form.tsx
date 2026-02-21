@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { updateExchangeRate, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
 import { Loader2, RefreshCw, Wifi, WifiOff, ArrowDown, ArrowUp, Minus, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 
 interface LiveRate {
   rate_type: string
@@ -40,6 +41,7 @@ const RATE_CONFIG = [
 
 export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [fetchingLive, setFetchingLive] = useState(false)
@@ -104,11 +106,24 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
         })
         setRates(newRates)
         router.refresh()
+        toast({
+          title: "Cotizaciones sincronizadas",
+          description: "Las cotizaciones se actualizaron desde la API",
+        })
       } else {
-        alert(result.error || "Error al sincronizar")
+        toast({
+          title: "Error al sincronizar",
+          description: result.error || "Error al sincronizar cotizaciones",
+          variant: "destructive",
+        })
       }
     } catch (error) {
       console.error("[v0] Error syncing:", error)
+      toast({
+        title: "Error",
+        description: "Ocurrió un error inesperado",
+        variant: "destructive",
+      })
     } finally {
       setSyncing(false)
     }
