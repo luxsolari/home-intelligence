@@ -12,6 +12,112 @@ Cuando trabajes en GasFin, **siempre**:
 4. **Valida tipos**: Usa TypeScript estrictamente, nunca `any` sin justificación
 5. **Preserva seguridad**: No elimines validaciones, RLS policies o checks de autenticación
 
+## Reglas Críticas para Agentes de IA
+
+### 🎯 Regla de Impacto Mínimo
+
+**Los cambios deben ser lo más concisos y con el menor impacto posible.**
+
+- ✅ Edita solo los archivos estrictamente necesarios
+- ✅ Haz cambios quirúrgicos y precisos
+- ✅ Reutiliza código existente antes de crear nuevo
+- ❌ No refactorices código no relacionado con la tarea
+- ❌ No cambies patrones establecidos sin justificación
+- ❌ No agregues dependencias innecesarias
+
+**Si el scope de los cambios es grande o cambia durante la implementación:**
+
+1. **PAUSA la implementación**
+2. **Crea un plan detallado** usando EnterPlanMode
+3. **Valida el plan con el desarrollador** antes de continuar
+4. **Documenta las razones** del cambio de scope
+
+### 📋 Regla de Planificación Robusta
+
+**Al planear features grandes, tener en cuenta toda la arquitectura.**
+
+Antes de implementar features complejas:
+
+```
+1. ANÁLISIS COMPLETO
+   - Lee TODA la documentación relevante
+   - Identifica TODOS los componentes afectados
+   - Mapea dependencias entre módulos
+   - Verifica implicaciones de seguridad (RLS, Auth)
+
+2. PLAN DETALLADO
+   - Lista todos los archivos a modificar/crear
+   - Especifica cambios en base de datos (migraciones SQL)
+   - Documenta flujos de datos
+   - Identifica posibles breaking changes
+
+3. VALIDACIÓN CON DESARROLLADOR
+   - Presenta el plan completo antes de escribir código
+   - Espera aprobación explícita
+   - Ajusta según feedback
+
+4. IMPLEMENTACIÓN INCREMENTAL
+   - Divide en pasos pequeños y testeables
+   - Valida cada paso antes de continuar
+   - Mantén funcionalidad existente intacta
+```
+
+**Ejemplo de cuando planificar:**
+
+```
+✅ Requiere plan:
+- Agregar nuevo módulo (ej: presupuestos)
+- Cambiar estructura de base de datos
+- Modificar sistema de autenticación
+- Refactorizar arquitectura existente
+- Agregar integraciones externas
+
+❌ No requiere plan (hazlo directamente):
+- Fix de bug específico
+- Ajuste de estilos UI
+- Agregar validación a un campo
+- Actualizar texto/traducciones
+- Agregar un componente simple
+```
+
+### 📚 Regla de Documentación Sincronizada
+
+**Siempre mantener alineada la documentación y centralizarla en docs/**
+
+Cada cambio significativo debe actualizarse en documentación:
+
+```
+Cambio en código → Actualiza docs/
+
+Ejemplos:
+- Nueva tabla en DB → Actualiza 03-database-schema.md
+- Nuevo Server Action → Actualiza 05-api-reference.md
+- Nuevo componente UI → Actualiza 07-components-guide.md
+- Cambio en arquitectura → Actualiza 02-architecture.md
+- Decisión técnica importante → Actualiza 09-project-context.md
+- Solución a problema común → Actualiza 10-troubleshooting.md
+```
+
+**Documentación debe estar:**
+- ✅ En español (idioma del equipo)
+- ✅ Con ejemplos de código reales
+- ✅ Con explicaciones del "por qué", no solo del "qué"
+- ✅ Actualizada con cada cambio relevante
+- ✅ Centralizada en `/docs` (no dispersa en comentarios)
+
+### 🔍 Checklist Pre-Implementación
+
+Antes de escribir CUALQUIER código, responde:
+
+- [ ] ¿Entiendo completamente qué problema estoy resolviendo?
+- [ ] ¿Leí toda la documentación relevante?
+- [ ] ¿Busqué si ya existe una solución similar?
+- [ ] ¿Identifiqué TODOS los archivos que debo cambiar?
+- [ ] ¿El cambio es lo más pequeño posible?
+- [ ] ¿Necesito crear un plan formal? (>3 archivos o cambio en DB)
+- [ ] ¿Sé qué documentación debo actualizar después?
+- [ ] ¿Verifiqué implicaciones de seguridad?
+
 ## Contexto del Proyecto
 
 ### ¿Qué es GasFin?
