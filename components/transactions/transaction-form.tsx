@@ -1,0 +1,184 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
+import type { Category, Transaction, TransactionType } from "@/lib/types"
+
+interface TransactionFormProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  categories: Category[]
+  transaction?: Transaction & { category: { id: string; name: string } | null }
+}
+
+export function TransactionForm({ open, onOpenChange, categories, transaction }: TransactionFormProps) {
+  const [isLoading, setIsLoading] = useState(false)
+  const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
+
+  const isEditing = !!transaction
+
+  const filteredCategories = categories.filter((c) => c.type === selectedType)
+
+  async function handleSubmit(formData: FormData) {
+    setIsLoading(true)
+    try {
+      const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
+
+      if (result.success) {
+        onOpenChange(false)
+      } else {
+        console.error("Error:", result.error)
+      }
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const today = new Date().toISOString().split("T")[0]
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-serif">{isEditing ? "Editar Transacción" : "Nueva Transacción"}</DialogTitle>
+          <DialogDescription>
+            {isEditing ? "Modificá los datos de la transacción" : "Ingresá los datos de la nueva transacción"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form action={handleSubmit} className="space-y-4">
+          {/* Transaction Type */}
+          <div className="space-y-2">
+            <Label htmlFor="transaction_type">Tipo</Label>
+            <Select
+              name="transaction_type"
+              value={selectedType}
+              onValueChange={(v) => setSelectedType(v as TransactionType)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="expense">Gasto</SelectItem>
+                <SelectItem value="income">Ingreso</SelectItem>
+                <SelectItem value="transfer">Transferencia</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Category */}
+          <div className="space-y-2">
+            <Label htmlFor="category_id">Categoría</Label>
+            <Select name="category_id" defaultValue={transaction?.category_id || undefined}>
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccionar categoría" />
+              </SelectTrigger>
+              <SelectContent>
+                {filteredCategories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-2">
+            <Label htmlFor="description">Descripción</Label>
+            <Input
+              id="description"
+              name="description"
+              defaultValue={transaction?.description || ""}
+              placeholder="Ej: Pago de luz"
+              required
+            />
+          </div>
+
+          {/* Date */}
+          <div className="space-y-2">
+            <Label htmlFor="transaction_date">Fecha</Label>
+            <Input
+              id="transaction_date"
+              name="transaction_date"
+              type="date"
+              defaultValue={transaction?.transaction_date || today}
+              required
+            />
+          </div>
+
+          {/* Amounts */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="amount_ars">Monto ARS</Label>
+              <Input
+                id="amount_ars"
+                name="amount_ars"
+                type="number"
+                step="0.01"
+                defaultValue={transaction?.amount_ars || ""}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="amount_usd_oficial">USD Oficial</Label>
+              <Input
+                id="amount_usd_oficial"
+                name="amount_usd_oficial"
+                type="number"
+                step="0.01"
+                defaultValue={transaction?.amount_usd_oficial || ""}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="amount_usd_crypto">USD Crypto</Label>
+              <Input
+                id="amount_usd_crypto"
+                name="amount_usd_crypto"
+                type="number"
+                step="0.01"
+                defaultValue={transaction?.amount_usd_crypto || ""}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notas (opcional)</Label>
+            <Textarea
+              id="notes"
+              name="notes"
+              defaultValue={transaction?.notes || ""}
+              placeholder="Observaciones adicionales..."
+              rows={2}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Guardando..." : isEditing ? "Guardar cambios" : "Crear"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -1,0 +1,73 @@
+import { Header } from "@/components/layout/header"
+import { getAssets } from "@/lib/actions/assets"
+import { AssetForm } from "@/components/activos/asset-form"
+import { AssetsList } from "@/components/activos/assets-list"
+import { Card } from "@/components/ui/card"
+import { AlertCircle } from "lucide-react"
+
+export default async function ActivosPage() {
+  const result = await getAssets()
+
+  if (!result.success || !result.data) {
+    return (
+      <div className="flex flex-col">
+        <Header title="Activos" subtitle="Gestiona tus tenencias y patrimonio" />
+        <div className="p-6">
+          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+              <p className="text-red-900 dark:text-red-100">{result.error || "Error al cargar los activos"}</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  const assets = result.data
+
+  // Calculate totals
+  const totalUSD = assets.reduce((sum, a) => sum + a.amount_usd, 0)
+  const totalARS = assets.reduce((sum, a) => sum + a.amount_ars, 0)
+  const assetCount = assets.length
+
+  return (
+    <div className="flex flex-col">
+      <Header title="Activos" subtitle="Gestiona tus tenencias y patrimonio">
+        <AssetForm />
+      </Header>
+
+      <div className="space-y-6 p-6">
+        {/* Summary Cards */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Total USD</p>
+              <p className="font-mono text-2xl font-bold">
+                ${totalUSD.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD</span>
+              </p>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Total ARS</p>
+              <p className="font-mono text-2xl font-bold">
+                ${totalARS.toLocaleString("es-AR")} <span className="text-sm font-normal text-muted-foreground">ARS</span>
+              </p>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Activos</p>
+              <p className="font-mono text-2xl font-bold">
+                {assetCount} <span className="text-sm font-normal text-muted-foreground">registrados</span>
+              </p>
+            </div>
+          </Card>
+        </div>
+
+        <AssetsList assets={assets} />
+      </div>
+    </div>
+  )
+}

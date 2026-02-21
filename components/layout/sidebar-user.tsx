@@ -1,0 +1,60 @@
+"use client"
+
+import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
+import { RoleBadge } from "@/components/ui/role-badge"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { LogOut, Settings, MoreVertical } from "lucide-react"
+import { signOut } from "@/lib/actions/profiles"
+import Link from "next/link"
+
+interface SidebarUserProps {
+  name: string
+  role: "admin" | "member"
+  avatarColor: string
+}
+
+export function SidebarUser({ name, role, avatarColor }: SidebarUserProps) {
+  const handleSignOut = async () => {
+    await signOut()
+    window.location.href = "/auth/login"
+  }
+
+  return (
+    <div className="border-t border-border px-3 py-4">
+      <div className="flex items-center gap-3 rounded-md bg-muted/50 px-3 py-2">
+        <UserAvatarBadge name={name} color={avatarColor} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <RoleBadge role={role} size="sm" />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <Link href="/configuracion" className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                Configuracion
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleSignOut} className="text-expense">
+              <LogOut className="mr-2 h-4 w-4" />
+              Cerrar sesion
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  )
+}

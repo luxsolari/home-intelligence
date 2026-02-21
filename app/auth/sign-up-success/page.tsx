@@ -1,0 +1,127 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { CheckCircle2, Loader2 } from "lucide-react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { resendConfirmationEmail } from "../sign-up/actions"
+
+export default function SignUpSuccessPage() {
+  const searchParams = useSearchParams()
+  const email = searchParams.get("email") || ""
+  
+  const [canResend, setCanResend] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [countdown, setCountdown] = useState(60)
+  const [resendCount, setResendCount] = useState(0)
+  const [message, setMessage] = useState("")
+
+  // Calculate wait time with exponential backoff (60s, 120s, 240s, 480s...)
+  const getWaitTime = (count: number) => 60 * Math.pow(2, count)
+
+  useEffect(() => {
+    const waitTime = getWaitTime(resendCount)
+    setCountdown(waitTime)
+    setCanResend(false)
+
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          setCanResend(true)
+          clearInterval(interval)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [resendCount])
+
+  const handleResend = async () => {
+    if (!email) {
+      setMessage("No se encontró el email. Por favor, intenta registrarte nuevamente.")
+      return
+    }
+
+    setResending(true)
+    setMessage("")
+
+    const result = await resendConfirmationEmail(email)
+
+    if (result.success) {
+      setMessage("✓ Email reenviado exitosamente")
+      setResendCount((prev) => prev + 1)
+    } else {
+      setMessage(`✗ Error: ${result.error || "No se pudo reenviar el email"}`)
+    }
+
+    setResending(false)
+  }
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, "0")}`
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-md space-y-6 p-8 text-center">
+        <div className="flex justify-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-income/10">
+            <CheckCircle2 className="h-8 w-8 text-income" />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="font-serif text-2xl font-bold">Revisa tu email</h1>
+          <p className="text-sm text-muted-foreground">
+            Te enviamos un link de confirmacion a <span className="font-medium text-foreground">{email || "tu email"}</span>. 
+            Hace click en el link para activar tu cuenta y poder ingresar.
+          </p>
+        </div>
+
+        {message && (
+          <div className={`rounded-md p-3 text-sm ${message.startsWith("✓") ? "bg-income/10 text-income" : "bg-destructive/10 text-destructive"}`}>
+            {message}
+          </div>
+        )}
+
+        <div className="space-y-3 border-t pt-4">
+          {email && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">¿No recibiste el email?</p>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={handleResend}
+                disabled={!canResend || resending}
+              >
+                {resending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Reenviando...
+                  </>
+                ) : canResend ? (
+                  "Reenviar email"
+                ) : (
+                  `Reenviar en ${formatTime(countdown)}`
+                )}
+              </Button>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">Ya confirmaste tu email?</p>
+            <Button asChild className="w-full">
+              <Link href="/auth/login">Ir al login</Link>
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  )
+}

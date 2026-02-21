@@ -1,0 +1,80 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import type { Asset } from "@/lib/types"
+import { revalidatePath } from "next/cache"
+
+export async function getAssets() {
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase.from("assets").select("*").order("name", { ascending: true })
+
+    if (error) {
+      console.error("Error fetching assets:", error)
+      return { success: false, error: error.message, data: null }
+    }
+
+    return { success: true, data: data as Asset[], error: null }
+  } catch (error: any) {
+    console.error("Error fetching assets:", error)
+    return { success: false, error: error?.message || "Error al cargar activos", data: null }
+  }
+}
+
+export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at">) {
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase.from("assets").insert(asset).select().single()
+
+    if (error) {
+      console.error("Error creating asset:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/activos")
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("Error creating asset:", error)
+    return { success: false, error: error?.message || "Error al crear activo" }
+  }
+}
+
+export async function updateAsset(id: string, asset: Partial<Asset>) {
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase.from("assets").update(asset).eq("id", id).select().single()
+
+    if (error) {
+      console.error("Error updating asset:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/activos")
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("Error updating asset:", error)
+    return { success: false, error: error?.message || "Error al actualizar activo" }
+  }
+}
+
+export async function deleteAsset(id: string) {
+  try {
+    const supabase = await createClient()
+
+    const { error } = await supabase.from("assets").delete().eq("id", id)
+
+    if (error) {
+      console.error("Error deleting asset:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/activos")
+    return { success: true }
+  } catch (error: any) {
+    console.error("Error deleting asset:", error)
+    return { success: false, error: error?.message || "Error al eliminar activo" }
+  }
+}

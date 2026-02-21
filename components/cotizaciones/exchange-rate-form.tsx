@@ -1,0 +1,327 @@
+"use client"
+
+import type React from "react"
+
+import { useState, useEffect, useCallback } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { updateExchangeRate, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
+import { Loader2, RefreshCw, Wifi, WifiOff, ArrowDown, ArrowUp, Minus, Clock } from "lucide-react"
+import { useRouter } from "next/navigation"
+
+interface LiveRate {
+  rate_type: string
+  name: string
+  buy_rate: number
+  sell_rate: number
+  spread: number
+  updated_at: string
+  source: string
+}
+
+interface ExchangeRateFormProps {
+  currentRates: {
+    oficial: number
+    crypto: number
+    tarjeta: number
+    mep: number
+  }
+}
+
+const RATE_CONFIG = [
+  { key: "oficial", type: "usd_oficial", label: "USD Oficial", color: "bg-blue-500" },
+  { key: "crypto", type: "usd_crypto", label: "USD Crypto", color: "bg-orange-500" },
+  { key: "tarjeta", type: "usd_tarjeta", label: "USD Tarjeta", color: "bg-purple-500" },
+  { key: "mep", type: "usd_mep", label: "USD MEP", color: "bg-emerald-500" },
+] as const
+
+export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
+  const router = useRouter()
+  const [loading, setLoading] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [fetchingLive, setFetchingLive] = useState(false)
+  const [rates, setRates] = useState(currentRates)
+  const [liveRates, setLiveRates] = useState<LiveRate[]>([])
+  const [liveError, setLiveError] = useState<string | null>(null)
+  const [lastFetched, setLastFetched] = useState<string | null>(null)
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(value)
+
+  const getLiveRate = (rateType: string) => liveRates.find((r) => r.rate_type === rateType)
+  const getBlueRate = () => liveRates.find((r) => r.rate_type === "usd_blue")
+
+  const getDiff = (rateType: string, currentValue: number) => {
+    const live = getLiveRate(rateType)
+    if (!live || !currentValue) return null
+    return live.buy_rate - currentValue
+  }
+
+  const fetchLiveRates = useCallback(async () => {
+    setFetchingLive(true)
+    setLiveError(null)
+    try {
+      const res = await fetch("/api/cotizaciones")
+      const json = await res.json()
+      if (json.success) {
+        setLiveRates(json.data)
+        setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
+      } else {
+        setLiveError(json.error || "Error al obtener cotizaciones")
+      }
+    } catch {
+      setLiveError("No se pudo conectar con la API")
+    } finally {
+      setFetchingLive(false)
+    }
+  }, [])
+
+  // Fetch live rates on mount
+  useEffect(() => {
+    fetchLiveRates()
+  }, [fetchLiveRates])
+
+  // Auto-refresh every 5 minutes
+  useEffect(() => {
+    const interval = setInterval(fetchLiveRates, 5 * 60 * 1000)
+    return () => clearInterval(interval)
+  }, [fetchLiveRates])
+
+  const handleSyncFromAPI = async () => {
+    setSyncing(true)
+    try {
+      const result = await syncExchangeRatesFromAPI()
+      if (result.success && result.rates) {
+        const newRates = { ...rates }
+        result.rates.forEach((r) => {
+          const config = RATE_CONFIG.find((c) => c.type === r.rate_type)
+          if (config) {
+            ;(newRates as any)[config.key] = r.buy_rate
+          }
+        })
+        setRates(newRates)
+        router.refresh()
+      } else {
+        alert(result.error || "Error al sincronizar")
+      }
+    } catch (error) {
+      console.error("[v0] Error syncing:", error)
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const handleApplyLiveRate = (rateType: string, key: string) => {
+    const live = getLiveRate(rateType)
+    if (live) {
+      setRates((prev) => ({ ...prev, [key]: live.buy_rate }))
+    }
+  }
+
+  const handleApplyAllLive = () => {
+    const newRates = { ...rates }
+    RATE_CONFIG.forEach((config) => {
+      const live = getLiveRate(config.type)
+      if (live) {
+        ;(newRates as any)[config.key] = live.buy_rate
+      }
+    })
+    setRates(newRates)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await Promise.all([
+        updateExchangeRate("usd_oficial", rates.oficial),
+        updateExchangeRate("usd_crypto", rates.crypto),
+        updateExchangeRate("usd_tarjeta", rates.tarjeta),
+        updateExchangeRate("usd_mep", rates.mep),
+      ])
+
+      router.refresh()
+    } catch (error) {
+      console.error("[v0] Error updating rates:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const blueRate = getBlueRate()
+
+  return (
+    <div className="space-y-4">
+      {/* Live rates panel */}
+      <Card className="p-6">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              {liveError ? (
+                <WifiOff className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <Wifi className="h-4 w-4 text-income" />
+              )}
+              <div>
+                <h3 className="font-serif text-lg font-semibold">Cotizaciones en Vivo</h3>
+                <p className="text-sm text-muted-foreground">
+                  Datos de dolarapi.com
+                  {lastFetched && (
+                    <span className="ml-2 inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> {lastFetched}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${fetchingLive ? "animate-spin" : ""}`} />
+                Refrescar
+              </Button>
+              <Button size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
+                {syncing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
+                Sincronizar y guardar
+              </Button>
+            </div>
+          </div>
+
+          {liveError ? (
+            <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
+              {liveError}
+            </div>
+          ) : liveRates.length > 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {RATE_CONFIG.map((config) => {
+                const live = getLiveRate(config.type)
+                const diff = getDiff(config.type, (currentRates as any)[config.key])
+                if (!live) return null
+                return (
+                  <button
+                    type="button"
+                    key={config.type}
+                    onClick={() => handleApplyLiveRate(config.type, config.key)}
+                    className="group relative rounded-lg border bg-card p-4 text-left transition-colors hover:border-foreground/20 hover:bg-muted/50"
+                  >
+                    <div className="mb-1 flex items-center gap-2">
+                      <div className={`h-2 w-2 rounded-full ${config.color}`} />
+                      <span className="text-xs font-medium text-muted-foreground">{config.label}</span>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-lg font-bold">{formatCurrency(live.buy_rate)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-[11px] text-muted-foreground">
+                        V: {formatCurrency(live.sell_rate)}
+                      </span>
+                      {diff !== null && diff !== 0 && (
+                        <Badge variant="outline" className={`text-[10px] ${diff > 0 ? "border-income/50 text-income" : "border-expense/50 text-expense"}`}>
+                          {diff > 0 ? <ArrowUp className="mr-0.5 h-2.5 w-2.5" /> : <ArrowDown className="mr-0.5 h-2.5 w-2.5" />}
+                          {formatCurrency(Math.abs(diff))}
+                        </Badge>
+                      )}
+                      {diff === 0 && (
+                        <Badge variant="outline" className="text-[10px]">
+                          <Minus className="mr-0.5 h-2.5 w-2.5" /> Sin cambio
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="absolute right-2 top-2 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                      Click para aplicar
+                    </span>
+                  </button>
+                )
+              })}
+
+              {/* Blue rate as extra info */}
+              {blueRate && (
+                <div className="rounded-lg border border-dashed bg-card p-4">
+                  <div className="mb-1 flex items-center gap-2">
+                    <div className="h-2 w-2 rounded-full bg-sky-500" />
+                    <span className="text-xs font-medium text-muted-foreground">USD Blue</span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-lg font-bold">{formatCurrency(blueRate.buy_rate)}</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    V: {formatCurrency(blueRate.sell_rate)}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : fetchingLive ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Cargando cotizaciones...
+            </div>
+          ) : null}
+
+          {liveRates.length > 0 && (
+            <div className="flex items-center justify-between border-t pt-3">
+              <p className="text-xs text-muted-foreground">
+                Hace click en una cotizacion para aplicarla al formulario, o usa los botones de arriba.
+              </p>
+              <Button variant="ghost" size="sm" onClick={handleApplyAllLive} className="text-xs">
+                Aplicar todas al formulario
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Manual form */}
+      <form onSubmit={handleSubmit}>
+        <Card className="p-6">
+          <div className="space-y-6">
+            <div>
+              <h3 className="font-serif text-lg font-semibold">Cotizaciones Guardadas</h3>
+              <p className="text-sm text-muted-foreground">Ajusta manualmente o aplica valores en vivo y guarda</p>
+            </div>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              {RATE_CONFIG.map((config) => {
+                const diff = getDiff(config.type, (rates as any)[config.key])
+                return (
+                  <div key={config.key} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor={config.key} className="flex items-center gap-2">
+                        <div className={`h-2 w-2 rounded-full ${config.color}`} />
+                        {config.label}
+                      </Label>
+                      {diff !== null && diff !== 0 && (
+                        <span className={`text-[11px] ${diff > 0 ? "text-income" : "text-expense"}`}>
+                          {diff > 0 ? "+" : ""}{formatCurrency(diff)} vs guardado
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">$</span>
+                      <Input
+                        id={config.key}
+                        type="number"
+                        step="0.01"
+                        value={(rates as any)[config.key]}
+                        onChange={(e) => setRates({ ...rates, [config.key]: Number.parseFloat(e.target.value) })}
+                        required
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Guardar Cotizaciones
+            </Button>
+          </div>
+        </Card>
+      </form>
+    </div>
+  )
+}

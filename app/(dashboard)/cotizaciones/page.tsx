@@ -1,0 +1,51 @@
+import { Header } from "@/components/layout/header"
+import { getLatestExchangeRates, getExchangeRateHistory } from "@/lib/actions/exchange-rates"
+import { ExchangeRateForm } from "@/components/cotizaciones/exchange-rate-form"
+import { ExchangeRateHistory } from "@/components/cotizaciones/exchange-rate-history"
+import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
+import { Card } from "@/components/ui/card"
+import { AlertCircle } from "lucide-react"
+
+export default async function CotizacionesPage() {
+  const [ratesResult, historyResult] = await Promise.all([getLatestExchangeRates(), getExchangeRateHistory(20)])
+
+  const rates = ratesResult.success ? ratesResult.data : []
+  const history = historyResult.success ? historyResult.data : []
+
+  const currentRates = {
+    oficial: rates.find((r) => r.rate_type === "usd_oficial")?.buy_rate || 0,
+    crypto: rates.find((r) => r.rate_type === "usd_crypto")?.buy_rate || 0,
+    tarjeta: rates.find((r) => r.rate_type === "usd_tarjeta")?.buy_rate || 0,
+    mep: rates.find((r) => r.rate_type === "usd_mep")?.buy_rate || 0,
+  }
+
+  const hasNoRates = rates.length === 0
+
+  return (
+    <div className="flex flex-col">
+      <Header title="Cotizaciones" subtitle="Dolar, criptomonedas y tipos de cambio en vivo" />
+
+      <div className="space-y-6 p-6">
+        {hasNoRates && (
+          <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950">
+            <div className="flex items-center gap-3 p-4">
+              <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Sin cotizaciones registradas</p>
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  Usa el boton "Sincronizar y guardar" para obtener las cotizaciones actuales automaticamente desde dolarapi.com.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        <ExchangeRateForm currentRates={currentRates} />
+
+        <CryptoPricesPanel />
+
+        {history.length > 0 && <ExchangeRateHistory history={history} />}
+      </div>
+    </div>
+  )
+}

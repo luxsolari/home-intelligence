@@ -1,0 +1,259 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { createCategory, updateCategory, deleteCategory, toggleCategoryActive } from "@/lib/actions/categories"
+import type { Category, TransactionType } from "@/lib/types"
+import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react"
+import { useRouter } from "next/navigation"
+
+interface SettingsCategoriesProps {
+  categories: Category[]
+  usageCounts: Record<string, number>
+}
+
+export function SettingsCategories({ categories, usageCounts }: SettingsCategoriesProps) {
+  const router = useRouter()
+  const [loading, setLoading] = useState<string | null>(null)
+  const [newName, setNewName] = useState("")
+  const [newType, setNewType] = useState<TransactionType>("expense")
+  const [editId, setEditId] = useState<string | null>(null)
+  const [editName, setEditName] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const expenseCategories = categories.filter((c) => c.type === "expense")
+  const incomeCategories = categories.filter((c) => c.type === "income")
+  const transferCategories = categories.filter((c) => c.type === "transfer")
+
+  const handleCreate = async () => {
+    if (!newName.trim()) return
+    setLoading("create")
+    setError(null)
+    const result = await createCategory(newName.trim(), newType)
+    if (!result.success) setError(result.error || "Error al crear")
+    else {
+      setNewName("")
+      router.refresh()
+    }
+    setLoading(null)
+  }
+
+  const handleUpdate = async (id: string) => {
+    if (!editName.trim()) return
+    setLoading(id)
+    setError(null)
+    const result = await updateCategory(id, editName.trim())
+    if (!result.success) setError(result.error || "Error al actualizar")
+    else {
+      setEditId(null)
+      setEditName("")
+      router.refresh()
+    }
+    setLoading(null)
+  }
+
+  const handleDelete = async (id: string) => {
+    setLoading(id)
+    setError(null)
+    const result = await deleteCategory(id)
+    if (!result.success) setError(result.error || "Error al eliminar")
+    else {
+      setDeleteTarget(null)
+      router.refresh()
+    }
+    setLoading(null)
+  }
+
+  const handleToggle = async (id: string, isActive: boolean) => {
+    setLoading(id)
+    await toggleCategoryActive(id, !isActive)
+    router.refresh()
+    setLoading(null)
+  }
+
+  const typeLabel = (type: string) => {
+    if (type === "expense") return "Gasto"
+    if (type === "income") return "Ingreso"
+    return "Transferencia"
+  }
+
+  const typeColor = (type: string) => {
+    if (type === "expense") return "bg-expense/10 text-expense"
+    if (type === "income") return "bg-income/10 text-income"
+    return "bg-transfer/10 text-transfer"
+  }
+
+  const renderGroup = (title: string, cats: Category[]) => (
+    <div className="space-y-2">
+      <h4 className="text-sm font-medium text-muted-foreground">{title}</h4>
+      {cats.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Sin categorias</p>
+      ) : (
+        <div className="space-y-1">
+          {cats.map((cat) => (
+            <div
+              key={cat.id}
+              className={`flex items-center justify-between rounded-md border px-3 py-2 ${!cat.is_active ? "opacity-50" : ""}`}
+            >
+              <div className="flex items-center gap-3">
+                {editId === cat.id ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="h-7 w-40 text-sm"
+                      onKeyDown={(e) => e.key === "Enter" && handleUpdate(cat.id)}
+                      autoFocus
+                    />
+                    <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleUpdate(cat.id)} disabled={loading === cat.id}>
+                      {loading === cat.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditId(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="text-sm font-medium">{cat.name}</span>
+                    {!cat.is_active && <Badge variant="outline" className="text-[10px]">Inactiva</Badge>}
+                  </>
+                )}
+              </div>
+
+              {editId !== cat.id && (
+                <div className="flex items-center gap-1">
+                  <span className="mr-2 text-xs text-muted-foreground">
+                    {usageCounts[cat.id] || 0} tx
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    onClick={() => { setEditId(cat.id); setEditName(cat.name) }}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    onClick={() => handleToggle(cat.id, cat.is_active)}
+                    disabled={loading === cat.id}
+                  >
+                    {cat.is_active ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
+                  <Dialog open={deleteTarget?.id === cat.id} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                        onClick={() => setDeleteTarget(cat)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Eliminar categoria</DialogTitle>
+                        <DialogDescription>
+                          {usageCounts[cat.id]
+                            ? `Esta categoria tiene ${usageCounts[cat.id]} transacciones asociadas. No se puede eliminar hasta reasignarlas.`
+                            : `Estas seguro de eliminar "${cat.name}"? Esta accion no se puede deshacer.`}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
+                        {!usageCounts[cat.id] && (
+                          <Button variant="destructive" onClick={() => handleDelete(cat.id)} disabled={loading === cat.id}>
+                            {loading === cat.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Eliminar
+                          </Button>
+                        )}
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="font-serif text-lg font-semibold">Categorias</h3>
+        <p className="text-sm text-muted-foreground">Administra las categorias de transacciones</p>
+      </div>
+
+      {/* Create new */}
+      <div className="flex items-end gap-3 rounded-lg border bg-muted/30 p-4">
+        <div className="flex-1 space-y-2">
+          <Label htmlFor="new-cat-name">Nueva categoria</Label>
+          <Input
+            id="new-cat-name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Nombre..."
+            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+          />
+        </div>
+        <div className="w-40 space-y-2">
+          <Label>Tipo</Label>
+          <Select value={newType} onValueChange={(v) => setNewType(v as TransactionType)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="expense">Gasto</SelectItem>
+              <SelectItem value="income">Ingreso</SelectItem>
+              <SelectItem value="transfer">Transferencia</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
+          {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+          Crear
+        </Button>
+      </div>
+
+      {error && (
+        <p className="text-sm text-destructive">{error}</p>
+      )}
+
+      {/* Existing categories by type */}
+      <div className="space-y-6">
+        {renderGroup("Gastos", expenseCategories)}
+        {renderGroup("Ingresos", incomeCategories)}
+        {transferCategories.length > 0 && renderGroup("Transferencias", transferCategories)}
+      </div>
+    </div>
+  )
+}
+
+function Save(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+      <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+      <path d="M7 3v4a1 1 0 0 0 1 1h7" />
+    </svg>
+  )
+}

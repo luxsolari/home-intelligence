@@ -1,0 +1,168 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import type { ExchangeRate } from "@/lib/types"
+
+export async function getLatestExchangeRates(): Promise<{ success: boolean; data: ExchangeRate[]; error?: string }> {
+  try {
+    const supabase = await createClient()
+
+    // Get the most recent rates for each type
+    const { data, error } = await supabase
+      .from("exchange_rates")
+      .select("*")
+      .order("recorded_at", { ascending: false })
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("[v0] Error fetching exchange rates:", error)
+      return { success: false, data: [], error: error.message }
+    }
+
+    if (!data || data.length === 0) {
+      return { success: true, data: [] }
+    }
+
+    // Only track these canonical rate types
+    const validTypes = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
+
+    // Get only the latest rate for each valid type
+    const latestByType = new Map<string, ExchangeRate>()
+    data.forEach((rate) => {
+      if (validTypes.includes(rate.rate_type) && !latestByType.has(rate.rate_type)) {
+        latestByType.set(rate.rate_type, rate as ExchangeRate)
+      }
+    })
+
+    return { success: true, data: Array.from(latestByType.values()) }
+  } catch (error) {
+    console.error("[v0] Exception fetching exchange rates:", error)
+    return { success: false, data: [], error: "Error inesperado al cargar cotizaciones" }
+  }
+}
+
+export async function updateExchangeRate(
+  rateType: string,
+  buyRate: number,
+  sellRate?: number,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+
+    // If sellRate not provided, use buyRate (simple update)
+    const actualSellRate = sellRate ?? buyRate
+    const spread = buyRate - actualSellRate
+    const today = new Date().toISOString().split("T")[0]
+
+    const { error } = await supabase.from("exchange_rates").insert([
+      {
+        rate_type: rateType,
+        buy_rate: buyRate,
+        sell_rate: actualSellRate,
+        spread: spread,
+        source: "manual",
+        recorded_at: today,
+      },
+    ])
+
+    if (error) {
+      console.error("[v0] Error updating exchange rate:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/")
+    revalidatePath("/cotizaciones")
+    return { success: true }
+  } catch (error) {
+    console.error("[v0] Exception updating exchange rate:", error)
+    return { success: false, error: "Error inesperado al actualizar cotización" }
+  }
+}
+
+export async function syncExchangeRatesFromAPI(): Promise<{
+  success: boolean
+  rates?: { rate_type: string; buy_rate: number; sell_rate: number }[]
+  error?: string
+}> {
+  try {
+    const supabase = await createClient()
+    const today = new Date().toISOString().split("T")[0]
+
+    // Fetch from our proxy route
+    const baseUrl = process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.NEXT_PUBLIC_VERCEL_URL
+        ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
+        : "http://localhost:3000"
+
+    const response = await fetch(`${baseUrl}/api/cotizaciones`, { cache: "no-store" })
+    if (!response.ok) {
+      return { success: false, error: "Error al conectar con la API de cotizaciones" }
+    }
+
+    const json = await response.json()
+    if (!json.success || !json.data) {
+      return { success: false, error: "Respuesta invalida de la API" }
+    }
+
+    // Filter only the 4 main types we track
+    const validTypes = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
+    const ratesToSave = json.data.filter((r: any) => validTypes.includes(r.rate_type))
+
+    // Insert all rates
+    const inserts = ratesToSave.map((r: any) => ({
+      rate_type: r.rate_type,
+      buy_rate: r.buy_rate,
+      sell_rate: r.sell_rate,
+      spread: r.spread || r.sell_rate - r.buy_rate,
+      source: "api",
+      recorded_at: today,
+    }))
+
+    const { error } = await supabase.from("exchange_rates").insert(inserts)
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/")
+    revalidatePath("/cotizaciones")
+
+    return {
+      success: true,
+      rates: ratesToSave.map((r: any) => ({
+        rate_type: r.rate_type,
+        buy_rate: r.buy_rate,
+        sell_rate: r.sell_rate,
+      })),
+    }
+  } catch (error: any) {
+    console.error("[v0] Error syncing exchange rates:", error)
+    return { success: false, error: error?.message || "Error inesperado al sincronizar" }
+  }
+}
+
+export async function getExchangeRateHistory(
+  limit = 20,
+): Promise<{ success: boolean; data: ExchangeRate[]; error?: string }> {
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase
+      .from("exchange_rates")
+      .select("*")
+      .order("recorded_at", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(limit)
+
+    if (error) {
+      console.error("[v0] Error fetching exchange rate history:", error)
+      return { success: false, data: [], error: error.message }
+    }
+
+    return { success: true, data: (data || []) as ExchangeRate[] }
+  } catch (error) {
+    console.error("[v0] Exception fetching history:", error)
+    return { success: false, data: [], error: "Error inesperado" }
+  }
+}
