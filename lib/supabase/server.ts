@@ -7,10 +7,8 @@ export async function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  console.log("[v0] Supabase URL:", url ? "defined" : "undefined")
-  console.log("[v0] Supabase Key:", key ? "defined" : "undefined")
-
   if (!url || !key) {
+    console.warn("[v0] Supabase env vars not set. Ensure Supabase integration is connected.")
     throw new Error("Missing Supabase environment variables")
   }
 
