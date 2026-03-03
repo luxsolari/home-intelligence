@@ -4,6 +4,17 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { Transaction, TransactionType } from "@/lib/types"
 
+function getMonthYearFromDateString(dateStr: string) {
+  const [yearStr, monthStr] = dateStr.split("-")
+  const year = Number.parseInt(yearStr, 10)
+  const month = Number.parseInt(monthStr, 10)
+
+  return {
+    year: Number.isFinite(year) ? year : new Date().getFullYear(),
+    month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
+  }
+}
+
 export async function getTransactions(params?: {
   month?: number
   year?: number
@@ -62,8 +73,8 @@ export async function getTransactions(params?: {
 
 export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
-
-  const transactionDate = new Date(formData.get("transaction_date") as string)
+  const transactionDateStr = formData.get("transaction_date") as string
+  const { month, year } = getMonthYearFromDateString(transactionDateStr)
 
   const data = {
     category_id: (formData.get("category_id") as string) || null,
@@ -72,9 +83,9 @@ export async function createTransaction(formData: FormData) {
     amount_usd_oficial: Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0,
     amount_usd_crypto: Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0,
     transaction_type: formData.get("transaction_type") as TransactionType,
-    transaction_date: formData.get("transaction_date") as string,
-    month: transactionDate.getMonth() + 1,
-    year: transactionDate.getFullYear(),
+    transaction_date: transactionDateStr,
+    month,
+    year,
     notes: (formData.get("notes") as string) || null,
   }
 
@@ -92,8 +103,8 @@ export async function createTransaction(formData: FormData) {
 
 export async function updateTransaction(id: string, formData: FormData) {
   const supabase = await createClient()
-
-  const transactionDate = new Date(formData.get("transaction_date") as string)
+  const transactionDateStr = formData.get("transaction_date") as string
+  const { month, year } = getMonthYearFromDateString(transactionDateStr)
 
   const data = {
     category_id: (formData.get("category_id") as string) || null,
@@ -102,9 +113,9 @@ export async function updateTransaction(id: string, formData: FormData) {
     amount_usd_oficial: Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0,
     amount_usd_crypto: Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0,
     transaction_type: formData.get("transaction_type") as TransactionType,
-    transaction_date: formData.get("transaction_date") as string,
-    month: transactionDate.getMonth() + 1,
-    year: transactionDate.getFullYear(),
+    transaction_date: transactionDateStr,
+    month,
+    year,
     notes: (formData.get("notes") as string) || null,
     updated_at: new Date().toISOString(),
   }

@@ -25,13 +25,14 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
       currency: "ARS",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value)
   }
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr)
+    const [year, month, day] = dateStr.split("-").map((part) => Number.parseInt(part, 10))
+    const date = new Date(year, (month || 1) - 1, day || 1)
     return date.toLocaleDateString("es-AR", { day: "2-digit", month: "short" })
   }
 

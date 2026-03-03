@@ -47,7 +47,30 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
     }
   }
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = (() => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, "0")
+    const day = String(now.getDate()).padStart(2, "0")
+    return `${year}-${month}-${day}`
+  })()
+
+  const transactionDateDefault = (() => {
+    if (!transaction?.transaction_date) return today
+    if (/^\d{4}-\d{2}-\d{2}$/.test(transaction.transaction_date)) {
+      return transaction.transaction_date
+    }
+
+    const parsed = new Date(transaction.transaction_date)
+    if (!Number.isNaN(parsed.getTime())) {
+      const year = parsed.getFullYear()
+      const month = String(parsed.getMonth() + 1).padStart(2, "0")
+      const day = String(parsed.getDate()).padStart(2, "0")
+      return `${year}-${month}-${day}`
+    }
+
+    return today
+  })()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -115,7 +138,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
               id="transaction_date"
               name="transaction_date"
               type="date"
-              defaultValue={transaction?.transaction_date || today}
+              defaultValue={transactionDateDefault}
               required
             />
           </div>

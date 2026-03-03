@@ -34,7 +34,8 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
   }
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr)
+    const [year, month, day] = dateStr.split("-").map((part) => Number.parseInt(part, 10))
+    const date = new Date(year, (month || 1) - 1, day || 1)
     return date.toLocaleDateString("es-AR", {
       day: "2-digit",
       month: "2-digit",

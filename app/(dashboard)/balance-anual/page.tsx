@@ -59,6 +59,8 @@ export default async function BalanceAnualPage() {
                             style: "currency",
                             currency: "ARS",
                             notation: "compact",
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
                           }).format(yearData.totals.income.ars)}
                         </span>
                       </div>
@@ -69,6 +71,8 @@ export default async function BalanceAnualPage() {
                             style: "currency",
                             currency: "ARS",
                             notation: "compact",
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
                           }).format(yearData.totals.expenses.ars)}
                         </span>
                       </div>
@@ -82,6 +86,8 @@ export default async function BalanceAnualPage() {
                               style: "currency",
                               currency: "ARS",
                               notation: "compact",
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
                             }).format(balanceArs)}
                           </span>
                         </div>
@@ -91,7 +97,7 @@ export default async function BalanceAnualPage() {
                         <span
                           className={`font-mono ${savingsRate >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
                         >
-                          {savingsRate.toFixed(1)}%
+                          {savingsRate.toFixed(2)}%
                         </span>
                       </div>
                     </div>
