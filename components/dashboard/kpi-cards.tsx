@@ -52,7 +52,7 @@ function KPICard({ title, value, subtitle, change, changeLabel, icon, variant = 
             {isNegative && <ArrowDownRight className="h-3 w-3 text-expense" />}
             <span className={cn(isPositive && "text-income", isNegative && "text-expense")}>
               {isPositive && "+"}
-              {change?.toFixed(1)}%
+              {change?.toFixed(2)}%
             </span>
             {changeLabel && <span className="text-muted-foreground">{changeLabel}</span>}
           </div>
@@ -78,8 +78,8 @@ export function KPICards({ data }: KPICardsProps) {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
       currency: "ARS",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value)
   }
 
@@ -110,7 +110,7 @@ export function KPICards({ data }: KPICardsProps) {
       />
       <KPICard
         title="Tasa de Ahorro"
-        value={`${data.savingsRate.toFixed(1)}%`}
+        value={`${data.savingsRate.toFixed(2)}%`}
         subtitle="del ingreso total"
         icon={<PiggyBank className="h-5 w-5" />}
         variant={data.savingsRate >= 20 ? "income" : "default"}

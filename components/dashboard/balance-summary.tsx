@@ -35,7 +35,7 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
           <div>
             <div className="mb-1 flex justify-between text-xs">
               <span className="text-muted-foreground">Balance Utilizado</span>
-              <span className="font-medium">{data.balanceUsed.toFixed(1)}%</span>
+              <span className="font-medium">{data.balanceUsed.toFixed(2)}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
