@@ -4,6 +4,14 @@ import { createClient } from "@/lib/supabase/server"
 import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string" && message.trim()) return message
+  }
+  return fallback
+}
+
 export async function getAssets() {
   try {
     const supabase = await createClient()
@@ -16,9 +24,9 @@ export async function getAssets() {
     }
 
     return { success: true, data: data as Asset[], error: null }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error fetching assets:", error)
-    return { success: false, error: error?.message || "Error al cargar activos", data: null }
+    return { success: false, error: getErrorMessage(error, "Error al cargar activos"), data: null }
   }
 }
 
@@ -35,9 +43,9 @@ export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "upda
 
     revalidatePath("/activos")
     return { success: true, data }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error creating asset:", error)
-    return { success: false, error: error?.message || "Error al crear activo" }
+    return { success: false, error: getErrorMessage(error, "Error al crear activo") }
   }
 }
 
@@ -54,9 +62,9 @@ export async function updateAsset(id: string, asset: Partial<Asset>) {
 
     revalidatePath("/activos")
     return { success: true, data }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error updating asset:", error)
-    return { success: false, error: error?.message || "Error al actualizar activo" }
+    return { success: false, error: getErrorMessage(error, "Error al actualizar activo") }
   }
 }
 
@@ -73,8 +81,8 @@ export async function deleteAsset(id: string) {
 
     revalidatePath("/activos")
     return { success: true }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error deleting asset:", error)
-    return { success: false, error: error?.message || "Error al eliminar activo" }
+    return { success: false, error: getErrorMessage(error, "Error al eliminar activo") }
   }
 }

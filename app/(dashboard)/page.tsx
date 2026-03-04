@@ -45,17 +45,24 @@ export default async function DashboardPage() {
   // Calculate KPI data
   const currentIncome = currentMonthTotals?.income.ars || 0
   const currentExpenses = currentMonthTotals?.expense.ars || 0
-  const balance = currentIncome - currentExpenses
-  const savingsRate = currentIncome > 0 ? ((currentIncome - currentExpenses) / currentIncome) * 100 : 0
+  const currentDeductingTransfers = currentMonthTotals?.transfer_deducting?.ars || 0
+  const effectiveCurrentExpenses = currentExpenses + currentDeductingTransfers
+  const balance = currentIncome - effectiveCurrentExpenses
+  const savingsRate = currentIncome > 0 ? ((currentIncome - effectiveCurrentExpenses) / currentIncome) * 100 : 0
 
   const lastIncome = lastMonthTotals?.income.ars || 0
   const lastExpenses = lastMonthTotals?.expense.ars || 0
+  const lastDeductingTransfers = lastMonthTotals?.transfer_deducting?.ars || 0
+  const effectiveLastExpenses = lastExpenses + lastDeductingTransfers
   const incomeChange = lastIncome > 0 ? ((currentIncome - lastIncome) / lastIncome) * 100 : 0
-  const expenseChange = lastExpenses > 0 ? ((currentExpenses - lastExpenses) / lastExpenses) * 100 : 0
+  const expenseChange =
+    effectiveLastExpenses > 0
+      ? ((effectiveCurrentExpenses - effectiveLastExpenses) / effectiveLastExpenses) * 100
+      : 0
 
   const kpiData = {
     totalIncome: currentIncome,
-    totalExpenses: currentExpenses,
+    totalExpenses: effectiveCurrentExpenses,
     balance,
     savingsRate,
     incomeChange,
@@ -91,17 +98,23 @@ export default async function DashboardPage() {
   // Calculate yearly balance data
   const yearlyIncome = yearlyTotals?.income || { ars: 0, usd_oficial: 0, usd_crypto: 0 }
   const yearlyExpenses = yearlyTotals?.expense || { ars: 0, usd_oficial: 0, usd_crypto: 0 }
-  const yearlyBalance = {
-    ars: yearlyIncome.ars - yearlyExpenses.ars,
-    usd_oficial: yearlyIncome.usd_oficial - yearlyExpenses.usd_oficial,
-    usd_crypto: yearlyIncome.usd_crypto - yearlyExpenses.usd_crypto,
+  const yearlyDeductingTransfers = yearlyTotals?.transfer_deducting || { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+  const effectiveYearlyExpenses = {
+    ars: yearlyExpenses.ars + yearlyDeductingTransfers.ars,
+    usd_oficial: yearlyExpenses.usd_oficial + yearlyDeductingTransfers.usd_oficial,
+    usd_crypto: yearlyExpenses.usd_crypto + yearlyDeductingTransfers.usd_crypto,
   }
-  const balanceUsed = yearlyIncome.ars > 0 ? (yearlyExpenses.ars / yearlyIncome.ars) * 100 : 0
+  const yearlyBalance = {
+    ars: yearlyIncome.ars - effectiveYearlyExpenses.ars,
+    usd_oficial: yearlyIncome.usd_oficial - effectiveYearlyExpenses.usd_oficial,
+    usd_crypto: yearlyIncome.usd_crypto - effectiveYearlyExpenses.usd_crypto,
+  }
+  const balanceUsed = yearlyIncome.ars > 0 ? (effectiveYearlyExpenses.ars / yearlyIncome.ars) * 100 : 0
 
   const balanceData = {
     year: currentYear,
     totalIncome: yearlyIncome,
-    totalExpenses: yearlyExpenses,
+    totalExpenses: effectiveYearlyExpenses,
     balance: yearlyBalance,
     balanceUsed,
   }

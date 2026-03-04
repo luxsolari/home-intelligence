@@ -49,8 +49,14 @@ function applyTheme(theme: string) {
 }
 
 export function SettingsTheme() {
-  const [mounted, setMounted] = useState(false)
-  const [theme, setThemeState] = useState<string>("system")
+  const [theme, setThemeState] = useState<string>(() => {
+    if (typeof window === "undefined") return "system"
+    try {
+      return localStorage.getItem("theme") || "system"
+    } catch {
+      return "system"
+    }
+  })
 
   const setTheme = useCallback((newTheme: string) => {
     setThemeState(newTheme)
@@ -59,11 +65,10 @@ export function SettingsTheme() {
   }, [])
 
   useEffect(() => {
-    const stored = localStorage.getItem("theme") || "system"
-    setThemeState(stored)
-    applyTheme(stored)
-    setMounted(true)
+    applyTheme(theme)
+  }, [theme])
 
+  useEffect(() => {
     // Listen for system preference changes when theme is "system"
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
     const handleChange = () => {
@@ -73,22 +78,6 @@ export function SettingsTheme() {
     mediaQuery.addEventListener("change", handleChange)
     return () => mediaQuery.removeEventListener("change", handleChange)
   }, [])
-
-  if (!mounted) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h3 className="font-serif text-lg font-semibold">Tema</h3>
-          <p className="text-sm text-muted-foreground">Personaliza la apariencia de la aplicacion</p>
-        </div>
-        <div className="grid grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-36 animate-pulse rounded-lg border bg-muted" />
-          ))}
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="space-y-6">

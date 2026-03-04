@@ -42,9 +42,11 @@ export default async function BalanceAnualPage() {
             .map((yearData) => {
               const balanceArs = yearData.totals.balance.ars
               const isPositive = balanceArs >= 0
+              const effectiveExpensesArs =
+                yearData.totals.expenses.ars + (yearData.totals.deductingTransfers?.ars || 0)
               const savingsRate =
                 yearData.totals.income.ars > 0
-                  ? ((yearData.totals.income.ars - yearData.totals.expenses.ars) / yearData.totals.income.ars) * 100
+                  ? ((yearData.totals.income.ars - effectiveExpensesArs) / yearData.totals.income.ars) * 100
                   : 0
 
               return (
@@ -73,7 +75,7 @@ export default async function BalanceAnualPage() {
                             notation: "compact",
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
-                          }).format(yearData.totals.expenses.ars)}
+                          }).format(effectiveExpensesArs)}
                         </span>
                       </div>
                       <div className="border-t border-border pt-1">

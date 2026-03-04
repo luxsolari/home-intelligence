@@ -2,6 +2,14 @@ import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
+function getErrorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string") return message
+  }
+  return "Error desconocido"
+}
+
 interface DolarApiRate {
   moneda: string
   casa: string
@@ -66,10 +74,10 @@ export async function GET() {
       data: rates,
       fetched_at: new Date().toISOString(),
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[v0] Error fetching from dolarapi.com:", error)
     return NextResponse.json(
-      { error: "No se pudo conectar con dolarapi.com", message: error?.message },
+      { error: "No se pudo conectar con dolarapi.com", message: getErrorMessage(error) },
       { status: 500 },
     )
   }

@@ -12,6 +12,12 @@ interface SheetInfo {
   gid: string
 }
 
+interface DownloadedSheetResult {
+  gid: string
+  csv: string
+  error?: string
+}
+
 interface GoogleSheetsImportProps {
   onSheetsLoaded: (sheets: { name: string; gid: string; csv: string }[]) => void
 }
@@ -46,7 +52,7 @@ export function GoogleSheetsImport({ onSheetsLoaded }: GoogleSheetsImportProps) 
       setSheets(data.sheets)
       // Select all sheets by default
       setSelectedGids(new Set(data.sheets.map((s: SheetInfo) => s.gid)))
-    } catch (err) {
+    } catch {
       setError("Error de conexion. Verifica tu internet y que el link sea publico.")
     } finally {
       setIsLoadingSheets(false)
@@ -88,9 +94,10 @@ export function GoogleSheetsImport({ onSheetsLoaded }: GoogleSheetsImportProps) 
         return
       }
 
-      const loadedSheets = data.results
-        .filter((r: any) => r.csv && !r.error)
-        .map((r: any) => {
+      const results = (data.results || []) as DownloadedSheetResult[]
+      const loadedSheets = results
+        .filter((r) => r.csv && !r.error)
+        .map((r) => {
           const sheetInfo = sheets.find((s) => s.gid === r.gid)
           return {
             name: sheetInfo?.name || `Hoja ${r.gid}`,
@@ -104,13 +111,13 @@ export function GoogleSheetsImport({ onSheetsLoaded }: GoogleSheetsImportProps) 
         return
       }
 
-      const errors = data.results.filter((r: any) => r.error)
+      const errors = results.filter((r) => r.error)
       if (errors.length > 0) {
         setError(`Se cargaron ${loadedSheets.length} hojas, pero ${errors.length} fallaron: ${errors[0].error}`)
       }
 
       onSheetsLoaded(loadedSheets)
-    } catch (err) {
+    } catch {
       setError("Error de conexion al descargar las hojas.")
     } finally {
       setIsDownloading(false)

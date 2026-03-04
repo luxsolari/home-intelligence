@@ -104,13 +104,20 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                   <TableCell className="font-mono text-sm">{formatDate(transaction.transaction_date)}</TableCell>
                   <TableCell className="font-medium">{transaction.description}</TableCell>
                   <TableCell>
-                    {transaction.category ? (
-                      <Badge variant="outline" className="font-normal">
-                        {transaction.category.name}
-                      </Badge>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {transaction.category ? (
+                        <Badge variant="outline" className="font-normal">
+                          {transaction.category.name}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                      {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Descuenta
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn("text-xs", getTypeStyles(transaction.transaction_type))}>

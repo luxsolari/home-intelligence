@@ -18,6 +18,7 @@ CREATE TABLE categories (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   type transaction_type NOT NULL,
+  balance_deducting_default BOOLEAN NOT NULL DEFAULT false,
   color VARCHAR(7) DEFAULT '#6B7280', -- hex color for UI
   icon VARCHAR(50) DEFAULT 'circle',
   sort_order INTEGER DEFAULT 0,
@@ -54,6 +55,7 @@ CREATE TABLE transactions (
   amount_usd_oficial DECIMAL(14, 2) DEFAULT 0,
   amount_usd_crypto DECIMAL(14, 2) DEFAULT 0,
   transaction_type transaction_type NOT NULL,
+  is_balance_deducting BOOLEAN NOT NULL DEFAULT false,
   transaction_date DATE NOT NULL DEFAULT CURRENT_DATE,
   month INTEGER NOT NULL, -- 1-12
   year INTEGER NOT NULL,

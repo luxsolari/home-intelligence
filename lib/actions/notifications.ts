@@ -1,7 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { getSetting, getSettingsMap } from "@/lib/actions/settings"
+import { getSettingsMap } from "@/lib/actions/settings"
 
 export interface AppNotification {
   id: string

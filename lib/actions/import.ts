@@ -198,7 +198,6 @@ export async function importSubscriptions(rows: ImportSubscriptionRow[]): Promis
 
     for (let j = 0; j < batch.length; j++) {
       const row = batch[j]
-      const rowIndex = i + j + 1
 
       if (!row.service_name) {
         skipped++

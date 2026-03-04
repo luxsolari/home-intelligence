@@ -8,6 +8,7 @@ export interface Category {
   id: string
   name: string
   type: TransactionType
+  balance_deducting_default: boolean
   color: string
   icon: string
   sort_order: number
@@ -38,6 +39,7 @@ export interface Transaction {
   amount_usd_oficial: number
   amount_usd_crypto: number
   transaction_type: TransactionType
+  is_balance_deducting: boolean
   transaction_date: string
   month: number
   year: number

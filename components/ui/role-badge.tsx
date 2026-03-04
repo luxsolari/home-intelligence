@@ -16,8 +16,6 @@ export function RoleBadge({ role, size = "sm", showIcon = false, className }: Ro
     md: "px-2 py-1 text-xs",
   }
 
-  const iconSize = size === "sm" ? 10 : 12
-
   return (
     <span
       className={cn(

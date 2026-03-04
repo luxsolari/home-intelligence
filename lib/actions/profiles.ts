@@ -86,8 +86,6 @@ export async function updateUserRole(
 }
 
 export async function deleteUser(userId: string): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient()
-
   // Check if current user is admin
   const currentProfile = await getCurrentProfile()
   if (!currentProfile || currentProfile.role !== "admin") {

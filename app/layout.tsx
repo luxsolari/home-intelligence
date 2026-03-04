@@ -3,15 +3,20 @@ import type { Metadata } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Space_Grotesk, Space_Mono } from "next/font/google"
 import "./globals.css"
 
-import { Space_Mono, Space_Grotesk as V0_Font_Space_Grotesk, Arvo as V0_Font_Arvo } from 'next/font/google'
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-space-grotesk",
+})
 
-// Initialize fonts
-const _spaceGrotesk = V0_Font_Space_Grotesk({ subsets: ['latin'], weight: ["300","400","500","600","700"] })
-const _arvo = V0_Font_Arvo({ subsets: ['latin'], weight: ["400","700"] })
-
-const _spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"] })
+const spaceMono = Space_Mono({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-space-mono",
+})
 
 export const metadata: Metadata = {
   title: "GasFin - Finanzas Personales",
@@ -50,7 +55,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`font-mono antialiased`}>
+      <body className={`${spaceGrotesk.variable} ${spaceMono.variable} font-mono antialiased`}>
         <ThemeProvider>
           {children}
           <Analytics />

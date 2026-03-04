@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -43,20 +43,16 @@ const dotStyles = {
 
 export function NotificationsPopover({ initialNotifications }: NotificationsPopoverProps) {
   const [open, setOpen] = useState(false)
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
-  const [notifications] = useState(initialNotifications)
-
-  // Load dismissed notifications from sessionStorage
-  useEffect(() => {
+  const [dismissed, setDismissed] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set()
     try {
       const stored = sessionStorage.getItem("gasfin_dismissed_notifs")
-      if (stored) {
-        setDismissed(new Set(JSON.parse(stored)))
-      }
+      return stored ? new Set(JSON.parse(stored)) : new Set()
     } catch {
-      // sessionStorage not available
+      return new Set()
     }
-  }, [])
+  })
+  const [notifications] = useState(initialNotifications)
 
   const visibleNotifications = notifications.filter((n) => !dismissed.has(n.id))
   const count = visibleNotifications.length
