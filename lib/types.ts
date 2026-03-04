@@ -9,6 +9,7 @@ export interface Category {
   name: string
   type: TransactionType
   balance_deducting_default: boolean
+  is_savings_transfer: boolean
   color: string
   icon: string
   sort_order: number

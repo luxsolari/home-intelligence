@@ -18,7 +18,7 @@ type ProjectionSensitivity = "conservative" | "normal" | "aggressive"
 
 const DEFAULT_EXPENSE_PROJECTION_MODEL: ProjectionModel = "actual_to_date"
 const DEFAULT_SAVINGS_PROJECTION_MODEL: ProjectionModel = "prorated_current"
-const DEFAULT_INCLUDE_TRANSFERS = false
+const DEFAULT_INCLUDE_TRANSFERS = true
 const DEFAULT_PROJECTION_SENSITIVITY: ProjectionSensitivity = "normal"
 
 function getProjectionHelp(model: ProjectionModel, context: "expense_kpi" | "savings") {
@@ -140,6 +140,8 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <li>Ingresos y gastos proyectados usan el modelo seleccionado para cada KPI.</li>
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
           <li>El switch de transferencias se aplica por separado a <strong>Gasto estimado</strong> y <strong>Ahorro estimado</strong>.</li>
+          <li>Las transferencias a ahorros <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
+          <li>Cuando activado, se incluyen todas las otras transferencias que descuentan balance.</li>
           <li>La tarjeta de <strong>Balance del mes</strong> mantiene su lógica de balance operativo.</li>
         </ul>
       </div>
@@ -162,15 +164,15 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           </p>
           <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sin proyección</strong>.</p>
           <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
-            <span className="text-xs text-muted-foreground">Incluir transferencias que descuentan balance</span>
+            <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a ahorros)</span>
             <Switch
               checked={expenseProjectionIncludeTransfers}
               onCheckedChange={setExpenseProjectionIncludeTransfers}
               aria-label="Incluir transferencias en Gasto estimado"
             />
           </div>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>No</strong>.</p>
-          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Gasto estimado</strong>.</p>
+          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sí</strong>.</p>
+          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Gasto estimado</strong>. Las transferencias a ahorros se excluyen automáticamente.</p>
         </div>
 
         <div className="space-y-3 rounded-md border border-border p-4">
@@ -190,15 +192,15 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           </p>
           <p className="text-xs text-muted-foreground">Predeterminado: <strong>Extrapolación mensual</strong>.</p>
           <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
-            <span className="text-xs text-muted-foreground">Incluir transferencias que descuentan balance</span>
+            <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a ahorros)</span>
             <Switch
               checked={savingsProjectionIncludeTransfers}
               onCheckedChange={setSavingsProjectionIncludeTransfers}
               aria-label="Incluir transferencias en Ahorro estimado"
             />
           </div>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>No</strong>.</p>
-          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Ahorro estimado</strong>.</p>
+          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sí</strong>.</p>
+          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Ahorro estimado</strong>. Las transferencias a ahorros se excluyen automáticamente.</p>
         </div>
 
         <div className="space-y-2 rounded-md border border-border p-4">

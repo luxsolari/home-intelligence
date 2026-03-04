@@ -39,6 +39,7 @@ export async function createCategory(
   name: string,
   type: TransactionType,
   balanceDeductingDefault = false,
+  isSavingsTransfer = false,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
@@ -52,10 +53,14 @@ export async function createCategory(
 
   const nextOrder = existing && existing.length > 0 ? existing[0].sort_order + 1 : 0
 
+  // Savings transfers are always balance-deducting
+  const isBalanceDeducting = type === "transfer" ? (isSavingsTransfer || balanceDeductingDefault) : false
+
   const { error } = await supabase.from("categories").insert({
     name,
     type,
-    balance_deducting_default: type === "transfer" ? balanceDeductingDefault : false,
+    balance_deducting_default: isBalanceDeducting,
+    is_savings_transfer: type === "transfer" ? isSavingsTransfer : false,
     sort_order: nextOrder,
     is_active: true,
     color: "",
@@ -72,18 +77,29 @@ export async function updateCategory(
   id: string,
   name: string,
   balanceDeductingDefault?: boolean,
+  isSavingsTransfer?: boolean,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const updateData: {
     name: string
     updated_at: string
     balance_deducting_default?: boolean
+    is_savings_transfer?: boolean
   } = {
     name,
     updated_at: new Date().toISOString(),
   }
 
-  if (balanceDeductingDefault !== undefined) {
+  // Handle savings transfer flag
+  if (isSavingsTransfer !== undefined) {
+    updateData.is_savings_transfer = isSavingsTransfer
+    // Savings transfers are always balance-deducting
+    if (isSavingsTransfer) {
+      updateData.balance_deducting_default = true
+    } else if (balanceDeductingDefault !== undefined) {
+      updateData.balance_deducting_default = balanceDeductingDefault
+    }
+  } else if (balanceDeductingDefault !== undefined) {
     updateData.balance_deducting_default = balanceDeductingDefault
   }
 

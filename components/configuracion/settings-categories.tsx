@@ -19,6 +19,7 @@ import { createCategory, updateCategory, deleteCategory, toggleCategoryActive } 
 import type { Category, TransactionType } from "@/lib/types"
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { Switch } from "@/components/ui/switch"
 
 interface SettingsCategoriesProps {
   categories: Category[]
@@ -31,9 +32,11 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [newName, setNewName] = useState("")
   const [newType, setNewType] = useState<TransactionType>("expense")
   const [newTransferDeducting, setNewTransferDeducting] = useState(false)
+  const [newSavingsTransfer, setNewSavingsTransfer] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [editTransferDeducting, setEditTransferDeducting] = useState(false)
+  const [editSavingsTransfer, setEditSavingsTransfer] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,11 +52,13 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       newName.trim(),
       newType,
       newType === "transfer" ? newTransferDeducting : false,
+      newType === "transfer" ? newSavingsTransfer : false,
     )
     if (!result.success) setError(result.error || "Error al crear")
     else {
       setNewName("")
       setNewTransferDeducting(false)
+      setNewSavingsTransfer(false)
       router.refresh()
     }
     setLoading(null)
@@ -68,6 +73,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       id,
       editName.trim(),
       categoryToUpdate?.type === "transfer" ? editTransferDeducting : undefined,
+      categoryToUpdate?.type === "transfer" ? editSavingsTransfer : undefined,
     )
     if (!result.success) setError(result.error || "Error al actualizar")
     else {
@@ -120,18 +126,33 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                       autoFocus
                     />
                     {cat.type === "transfer" && (
-                      <Select
-                        value={editTransferDeducting ? "yes" : "no"}
-                        onValueChange={(value) => setEditTransferDeducting(value === "yes")}
-                      >
-                        <SelectTrigger className="h-7 w-[190px] text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="no">No descuenta balance</SelectItem>
-                          <SelectItem value="yes">Descuenta balance</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 py-1">
+                          <Switch
+                            checked={editSavingsTransfer}
+                            onCheckedChange={setEditSavingsTransfer}
+                            className="scale-75"
+                            id={`edit-savings-${cat.id}`}
+                          />
+                          <Label htmlFor={`edit-savings-${cat.id}`} className="text-xs cursor-pointer">
+                            Ahorros
+                          </Label>
+                        </div>
+                        {!editSavingsTransfer && (
+                          <Select
+                            value={editTransferDeducting ? "yes" : "no"}
+                            onValueChange={(value) => setEditTransferDeducting(value === "yes")}
+                          >
+                            <SelectTrigger className="h-7 w-[190px] text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="no">No descuenta balance</SelectItem>
+                              <SelectItem value="yes">Descuenta balance</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
                     )}
                     <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleUpdate(cat.id)} disabled={loading === cat.id}>
                       {loading === cat.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
@@ -144,9 +165,17 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                   <>
                     <span className="text-sm font-medium">{cat.name}</span>
                     {cat.type === "transfer" && (
-                      <Badge variant="outline" className="text-[10px]">
-                        {cat.balance_deducting_default ? "Descuenta balance" : "No descuenta"}
-                      </Badge>
+                      <>
+                        {cat.is_savings_transfer ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            Transferencia a ahorros
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px]">
+                            {cat.balance_deducting_default ? "Descuenta balance" : "No descuenta"}
+                          </Badge>
+                        )}
+                      </>
                     )}
                     {!cat.is_active && <Badge variant="outline" className="text-[10px]">Inactiva</Badge>}
                   </>
@@ -158,18 +187,19 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                   <span className="mr-2 text-xs text-muted-foreground">
                     {usageCounts[cat.id] || 0} tx
                   </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    onClick={() => {
-                      setEditId(cat.id)
-                      setEditName(cat.name)
-                      setEditTransferDeducting(!!cat.balance_deducting_default)
-                    }}
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0"
+                      onClick={() => {
+                        setEditId(cat.id)
+                        setEditName(cat.name)
+                        setEditTransferDeducting(!!cat.balance_deducting_default)
+                        setEditSavingsTransfer(!!cat.is_savings_transfer)
+                      }}
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -240,7 +270,16 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
         </div>
         <div className="w-40 space-y-2">
           <Label>Tipo</Label>
-          <Select value={newType} onValueChange={(v) => setNewType(v as TransactionType)}>
+          <Select
+            value={newType}
+            onValueChange={(v) => {
+              setNewType(v as TransactionType)
+              if (v !== "transfer") {
+                setNewTransferDeducting(false)
+                setNewSavingsTransfer(false)
+              }
+            }}
+          >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -252,21 +291,38 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
           </Select>
         </div>
         {newType === "transfer" && (
-          <div className="w-52 space-y-2">
-            <Label>Impacto en balance</Label>
-            <Select
-              value={newTransferDeducting ? "yes" : "no"}
-              onValueChange={(value) => setNewTransferDeducting(value === "yes")}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="no">No descuenta</SelectItem>
-                <SelectItem value="yes">Descuenta</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <>
+            <div className="w-48 space-y-2">
+              <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
+              <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3">
+                <Switch
+                  id="new-savings-toggle"
+                  checked={newSavingsTransfer}
+                  onCheckedChange={setNewSavingsTransfer}
+                />
+                <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal">
+                  {newSavingsTransfer ? "Sí" : "No"}
+                </Label>
+              </div>
+            </div>
+            {!newSavingsTransfer && (
+              <div className="w-52 space-y-2">
+                <Label>Impacto en balance</Label>
+                <Select
+                  value={newTransferDeducting ? "yes" : "no"}
+                  onValueChange={(value) => setNewTransferDeducting(value === "yes")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="no">No descuenta</SelectItem>
+                    <SelectItem value="yes">Descuenta</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </>
         )}
         <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
           {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}

@@ -97,18 +97,24 @@ export default async function DashboardPage() {
   const lastDeductingTransfers = lastMonthTotals?.transfer_deducting?.ars || 0
   const lastBalanceExpenses = lastOperatingExpenses + lastDeductingTransfers
 
+  // For projections: use non-savings transfers when transfer inclusion is enabled
+  const currentNonSavingsDeductingTransfers = currentMonthTotals?.transfer_deducting_non_savings?.ars || 0
+  const lastNonSavingsDeductingTransfers = lastMonthTotals?.transfer_deducting_non_savings?.ars || 0
+  const currentBalanceExpensesNonSavings = currentOperatingExpenses + currentNonSavingsDeductingTransfers
+  const lastBalanceExpensesNonSavings = lastOperatingExpenses + lastNonSavingsDeductingTransfers
+
   const currentExpensesForExpenseProjection = expenseProjectionIncludesTransfers
-    ? currentBalanceExpenses
+    ? currentBalanceExpensesNonSavings
     : currentOperatingExpenses
   const lastExpensesForExpenseProjection = expenseProjectionIncludesTransfers
-    ? lastBalanceExpenses
+    ? lastBalanceExpensesNonSavings
     : lastOperatingExpenses
 
   const currentExpensesForSavingsProjection = savingsProjectionIncludesTransfers
-    ? currentBalanceExpenses
+    ? currentBalanceExpensesNonSavings
     : currentOperatingExpenses
   const lastExpensesForSavingsProjection = savingsProjectionIncludesTransfers
-    ? lastBalanceExpenses
+    ? lastBalanceExpensesNonSavings
     : lastOperatingExpenses
   const projectedIncome = resolveIncomeProjectedValue(
     savingsProjectionModel,

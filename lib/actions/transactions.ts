@@ -21,13 +21,6 @@ function parseBooleanFormValue(value: FormDataEntryValue | null) {
   return value === "true" || value === "1" || value === "on"
 }
 
-function isMissingColumnError(error: unknown, columnName: string) {
-  if (!error || typeof error !== "object") return false
-
-  const maybeError = error as { code?: string; message?: string }
-  return maybeError.code === "42703" && (maybeError.message?.includes(columnName) ?? false)
-}
-
 function aggregateTotals(
   data: Array<{
     transaction_type: TransactionType
@@ -35,6 +28,7 @@ function aggregateTotals(
     amount_usd_oficial: number | null
     amount_usd_crypto: number | null
     is_balance_deducting?: boolean | null
+    is_savings_transfer?: boolean | null
   }>,
 ) {
   const totals = {
@@ -42,6 +36,7 @@ function aggregateTotals(
     expense: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
     transfer: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
     transfer_deducting: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+    transfer_deducting_non_savings: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
   }
 
   data.forEach((t) => {
@@ -54,6 +49,13 @@ function aggregateTotals(
       totals.transfer_deducting.ars += t.amount_ars || 0
       totals.transfer_deducting.usd_oficial += t.amount_usd_oficial || 0
       totals.transfer_deducting.usd_crypto += t.amount_usd_crypto || 0
+
+      // Only include non-savings transfers in the new field
+      if (!t.is_savings_transfer) {
+        totals.transfer_deducting_non_savings.ars += t.amount_ars || 0
+        totals.transfer_deducting_non_savings.usd_oficial += t.amount_usd_oficial || 0
+        totals.transfer_deducting_non_savings.usd_crypto += t.amount_usd_crypto || 0
+      }
     }
   })
 
@@ -70,47 +72,33 @@ export async function getTransactions(params?: {
   try {
     const supabase = await createClient()
 
-    const buildQuery = (includeDeductingDefault: boolean) => {
-      const categorySelect = includeDeductingDefault
-        ? "category:categories(id, name, type, color, icon, balance_deducting_default)"
-        : "category:categories(id, name, type, color, icon)"
+    let query = supabase
+      .from("transactions")
+      .select(`
+        *,
+        category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        creator:profiles!created_by(full_name, avatar_color)
+      `)
+      .order("transaction_date", { ascending: false })
 
-      let query = supabase
-        .from("transactions")
-        .select(`
-          *,
-          ${categorySelect},
-          creator:profiles!created_by(full_name, avatar_color)
-        `)
-        .order("transaction_date", { ascending: false })
-
-      if (params?.month) {
-        query = query.eq("month", params.month)
-      }
-      if (params?.year) {
-        query = query.eq("year", params.year)
-      }
-      if (params?.type) {
-        query = query.eq("transaction_type", params.type)
-      }
-      if (params?.categoryId) {
-        query = query.eq("category_id", params.categoryId)
-      }
-      if (params?.limit) {
-        query = query.limit(params.limit)
-      }
-
-      return query
+    if (params?.month) {
+      query = query.eq("month", params.month)
+    }
+    if (params?.year) {
+      query = query.eq("year", params.year)
+    }
+    if (params?.type) {
+      query = query.eq("transaction_type", params.type)
+    }
+    if (params?.categoryId) {
+      query = query.eq("category_id", params.categoryId)
+    }
+    if (params?.limit) {
+      query = query.limit(params.limit)
     }
 
-    let { data, error } = await buildQuery(true)
+    const { data, error } = await query
 
-    if (error && isMissingColumnError(error, "balance_deducting_default")) {
-      console.warn("[v0] Missing categories.balance_deducting_default column, retrying legacy transaction query")
-      const retry = await buildQuery(false)
-      data = retry.data
-      error = retry.error
-    }
     if (error) {
       console.error("Error fetching transactions:", error)
       return []
@@ -148,15 +136,7 @@ export async function createTransaction(formData: FormData) {
     notes: (formData.get("notes") as string) || null,
   }
 
-  let { error } = await supabase.from("transactions").insert([data])
-
-  if (error && isMissingColumnError(error, "is_balance_deducting")) {
-    console.warn("[v0] Missing transactions.is_balance_deducting column, retrying legacy create")
-    const { is_balance_deducting, ...legacyData } = data
-    void is_balance_deducting
-    const retry = await supabase.from("transactions").insert([legacyData])
-    error = retry.error
-  }
+  const { error } = await supabase.from("transactions").insert([data])
 
   if (error) {
     console.error("Error creating transaction:", error)
@@ -191,15 +171,7 @@ export async function updateTransaction(id: string, formData: FormData) {
     updated_at: new Date().toISOString(),
   }
 
-  let { error } = await supabase.from("transactions").update(data).eq("id", id)
-
-  if (error && isMissingColumnError(error, "is_balance_deducting")) {
-    console.warn("[v0] Missing transactions.is_balance_deducting column, retrying legacy update")
-    const { is_balance_deducting, ...legacyData } = data
-    void is_balance_deducting
-    const retry = await supabase.from("transactions").update(legacyData).eq("id", id)
-    error = retry.error
-  }
+  const { error } = await supabase.from("transactions").update(data).eq("id", id)
 
   if (error) {
     console.error("Error updating transaction:", error)
@@ -229,67 +201,84 @@ export async function deleteTransaction(id: string) {
 export async function getMonthlyTotals(year: number, month: number) {
   const supabase = await createClient()
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from("transactions")
-    .select("transaction_type, amount_ars, amount_usd_oficial, amount_usd_crypto, is_balance_deducting")
+    .select(`
+      transaction_type,
+      amount_ars,
+      amount_usd_oficial,
+      amount_usd_crypto,
+      is_balance_deducting,
+      category:categories(is_savings_transfer)
+    `)
     .eq("year", year)
     .eq("month", month)
-
-  if (error && isMissingColumnError(error, "is_balance_deducting")) {
-    console.warn("[v0] Missing transactions.is_balance_deducting column, retrying legacy monthly totals")
-    const retry = await supabase
-      .from("transactions")
-      .select("transaction_type, amount_ars, amount_usd_oficial, amount_usd_crypto")
-      .eq("year", year)
-      .eq("month", month)
-
-    data = retry.data
-    error = retry.error
-  }
 
   if (error) {
     console.error("Error fetching monthly totals:", error)
     return null
   }
 
-  return aggregateTotals((data || []) as Array<{
+  const typedData = (data || []) as Array<{
     transaction_type: TransactionType
     amount_ars: number | null
     amount_usd_oficial: number | null
     amount_usd_crypto: number | null
     is_balance_deducting?: boolean | null
-  }>)
+    category: { is_savings_transfer: boolean } | null
+  }>
+
+  // Transform data for aggregation with savings awareness
+  const transformedData = typedData.map((t) => ({
+    transaction_type: t.transaction_type,
+    amount_ars: t.amount_ars,
+    amount_usd_oficial: t.amount_usd_oficial,
+    amount_usd_crypto: t.amount_usd_crypto,
+    is_balance_deducting: t.is_balance_deducting,
+    is_savings_transfer: t.category?.is_savings_transfer || false,
+  }))
+
+  return aggregateTotals(transformedData)
 }
 
 export async function getYearlyTotals(year: number) {
   const supabase = await createClient()
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from("transactions")
-    .select("transaction_type, amount_ars, amount_usd_oficial, amount_usd_crypto, is_balance_deducting")
+    .select(`
+      transaction_type,
+      amount_ars,
+      amount_usd_oficial,
+      amount_usd_crypto,
+      is_balance_deducting,
+      category:categories(is_savings_transfer)
+    `)
     .eq("year", year)
-
-  if (error && isMissingColumnError(error, "is_balance_deducting")) {
-    console.warn("[v0] Missing transactions.is_balance_deducting column, retrying legacy yearly totals")
-    const retry = await supabase
-      .from("transactions")
-      .select("transaction_type, amount_ars, amount_usd_oficial, amount_usd_crypto")
-      .eq("year", year)
-
-    data = retry.data
-    error = retry.error
-  }
 
   if (error) {
     console.error("Error fetching yearly totals:", error)
     return null
   }
 
-  return aggregateTotals((data || []) as Array<{
+  const typedData = (data || []) as Array<{
     transaction_type: TransactionType
     amount_ars: number | null
     amount_usd_oficial: number | null
     amount_usd_crypto: number | null
     is_balance_deducting?: boolean | null
-  }>)
+    category: { is_savings_transfer: boolean } | null
+  }>
+
+  // Transform data for aggregation with savings awareness
+  const transformedData = typedData.map((t) => ({
+    transaction_type: t.transaction_type,
+    amount_ars: t.amount_ars,
+    amount_usd_oficial: t.amount_usd_oficial,
+    amount_usd_crypto: t.amount_usd_crypto,
+    is_balance_deducting: t.is_balance_deducting,
+    is_savings_transfer: t.category?.is_savings_transfer || false,
+  }))
+
+  return aggregateTotals(transformedData)
 }
