@@ -229,8 +229,6 @@ export function parseCajaSheet(text: string): CajaTransaction[] {
   // We need to find the months row first
 
   // Strategy: look through all rows for month patterns like "enero/2026"
-  const allValues = [parsed.headers, ...parsed.rows.map((r) => Object.values(r))]
-
   // Find month columns - look for "mes/año" patterns in the header row
   const monthColumns: { month: number; year: number; arsCol: number; usdOficialCol: number; usdCryptoCol: number }[] = []
 
@@ -261,9 +259,6 @@ export function parseCajaSheet(text: string): CajaTransaction[] {
   if (monthColumns.length === 0) {
     // Fallback: look for columns with "ARS", "USD" patterns
     // Try finding triplet columns manually from header names
-    let colIdx = 1 // skip first column (category name)
-    const monthsFound: string[] = []
-
     for (let i = 0; i < parsed.rows.length; i++) {
       const row = parsed.rows[i]
       const values = Object.values(row)
@@ -366,7 +361,7 @@ export interface ParsedSubscription {
 }
 
 // Detect if CSV looks like the Suscripciones/Herramientas sheet
-export function isSubscriptionFormat(headers: string[], rows: Record<string, string>[]): boolean {
+export function isSubscriptionFormat(headers: string[]): boolean {
   const allHeaders = headers.join(" ").toLowerCase()
   // Look for subscription-specific columns
   const hasServiceCol = allHeaders.includes("herramienta") || allHeaders.includes("servicio") || allHeaders.includes("service")

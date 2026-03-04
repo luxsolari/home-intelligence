@@ -30,8 +30,10 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [loading, setLoading] = useState<string | null>(null)
   const [newName, setNewName] = useState("")
   const [newType, setNewType] = useState<TransactionType>("expense")
+  const [newTransferDeducting, setNewTransferDeducting] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
+  const [editTransferDeducting, setEditTransferDeducting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,10 +45,15 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
     if (!newName.trim()) return
     setLoading("create")
     setError(null)
-    const result = await createCategory(newName.trim(), newType)
+    const result = await createCategory(
+      newName.trim(),
+      newType,
+      newType === "transfer" ? newTransferDeducting : false,
+    )
     if (!result.success) setError(result.error || "Error al crear")
     else {
       setNewName("")
+      setNewTransferDeducting(false)
       router.refresh()
     }
     setLoading(null)
@@ -56,7 +63,12 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
     if (!editName.trim()) return
     setLoading(id)
     setError(null)
-    const result = await updateCategory(id, editName.trim())
+    const categoryToUpdate = categories.find((c) => c.id === id)
+    const result = await updateCategory(
+      id,
+      editName.trim(),
+      categoryToUpdate?.type === "transfer" ? editTransferDeducting : undefined,
+    )
     if (!result.success) setError(result.error || "Error al actualizar")
     else {
       setEditId(null)
@@ -85,18 +97,6 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
     setLoading(null)
   }
 
-  const typeLabel = (type: string) => {
-    if (type === "expense") return "Gasto"
-    if (type === "income") return "Ingreso"
-    return "Transferencia"
-  }
-
-  const typeColor = (type: string) => {
-    if (type === "expense") return "bg-expense/10 text-expense"
-    if (type === "income") return "bg-income/10 text-income"
-    return "bg-transfer/10 text-transfer"
-  }
-
   const renderGroup = (title: string, cats: Category[]) => (
     <div className="space-y-2">
       <h4 className="text-sm font-medium text-muted-foreground">{title}</h4>
@@ -119,6 +119,20 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                       onKeyDown={(e) => e.key === "Enter" && handleUpdate(cat.id)}
                       autoFocus
                     />
+                    {cat.type === "transfer" && (
+                      <Select
+                        value={editTransferDeducting ? "yes" : "no"}
+                        onValueChange={(value) => setEditTransferDeducting(value === "yes")}
+                      >
+                        <SelectTrigger className="h-7 w-[190px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="no">No descuenta balance</SelectItem>
+                          <SelectItem value="yes">Descuenta balance</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                     <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleUpdate(cat.id)} disabled={loading === cat.id}>
                       {loading === cat.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                     </Button>
@@ -129,6 +143,11 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                 ) : (
                   <>
                     <span className="text-sm font-medium">{cat.name}</span>
+                    {cat.type === "transfer" && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {cat.balance_deducting_default ? "Descuenta balance" : "No descuenta"}
+                      </Badge>
+                    )}
                     {!cat.is_active && <Badge variant="outline" className="text-[10px]">Inactiva</Badge>}
                   </>
                 )}
@@ -143,7 +162,11 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     size="sm"
                     variant="ghost"
                     className="h-7 w-7 p-0"
-                    onClick={() => { setEditId(cat.id); setEditName(cat.name) }}
+                    onClick={() => {
+                      setEditId(cat.id)
+                      setEditName(cat.name)
+                      setEditTransferDeducting(!!cat.balance_deducting_default)
+                    }}
                   >
                     <Pencil className="h-3 w-3" />
                   </Button>
@@ -228,6 +251,23 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
             </SelectContent>
           </Select>
         </div>
+        {newType === "transfer" && (
+          <div className="w-52 space-y-2">
+            <Label>Impacto en balance</Label>
+            <Select
+              value={newTransferDeducting ? "yes" : "no"}
+              onValueChange={(value) => setNewTransferDeducting(value === "yes")}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="no">No descuenta</SelectItem>
+                <SelectItem value="yes">Descuenta</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
           {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
           Crear

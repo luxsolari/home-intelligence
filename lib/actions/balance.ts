@@ -3,6 +3,29 @@
 import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
 
+type BalanceTransactionRow = {
+  category_id: string | null
+  transaction_type: "expense" | "income" | "transfer"
+  amount_ars: number | null
+  amount_usd_oficial: number | null
+  amount_usd_crypto: number | null
+  is_balance_deducting: boolean | null
+  transaction_date: string
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string" && message.trim()) return message
+  }
+
+  if (typeof error === "string" && error.includes("521")) {
+    return "Supabase no disponible temporalmente. Intentar de nuevo."
+  }
+
+  return fallback
+}
+
 export interface MonthlyBalance {
   month: string // YYYY-MM
   categoryTotals: {
@@ -16,6 +39,7 @@ export interface MonthlyBalance {
     expenses: { ars: number; usd_oficial: number; usd_crypto: number }
     income: { ars: number; usd_oficial: number; usd_crypto: number }
     transfers: { ars: number; usd_oficial: number; usd_crypto: number }
+    deductingTransfers: { ars: number; usd_oficial: number; usd_crypto: number }
   }
 }
 
@@ -32,6 +56,7 @@ export interface AnnualBalance {
     expenses: { ars: number; usd_oficial: number; usd_crypto: number }
     income: { ars: number; usd_oficial: number; usd_crypto: number }
     transfers: { ars: number; usd_oficial: number; usd_crypto: number }
+    deductingTransfers: { ars: number; usd_oficial: number; usd_crypto: number }
     balance: { ars: number; usd_oficial: number; usd_crypto: number }
   }
   balanceUsedPercent: number
@@ -82,6 +107,7 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
           expenses: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
           income: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
           transfers: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+          deductingTransfers: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
         },
       }
 
@@ -96,7 +122,9 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
     }
 
     // Aggregate transactions
-    transactions?.forEach((tx: any) => {
+    const typedTransactions = (transactions || []) as BalanceTransactionRow[]
+
+    typedTransactions.forEach((tx) => {
       const monthKey = tx.transaction_date.substring(0, 7) // YYYY-MM
       if (!monthlyData[monthKey]) return
 
@@ -122,6 +150,12 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
         balance.totals.transfers.ars += tx.amount_ars || 0
         balance.totals.transfers.usd_oficial += tx.amount_usd_oficial || 0
         balance.totals.transfers.usd_crypto += tx.amount_usd_crypto || 0
+
+        if (tx.is_balance_deducting) {
+          balance.totals.deductingTransfers.ars += tx.amount_ars || 0
+          balance.totals.deductingTransfers.usd_oficial += tx.amount_usd_oficial || 0
+          balance.totals.deductingTransfers.usd_crypto += tx.amount_usd_crypto || 0
+        }
       }
     })
 
@@ -134,12 +168,11 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
         categories: categories || [],
       },
     }
-  } catch (error: any) {
-    const message =
-      error?.message ||
-      (typeof error === "string" && error.includes("521")
-        ? "Supabase no disponible temporalmente. Intentar de nuevo."
-        : "Error de conexion con la base de datos. Intentar de nuevo en unos segundos.")
+  } catch (error: unknown) {
+    const message = getErrorMessage(
+      error,
+      "Error de conexion con la base de datos. Intentar de nuevo en unos segundos.",
+    )
     console.error("[v0] Error fetching monthly balance:", message)
     return {
       success: false,
@@ -190,6 +223,7 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
           expenses: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
           income: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
           transfers: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+          deductingTransfers: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
           balance: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
         },
         balanceUsedPercent: 0,
@@ -205,7 +239,9 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
       })
 
       // Aggregate transactions
-      transactions?.forEach((tx: any) => {
+      const typedTransactions = (transactions || []) as BalanceTransactionRow[]
+
+      typedTransactions.forEach((tx) => {
         // Add to category total
         if (tx.category_id && yearBalance.categoryTotals[tx.category_id]) {
           yearBalance.categoryTotals[tx.category_id].ars += tx.amount_ars || 0
@@ -226,19 +262,32 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
           yearBalance.totals.transfers.ars += tx.amount_ars || 0
           yearBalance.totals.transfers.usd_oficial += tx.amount_usd_oficial || 0
           yearBalance.totals.transfers.usd_crypto += tx.amount_usd_crypto || 0
+
+          if (tx.is_balance_deducting) {
+            yearBalance.totals.deductingTransfers.ars += tx.amount_ars || 0
+            yearBalance.totals.deductingTransfers.usd_oficial += tx.amount_usd_oficial || 0
+            yearBalance.totals.deductingTransfers.usd_crypto += tx.amount_usd_crypto || 0
+          }
         }
       })
 
       // Calculate balance
-      yearBalance.totals.balance.ars = yearBalance.totals.income.ars - yearBalance.totals.expenses.ars
+      yearBalance.totals.balance.ars =
+        yearBalance.totals.income.ars -
+        (yearBalance.totals.expenses.ars + yearBalance.totals.deductingTransfers.ars)
       yearBalance.totals.balance.usd_oficial =
-        yearBalance.totals.income.usd_oficial - yearBalance.totals.expenses.usd_oficial
+        yearBalance.totals.income.usd_oficial -
+        (yearBalance.totals.expenses.usd_oficial + yearBalance.totals.deductingTransfers.usd_oficial)
       yearBalance.totals.balance.usd_crypto =
-        yearBalance.totals.income.usd_crypto - yearBalance.totals.expenses.usd_crypto
+        yearBalance.totals.income.usd_crypto -
+        (yearBalance.totals.expenses.usd_crypto + yearBalance.totals.deductingTransfers.usd_crypto)
 
       // Calculate balance used percentage
       if (yearBalance.totals.income.ars > 0) {
-        yearBalance.balanceUsedPercent = (yearBalance.totals.expenses.ars / yearBalance.totals.income.ars) * 100
+        yearBalance.balanceUsedPercent =
+          ((yearBalance.totals.expenses.ars + yearBalance.totals.deductingTransfers.ars) /
+            yearBalance.totals.income.ars) *
+          100
       }
 
       annualData.push(yearBalance)
@@ -251,10 +300,11 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
         categories: categories || [],
       },
     }
-  } catch (error: any) {
-    const message =
-      error?.message ||
-      "Error de conexion con la base de datos. Intentar de nuevo en unos segundos."
+  } catch (error: unknown) {
+    const message = getErrorMessage(
+      error,
+      "Error de conexion con la base de datos. Intentar de nuevo en unos segundos.",
+    )
     console.error("[v0] Error fetching annual balance:", message)
     return {
       success: false,

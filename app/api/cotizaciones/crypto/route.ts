@@ -2,6 +2,14 @@ import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
+function getErrorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string") return message
+  }
+  return "Error desconocido"
+}
+
 // Top cryptos to track by default
 const DEFAULT_COINS = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
 
@@ -82,10 +90,10 @@ export async function GET(request: Request) {
       source: "coingecko.com",
       fetched_at: new Date().toISOString(),
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[v0] Error fetching from CoinGecko:", error)
     return NextResponse.json(
-      { success: false, error: "No se pudo conectar con CoinGecko", message: error?.message },
+      { success: false, error: "No se pudo conectar con CoinGecko", message: getErrorMessage(error) },
       { status: 500 },
     )
   }

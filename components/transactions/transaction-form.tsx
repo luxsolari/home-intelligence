@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -27,10 +27,23 @@ interface TransactionFormProps {
 export function TransactionForm({ open, onOpenChange, categories, transaction }: TransactionFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
 
   const isEditing = !!transaction
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
+
+  const selectedTransferCategory = useMemo(
+    () => categories.find((category) => category.id === selectedCategoryId && category.type === "transfer"),
+    [categories, selectedCategoryId],
+  )
+
+  const initialTransferDeducting =
+    transaction?.transaction_type === "transfer"
+      ? !!transaction.is_balance_deducting
+      : !!selectedTransferCategory?.balance_deducting_default
+
+  const [isBalanceDeducting, setIsBalanceDeducting] = useState(initialTransferDeducting)
 
   async function handleSubmit(formData: FormData) {
     setIsLoading(true)
@@ -89,7 +102,18 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
             <Select
               name="transaction_type"
               value={selectedType}
-              onValueChange={(v) => setSelectedType(v as TransactionType)}
+              onValueChange={(v) => {
+                const nextType = v as TransactionType
+                setSelectedType(nextType)
+                if (nextType !== "transfer") {
+                  setIsBalanceDeducting(false)
+                } else {
+                  const defaultDeducting = categories.find(
+                    (category) => category.id === selectedCategoryId && category.type === "transfer",
+                  )?.balance_deducting_default
+                  setIsBalanceDeducting(!!defaultDeducting)
+                }
+              }}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -105,7 +129,19 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
           {/* Category */}
           <div className="space-y-2">
             <Label htmlFor="category_id">Categoría</Label>
-            <Select name="category_id" defaultValue={transaction?.category_id || undefined}>
+            <Select
+              name="category_id"
+              value={selectedCategoryId || undefined}
+              onValueChange={(value) => {
+                setSelectedCategoryId(value)
+                if (selectedType === "transfer") {
+                  const defaultDeducting = categories.find(
+                    (category) => category.id === value && category.type === "transfer",
+                  )?.balance_deducting_default
+                  setIsBalanceDeducting(!!defaultDeducting)
+                }
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Seleccionar categoría" />
               </SelectTrigger>
@@ -118,6 +154,27 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
               </SelectContent>
             </Select>
           </div>
+
+          {selectedType === "transfer" ? (
+            <div className="space-y-2">
+              <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
+              <Select
+                name="is_balance_deducting"
+                value={isBalanceDeducting ? "true" : "false"}
+                onValueChange={(value) => setIsBalanceDeducting(value === "true")}
+              >
+                <SelectTrigger id="is_balance_deducting">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="false">No descuenta balance</SelectItem>
+                  <SelectItem value="true">Descuenta balance</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <input type="hidden" name="is_balance_deducting" value="false" />
+          )}
 
           {/* Description */}
           <div className="space-y-2">

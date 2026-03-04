@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 
+function getErrorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string") return message
+  }
+  return "Error desconocido"
+}
+
 // Extracts spreadsheet ID from various Google Sheets URL formats
 function extractSpreadsheetId(url: string): string | null {
   const patterns = [
@@ -14,12 +22,6 @@ function extractSpreadsheetId(url: string): string | null {
   }
 
   return null
-}
-
-// Extracts gid from URL if present
-function extractGid(url: string): string | null {
-  const match = url.match(/gid=(\d+)/)
-  return match ? match[1] : null
 }
 
 // Fetches the list of sheet names/gids from the spreadsheet
@@ -118,8 +120,8 @@ export async function GET(request: NextRequest) {
   try {
     const sheets = await fetchSheetList(spreadsheetId)
     return NextResponse.json({ spreadsheetId, sheets })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (error: unknown) {
+    return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 })
   }
 }
 
@@ -139,13 +141,13 @@ export async function POST(request: NextRequest) {
       try {
         const csv = await fetchSheetCSV(spreadsheetId, gid)
         results.push({ gid, csv })
-      } catch (error: any) {
-        results.push({ gid, csv: "", error: error.message })
+      } catch (error: unknown) {
+        results.push({ gid, csv: "", error: getErrorMessage(error) })
       }
     }
 
     return NextResponse.json({ results })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (error: unknown) {
+    return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 })
   }
 }

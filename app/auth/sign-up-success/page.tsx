@@ -12,9 +12,9 @@ export default function SignUpSuccessPage() {
   const searchParams = useSearchParams()
   const email = searchParams.get("email") || ""
   
-  const [canResend, setCanResend] = useState(false)
   const [resending, setResending] = useState(false)
-  const [countdown, setCountdown] = useState(60)
+  const [cooldownEndAt, setCooldownEndAt] = useState(() => Date.now() + 60 * 1000)
+  const [nowTs, setNowTs] = useState(() => Date.now())
   const [resendCount, setResendCount] = useState(0)
   const [message, setMessage] = useState("")
 
@@ -22,23 +22,15 @@ export default function SignUpSuccessPage() {
   const getWaitTime = (count: number) => 60 * Math.pow(2, count)
 
   useEffect(() => {
-    const waitTime = getWaitTime(resendCount)
-    setCountdown(waitTime)
-    setCanResend(false)
-
     const interval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          setCanResend(true)
-          clearInterval(interval)
-          return 0
-        }
-        return prev - 1
-      })
+      setNowTs(Date.now())
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [resendCount])
+  }, [])
+
+  const countdown = Math.max(0, Math.ceil((cooldownEndAt - nowTs) / 1000))
+  const canResend = countdown <= 0
 
   const handleResend = async () => {
     if (!email) {
@@ -53,7 +45,10 @@ export default function SignUpSuccessPage() {
 
     if (result.success) {
       setMessage("✓ Email reenviado exitosamente")
-      setResendCount((prev) => prev + 1)
+      const nextCount = resendCount + 1
+      setResendCount(nextCount)
+      setCooldownEndAt(Date.now() + getWaitTime(nextCount) * 1000)
+      setNowTs(Date.now())
     } else {
       setMessage(`✗ Error: ${result.error || "No se pudo reenviar el email"}`)
     }

@@ -23,13 +23,11 @@ interface LiveRate {
   source: string
 }
 
+type RateKey = "oficial" | "crypto" | "tarjeta" | "mep"
+type RatesState = Record<RateKey, number>
+
 interface ExchangeRateFormProps {
-  currentRates: {
-    oficial: number
-    crypto: number
-    tarjeta: number
-    mep: number
-  }
+  currentRates: RatesState
 }
 
 const RATE_CONFIG = [
@@ -101,7 +99,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
         result.rates.forEach((r) => {
           const config = RATE_CONFIG.find((c) => c.type === r.rate_type)
           if (config) {
-            ;(newRates as any)[config.key] = r.buy_rate
+            newRates[config.key] = r.buy_rate
           }
         })
         setRates(newRates)
@@ -129,7 +127,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     }
   }
 
-  const handleApplyLiveRate = (rateType: string, key: string) => {
+  const handleApplyLiveRate = (rateType: string, key: RateKey) => {
     const live = getLiveRate(rateType)
     if (live) {
       setRates((prev) => ({ ...prev, [key]: live.buy_rate }))
@@ -141,7 +139,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     RATE_CONFIG.forEach((config) => {
       const live = getLiveRate(config.type)
       if (live) {
-        ;(newRates as any)[config.key] = live.buy_rate
+        newRates[config.key] = live.buy_rate
       }
     })
     setRates(newRates)
@@ -214,7 +212,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {RATE_CONFIG.map((config) => {
                 const live = getLiveRate(config.type)
-                const diff = getDiff(config.type, (currentRates as any)[config.key])
+                const diff = getDiff(config.type, currentRates[config.key])
                 if (!live) return null
                 return (
                   <button
@@ -300,7 +298,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
 
             <div className="grid gap-6 sm:grid-cols-2">
               {RATE_CONFIG.map((config) => {
-                const diff = getDiff(config.type, (rates as any)[config.key])
+                const diff = getDiff(config.type, rates[config.key])
                 return (
                   <div key={config.key} className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -320,7 +318,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
                         id={config.key}
                         type="number"
                         step="0.01"
-                        value={(rates as any)[config.key]}
+                        value={rates[config.key]}
                         onChange={(e) => setRates({ ...rates, [config.key]: Number.parseFloat(e.target.value) })}
                         required
                       />

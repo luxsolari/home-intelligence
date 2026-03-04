@@ -33,7 +33,7 @@ export default async function CotizacionesPage() {
               <div>
                 <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Sin cotizaciones registradas</p>
                 <p className="text-sm text-amber-700 dark:text-amber-300">
-                  Usa el boton "Sincronizar y guardar" para obtener las cotizaciones actuales automaticamente desde dolarapi.com.
+                  Usa el boton &quot;Sincronizar y guardar&quot; para obtener las cotizaciones actuales automaticamente desde dolarapi.com.
                 </p>
               </div>
             </div>

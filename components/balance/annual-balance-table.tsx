@@ -177,6 +177,19 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   </td>
                 ))}
               </tr>
+              <tr className="border-b border-border bg-blue-50/60 dark:bg-blue-950/30">
+                <td className="sticky left-0 z-10 bg-blue-50/60 px-6 py-3 font-medium dark:bg-blue-950/30">
+                  TRANSF. QUE DESCUENTAN BALANCE
+                </td>
+                {sortedYears.map((yearData) => (
+                  <td
+                    key={yearData.year}
+                    className="px-6 py-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300"
+                  >
+                    {formatCurrency(yearData.totals.deductingTransfers[currency], currency)}
+                  </td>
+                ))}
+              </tr>
 
               {/* BALANCE Section */}
               <tr className="bg-muted/50">

@@ -1,5 +1,18 @@
 import { createClient } from "@/lib/supabase/server"
 
+type ExportTransaction = {
+  description: string | null
+  amount_ars: number | null
+  amount_usd_oficial: number | null
+  amount_usd_crypto: number | null
+  transaction_type: string | null
+  transaction_date: string | null
+  notes: string | null
+  categories: { name: string | null } | null
+}
+
+type CsvCell = string | number
+
 export async function GET() {
   const supabase = await createClient()
 
@@ -23,7 +36,7 @@ export async function GET() {
     "notes",
   ]
 
-  const rows = (data || []).map((t: any) => [
+  const rows = ((data || []) as ExportTransaction[]).map((t) => [
     t.description || "",
     t.amount_ars || 0,
     t.amount_usd_oficial || 0,
@@ -34,10 +47,7 @@ export async function GET() {
     (t.notes || "").replace(/"/g, '""'),
   ])
 
-  const csv = [
-    headers.join(";"),
-    ...rows.map((r: any[]) => r.map((v) => `"${v}"`).join(";")),
-  ].join("\n")
+  const csv = [headers.join(";"), ...rows.map((r: CsvCell[]) => r.map((v) => `"${v}"`).join(";"))].join("\n")
 
   const date = new Date().toISOString().split("T")[0]
 

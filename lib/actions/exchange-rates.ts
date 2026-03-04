@@ -4,6 +4,21 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { ExchangeRate } from "@/lib/types"
 
+type ApiExchangeRate = {
+  rate_type: string
+  buy_rate: number
+  sell_rate: number
+  spread?: number
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string" && message.trim()) return message
+  }
+  return fallback
+}
+
 export async function getLatestExchangeRates(): Promise<{ success: boolean; data: ExchangeRate[]; error?: string }> {
   try {
     const supabase = await createClient()
@@ -108,10 +123,10 @@ export async function syncExchangeRatesFromAPI(): Promise<{
 
     // Filter only the 4 main types we track
     const validTypes = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
-    const ratesToSave = json.data.filter((r: any) => validTypes.includes(r.rate_type))
+    const ratesToSave = (json.data as ApiExchangeRate[]).filter((r) => validTypes.includes(r.rate_type))
 
     // Insert all rates
-    const inserts = ratesToSave.map((r: any) => ({
+    const inserts = ratesToSave.map((r) => ({
       rate_type: r.rate_type,
       buy_rate: r.buy_rate,
       sell_rate: r.sell_rate,
@@ -130,15 +145,15 @@ export async function syncExchangeRatesFromAPI(): Promise<{
 
     return {
       success: true,
-      rates: ratesToSave.map((r: any) => ({
+      rates: ratesToSave.map((r) => ({
         rate_type: r.rate_type,
         buy_rate: r.buy_rate,
         sell_rate: r.sell_rate,
       })),
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[v0] Error syncing exchange rates:", error)
-    return { success: false, error: error?.message || "Error inesperado al sincronizar" }
+    return { success: false, error: getErrorMessage(error, "Error inesperado al sincronizar") }
   }
 }
 

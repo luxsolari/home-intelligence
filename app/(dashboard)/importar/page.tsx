@@ -34,7 +34,6 @@ interface ImportResultState {
 export default function ImportarPage() {
   const [source, setSource] = useState<Source>("csv")
   const [step, setStep] = useState<Step>("upload")
-  const [csvContent, setCsvContent] = useState<string | null>(null)
   const [csvHeaders, setCsvHeaders] = useState<string[]>([])
   const [csvRows, setCsvRows] = useState<Record<string, string>[]>([])
   const [mapping, setMapping] = useState<ColumnMapping>({})
@@ -49,9 +48,8 @@ export default function ImportarPage() {
   const [currentSheetIndex, setCurrentSheetIndex] = useState(0)
   const [allResults, setAllResults] = useState<{ name: string; imported: number; skipped: number; errors: number }[]>([])
 
-  const handleFileLoaded = useCallback((content: string, _fileName?: string) => {
+  const handleFileLoaded = useCallback((content: string) => {
     const parsed = parseCSV(content)
-    setCsvContent(content)
     setCsvHeaders(parsed.headers)
     setCsvRows(parsed.rows)
 
@@ -144,7 +142,7 @@ export default function ImportarPage() {
         : await importTransactions(activeRows)
       setResult({ imported: res.imported, skipped: res.skipped, errors: res.errors })
       setStep("result")
-    } catch (error) {
+    } catch {
       setResult({ imported: 0, skipped: 0, errors: [{ row: 0, message: "Error inesperado al importar" }] })
       setStep("result")
     }
@@ -153,7 +151,6 @@ export default function ImportarPage() {
 
   const handleReset = () => {
     setStep("upload")
-    setCsvContent(null)
     setCsvHeaders([])
     setCsvRows([])
     setMapping({})
@@ -167,6 +164,13 @@ export default function ImportarPage() {
     setAllResults([])
   }
 
+  const processSheetContent = useCallback(
+    (content: string) => {
+      handleFileLoaded(content)
+    },
+    [handleFileLoaded],
+  )
+
   const handleSheetsLoaded = useCallback(
     (sheets: { name: string; gid: string; csv: string }[]) => {
       if (sheets.length === 0) return
@@ -178,13 +182,8 @@ export default function ImportarPage() {
       // Process the first sheet
       processSheetContent(sheets[0].csv)
     },
-    [],
+    [processSheetContent],
   )
-
-  const processSheetContent = (content: string) => {
-    // Reuse the same logic as handleFileLoaded
-    handleFileLoaded(content)
-  }
 
   const handleNextSheet = () => {
     const nextIndex = currentSheetIndex + 1
@@ -358,7 +357,7 @@ Sueldo;2233828;income;2025-01-05;Sueldo`}
                     <h3 className="font-serif text-sm font-semibold">Formato La Libretita</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Compatible con tu hoja de Google Sheets. Acepta tipos como
-                      {' "1 - Gasto"'}, {'"2 - Sueldo"'}, montos con formato {'"$ 1.234,56"'} y
+                      &quot;1 - Gasto&quot;, &quot;2 - Sueldo&quot;, montos con formato &quot;$ 1.234,56&quot; y
                       fechas DD/MM/YYYY.
                     </p>
                     <div className="mt-3 overflow-x-auto rounded bg-muted/50 p-3">
@@ -382,7 +381,7 @@ Sueldo;Trabajo;$ 2.700.000;2 - Sueldo`}
                   <div className="flex-1">
                     <h3 className="font-serif text-sm font-semibold">Hoja Caja (auto)</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Si exportas la hoja "Caja", el sistema transpone los meses (columnas)
+                      Si exportas la hoja &quot;Caja&quot;, el sistema transpone los meses (columnas)
                       a transacciones individuales automaticamente.
                     </p>
                     <div className="mt-3 overflow-x-auto rounded bg-muted/50 p-3">
@@ -404,7 +403,7 @@ ALQUILER| $ 240.000,00`}
                   <div className="flex-1">
                     <h3 className="font-serif text-sm font-semibold">Suscripciones (auto)</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Exporta la hoja "Suscripciones/Herramientas". Se detectan columnas como
+                      Exporta la hoja &quot;Suscripciones/Herramientas&quot;. Se detectan columnas como
                       Herramienta, Rubro, Costo USD, Periodicidad y Tarjeta.
                     </p>
                     <div className="mt-3 overflow-x-auto rounded bg-muted/50 p-3">

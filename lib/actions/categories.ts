@@ -38,6 +38,7 @@ export async function getAllCategories() {
 export async function createCategory(
   name: string,
   type: TransactionType,
+  balanceDeductingDefault = false,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
@@ -54,6 +55,7 @@ export async function createCategory(
   const { error } = await supabase.from("categories").insert({
     name,
     type,
+    balance_deducting_default: type === "transfer" ? balanceDeductingDefault : false,
     sort_order: nextOrder,
     is_active: true,
     color: "",
@@ -69,11 +71,25 @@ export async function createCategory(
 export async function updateCategory(
   id: string,
   name: string,
+  balanceDeductingDefault?: boolean,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
+  const updateData: {
+    name: string
+    updated_at: string
+    balance_deducting_default?: boolean
+  } = {
+    name,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (balanceDeductingDefault !== undefined) {
+    updateData.balance_deducting_default = balanceDeductingDefault
+  }
+
   const { error } = await supabase
     .from("categories")
-    .update({ name, updated_at: new Date().toISOString() })
+    .update(updateData)
     .eq("id", id)
 
   if (error) return { success: false, error: error.message }

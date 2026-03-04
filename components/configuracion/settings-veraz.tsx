@@ -29,9 +29,7 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
       })()
     : null
 
-  const daysUntil = nextCheck
-    ? Math.ceil((nextCheck.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    : null
+  const daysUntil = null
 
   const handleSave = async () => {
     setSaving(true)
