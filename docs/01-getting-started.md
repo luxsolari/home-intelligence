@@ -108,7 +108,6 @@ Una vez autenticado, tendrás acceso a:
 - **Cotizaciones** - Tipos de cambio
 - **Suscripciones** - Servicios recurrentes
 - **Activos** - Inversiones y ahorros
-- **Importar** - Carga masiva de datos
 - **Configuración** - Ajustes y usuarios
 
 ## Comandos Útiles
@@ -129,7 +128,7 @@ supabase gen types typescript --local > lib/database.types.ts  # Genera tipos
 
 ## Estructura de Carpetas
 
-```
+```text
 v0-libro-gas-fin/
 ├── app/                    # Next.js App Router
 │   ├── (dashboard)/       # Rutas protegidas del dashboard

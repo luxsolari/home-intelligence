@@ -13,7 +13,6 @@ import {
   CreditCard,
   DollarSign,
   Wallet,
-  Upload,
   Settings,
 } from "lucide-react"
 
@@ -25,7 +24,6 @@ const navigation = [
   { name: "Suscripciones", href: "/suscripciones", icon: CreditCard },
   { name: "Cotizaciones", href: "/cotizaciones", icon: DollarSign },
   { name: "Activos", href: "/activos", icon: Wallet },
-  { name: "Importar", href: "/importar", icon: Upload },
 ]
 
 const secondaryNavigation = [{ name: "Configuración", href: "/configuracion", icon: Settings }]

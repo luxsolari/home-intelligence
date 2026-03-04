@@ -15,7 +15,6 @@ interface SettingsGeneralProps {
 
 const DEFAULT_APP_NAME = "GasFin"
 const DEFAULT_CURRENCY = "ARS"
-const DEFAULT_SHEETS_URL = ""
 
 export function SettingsGeneral({ settings }: SettingsGeneralProps) {
   const router = useRouter()
@@ -24,7 +23,6 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
   const [resetDone, setResetDone] = useState(false)
   const [appName, setAppName] = useState(settings.app_name || DEFAULT_APP_NAME)
   const [currency, setCurrency] = useState(settings.default_currency || DEFAULT_CURRENCY)
-  const [sheetsUrl, setSheetsUrl] = useState(settings.google_sheets_url || DEFAULT_SHEETS_URL)
 
   const handleSave = async () => {
     setSaving(true)
@@ -33,7 +31,6 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     await upsertMultipleSettings([
       { key: "app_name", value: appName },
       { key: "default_currency", value: currency },
-      { key: "google_sheets_url", value: sheetsUrl },
     ])
     setSaving(false)
     setSaved(true)
@@ -47,11 +44,9 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     setResetDone(false)
     setAppName(DEFAULT_APP_NAME)
     setCurrency(DEFAULT_CURRENCY)
-    setSheetsUrl(DEFAULT_SHEETS_URL)
     await upsertMultipleSettings([
       { key: "app_name", value: DEFAULT_APP_NAME },
       { key: "default_currency", value: DEFAULT_CURRENCY },
-      { key: "google_sheets_url", value: DEFAULT_SHEETS_URL },
     ])
     setSaving(false)
     setResetDone(true)
@@ -90,17 +85,6 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">Moneda por defecto para nuevas transacciones y balances</p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="sheets-url">Google Sheets URL</Label>
-          <Input
-            id="sheets-url"
-            value={sheetsUrl}
-            onChange={(e) => setSheetsUrl(e.target.value)}
-            placeholder="https://docs.google.com/spreadsheets/d/..."
-          />
-          <p className="text-xs text-muted-foreground">URL de tu libro de gastos. Se usa como valor por defecto en el importador.</p>
         </div>
 
       </div>

@@ -11,7 +11,7 @@ GasFin sigue una arquitectura de **aplicación web full-stack** moderna basada e
 - **Deployment**: Vercel con edge functions
 - **State Management**: Server-driven con SWR para caché cliente
 
-```
+```text
 ┌─────────────────────────────────────────────────┐
 │                  Usuario                        │
 └─────────────────┬───────────────────────────────┘
@@ -71,7 +71,7 @@ GasFin sigue una arquitectura de **aplicación web full-stack** moderna basada e
 
 #### Componentes
 
-```
+```text
 components/
 ├── ui/                      # shadcn/ui base components
 │   ├── button.tsx
@@ -87,8 +87,7 @@ components/
 │   └── transaction-list.tsx
 ├── activos/                # Módulo de activos
 ├── cotizaciones/           # Módulo de cotizaciones
-├── configuracion/          # Settings y admin
-└── importar/               # Importación de datos
+└── configuracion/          # Settings y admin
 ```
 
 **Principios de diseño de componentes:**
@@ -146,6 +145,7 @@ export async function createTransaction(data: TransactionInput) {
 #### Clientes de Supabase
 
 **Server Client** (`lib/supabase/server.ts`):
+
 ```typescript
 // Para Server Components y Server Actions
 export async function createClient() {
@@ -164,6 +164,7 @@ export async function createClient() {
 ```
 
 **Client Client** (`lib/supabase/client.ts`):
+
 ```typescript
 // Para Client Components
 export function createClient() {
@@ -175,6 +176,7 @@ export function createClient() {
 ```
 
 **Admin Client** (`lib/supabase/admin.ts`):
+
 ```typescript
 // Solo para operaciones administrativas
 export function createAdminClient() {
@@ -207,7 +209,7 @@ Cada tabla tiene 4 políticas estándar:
 
 ### Flujo de Lectura (Optimista)
 
-```
+```text
 1. Usuario visita /dashboard
 2. Layout del dashboard (RSC) pre-fetch datos en servidor
 3. Server Action llama a Supabase con auth context
@@ -220,7 +222,7 @@ Cada tabla tiene 4 políticas estándar:
 
 ### Flujo de Escritura (Pesimista)
 
-```
+```text
 1. Usuario llena formulario
 2. Submit llama Server Action
 3. Server Action valida datos (Zod)
@@ -235,7 +237,7 @@ Cada tabla tiene 4 políticas estándar:
 
 ### Flujo de Autenticación
 
-```
+```text
 1. Usuario envía credenciales
 2. Server Action llama supabase.auth.signInWithPassword()
 3. Supabase valida y genera JWT + refresh token
