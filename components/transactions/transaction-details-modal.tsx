@@ -38,11 +38,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
   const getTypeStyles = (type: string) => {
     switch (type) {
       case "income":
-        return "bg-income/10 text-income border-income/20"
+        return "bg-income/20 text-income border-income/40 dark:bg-income/25 dark:border-income/45"
       case "expense":
-        return "bg-expense/10 text-expense border-expense/20"
+        return "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45"
       case "transfer":
-        return "bg-transfer/10 text-transfer border-transfer/20"
+        return "bg-transfer/20 text-transfer border-transfer/40 dark:bg-transfer/25 dark:border-transfer/45"
       default:
         return ""
     }
@@ -203,12 +203,12 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                   </Badge>
                 )}
                 {monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget && (
-                  <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">
+                  <Badge variant="outline" className="text-xs bg-yellow-100 text-yellow-900 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-200 dark:border-yellow-700">
                     ⚠️ Supera presupuesto
                   </Badge>
                 )}
                 {new Date(transaction.created_at).getTime() < new Date(transaction.transaction_date).getTime() - 24 * 60 * 60 * 1000 && (
-                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                  <Badge variant="outline" className="text-xs bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/30 dark:text-blue-200 dark:border-blue-700">
                     📅 Registrado anticipadamente
                   </Badge>
                 )}
