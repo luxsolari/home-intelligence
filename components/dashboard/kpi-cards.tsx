@@ -11,11 +11,28 @@ interface KPICardProps {
   changeLabel?: string
   icon: React.ReactNode
   variant?: "default" | "income" | "expense"
+  valueVariant?: "default" | "income" | "expense"
+  subtitleVariant?: "default" | "income" | "expense"
 }
 
-function KPICard({ title, value, subtitle, change, changeLabel, icon, variant = "default" }: KPICardProps) {
+function KPICard({
+  title,
+  value,
+  subtitle,
+  change,
+  changeLabel,
+  icon,
+  variant = "default",
+  valueVariant,
+  subtitleVariant,
+}: KPICardProps) {
   const isPositive = change && change > 0
   const isNegative = change && change < 0
+  const isExpense = variant === "expense"
+  const isFavorableChange = isExpense ? isNegative : isPositive
+  const isUnfavorableChange = isExpense ? isPositive : isNegative
+  const resolvedValueVariant = valueVariant ?? variant
+  const resolvedSubtitleVariant = subtitleVariant ?? "default"
 
   return (
     <Card className="border border-border">
@@ -26,13 +43,24 @@ function KPICard({ title, value, subtitle, change, changeLabel, icon, variant = 
             <p
               className={cn(
                 "font-serif text-2xl font-bold tracking-tight",
-                variant === "income" && "text-income",
-                variant === "expense" && "text-expense",
+                resolvedValueVariant === "income" && "text-income",
+                resolvedValueVariant === "expense" && "text-expense",
               )}
             >
               {value}
             </p>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+            {subtitle && (
+              <p
+                className={cn(
+                  "text-xs",
+                  resolvedSubtitleVariant === "default" && "text-muted-foreground",
+                  resolvedSubtitleVariant === "income" && "text-income",
+                  resolvedSubtitleVariant === "expense" && "text-expense",
+                )}
+              >
+                {subtitle}
+              </p>
+            )}
           </div>
           <div
             className={cn(
@@ -48,9 +76,9 @@ function KPICard({ title, value, subtitle, change, changeLabel, icon, variant = 
 
         {change !== undefined && (
           <div className="mt-3 flex items-center gap-1 text-xs">
-            {isPositive && <ArrowUpRight className="h-3 w-3 text-income" />}
-            {isNegative && <ArrowDownRight className="h-3 w-3 text-expense" />}
-            <span className={cn(isPositive && "text-income", isNegative && "text-expense")}>
+            {isPositive && <ArrowUpRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
+            {isNegative && <ArrowDownRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
+            <span className={cn(isFavorableChange && "text-income", isUnfavorableChange && "text-expense")}>
               {isPositive && "+"}
               {change?.toFixed(2)}%
             </span>
@@ -102,11 +130,13 @@ export function KPICards({ data }: KPICardsProps) {
         changeLabel="vs mes anterior"
       />
       <KPICard
-        title="Balance"
+        title="Balance del mes"
         value={formatCurrency(data.balance)}
         subtitle={data.balance >= 0 ? "Superávit" : "Déficit"}
         icon={<Wallet className="h-5 w-5" />}
-        variant={data.balance >= 0 ? "income" : "expense"}
+        variant="default"
+        valueVariant={data.balance < 0 ? "expense" : "default"}
+        subtitleVariant={data.balance >= 0 ? "income" : "expense"}
       />
       <KPICard
         title="Tasa de Ahorro"

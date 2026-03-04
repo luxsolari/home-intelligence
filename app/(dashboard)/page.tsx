@@ -9,6 +9,7 @@ import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/action
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getAssets } from "@/lib/actions/assets"
 import { getSetting } from "@/lib/actions/settings"
+import { formatDateCompactAR } from "@/lib/utils"
 
 export default async function DashboardPage() {
   const now = new Date()
@@ -135,13 +136,7 @@ export default async function DashboardPage() {
     daysUntilNext = Math.ceil((nextCheckDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
   }
 
-  const lastUpdated = now.toLocaleDateString("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+  const lastUpdated = formatDateCompactAR(now, { includeTime: true })
 
   return (
     <div className="flex flex-col">

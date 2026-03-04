@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Trash2, Loader2, Link as LinkIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { formatDateCompactAR } from "@/lib/utils"
 
 interface SettingsUsuariosProps {
   profiles: Profile[]
@@ -127,7 +128,7 @@ export function SettingsUsuarios({ profiles, currentUserId, isAdmin }: SettingsU
                     {profile.full_name} {isCurrentUser && <span className="text-muted-foreground">(Vos)</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Registrado el {new Date(profile.created_at).toLocaleDateString("es-AR")}
+                    Registrado el {formatDateCompactAR(profile.created_at)}
                   </p>
                 </div>
               </div>

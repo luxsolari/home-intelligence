@@ -2,8 +2,7 @@
 
 import { Card } from "@/components/ui/card"
 import type { ExchangeRate } from "@/lib/types"
-import { format } from "date-fns"
-import { es } from "date-fns/locale"
+import { formatDateCompactAR } from "@/lib/utils"
 
 interface ExchangeRateHistoryProps {
   history: ExchangeRate[]
@@ -56,7 +55,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
             return (
               <div key={date} className="border-b border-border pb-4 last:border-0">
                 <div className="mb-2 text-sm font-medium text-muted-foreground">
-                  {format(new Date(date + "T12:00:00"), "EEEE, d 'de' MMMM 'de' yyyy", { locale: es })}
+                  {formatDateCompactAR(date)}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {rates.map((rate) => (
