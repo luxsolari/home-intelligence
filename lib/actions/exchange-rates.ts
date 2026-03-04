@@ -11,6 +11,21 @@ type ApiExchangeRate = {
   spread?: number
 }
 
+type DolarApiRate = {
+  casa: string
+  nombre: string
+  compra: number
+  venta: number
+  fechaActualizacion: string
+}
+
+const DOLAR_CASA_MAP: Record<string, string> = {
+  oficial: "usd_oficial",
+  cripto: "usd_crypto",
+  tarjeta: "usd_tarjeta",
+  bolsa: "usd_mep",
+}
+
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: string }).message
@@ -67,7 +82,7 @@ export async function updateExchangeRate(
 
     // If sellRate not provided, use buyRate (simple update)
     const actualSellRate = sellRate ?? buyRate
-    const spread = buyRate - actualSellRate
+    const spread = actualSellRate - buyRate
     const today = new Date().toISOString().split("T")[0]
 
     const { error } = await supabase.from("exchange_rates").insert([
@@ -104,33 +119,31 @@ export async function syncExchangeRatesFromAPI(): Promise<{
     const supabase = await createClient()
     const today = new Date().toISOString().split("T")[0]
 
-    // Fetch from our proxy route
-    const baseUrl = process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : process.env.NEXT_PUBLIC_VERCEL_URL
-        ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
-        : "http://localhost:3000"
-
-    const response = await fetch(`${baseUrl}/api/cotizaciones`, { cache: "no-store" })
+    const response = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" })
     if (!response.ok) {
       return { success: false, error: "Error al conectar con la API de cotizaciones" }
     }
 
-    const json = await response.json()
-    if (!json.success || !json.data) {
-      return { success: false, error: "Respuesta invalida de la API" }
-    }
+    const data = (await response.json()) as DolarApiRate[]
+    const ratesToSave: ApiExchangeRate[] = data
+      .filter((r) => DOLAR_CASA_MAP[r.casa])
+      .map((r) => ({
+        rate_type: DOLAR_CASA_MAP[r.casa],
+        buy_rate: r.compra,
+        sell_rate: r.venta,
+        spread: r.venta - r.compra,
+      }))
 
-    // Filter only the 4 main types we track
-    const validTypes = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
-    const ratesToSave = (json.data as ApiExchangeRate[]).filter((r) => validTypes.includes(r.rate_type))
+    if (ratesToSave.length === 0) {
+      return { success: false, error: "No se encontraron cotizaciones válidas para guardar" }
+    }
 
     // Insert all rates
     const inserts = ratesToSave.map((r) => ({
       rate_type: r.rate_type,
       buy_rate: r.buy_rate,
       sell_rate: r.sell_rate,
-      spread: r.spread || r.sell_rate - r.buy_rate,
+      spread: r.spread ?? r.sell_rate - r.buy_rate,
       source: "api",
       recorded_at: today,
     }))

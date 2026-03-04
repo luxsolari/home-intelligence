@@ -24,7 +24,8 @@ interface LiveRate {
 }
 
 type RateKey = "oficial" | "crypto" | "tarjeta" | "mep"
-type RatesState = Record<RateKey, number>
+type RateValue = { buy: number; sell: number }
+type RatesState = Record<RateKey, RateValue>
 
 interface ExchangeRateFormProps {
   currentRates: RatesState
@@ -99,7 +100,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
         result.rates.forEach((r) => {
           const config = RATE_CONFIG.find((c) => c.type === r.rate_type)
           if (config) {
-            newRates[config.key] = r.buy_rate
+            newRates[config.key] = { buy: r.buy_rate, sell: r.sell_rate }
           }
         })
         setRates(newRates)
@@ -130,7 +131,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
   const handleApplyLiveRate = (rateType: string, key: RateKey) => {
     const live = getLiveRate(rateType)
     if (live) {
-      setRates((prev) => ({ ...prev, [key]: live.buy_rate }))
+      setRates((prev) => ({ ...prev, [key]: { buy: live.buy_rate, sell: live.sell_rate } }))
     }
   }
 
@@ -139,7 +140,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     RATE_CONFIG.forEach((config) => {
       const live = getLiveRate(config.type)
       if (live) {
-        newRates[config.key] = live.buy_rate
+        newRates[config.key] = { buy: live.buy_rate, sell: live.sell_rate }
       }
     })
     setRates(newRates)
@@ -151,10 +152,10 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
 
     try {
       await Promise.all([
-        updateExchangeRate("usd_oficial", rates.oficial),
-        updateExchangeRate("usd_crypto", rates.crypto),
-        updateExchangeRate("usd_tarjeta", rates.tarjeta),
-        updateExchangeRate("usd_mep", rates.mep),
+        updateExchangeRate("usd_oficial", rates.oficial.buy, rates.oficial.sell),
+        updateExchangeRate("usd_crypto", rates.crypto.buy, rates.crypto.sell),
+        updateExchangeRate("usd_tarjeta", rates.tarjeta.buy, rates.tarjeta.sell),
+        updateExchangeRate("usd_mep", rates.mep.buy, rates.mep.sell),
       ])
 
       router.refresh()
@@ -193,11 +194,11 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
+              <Button type="button" variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${fetchingLive ? "animate-spin" : ""}`} />
                 Refrescar
               </Button>
-              <Button size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
+              <Button type="button" size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
                 {syncing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
                 Sincronizar y guardar
               </Button>
@@ -212,7 +213,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {RATE_CONFIG.map((config) => {
                 const live = getLiveRate(config.type)
-                const diff = getDiff(config.type, currentRates[config.key])
+                const diff = getDiff(config.type, currentRates[config.key].buy)
                 if (!live) return null
                 return (
                   <button
@@ -279,7 +280,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
               <p className="text-xs text-muted-foreground">
                 Hace click en una cotizacion para aplicarla al formulario, o usa los botones de arriba.
               </p>
-              <Button variant="ghost" size="sm" onClick={handleApplyAllLive} className="text-xs">
+              <Button type="button" variant="ghost" size="sm" onClick={handleApplyAllLive} className="text-xs">
                 Aplicar todas al formulario
               </Button>
             </div>
@@ -298,7 +299,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
 
             <div className="grid gap-6 sm:grid-cols-2">
               {RATE_CONFIG.map((config) => {
-                const diff = getDiff(config.type, rates[config.key])
+                const diff = getDiff(config.type, rates[config.key].buy)
                 return (
                   <div key={config.key} className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -312,16 +313,55 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground">$</span>
-                      <Input
-                        id={config.key}
-                        type="number"
-                        step="0.01"
-                        value={rates[config.key]}
-                        onChange={(e) => setRates({ ...rates, [config.key]: Number.parseFloat(e.target.value) })}
-                        required
-                      />
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor={`${config.key}-buy`} className="text-[11px] text-muted-foreground">
+                          Compra
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">$</span>
+                          <Input
+                            id={`${config.key}-buy`}
+                            type="number"
+                            step="0.01"
+                            value={rates[config.key].buy}
+                            onChange={(e) =>
+                              setRates({
+                                ...rates,
+                                [config.key]: {
+                                  ...rates[config.key],
+                                  buy: Number.parseFloat(e.target.value || "0"),
+                                },
+                              })
+                            }
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor={`${config.key}-sell`} className="text-[11px] text-muted-foreground">
+                          Venta
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">$</span>
+                          <Input
+                            id={`${config.key}-sell`}
+                            type="number"
+                            step="0.01"
+                            value={rates[config.key].sell}
+                            onChange={(e) =>
+                              setRates({
+                                ...rates,
+                                [config.key]: {
+                                  ...rates[config.key],
+                                  sell: Number.parseFloat(e.target.value || "0"),
+                                },
+                              })
+                            }
+                            required
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )
