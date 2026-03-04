@@ -41,9 +41,9 @@ export function Sidebar({ profile }: SidebarProps) {
       <div className="flex h-16 items-center border-b border-border px-6">
         <Link href="/" className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded bg-primary">
-            <span className="font-serif text-sm font-bold text-primary-foreground">G</span>
+            <span className="font-serif text-sm font-bold text-primary-foreground">H</span>
           </div>
-          <span className="font-serif text-lg font-bold tracking-tight">GasFin</span>
+          <span className="font-serif text-lg font-bold tracking-tight">Home Intelligence</span>
         </Link>
       </div>
 

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
+import { logServerError } from "@/lib/server-error-utils"
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -25,7 +26,7 @@ export async function getAssets() {
 
     return { success: true, data: data as Asset[], error: null }
   } catch (error: unknown) {
-    console.error("Error fetching assets:", error)
+    logServerError("Error fetching assets:", error)
     return { success: false, error: getErrorMessage(error, "Error al cargar activos"), data: null }
   }
 }
@@ -44,7 +45,7 @@ export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "upda
     revalidatePath("/activos")
     return { success: true, data }
   } catch (error: unknown) {
-    console.error("Error creating asset:", error)
+    logServerError("Error creating asset:", error)
     return { success: false, error: getErrorMessage(error, "Error al crear activo") }
   }
 }
@@ -63,7 +64,7 @@ export async function updateAsset(id: string, asset: Partial<Asset>) {
     revalidatePath("/activos")
     return { success: true, data }
   } catch (error: unknown) {
-    console.error("Error updating asset:", error)
+    logServerError("Error updating asset:", error)
     return { success: false, error: getErrorMessage(error, "Error al actualizar activo") }
   }
 }
@@ -82,7 +83,7 @@ export async function deleteAsset(id: string) {
     revalidatePath("/activos")
     return { success: true }
   } catch (error: unknown) {
-    console.error("Error deleting asset:", error)
+    logServerError("Error deleting asset:", error)
     return { success: false, error: getErrorMessage(error, "Error al eliminar activo") }
   }
 }

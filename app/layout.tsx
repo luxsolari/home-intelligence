@@ -19,8 +19,8 @@ const spaceMono = Space_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "GasFin - Finanzas Personales",
-  description: "App de gestión de finanzas personales con tracking multi-moneda",
+  title: "Home Intelligence - Finanzas del Hogar",
+  description: "App de gestión de finanzas del hogar con tracking multi-moneda",
   generator: "v0.app",
   icons: {
     icon: [

@@ -1,12 +1,12 @@
 # Contexto del Proyecto
 
-Este documento proporciona el contexto histórico y decisiones de diseño tomadas durante el desarrollo de GasFin.
+Este documento proporciona el contexto histórico y decisiones de diseño tomadas durante el desarrollo de Home Intelligence.
 
 ## Historia del Proyecto
 
 ### Origen
 
-GasFin nació de la necesidad de gestionar finanzas familiares en Argentina, donde:
+Home Intelligence nació de la necesidad de gestionar finanzas familiares en Argentina, donde:
 - Múltiples monedas coexisten (ARS, USD)
 - Los tipos de cambio fluctúan constantemente
 - Las familias necesitan rastrear gastos en diferentes divisas
@@ -362,7 +362,7 @@ Documentar mientras desarrollas, no después.
 
 ## Conclusión
 
-GasFin empezó como un proyecto simple de tracking de gastos y evolucionó en una plataforma completa de gestión financiera familiar. Las decisiones de arquitectura y tecnología fueron guiadas por:
+Home Intelligence empezó como un proyecto simple de tracking de gastos y evolucionó en una plataforma completa de gestión financiera familiar. Las decisiones de arquitectura y tecnología fueron guiadas por:
 
 1. Simplicidad cuando sea posible
 2. Seguridad por defecto

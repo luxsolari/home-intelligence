@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
@@ -13,24 +12,36 @@ interface SettingsGeneralProps {
   settings: Record<string, string>
 }
 
-const DEFAULT_APP_NAME = "GasFin"
 const DEFAULT_CURRENCY = "ARS"
+const DEFAULT_LANGUAGE = "es"
+const DEFAULT_DATE_FORMAT = "DD/MM/YYYY"
+const DEFAULT_WEEK_START = "Monday"
+const DEFAULT_TIME_FORMAT = "24h"
+const DEFAULT_FISCAL_YEAR_START = "1"
 
 export function SettingsGeneral({ settings }: SettingsGeneralProps) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
-  const [appName, setAppName] = useState(settings.app_name || DEFAULT_APP_NAME)
   const [currency, setCurrency] = useState(settings.default_currency || DEFAULT_CURRENCY)
+  const [language, setLanguage] = useState(settings.language || DEFAULT_LANGUAGE)
+  const [dateFormat, setDateFormat] = useState(settings.date_format || DEFAULT_DATE_FORMAT)
+  const [weekStart, setWeekStart] = useState(settings.week_start || DEFAULT_WEEK_START)
+  const [timeFormat, setTimeFormat] = useState(settings.time_format || DEFAULT_TIME_FORMAT)
+  const [fiscalYearStart, setFiscalYearStart] = useState(settings.fiscal_year_start || DEFAULT_FISCAL_YEAR_START)
 
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
     await upsertMultipleSettings([
-      { key: "app_name", value: appName },
       { key: "default_currency", value: currency },
+      { key: "language", value: language },
+      { key: "date_format", value: dateFormat },
+      { key: "week_start", value: weekStart },
+      { key: "time_format", value: timeFormat },
+      { key: "fiscal_year_start", value: fiscalYearStart },
     ])
     setSaving(false)
     setSaved(true)
@@ -42,11 +53,19 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
-    setAppName(DEFAULT_APP_NAME)
     setCurrency(DEFAULT_CURRENCY)
+    setLanguage(DEFAULT_LANGUAGE)
+    setDateFormat(DEFAULT_DATE_FORMAT)
+    setWeekStart(DEFAULT_WEEK_START)
+    setTimeFormat(DEFAULT_TIME_FORMAT)
+    setFiscalYearStart(DEFAULT_FISCAL_YEAR_START)
     await upsertMultipleSettings([
-      { key: "app_name", value: DEFAULT_APP_NAME },
       { key: "default_currency", value: DEFAULT_CURRENCY },
+      { key: "language", value: DEFAULT_LANGUAGE },
+      { key: "date_format", value: DEFAULT_DATE_FORMAT },
+      { key: "week_start", value: DEFAULT_WEEK_START },
+      { key: "time_format", value: DEFAULT_TIME_FORMAT },
+      { key: "fiscal_year_start", value: DEFAULT_FISCAL_YEAR_START },
     ])
     setSaving(false)
     setResetDone(true)
@@ -63,14 +82,17 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="app-name">Nombre de la app</Label>
-          <Input
-            id="app-name"
-            value={appName}
-            onChange={(e) => setAppName(e.target.value)}
-            placeholder="GasFin"
-          />
-          <p className="text-xs text-muted-foreground">Se muestra en el sidebar y titulo del navegador</p>
+          <Label htmlFor="language">Idioma</Label>
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger id="language">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="es">Español</SelectItem>
+              <SelectItem value="en">English</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Idioma de la interfaz de usuario</p>
         </div>
 
         <div className="space-y-2">
@@ -85,6 +107,73 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">Moneda por defecto para nuevas transacciones y balances</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="date-format">Formato de fecha</Label>
+          <Select value={dateFormat} onValueChange={setDateFormat}>
+            <SelectTrigger id="date-format">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="DD/MM/YYYY">DD/MM/YYYY</SelectItem>
+              <SelectItem value="MM/DD/YYYY">MM/DD/YYYY</SelectItem>
+              <SelectItem value="YYYY-MM-DD">YYYY-MM-DD</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Formato para mostrar fechas en toda la aplicación</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="week-start">Primer día de la semana</Label>
+          <Select value={weekStart} onValueChange={setWeekStart}>
+            <SelectTrigger id="week-start">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Monday">Lunes</SelectItem>
+              <SelectItem value="Sunday">Domingo</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Día inicial para calendarios y vistas semanales</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="time-format">Formato de hora</Label>
+          <Select value={timeFormat} onValueChange={setTimeFormat}>
+            <SelectTrigger id="time-format">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="24h">24 horas</SelectItem>
+              <SelectItem value="12h">12 horas (AM/PM)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Formato para mostrar la hora</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="fiscal-year">Inicio del año fiscal</Label>
+          <Select value={fiscalYearStart} onValueChange={setFiscalYearStart}>
+            <SelectTrigger id="fiscal-year">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">Enero</SelectItem>
+              <SelectItem value="2">Febrero</SelectItem>
+              <SelectItem value="3">Marzo</SelectItem>
+              <SelectItem value="4">Abril</SelectItem>
+              <SelectItem value="5">Mayo</SelectItem>
+              <SelectItem value="6">Junio</SelectItem>
+              <SelectItem value="7">Julio</SelectItem>
+              <SelectItem value="8">Agosto</SelectItem>
+              <SelectItem value="9">Septiembre</SelectItem>
+              <SelectItem value="10">Octubre</SelectItem>
+              <SelectItem value="11">Noviembre</SelectItem>
+              <SelectItem value="12">Diciembre</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Mes de inicio para los reportes de año fiscal</p>
         </div>
 
       </div>

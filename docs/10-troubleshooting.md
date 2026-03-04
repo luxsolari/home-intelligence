@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-Soluciones a problemas comunes en GasFin.
+Soluciones a problemas comunes en Home Intelligence.
 
 ## Problemas de Instalación
 
@@ -448,7 +448,7 @@ vercel --prod
 
 3. Verifica nombres exactos (case-sensitive)
 
-## Problemas Específicos de GasFin
+## Problemas Específicos de Home Intelligence
 
 ### Cotizaciones no actualizan
 

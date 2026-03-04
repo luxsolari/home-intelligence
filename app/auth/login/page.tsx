@@ -4,17 +4,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { DollarSign } from "lucide-react"
-import { getSetting } from "@/lib/actions/settings"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
 import Link from "next/link"
 
 export default async function LoginPage() {
-  const [appName, onboardingComplete] = await Promise.all([
-    getSetting("app_name"),
-    isOnboardingComplete()
-  ])
-
-  const displayName = appName || "Finanzas Familiares"
+  const onboardingComplete = await isOnboardingComplete()
+  const displayName = "Home Intelligence"
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">

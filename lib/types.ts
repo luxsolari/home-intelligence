@@ -1,4 +1,4 @@
-// Database types for GasFin
+// Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
 export type CurrencyType = "ARS" | "USD"

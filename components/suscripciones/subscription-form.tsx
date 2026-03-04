@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { createSubscription, updateSubscription } from "@/lib/actions/subscriptions"
+import { logClientError } from "@/lib/server-error-utils"
 import type { Subscription } from "@/lib/types"
 import { Plus, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -44,7 +45,7 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
         router.refresh()
       }
     } catch (error) {
-      console.error("[v0] Error submitting subscription:", error)
+      logClientError("Error submitting subscription:", error)
     } finally {
       setLoading(false)
     }

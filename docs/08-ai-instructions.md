@@ -1,10 +1,10 @@
 # Instrucciones para Agentes de IA
 
-Esta guía está diseñada específicamente para agentes de IA (como Claude, GPT-4, etc.) que trabajen en el proyecto GasFin fuera de v0.app.
+Esta guía está diseñada específicamente para agentes de IA (como Claude, GPT-4, etc.) que trabajen en el proyecto Home Intelligence fuera de v0.app.
 
 ## Principios Fundamentales
 
-Cuando trabajes en GasFin, **siempre**:
+Cuando trabajes en Home Intelligence, **siempre**:
 
 1. **Lee antes de escribir**: Usa herramientas de lectura (read, grep, glob) para entender el contexto completo antes de hacer cambios
 2. **Busca patrones existentes**: No reinventes la rueda, busca implementaciones similares en el codebase
@@ -120,9 +120,9 @@ Antes de escribir CUALQUIER código, responde:
 
 ## Contexto del Proyecto
 
-### ¿Qué es GasFin?
+### ¿Qué es Home Intelligence?
 
-GasFin es una **aplicación de finanzas familiares para el mercado argentino** con soporte multi-moneda (ARS, USD Oficial, USD Crypto) que ayuda a familias a:
+Home Intelligence es una **aplicación de finanzas familiares para el mercado argentino** con soporte multi-moneda (ARS, USD Oficial, USD Crypto) que ayuda a familias a:
 - Rastrear gastos e ingresos
 - Gestionar suscripciones
 - Seguir activos e inversiones
@@ -678,7 +678,7 @@ No. Server Actions se llaman desde:
 
 ## Conclusión
 
-Como agente de IA trabajando en GasFin:
+Como agente de IA trabajando en Home Intelligence:
 
 1. **Tómate tu tiempo** para entender el contexto
 2. **Busca patrones** existentes antes de crear nuevos

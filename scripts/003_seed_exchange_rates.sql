@@ -1,4 +1,4 @@
--- GasFin Seed Data: Initial Exchange Rates
+-- Home Intelligence Seed Data: Initial Exchange Rates
 -- Version: 003
 
 -- Cotizaciones iniciales (Diciembre 2025)

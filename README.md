@@ -1,4 +1,4 @@
-# GasFin - Gestión Financiera Familiar
+# Home Intelligence - Gestión Financiera Familiar
 
 [![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/lux-solaris-projects/v0-libro-gas-fin-prototipo)
 [![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/gDqlN2TLmKe)
@@ -7,7 +7,7 @@
 
 Aplicación web moderna de gestión financiera familiar diseñada para el mercado argentino, con soporte multi-moneda (ARS, USD Oficial, USD Crypto) y seguimiento de activos.
 
-![GasFin Dashboard](https://via.placeholder.com/800x400?text=GasFin+Dashboard+Screenshot)
+![Home Intelligence Dashboard](https://via.placeholder.com/800x400?text=Home Intelligence+Dashboard+Screenshot)
 
 ## 🚀 Características
 

@@ -117,7 +117,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
         })
       }
     } catch (error) {
-      console.error("[v0] Error syncing:", error)
+      logClientError("Error syncing:", error)
       toast({
         title: "Error",
         description: "Ocurrió un error inesperado",
@@ -160,7 +160,7 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
 
       router.refresh()
     } catch (error) {
-      console.error("[v0] Error updating rates:", error)
+      logClientError("Error updating rates:", error)
     } finally {
       setLoading(false)
     }

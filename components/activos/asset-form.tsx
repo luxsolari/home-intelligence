@@ -57,7 +57,7 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
         })
       }
     } catch (error) {
-      console.error("[v0] Error submitting asset:", error)
+      logClientError("Error submitting asset:", error)
       toast({
         title: "Error",
         description: "Ocurrió un error inesperado",

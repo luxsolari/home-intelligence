@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import type { Subscription } from "@/lib/types"
 import { SubscriptionForm } from "./subscription-form"
 import { deleteSubscription, toggleSubscriptionActive } from "@/lib/actions/subscriptions"
+import { logClientError } from "@/lib/server-error-utils"
 import { Edit, Trash2, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { differenceInDays, format } from "date-fns"
@@ -38,7 +39,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
       await deleteSubscription(id)
       router.refresh()
     } catch (error) {
-      console.error("[v0] Error deleting subscription:", error)
+      logClientError("Error deleting subscription:", error)
     } finally {
       setDeletingId(null)
     }
@@ -49,7 +50,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
       await toggleSubscriptionActive(id, !isActive)
       router.refresh()
     } catch (error) {
-      console.error("[v0] Error toggling subscription:", error)
+      logClientError("Error toggling subscription:", error)
     }
   }
 

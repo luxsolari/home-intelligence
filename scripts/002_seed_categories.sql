@@ -1,4 +1,4 @@
--- GasFin Seed Data: Categories
+-- Home Intelligence Seed Data: Categories
 -- Version: 002
 
 -- ===========================================

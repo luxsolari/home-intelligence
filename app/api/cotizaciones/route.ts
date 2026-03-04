@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { logClientError } from "@/lib/server-error-utils"
 
 export const dynamic = "force-dynamic"
 
@@ -75,7 +76,7 @@ export async function GET() {
       fetched_at: new Date().toISOString(),
     })
   } catch (error: unknown) {
-    console.error("[v0] Error fetching from dolarapi.com:", error)
+    logClientError("Error fetching from dolarapi.com:", error)
     return NextResponse.json(
       { error: "No se pudo conectar con dolarapi.com", message: getErrorMessage(error) },
       { status: 500 },

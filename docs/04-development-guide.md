@@ -1,6 +1,6 @@
 # Guía de Desarrollo
 
-Esta guía establece las convenciones, patrones y mejores prácticas para desarrollar en GasFin.
+Esta guía establece las convenciones, patrones y mejores prácticas para desarrollar en Home Intelligence.
 
 ## Convenciones de Código
 
