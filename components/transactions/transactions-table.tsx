@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, formatDateCompactAR } from "@/lib/utils"
 import { deleteTransaction } from "@/lib/actions/transactions"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
@@ -31,16 +31,6 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(value)
-  }
-
-  const formatDate = (dateStr: string) => {
-    const [year, month, day] = dateStr.split("-").map((part) => Number.parseInt(part, 10))
-    const date = new Date(year, (month || 1) - 1, day || 1)
-    return date.toLocaleDateString("es-AR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    })
   }
 
   const getTypeStyles = (type: string) => {
@@ -101,7 +91,7 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
             ) : (
               transactions.map((transaction) => (
                 <TableRow key={transaction.id}>
-                  <TableCell className="font-mono text-sm">{formatDate(transaction.transaction_date)}</TableCell>
+                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date)}</TableCell>
                   <TableCell className="font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

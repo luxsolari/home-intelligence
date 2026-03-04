@@ -4,6 +4,7 @@ import { CalendarDays } from "lucide-react"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import useSWR from "swr"
 import type { AppNotification } from "@/lib/actions/notifications"
+import { formatDateCompactAR } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
@@ -23,12 +24,7 @@ function getWeekNumber(date: Date): number {
 
 export function Header({ title, subtitle, children }: HeaderProps) {
   const today = new Date()
-  const formattedDate = today.toLocaleDateString("es-AR", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  })
+  const formattedDate = formatDateCompactAR(today)
   const weekNumber = getWeekNumber(today)
 
   const { data } = useSWR<{ success: boolean; data: AppNotification[] }>(
@@ -53,7 +49,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
         {children}
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <CalendarDays className="h-4 w-4" />
-          <span className="capitalize">{formattedDate}</span>
+          <span>{formattedDate}</span>
           <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">Semana {weekNumber}</span>
         </div>
         <NotificationsPopover initialNotifications={notifications} />

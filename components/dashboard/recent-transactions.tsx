@@ -4,7 +4,7 @@ import { CreatorBadge } from "@/components/ui/creator-badge"
 import { Receipt, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { cn } from "@/lib/utils"
+import { cn, formatDateCompactAR } from "@/lib/utils"
 
 interface Transaction {
   id: string
@@ -28,12 +28,6 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(value)
-  }
-
-  const formatDate = (dateStr: string) => {
-    const [year, month, day] = dateStr.split("-").map((part) => Number.parseInt(part, 10))
-    const date = new Date(year, (month || 1) - 1, day || 1)
-    return date.toLocaleDateString("es-AR", { day: "2-digit", month: "short" })
   }
 
   const getTypeColor = (type: string) => {
@@ -88,7 +82,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                       <Badge variant="outline" className="text-xs font-normal">
                         {transaction.category}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">{formatDate(transaction.date)}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateCompactAR(transaction.date, { includeYear: false })}</span>
                       {transaction.creator && (
                         <CreatorBadge
                           name={transaction.creator.full_name}

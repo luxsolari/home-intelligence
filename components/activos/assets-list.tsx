@@ -10,6 +10,7 @@ import type { Asset } from "@/lib/types"
 import { AssetForm } from "./asset-form"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateCompactAR } from "@/lib/utils"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -107,7 +108,7 @@ export function AssetsList({ assets }: AssetsListProps) {
                 {asset.notes && <p className="text-sm text-muted-foreground">{asset.notes}</p>}
 
                 <p className="text-xs text-muted-foreground">
-                  Actualizado: {new Date(asset.last_updated).toLocaleDateString("es-AR")}
+                  Actualizado: {formatDateCompactAR(asset.last_updated)}
                 </p>
               </div>
 

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
+import { formatDateCompactAR } from "@/lib/utils"
 import { Loader2, Save, ShieldCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -84,7 +85,7 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
               <ShieldCheck className="h-5 w-5 text-muted-foreground" />
               <div>
                 <p className="text-sm font-medium">
-                  Proximo chequeo: {nextCheck.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })}
+                    Proximo chequeo: {formatDateCompactAR(nextCheck)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {daysUntil !== null && daysUntil <= 0
