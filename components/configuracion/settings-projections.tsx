@@ -141,7 +141,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
           <li>El switch de transferencias se aplica por separado a <strong>Gasto estimado</strong> y <strong>Ahorro estimado</strong>.</li>
           <li>Las transferencias a ahorros <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
-          <li>Cuando activado, se incluyen todas las otras transferencias que descuentan balance.</li>
+          <li>Cuando activado, se incluyen todas las otras transferencias que impactan balance.</li>
           <li>La tarjeta de <strong>Balance del mes</strong> mantiene su lógica de balance operativo.</li>
         </ul>
       </div>

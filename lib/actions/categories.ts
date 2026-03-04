@@ -53,7 +53,7 @@ export async function createCategory(
 
   const nextOrder = existing && existing.length > 0 ? existing[0].sort_order + 1 : 0
 
-  // Savings transfers are always balance-deducting
+  // Savings transfers always impact balance
   const isBalanceDeducting = type === "transfer" ? (isSavingsTransfer || balanceDeductingDefault) : false
 
   const { error } = await supabase.from("categories").insert({
@@ -93,7 +93,7 @@ export async function updateCategory(
   // Handle savings transfer flag
   if (isSavingsTransfer !== undefined) {
     updateData.is_savings_transfer = isSavingsTransfer
-    // Savings transfers are always balance-deducting
+    // Savings transfers always impact balance
     if (isSavingsTransfer) {
       updateData.balance_deducting_default = true
     } else if (balanceDeductingDefault !== undefined) {

@@ -109,7 +109,7 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                       )}
                       {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && !transaction.category?.is_savings_transfer && (
                         <Badge variant="secondary" className="text-[10px]">
-                          Descuenta
+                          Impacta
                         </Badge>
                       )}
                     </div>
