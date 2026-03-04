@@ -131,7 +131,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange }: Tra
                 <div className="flex gap-4">
                   {transaction.is_balance_deducting && (
                     <>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="outline" className="text-xs">
                         Impacta balance
                       </Badge>
                       {transaction.transfer_direction && (
@@ -142,7 +142,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange }: Tra
                     </>
                   )}
                   {transaction.category?.is_savings_transfer && (
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge variant="outline" className="text-xs">
                       Transferencia de ahorros
                     </Badge>
                   )}
