@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Card } from "@/components/ui/card"
 import { SettingsGeneral } from "@/components/configuracion/settings-general"
+import { SettingsProjections } from "@/components/configuracion/settings-projections"
 import { SettingsVeraz } from "@/components/configuracion/settings-veraz"
 import { SettingsCategories } from "@/components/configuracion/settings-categories"
 import { SettingsRates } from "@/components/configuracion/settings-rates"
@@ -14,6 +15,7 @@ import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import {
   Settings,
+  Calculator,
   ShieldCheck,
   Tag,
   TrendingUp,
@@ -25,6 +27,7 @@ import {
 
 const SECTIONS = [
   { key: "general", label: "General", icon: Settings },
+  { key: "projections", label: "Proyecciones", icon: Calculator },
   { key: "veraz", label: "Veraz", icon: ShieldCheck },
   { key: "categories", label: "Categorias", icon: Tag },
   { key: "rates", label: "Cotizaciones", icon: TrendingUp },
@@ -106,6 +109,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
       {/* Content */}
       <Card className="hidden flex-1 p-6 md:block">
         {active === "general" && <SettingsGeneral settings={settings} />}
+        {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
         {active === "rates" && <SettingsRates settings={settings} />}
@@ -118,6 +122,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
       {/* Mobile content (no card wrapper) */}
       <div className="flex-1 md:hidden">
         {active === "general" && <SettingsGeneral settings={settings} />}
+        {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
         {active === "rates" && <SettingsRates settings={settings} />}

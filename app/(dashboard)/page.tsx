@@ -9,6 +9,15 @@ import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/action
 import { getLatestExchangeRates, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
 import { getAssets } from "@/lib/actions/assets"
 import { getSetting } from "@/lib/actions/settings"
+import {
+  calculateExpenseRate,
+  calculateMonthOverMonthChange,
+  calculateSavingsRate,
+  resolveExpenseProjectedValue,
+  resolveIncomeProjectedValue,
+  resolveProjectionModel,
+  resolveProjectionSensitivity,
+} from "@/lib/projections"
 import { formatDateCompactAR } from "@/lib/utils"
 
 export default async function DashboardPage() {
@@ -28,6 +37,12 @@ export default async function DashboardPage() {
     lastVerazCheck,
     verazIntervalSetting,
     autoSyncRatesSetting,
+    savingsProjectionModelSetting,
+    legacySavingsIncomeProjectionModelSetting,
+    expenseKpiProjectionModelSetting,
+    expenseProjectionIncludeTransfersSetting,
+    savingsProjectionIncludeTransfersSetting,
+    projectionSensitivitySetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
@@ -38,6 +53,12 @@ export default async function DashboardPage() {
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
     getSetting("auto_sync_rates"),
+    getSetting("savings_projection_model"),
+    getSetting("savings_projection_income_model"),
+    getSetting("expense_projection_model"),
+    getSetting("expense_projection_include_transfers"),
+    getSetting("savings_projection_include_transfers"),
+    getSetting("projection_sensitivity"),
   ])
 
   let exchangeRatesResult = initialExchangeRatesResult
@@ -55,27 +76,85 @@ export default async function DashboardPage() {
 
   // Calculate KPI data
   const currentIncome = currentMonthTotals?.income.ars || 0
-  const currentExpenses = currentMonthTotals?.expense.ars || 0
+  const currentOperatingExpenses = currentMonthTotals?.expense.ars || 0
   const currentDeductingTransfers = currentMonthTotals?.transfer_deducting?.ars || 0
-  const effectiveCurrentExpenses = currentExpenses + currentDeductingTransfers
-  const balance = currentIncome - effectiveCurrentExpenses
-  const savingsRate = currentIncome > 0 ? ((currentIncome - effectiveCurrentExpenses) / currentIncome) * 100 : 0
-
+  const currentBalanceExpenses = currentOperatingExpenses + currentDeductingTransfers
+  const balance = currentIncome - currentBalanceExpenses
   const lastIncome = lastMonthTotals?.income.ars || 0
-  const lastExpenses = lastMonthTotals?.expense.ars || 0
+  const lastOperatingExpenses = lastMonthTotals?.expense.ars || 0
+
+  const elapsedDays = Math.max(now.getDate(), 1)
+  const daysInMonth = new Date(currentYear, currentMonth, 0).getDate()
+  const savingsProjectionModel = resolveProjectionModel(
+    savingsProjectionModelSetting || legacySavingsIncomeProjectionModelSetting,
+    "prorated_current",
+  )
+  const expenseKpiProjectionModel = resolveProjectionModel(expenseKpiProjectionModelSetting, "actual_to_date")
+  const expenseProjectionIncludesTransfers = expenseProjectionIncludeTransfersSetting === "true"
+  const savingsProjectionIncludesTransfers = savingsProjectionIncludeTransfersSetting === "true"
+  const projectionSensitivity = resolveProjectionSensitivity(projectionSensitivitySetting, "normal")
+
   const lastDeductingTransfers = lastMonthTotals?.transfer_deducting?.ars || 0
-  const effectiveLastExpenses = lastExpenses + lastDeductingTransfers
-  const incomeChange = lastIncome > 0 ? ((currentIncome - lastIncome) / lastIncome) * 100 : 0
-  const expenseChange =
-    effectiveLastExpenses > 0
-      ? ((effectiveCurrentExpenses - effectiveLastExpenses) / effectiveLastExpenses) * 100
-      : 0
+  const lastBalanceExpenses = lastOperatingExpenses + lastDeductingTransfers
+
+  const currentExpensesForExpenseProjection = expenseProjectionIncludesTransfers
+    ? currentBalanceExpenses
+    : currentOperatingExpenses
+  const lastExpensesForExpenseProjection = expenseProjectionIncludesTransfers
+    ? lastBalanceExpenses
+    : lastOperatingExpenses
+
+  const currentExpensesForSavingsProjection = savingsProjectionIncludesTransfers
+    ? currentBalanceExpenses
+    : currentOperatingExpenses
+  const lastExpensesForSavingsProjection = savingsProjectionIncludesTransfers
+    ? lastBalanceExpenses
+    : lastOperatingExpenses
+  const projectedIncome = resolveIncomeProjectedValue(
+    savingsProjectionModel,
+    currentIncome,
+    lastIncome,
+    elapsedDays,
+    daysInMonth,
+    projectionSensitivity,
+  )
+  const projectedExpenses = resolveExpenseProjectedValue(
+    expenseKpiProjectionModel,
+    currentExpensesForExpenseProjection,
+    lastExpensesForExpenseProjection,
+    elapsedDays,
+    daysInMonth,
+    projectionSensitivity,
+  )
+  const projectedExpensesForSavings = resolveExpenseProjectedValue(
+    savingsProjectionModel,
+    currentExpensesForSavingsProjection,
+    lastExpensesForSavingsProjection,
+    elapsedDays,
+    daysInMonth,
+    projectionSensitivity,
+  )
+  const projectedExpenseRate = calculateExpenseRate(projectedIncome, projectedExpenses)
+  const currentExpenseRate = calculateExpenseRate(currentIncome, currentExpensesForExpenseProjection)
+  const savingsRateProjected = calculateSavingsRate(projectedIncome, projectedExpensesForSavings)
+  const savingsRateActual = calculateSavingsRate(currentIncome, currentExpensesForSavingsProjection)
+  const incomeChange = calculateMonthOverMonthChange(currentIncome, lastIncome)
+  const expenseChange = calculateMonthOverMonthChange(currentOperatingExpenses, lastOperatingExpenses)
 
   const kpiData = {
     totalIncome: currentIncome,
-    totalExpenses: effectiveCurrentExpenses,
+    totalExpenses: currentOperatingExpenses,
+    projectionBaseCurrentExpenses: currentOperatingExpenses,
+    projectedExpenses,
+    projectedExpenseRate,
+    currentExpenseRate,
+    expenseKpiProjectionModel,
+    expenseProjectionIncludesTransfers,
+    savingsProjectionModel,
+    savingsProjectionIncludesTransfers,
     balance,
-    savingsRate,
+    savingsRateActual,
+    savingsRateProjected,
     incomeChange,
     expenseChange,
   }

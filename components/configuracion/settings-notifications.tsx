@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
-import { Loader2, Save, ShieldCheck, CreditCard, TrendingDown, RefreshCw } from "lucide-react"
+import { Loader2, Save, ShieldCheck, CreditCard, TrendingDown, RefreshCw, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SettingsNotificationsProps {
@@ -40,25 +40,30 @@ const NOTIFICATION_TYPES = [
   },
 ]
 
+const DEFAULT_BALANCE_THRESHOLD = "0"
+const DEFAULT_SUBSCRIPTION_ALERT_DAYS = "7"
+
 export function SettingsNotifications({ settings }: SettingsNotificationsProps) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [resetDone, setResetDone] = useState(false)
 
   const [toggles, setToggles] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
     NOTIFICATION_TYPES.forEach((nt) => {
-      initial[nt.key] = settings[nt.key] !== "false" // default to true if not set
+      initial[nt.key] = settings[nt.key] !== "false"
     })
     return initial
   })
 
-  const [balanceThreshold, setBalanceThreshold] = useState(settings.balance_alert_threshold || "0")
-  const [subDays, setSubDays] = useState(settings.subscription_alert_days || "7")
+  const [balanceThreshold, setBalanceThreshold] = useState(settings.balance_alert_threshold || DEFAULT_BALANCE_THRESHOLD)
+  const [subDays, setSubDays] = useState(settings.subscription_alert_days || DEFAULT_SUBSCRIPTION_ALERT_DAYS)
 
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setResetDone(false)
     const entries = [
       ...Object.entries(toggles).map(([key, value]) => ({ key, value: value ? "true" : "false" })),
       { key: "balance_alert_threshold", value: balanceThreshold },
@@ -69,6 +74,29 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
     setSaved(true)
     router.refresh()
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleResetDefaults = async () => {
+    setSaving(true)
+    setSaved(false)
+    setResetDone(false)
+    const defaultToggles = NOTIFICATION_TYPES.reduce<Record<string, boolean>>((acc, nt) => {
+      acc[nt.key] = true
+      return acc
+    }, {})
+    setToggles(defaultToggles)
+    setBalanceThreshold(DEFAULT_BALANCE_THRESHOLD)
+    setSubDays(DEFAULT_SUBSCRIPTION_ALERT_DAYS)
+    const entries = [
+      ...Object.entries(defaultToggles).map(([key, value]) => ({ key, value: value ? "true" : "false" })),
+      { key: "balance_alert_threshold", value: DEFAULT_BALANCE_THRESHOLD },
+      { key: "subscription_alert_days", value: DEFAULT_SUBSCRIPTION_ALERT_DAYS },
+    ]
+    await upsertMultipleSettings(entries)
+    setSaving(false)
+    setResetDone(true)
+    router.refresh()
+    setTimeout(() => setResetDone(false), 2000)
   }
 
   return (
@@ -129,10 +157,16 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         </div>
       </div>
 
-      <Button onClick={handleSave} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {saved ? "Guardado" : "Guardar cambios"}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+          {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
+        </Button>
+        <Button onClick={handleSave} disabled={saving || resetDone}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          {saved ? "Guardado" : "Guardar cambios"}
+        </Button>
+      </div>
     </div>
   )
 }

@@ -8,19 +8,23 @@ import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { formatDateCompactAR } from "@/lib/utils"
-import { Loader2, Save, ShieldCheck } from "lucide-react"
+import { Loader2, RotateCcw, Save, ShieldCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SettingsVerazProps {
   settings: Record<string, string>
 }
 
+const DEFAULT_LAST_VERAZ = ""
+const DEFAULT_VERAZ_INTERVAL = "90"
+
 export function SettingsVeraz({ settings }: SettingsVerazProps) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [lastDate, setLastDate] = useState(settings.ultimo_veraz || "")
-  const [interval, setInterval] = useState(settings.veraz_interval_days || "90")
+  const [resetDone, setResetDone] = useState(false)
+  const [lastDate, setLastDate] = useState(settings.ultimo_veraz || DEFAULT_LAST_VERAZ)
+  const [interval, setInterval] = useState(settings.veraz_interval_days || DEFAULT_VERAZ_INTERVAL)
 
   const nextCheck = lastDate
     ? (() => {
@@ -35,6 +39,7 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setResetDone(false)
     await upsertMultipleSettings([
       { key: "ultimo_veraz", value: lastDate },
       { key: "veraz_interval_days", value: interval },
@@ -43,6 +48,22 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
     setSaved(true)
     router.refresh()
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleResetDefaults = async () => {
+    setSaving(true)
+    setSaved(false)
+    setResetDone(false)
+    setLastDate(DEFAULT_LAST_VERAZ)
+    setInterval(DEFAULT_VERAZ_INTERVAL)
+    await upsertMultipleSettings([
+      { key: "ultimo_veraz", value: DEFAULT_LAST_VERAZ },
+      { key: "veraz_interval_days", value: DEFAULT_VERAZ_INTERVAL },
+    ])
+    setSaving(false)
+    setResetDone(true)
+    router.refresh()
+    setTimeout(() => setResetDone(false), 2000)
   }
 
   return (
@@ -98,10 +119,16 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
         )}
       </div>
 
-      <Button onClick={handleSave} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {saved ? "Guardado" : "Guardar cambios"}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+          {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
+        </Button>
+        <Button onClick={handleSave} disabled={saving || resetDone}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          {saved ? "Guardado" : "Guardar cambios"}
+        </Button>
+      </div>
     </div>
   )
 }

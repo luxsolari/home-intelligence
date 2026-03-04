@@ -102,12 +102,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                     {months.map((month) => {
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
-                        <td key={month.month} className="px-4 py-2 text-right tabular-nums">
+                        <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
                           {value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
-                    <td className="bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
+                    <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
                       {formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
@@ -118,12 +118,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                 {months.map((month) => {
                   const total = month.totals.expenses[currency]
                   return (
-                    <td key={month.month} className="px-4 py-2 text-right text-expense tabular-nums">
+                    <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-expense tabular-nums">
                       {formatCurrency(total, currency)}
                     </td>
                   )
                 })}
-                <td className="px-4 py-2 text-right text-expense tabular-nums">
+                <td className="privacy-sensitive px-4 py-2 text-right text-expense tabular-nums">
                   {formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.expenses[currency], 0),
                     currency,
@@ -148,12 +148,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                     {months.map((month) => {
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
-                        <td key={month.month} className="px-4 py-2 text-right tabular-nums">
+                        <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
                           {value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
-                    <td className="bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
+                    <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
                       {formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
@@ -164,12 +164,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                 {months.map((month) => {
                   const total = month.totals.income[currency]
                   return (
-                    <td key={month.month} className="px-4 py-2 text-right text-income tabular-nums">
+                    <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-income tabular-nums">
                       {formatCurrency(total, currency)}
                     </td>
                   )
                 })}
-                <td className="px-4 py-2 text-right text-income tabular-nums">
+                <td className="privacy-sensitive px-4 py-2 text-right text-income tabular-nums">
                   {formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.income[currency], 0),
                     currency,
@@ -194,12 +194,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                     {months.map((month) => {
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
-                        <td key={month.month} className="px-4 py-2 text-right tabular-nums">
+                        <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
                           {value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
-                    <td className="bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
+                    <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
                       {formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
@@ -210,12 +210,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                 {months.map((month) => {
                   const total = month.totals.transfers[currency]
                   return (
-                    <td key={month.month} className="px-4 py-2 text-right text-transfer tabular-nums">
+                    <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
                       {formatCurrency(total, currency)}
                     </td>
                   )
                 })}
-                <td className="px-4 py-2 text-right text-transfer tabular-nums">
+                <td className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
                   {formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.transfers[currency], 0),
                     currency,
@@ -227,12 +227,12 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                 {months.map((month) => {
                   const total = month.totals.deductingTransfers[currency]
                   return (
-                    <td key={month.month} className="px-4 py-2 text-right text-transfer tabular-nums">
+                    <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
                       {formatCurrency(total, currency)}
                     </td>
                   )
                 })}
-                <td className="px-4 py-2 text-right text-transfer tabular-nums">
+                <td className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
                   {formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.deductingTransfers[currency], 0),
                     currency,

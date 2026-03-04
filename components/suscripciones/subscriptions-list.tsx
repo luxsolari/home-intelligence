@@ -96,7 +96,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-semibold">{subscription.service_name}</h4>
+                      <h4 className="privacy-sensitive font-semibold">{subscription.service_name}</h4>
                       {subscription.category && (
                         <Badge variant="outline" className="mt-1 text-xs">
                           {subscription.category}
@@ -129,7 +129,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Costo:</span>
-                      <span className="font-mono font-medium">
+                      <span className="privacy-sensitive font-mono font-medium">
                         {formatCurrency(subscription.cost_usd, subscription.cost_ars)}
                       </span>
                     </div>
@@ -140,7 +140,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                     {subscription.payment_method && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Pago:</span>
-                        <span className="font-mono text-xs">{subscription.payment_method}</span>
+                        <span className="privacy-sensitive font-mono text-xs">{subscription.payment_method}</span>
                       </div>
                     )}
                     {subscription.renewal_date && (
@@ -155,7 +155,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                   </div>
 
                   {subscription.description && (
-                    <p className="text-xs text-muted-foreground">{subscription.description}</p>
+                    <p className="privacy-sensitive text-xs text-muted-foreground">{subscription.description}</p>
                   )}
 
                   <div className="flex gap-2 pt-2">
@@ -208,7 +208,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-semibold">{subscription.service_name}</h4>
+                      <h4 className="privacy-sensitive font-semibold">{subscription.service_name}</h4>
                       {subscription.category && (
                         <Badge variant="outline" className="mt-1 text-xs">
                           {subscription.category}

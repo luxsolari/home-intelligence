@@ -49,7 +49,7 @@ export default async function SuscripcionesPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Gasto Mensual</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 ${monthlyTotal.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD/mes</span>
               </p>
             </div>
@@ -57,7 +57,7 @@ export default async function SuscripcionesPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Gasto Anual</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 ${annualTotal.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD/año</span>
               </p>
             </div>
@@ -65,7 +65,7 @@ export default async function SuscripcionesPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">En Prueba</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 {trialCount} <span className="text-sm font-normal text-muted-foreground">servicios</span>
               </p>
             </div>

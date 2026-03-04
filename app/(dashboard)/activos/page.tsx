@@ -43,7 +43,7 @@ export default async function ActivosPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Total USD</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 ${totalUSD.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD</span>
               </p>
             </div>
@@ -51,7 +51,7 @@ export default async function ActivosPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Total ARS</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 ${totalARS.toLocaleString("es-AR")} <span className="text-sm font-normal text-muted-foreground">ARS</span>
               </p>
             </div>
@@ -59,7 +59,7 @@ export default async function ActivosPage() {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Activos</p>
-              <p className="font-mono text-2xl font-bold">
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
                 {assetCount} <span className="text-sm font-normal text-muted-foreground">registrados</span>
               </p>
             </div>

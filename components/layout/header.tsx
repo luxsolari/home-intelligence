@@ -1,7 +1,10 @@
 "use client"
 
-import { CalendarDays } from "lucide-react"
+import { useEffect, useState } from "react"
+import { CalendarDays, ShieldAlert } from "lucide-react"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
+import { DashboardPrivacyToggle } from "@/components/dashboard/privacy-toggle"
+import { Badge } from "@/components/ui/badge"
 import useSWR from "swr"
 import type { AppNotification } from "@/lib/actions/notifications"
 import { formatDateCompactAR } from "@/lib/utils"
@@ -23,9 +26,26 @@ function getWeekNumber(date: Date): number {
 }
 
 export function Header({ title, subtitle, children }: HeaderProps) {
+  const [privacyEnabled, setPrivacyEnabled] = useState(false)
   const today = new Date()
   const formattedDate = formatDateCompactAR(today)
   const weekNumber = getWeekNumber(today)
+
+  useEffect(() => {
+    const updateFromAttribute = () => {
+      setPrivacyEnabled(document.documentElement.getAttribute("data-privacy-mode") === "on")
+    }
+
+    updateFromAttribute()
+
+    const observer = new MutationObserver(updateFromAttribute)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-privacy-mode"],
+    })
+
+    return () => observer.disconnect()
+  }, [])
 
   const { data } = useSWR<{ success: boolean; data: AppNotification[] }>(
     "/api/notifications",
@@ -41,11 +61,20 @@ export function Header({ title, subtitle, children }: HeaderProps) {
   return (
     <header className="flex min-h-16 items-center justify-between border-b border-border bg-card px-6 py-3">
       <div>
-        <h1 className="font-serif text-xl font-bold tracking-tight">{title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="font-serif text-xl font-bold tracking-tight">{title}</h1>
+          {privacyEnabled && (
+            <Badge variant="secondary" className="gap-1 text-[10px] uppercase tracking-wide">
+              <ShieldAlert className="h-3 w-3" />
+              Modo privado
+            </Badge>
+          )}
+        </div>
         {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
       </div>
 
       <div className="flex items-center gap-4">
+        <DashboardPrivacyToggle />
         {children}
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <CalendarDays className="h-4 w-4" />

@@ -46,16 +46,16 @@ export function AssetsSummary({ assets }: AssetsSummaryProps) {
           {assets.map((asset) => (
             <div key={asset.name} className="grid grid-cols-3 items-center gap-2 text-sm">
               <span className="truncate">{asset.name}</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(asset.amountUsd, "USD")}</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(asset.amountArs)}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(asset.amountUsd, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(asset.amountArs)}</span>
             </div>
           ))}
 
           {/* Total */}
           <div className="grid grid-cols-3 items-center gap-2 border-t border-border pt-2 text-sm font-bold">
             <span>Total</span>
-            <span className="text-right font-mono text-xs">{formatCurrency(totalUsd, "USD")}</span>
-            <span className="text-right font-mono text-xs">{formatCurrency(totalArs)}</span>
+            <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(totalUsd, "USD")}</span>
+            <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(totalArs)}</span>
           </div>
         </div>
       </CardContent>

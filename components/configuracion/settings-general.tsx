@@ -6,24 +6,30 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
-import { Loader2, Save } from "lucide-react"
+import { Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SettingsGeneralProps {
   settings: Record<string, string>
 }
 
+const DEFAULT_APP_NAME = "GasFin"
+const DEFAULT_CURRENCY = "ARS"
+const DEFAULT_SHEETS_URL = ""
+
 export function SettingsGeneral({ settings }: SettingsGeneralProps) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [appName, setAppName] = useState(settings.app_name || "GasFin")
-  const [currency, setCurrency] = useState(settings.default_currency || "ARS")
-  const [sheetsUrl, setSheetsUrl] = useState(settings.google_sheets_url || "")
+  const [resetDone, setResetDone] = useState(false)
+  const [appName, setAppName] = useState(settings.app_name || DEFAULT_APP_NAME)
+  const [currency, setCurrency] = useState(settings.default_currency || DEFAULT_CURRENCY)
+  const [sheetsUrl, setSheetsUrl] = useState(settings.google_sheets_url || DEFAULT_SHEETS_URL)
 
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setResetDone(false)
     await upsertMultipleSettings([
       { key: "app_name", value: appName },
       { key: "default_currency", value: currency },
@@ -33,6 +39,24 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     setSaved(true)
     router.refresh()
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleResetDefaults = async () => {
+    setSaving(true)
+    setSaved(false)
+    setResetDone(false)
+    setAppName(DEFAULT_APP_NAME)
+    setCurrency(DEFAULT_CURRENCY)
+    setSheetsUrl(DEFAULT_SHEETS_URL)
+    await upsertMultipleSettings([
+      { key: "app_name", value: DEFAULT_APP_NAME },
+      { key: "default_currency", value: DEFAULT_CURRENCY },
+      { key: "google_sheets_url", value: DEFAULT_SHEETS_URL },
+    ])
+    setSaving(false)
+    setResetDone(true)
+    router.refresh()
+    setTimeout(() => setResetDone(false), 2000)
   }
 
   return (
@@ -78,12 +102,19 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
           />
           <p className="text-xs text-muted-foreground">URL de tu libro de gastos. Se usa como valor por defecto en el importador.</p>
         </div>
+
       </div>
 
-      <Button onClick={handleSave} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {saved ? "Guardado" : "Guardar cambios"}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+          {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
+        </Button>
+        <Button onClick={handleSave} disabled={saving || resetDone}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          {saved ? "Guardado" : "Guardar cambios"}
+        </Button>
+      </div>
     </div>
   )
 }

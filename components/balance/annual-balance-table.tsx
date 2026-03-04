@@ -89,7 +89,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   {sortedYears.map((yearData) => {
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
-                      <td key={yearData.year} className="px-6 py-3 text-right font-mono tabular-nums">
+                      <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
                         {value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
@@ -101,7 +101,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                    className="px-6 py-3 text-right font-mono tabular-nums text-red-600 dark:text-red-400"
+                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-red-600 dark:text-red-400"
                   >
                     {formatCurrency(yearData.totals.expenses[currency], currency)}
                   </td>
@@ -123,7 +123,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   {sortedYears.map((yearData) => {
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
-                      <td key={yearData.year} className="px-6 py-3 text-right font-mono tabular-nums">
+                      <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
                         {value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
@@ -135,7 +135,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                    className="px-6 py-3 text-right font-mono tabular-nums text-green-600 dark:text-green-400"
+                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-green-600 dark:text-green-400"
                   >
                     {formatCurrency(yearData.totals.income[currency], currency)}
                   </td>
@@ -157,7 +157,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   {sortedYears.map((yearData) => {
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
-                      <td key={yearData.year} className="px-6 py-3 text-right font-mono tabular-nums">
+                      <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
                         {value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
@@ -171,7 +171,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                    className="px-6 py-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400"
+                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400"
                   >
                     {formatCurrency(yearData.totals.transfers[currency], currency)}
                   </td>
@@ -184,7 +184,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                    className="px-6 py-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300"
+                    className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300"
                   >
                     {formatCurrency(yearData.totals.deductingTransfers[currency], currency)}
                   </td>
@@ -206,7 +206,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     <td
                       key={yearData.year}
                       className={cn(
-                        "px-6 py-4 text-right font-mono text-base tabular-nums",
+                        "privacy-sensitive px-6 py-4 text-right font-mono text-base tabular-nums",
                         isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
                       )}
                     >
@@ -225,7 +225,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     <td
                       key={yearData.year}
                       className={cn(
-                        "px-6 py-3 text-right font-mono tabular-nums",
+                        "privacy-sensitive px-6 py-3 text-right font-mono tabular-nums",
                         percent > 100 ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
                       )}
                     >
@@ -244,7 +244,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     <td
                       key={yearData.year}
                       className={cn(
-                        "px-6 py-3 text-right font-mono tabular-nums",
+                        "privacy-sensitive px-6 py-3 text-right font-mono tabular-nums",
                         percent < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400",
                       )}
                     >
