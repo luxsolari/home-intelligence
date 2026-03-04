@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { cn, formatDateCompactAR } from "@/lib/utils"
+import { cn, formatDateCompactAR, getUserBadgeStyle } from "@/lib/utils"
 import { deleteTransaction } from "@/lib/actions/transactions"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
@@ -166,11 +166,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                       <Badge 
                         variant="outline" 
                         className="text-[10px] h-5 font-medium"
-                        style={{ 
-                          backgroundColor: `${transaction.creator.avatar_color}26`,
-                          borderColor: transaction.creator.avatar_color,
-                          color: transaction.creator.avatar_color 
-                        }}
+                        style={getUserBadgeStyle(transaction.creator.avatar_color)}
                       >
                         {transaction.creator.full_name}
                       </Badge>
@@ -183,11 +179,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                       <Badge 
                         variant="outline" 
                         className="text-[10px] h-5 font-medium"
-                        style={{ 
-                          backgroundColor: `${transaction.updater.avatar_color}26`,
-                          borderColor: transaction.updater.avatar_color,
-                          color: transaction.updater.avatar_color 
-                        }}
+                        style={getUserBadgeStyle(transaction.updater.avatar_color)}
                       >
                         {transaction.updater.full_name}
                       </Badge>

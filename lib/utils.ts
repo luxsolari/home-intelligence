@@ -46,3 +46,42 @@ export function formatDateCompactAR(input: Date | string | number, options: Comp
 
   return result
 }
+
+function normalizeHexColor(color: string): string | null {
+  const hex = color.trim().replace("#", "")
+
+  if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+    return hex
+      .split("")
+      .map((char) => char + char)
+      .join("")
+      .toLowerCase()
+  }
+
+  if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+    return hex.toLowerCase()
+  }
+
+  return null
+}
+
+function darkenHexColor(color: string, factor = 0.45): string {
+  const normalized = normalizeHexColor(color)
+  if (!normalized) return "#334155"
+
+  const red = Math.max(0, Math.floor(parseInt(normalized.slice(0, 2), 16) * factor))
+  const green = Math.max(0, Math.floor(parseInt(normalized.slice(2, 4), 16) * factor))
+  const blue = Math.max(0, Math.floor(parseInt(normalized.slice(4, 6), 16) * factor))
+
+  return `#${red.toString(16).padStart(2, "0")}${green.toString(16).padStart(2, "0")}${blue.toString(16).padStart(2, "0")}`
+}
+
+export function getUserBadgeStyle(color?: string) {
+  const darkColor = darkenHexColor(color || "#64748b", 0.45)
+
+  return {
+    backgroundColor: darkColor,
+    borderColor: darkColor,
+    color: "#ffffff",
+  }
+}
