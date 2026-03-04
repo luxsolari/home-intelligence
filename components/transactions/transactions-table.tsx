@@ -102,7 +102,12 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
-                      {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && (
+                      {transaction.transaction_type === "transfer" && transaction.category?.is_savings_transfer && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Ahorros
+                        </Badge>
+                      )}
+                      {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && !transaction.category?.is_savings_transfer && (
                         <Badge variant="secondary" className="text-[10px]">
                           Descuenta
                         </Badge>
