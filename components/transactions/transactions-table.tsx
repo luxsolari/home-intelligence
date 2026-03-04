@@ -165,9 +165,9 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     {transaction.creator ? (
                       <Badge 
                         variant="outline" 
-                        className="text-[10px] h-5"
+                        className="text-[10px] h-5 font-medium"
                         style={{ 
-                          backgroundColor: `${transaction.creator.avatar_color}15`,
+                          backgroundColor: `${transaction.creator.avatar_color}26`,
                           borderColor: transaction.creator.avatar_color,
                           color: transaction.creator.avatar_color 
                         }}
@@ -182,9 +182,9 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     {transaction.updater ? (
                       <Badge 
                         variant="outline" 
-                        className="text-[10px] h-5"
+                        className="text-[10px] h-5 font-medium"
                         style={{ 
-                          backgroundColor: `${transaction.updater.avatar_color}15`,
+                          backgroundColor: `${transaction.updater.avatar_color}26`,
                           borderColor: transaction.updater.avatar_color,
                           color: transaction.updater.avatar_color 
                         }}
