@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { cn, formatDateCompactAR, getUserBadgeStyle } from "@/lib/utils"
+import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { deleteTransaction } from "@/lib/actions/transactions"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
@@ -55,19 +55,6 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(value)
-  }
-
-  const getTypeStyles = (type: string) => {
-    switch (type) {
-      case "income":
-        return "bg-income/20 text-income border-income/40 dark:bg-income/25 dark:border-income/45"
-      case "expense":
-        return "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45"
-      case "transfer":
-        return "bg-transfer/20 text-transfer border-transfer/40 dark:bg-transfer/25 dark:border-transfer/45"
-      default:
-        return ""
-    }
   }
 
   const getTypeLabel = (type: string) => {
@@ -141,7 +128,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={cn("text-xs", getTypeStyles(transaction.transaction_type))}>
+                    <Badge variant="outline" className={cn("text-xs", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                       {getTypeLabel(transaction.transaction_type)}
                     </Badge>
                   </TableCell>

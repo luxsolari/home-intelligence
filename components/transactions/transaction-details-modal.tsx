@@ -2,7 +2,7 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { cn, formatDateCompactAR, getUserBadgeStyle } from "@/lib/utils"
+import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import type { Transaction, Category } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
@@ -35,19 +35,6 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
     }).format(value)
   }
 
-  const getTypeStyles = (type: string) => {
-    switch (type) {
-      case "income":
-        return "bg-income/20 text-income border-income/40 dark:bg-income/25 dark:border-income/45"
-      case "expense":
-        return "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45"
-      case "transfer":
-        return "bg-transfer/20 text-transfer border-transfer/40 dark:bg-transfer/25 dark:border-transfer/45"
-      default:
-        return ""
-    }
-  }
-
   const getTypeLabel = (type: string) => {
     switch (type) {
       case "income":
@@ -73,7 +60,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="flex gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Tipo</p>
-              <Badge variant="outline" className={cn("text-sm", getTypeStyles(transaction.transaction_type))}>
+              <Badge variant="outline" className={cn("text-sm", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                 {getTypeLabel(transaction.transaction_type)}
               </Badge>
             </div>
