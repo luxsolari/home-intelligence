@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { logClientError } from "@/lib/server-error-utils"
 
 export const dynamic = "force-dynamic"
 
@@ -91,7 +92,7 @@ export async function GET(request: Request) {
       fetched_at: new Date().toISOString(),
     })
   } catch (error: unknown) {
-    console.error("[v0] Error fetching from CoinGecko:", error)
+    logClientError("Error fetching from CoinGecko:", error)
     return NextResponse.json(
       { success: false, error: "No se pudo conectar con CoinGecko", message: getErrorMessage(error) },
       { status: 500 },

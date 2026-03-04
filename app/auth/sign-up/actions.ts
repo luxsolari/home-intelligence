@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { logServerError } from "@/lib/server-error-utils"
 
 function getRedirectUrl() {
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
@@ -47,7 +48,7 @@ export async function signup(formData: FormData) {
     })
 
     if (createError) {
-      console.error("[v0] Signup error:", createError.message)
+      logServerError("Signup error:", createError.message)
       redirect("/auth/error")
     }
 
@@ -59,7 +60,7 @@ export async function signup(formData: FormData) {
     })
 
     if (signInError) {
-      console.error("[v0] Auto sign-in error:", signInError.message)
+      logServerError("Auto sign-in error:", signInError.message)
       redirect("/auth/error")
     }
 
@@ -82,7 +83,7 @@ export async function signup(formData: FormData) {
     })
 
     if (error) {
-      console.error("[v0] Signup error:", error.message)
+      logServerError("Signup error:", error.message)
       redirect("/auth/error")
     }
 

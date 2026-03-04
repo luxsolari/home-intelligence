@@ -1,10 +1,10 @@
 # Esquema de Base de Datos
 
-Esta documentación describe el esquema completo de la base de datos PostgreSQL de GasFin, incluyendo tablas, relaciones, políticas RLS y funciones.
+Esta documentación describe el esquema completo de la base de datos PostgreSQL de Home Intelligence, incluyendo tablas, relaciones, políticas RLS y funciones.
 
 ## Visión General
 
-GasFin utiliza **7 tablas principales** en Supabase PostgreSQL:
+Home Intelligence utiliza **7 tablas principales** en Supabase PostgreSQL:
 
 1. `profiles` - Perfiles de usuario
 2. `transactions` - Transacciones financieras
@@ -378,7 +378,7 @@ CREATE TABLE public.settings (
 | `updated_at` | TIMESTAMPTZ | Última actualización |
 
 **Settings existentes:**
-- `app_name`: Nombre de la aplicación
+- `app_tagline`: Subtítulo descriptivo de la aplicación
 - `theme`: Tema (light/dark)
 - Otros según necesidad
 

@@ -3,6 +3,7 @@
 import { createServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { Subscription } from "@/lib/types"
+import { logServerError } from "@/lib/server-error-utils"
 
 export async function getSubscriptions(): Promise<{
   success: boolean
@@ -18,7 +19,7 @@ export async function getSubscriptions(): Promise<{
 
     return { success: true, data: data || [] }
   } catch (error) {
-    console.error("[v0] Error fetching subscriptions:", error)
+    logServerError("Error fetching subscriptions:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -56,7 +57,7 @@ export async function createSubscription(formData: FormData): Promise<{
 
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error creating subscription:", error)
+    logServerError("Error creating subscription:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -97,7 +98,7 @@ export async function updateSubscription(
 
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error updating subscription:", error)
+    logServerError("Error updating subscription:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -121,7 +122,7 @@ export async function deleteSubscription(id: string): Promise<{
 
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error deleting subscription:", error)
+    logServerError("Error deleting subscription:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -148,7 +149,7 @@ export async function toggleSubscriptionActive(
 
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error toggling subscription:", error)
+    logServerError("Error toggling subscription:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",

@@ -54,7 +54,7 @@ export async function GET() {
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="gasfin-export-${date}.csv"`,
+      "Content-Disposition": `attachment; filename="home-intelligence-export-${date}.csv"`,
     },
   })
 }

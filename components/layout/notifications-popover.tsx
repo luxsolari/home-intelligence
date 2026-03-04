@@ -46,7 +46,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
     if (typeof window === "undefined") return new Set()
     try {
-      const stored = sessionStorage.getItem("gasfin_dismissed_notifs")
+      const stored = sessionStorage.getItem("home_intelligence_dismissed_notifs")
       return stored ? new Set(JSON.parse(stored)) : new Set()
     } catch {
       return new Set()
@@ -63,7 +63,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
       newDismissed.add(id)
       setDismissed(newDismissed)
       try {
-        sessionStorage.setItem("gasfin_dismissed_notifs", JSON.stringify([...newDismissed]))
+        sessionStorage.setItem("home_intelligence_dismissed_notifs", JSON.stringify([...newDismissed]))
       } catch {
         // sessionStorage not available
       }
@@ -75,7 +75,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
     const allIds = new Set(notifications.map((n) => n.id))
     setDismissed(allIds)
     try {
-      sessionStorage.setItem("gasfin_dismissed_notifs", JSON.stringify([...allIds]))
+      sessionStorage.setItem("home_intelligence_dismissed_notifs", JSON.stringify([...allIds]))
     } catch {
       // sessionStorage not available
     }

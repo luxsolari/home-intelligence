@@ -1,4 +1,5 @@
 import { getNotifications } from "@/lib/actions/notifications"
+import { logClientError } from "@/lib/server-error-utils"
 import { NextResponse } from "next/server"
 
 function getErrorMessage(error: unknown) {
@@ -14,7 +15,7 @@ export async function GET() {
     const notifications = await getNotifications()
     return NextResponse.json({ success: true, data: notifications })
   } catch (error: unknown) {
-    console.error("[v0] Error fetching notifications:", error)
+    logClientError("Error fetching notifications:", error)
     return NextResponse.json(
       { success: false, data: [], error: getErrorMessage(error) },
       { status: 500 },

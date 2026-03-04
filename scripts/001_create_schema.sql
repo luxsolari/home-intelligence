@@ -1,4 +1,4 @@
--- GasFin Database Schema
+-- Home Intelligence Database Schema
 -- Version: 001
 -- Description: Initial schema for personal finance tracking app
 

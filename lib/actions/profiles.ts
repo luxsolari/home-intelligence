@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { logServerError } from "@/lib/server-error-utils"
 
 export interface Profile {
   id: string
@@ -18,7 +19,11 @@ export async function getCurrentUser() {
     data: { user },
     error,
   } = await supabase.auth.getUser()
-  console.log("[v0] getCurrentUser - user:", user?.id || "none", "error:", error?.message || "none")
+
+  if (error) {
+    logServerError("Error fetching current user:", error)
+  }
+
   return user
 }
 
@@ -28,22 +33,19 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     const user = await getCurrentUser()
 
     if (!user) {
-      console.log("[v0] getCurrentProfile - no user, returning null")
       return null
     }
 
-    console.log("[v0] getCurrentProfile - fetching profile for user:", user.id)
     const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
     if (error) {
-      console.error("[v0] getCurrentProfile - error fetching profile:", error.message, error.code)
+      logServerError("Error fetching current profile:", error)
       return null
     }
 
-    console.log("[v0] getCurrentProfile - profile found:", data?.full_name, "role:", data?.role)
     return data as Profile
   } catch (err) {
-    console.error("[v0] getCurrentProfile - exception:", err)
+    logServerError("Exception in getCurrentProfile:", err)
     return null
   }
 }

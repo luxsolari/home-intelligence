@@ -8,12 +8,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  console.log("[v0] Dashboard layout - fetching profile...")
   const profile = await getCurrentProfile()
-  console.log("[v0] Dashboard layout - profile result:", profile ? profile.full_name : "null")
 
   if (!profile) {
-    console.log("[v0] Dashboard layout - no profile, redirecting to login")
     redirect("/auth/login")
   }
 

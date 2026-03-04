@@ -1,4 +1,4 @@
--- GasFin Seed Data: Initial Settings
+-- Home Intelligence Seed Data: Initial Settings
 -- Version: 004
 
 INSERT INTO settings (key, value, description) VALUES

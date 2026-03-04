@@ -1,6 +1,6 @@
 # Guía de Inicio Rápido
 
-Esta guía te ayudará a configurar el proyecto GasFin en tu máquina local.
+Esta guía te ayudará a configurar el proyecto Home Intelligence en tu máquina local.
 
 ## Prerequisitos
 

@@ -1,6 +1,6 @@
-# GasFin - Documentación del Proyecto
+# Home Intelligence - Documentación del Proyecto
 
-Bienvenido a la documentación de **GasFin**, una aplicación de finanzas familiares multi-moneda construida con Next.js 16, Supabase y TypeScript.
+Bienvenido a la documentación de **Home Intelligence**, una aplicación de finanzas familiares multi-moneda construida con Next.js 16, Supabase y TypeScript.
 
 ## Índice de Documentación
 
@@ -26,7 +26,7 @@ Bienvenido a la documentación de **GasFin**, una aplicación de finanzas famili
 
 ## Información General del Proyecto
 
-**GasFin** es una aplicación web de gestión financiera familiar diseñada para el mercado argentino, con soporte para múltiples monedas (ARS, USD) y seguimiento de diferentes tipos de cambio.
+**Home Intelligence** es una aplicación web de gestión financiera familiar diseñada para el mercado argentino, con soporte para múltiples monedas (ARS, USD) y seguimiento de diferentes tipos de cambio.
 
 ### Características Principales
 

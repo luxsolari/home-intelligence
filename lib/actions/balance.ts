@@ -2,6 +2,7 @@
 
 import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
+import { logServerError } from "@/lib/server-error-utils"
 
 type BalanceTransactionRow = {
   category_id: string | null
@@ -173,7 +174,7 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
       error,
       "Error de conexion con la base de datos. Intentar de nuevo en unos segundos.",
     )
-    console.error("[v0] Error fetching monthly balance:", message)
+    logServerError("Error fetching monthly balance:", error)
     return {
       success: false,
       error: message,
@@ -305,7 +306,7 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
       error,
       "Error de conexion con la base de datos. Intentar de nuevo en unos segundos.",
     )
-    console.error("[v0] Error fetching annual balance:", message)
+    logServerError("Error fetching annual balance:", error)
     return {
       success: false,
       error: message,

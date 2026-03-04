@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { Transaction, TransactionType } from "@/lib/types"
+import { logServerError } from "@/lib/server-error-utils"
 
 function getMonthYearFromDateString(dateStr: string) {
   const [yearStr, monthStr] = dateStr.split("-")
@@ -67,9 +68,7 @@ export async function getTransactions(params?: {
   limit?: number
 }) {
   try {
-    console.log("[v0] getTransactions called with params:", params)
     const supabase = await createClient()
-    console.log("[v0] Supabase client created")
 
     const buildQuery = (includeDeductingDefault: boolean) => {
       const categorySelect = includeDeductingDefault
@@ -104,7 +103,6 @@ export async function getTransactions(params?: {
       return query
     }
 
-    console.log("[v0] Executing query...")
     let { data, error } = await buildQuery(true)
 
     if (error && isMissingColumnError(error, "balance_deducting_default")) {
@@ -113,8 +111,6 @@ export async function getTransactions(params?: {
       data = retry.data
       error = retry.error
     }
-    console.log("[v0] Query complete - rows:", data?.length || 0, "error:", error?.message || "none")
-
     if (error) {
       console.error("Error fetching transactions:", error)
       return []
@@ -125,7 +121,7 @@ export async function getTransactions(params?: {
       creator: { full_name: string; avatar_color: string } | null
     })[]
   } catch (err) {
-    console.error("[v0] Exception in getTransactions:", err)
+    logServerError("Exception in getTransactions:", err)
     return []
   }
 }

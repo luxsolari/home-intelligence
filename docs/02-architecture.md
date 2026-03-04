@@ -1,10 +1,10 @@
 # Arquitectura del Sistema
 
-Esta documentación describe la arquitectura técnica de GasFin, sus componentes principales y cómo interactúan entre sí.
+Esta documentación describe la arquitectura técnica de Home Intelligence, sus componentes principales y cómo interactúan entre sí.
 
 ## Visión General
 
-GasFin sigue una arquitectura de **aplicación web full-stack** moderna basada en:
+Home Intelligence sigue una arquitectura de **aplicación web full-stack** moderna basada en:
 
 - **Frontend**: Next.js 16 con React Server Components (RSC)
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)

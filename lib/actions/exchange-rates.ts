@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { ExchangeRate } from "@/lib/types"
+import { logServerError } from "@/lib/server-error-utils"
 
 type ApiExchangeRate = {
   rate_type: string
@@ -46,7 +47,7 @@ export async function getLatestExchangeRates(): Promise<{ success: boolean; data
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[v0] Error fetching exchange rates:", error)
+      logServerError("Error fetching exchange rates:", error)
       return { success: false, data: [], error: error.message }
     }
 
@@ -67,7 +68,7 @@ export async function getLatestExchangeRates(): Promise<{ success: boolean; data
 
     return { success: true, data: Array.from(latestByType.values()) }
   } catch (error) {
-    console.error("[v0] Exception fetching exchange rates:", error)
+    logServerError("Exception fetching exchange rates:", error)
     return { success: false, data: [], error: "Error inesperado al cargar cotizaciones" }
   }
 }
@@ -97,7 +98,7 @@ export async function updateExchangeRate(
     ])
 
     if (error) {
-      console.error("[v0] Error updating exchange rate:", error)
+      logServerError("Error updating exchange rate:", error)
       return { success: false, error: error.message }
     }
 
@@ -105,7 +106,7 @@ export async function updateExchangeRate(
     revalidatePath("/cotizaciones")
     return { success: true }
   } catch (error) {
-    console.error("[v0] Exception updating exchange rate:", error)
+    logServerError("Exception updating exchange rate:", error)
     return { success: false, error: "Error inesperado al actualizar cotización" }
   }
 }
@@ -165,7 +166,7 @@ export async function syncExchangeRatesFromAPI(): Promise<{
       })),
     }
   } catch (error: unknown) {
-    console.error("[v0] Error syncing exchange rates:", error)
+    logServerError("Error syncing exchange rates:", error)
     return { success: false, error: getErrorMessage(error, "Error inesperado al sincronizar") }
   }
 }
@@ -184,13 +185,13 @@ export async function getExchangeRateHistory(
       .limit(limit)
 
     if (error) {
-      console.error("[v0] Error fetching exchange rate history:", error)
+      logServerError("Error fetching exchange rate history:", error)
       return { success: false, data: [], error: error.message }
     }
 
     return { success: true, data: (data || []) as ExchangeRate[] }
   } catch (error) {
-    console.error("[v0] Exception fetching history:", error)
+    logServerError("Exception fetching history:", error)
     return { success: false, data: [], error: "Error inesperado" }
   }
 }
