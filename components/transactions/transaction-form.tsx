@@ -29,6 +29,11 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
   const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
+  const [isRecurring, setIsRecurring] = useState(transaction?.is_recurring || false)
+  const [paymentMethod, setPaymentMethod] = useState(transaction?.payment_method || "")
+  const [isTaxDeductible, setIsTaxDeductible] = useState(transaction?.is_tax_deductible || false)
+  const [debtName, setDebtName] = useState(transaction?.debt_name || "")
+  const [isGrossAmount, setIsGrossAmount] = useState(transaction?.is_gross_amount || false)
 
   const isEditing = !!transaction
 
@@ -49,6 +54,25 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   async function handleSubmit(formData: FormData) {
     setIsLoading(true)
     try {
+      // Append select and state values to formData (Radix Select components don't auto-register)
+      formData.append("transaction_type", selectedType)
+      formData.append("category_id", selectedCategoryId || "")
+      if (selectedType === "transfer" && transferDirection) {
+        formData.append("transfer_direction", transferDirection)
+      }
+      formData.append("is_recurring", isRecurring ? "true" : "false")
+      if (paymentMethod) {
+        formData.append("payment_method", paymentMethod)
+      }
+      formData.append("is_tax_deductible", isTaxDeductible ? "true" : "false")
+      if (debtName) {
+        formData.append("debt_name", debtName)
+      }
+      formData.append("is_gross_amount", isGrossAmount ? "true" : "false")
+      if (isBalanceDeducting !== undefined) {
+        formData.append("is_balance_deducting", isBalanceDeducting ? "true" : "false")
+      }
+
       const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
 
       if (result.success) {
@@ -272,6 +296,103 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
                 placeholder="0.00"
               />
             </div>
+          </div>
+
+          {/* Transaction Details */}
+          <div className="border-t pt-4 space-y-4">
+            <p className="text-sm font-medium text-muted-foreground">Detalles Adicionales</p>
+
+            {/* Recurring - All types */}
+            <div className="flex items-center gap-3">
+              <input
+                id="is_recurring"
+                name="is_recurring"
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="is_recurring" className="font-normal cursor-pointer">
+                Recurrente
+              </Label>
+            </div>
+
+            {/* Payment Method - Expense/Income/Transfer */}
+            {selectedType !== "transfer" && (
+              <div className="space-y-2">
+                <Label htmlFor="payment_method">Medio de Pago (opcional)</Label>
+                <Input
+                  id="payment_method"
+                  name="payment_method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  placeholder="Ej: VISA, Transferencia, Efectivo"
+                />
+              </div>
+            )}
+
+            {/* Tax Deductible - Expense */}
+            {selectedType === "expense" && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_tax_deductible"
+                    name="is_tax_deductible"
+                    type="checkbox"
+                    checked={isTaxDeductible}
+                    onChange={(e) => setIsTaxDeductible(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_tax_deductible" className="font-normal cursor-pointer">
+                    Deducible de impuestos
+                  </Label>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="debt_name">Deuda/Préstamo (opcional)</Label>
+                  <Input
+                    id="debt_name"
+                    name="debt_name"
+                    value={debtName}
+                    onChange={(e) => setDebtName(e.target.value)}
+                    placeholder="Ej: Préstamo Personal, Tarjeta AMEX"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Tax Deductible & Gross/Net - Income */}
+            {selectedType === "income" && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_tax_deductible_income"
+                    name="is_tax_deductible"
+                    type="checkbox"
+                    checked={isTaxDeductible}
+                    onChange={(e) => setIsTaxDeductible(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_tax_deductible_income" className="font-normal cursor-pointer">
+                    Sujeto a impuesto
+                  </Label>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_gross_amount"
+                    name="is_gross_amount"
+                    type="checkbox"
+                    checked={isGrossAmount}
+                    onChange={(e) => setIsGrossAmount(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_gross_amount" className="font-normal cursor-pointer">
+                    Monto bruto (antes de impuestos)
+                  </Label>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Notes */}

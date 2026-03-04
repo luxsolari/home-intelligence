@@ -40,6 +40,11 @@ export async function createCategory(
   type: TransactionType,
   balanceDeductingDefault = false,
   isSavingsTransfer = false,
+  isRecurring = false,
+  defaultPaymentMethod: string | null = null,
+  isTaxDeductible = false,
+  incomeSourceType: string | null = null,
+  monthlyBudget: number | null = null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
@@ -61,6 +66,12 @@ export async function createCategory(
     type,
     balance_deducting_default: isBalanceDeducting,
     is_savings_transfer: type === "transfer" ? isSavingsTransfer : false,
+    is_recurring: isRecurring,
+    default_payment_method: type !== "transfer" ? defaultPaymentMethod : null,
+    is_tax_deductible: type !== "transfer" ? isTaxDeductible : false,
+    income_source_type: type === "income" ? incomeSourceType : null,
+    monthly_budget: monthlyBudget,
+    budget_currency: "ARS",
     sort_order: nextOrder,
     is_active: true,
     color: "",
@@ -78,13 +89,28 @@ export async function updateCategory(
   name: string,
   balanceDeductingDefault?: boolean,
   isSavingsTransfer?: boolean,
+  isRecurring?: boolean,
+  defaultPaymentMethod?: string | null,
+  isTaxDeductible?: boolean,
+  incomeSourceType?: string | null,
+  monthlyBudget?: number | null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
+  
+  // Fetch category to determine its type
+  const { data: category } = await supabase.from("categories").select("type").eq("id", id).single()
+  const categoryType = category?.type
+  
   const updateData: {
     name: string
     updated_at: string
     balance_deducting_default?: boolean
     is_savings_transfer?: boolean
+    is_recurring?: boolean
+    default_payment_method?: string | null
+    is_tax_deductible?: boolean
+    income_source_type?: string | null
+    monthly_budget?: number | null
   } = {
     name,
     updated_at: new Date().toISOString(),
@@ -102,6 +128,13 @@ export async function updateCategory(
   } else if (balanceDeductingDefault !== undefined) {
     updateData.balance_deducting_default = balanceDeductingDefault
   }
+
+  // Type-specific defaults
+  if (isRecurring !== undefined) updateData.is_recurring = isRecurring
+  if (categoryType !== "transfer" && defaultPaymentMethod !== undefined) updateData.default_payment_method = defaultPaymentMethod
+  if (categoryType !== "transfer" && isTaxDeductible !== undefined) updateData.is_tax_deductible = isTaxDeductible
+  if (categoryType === "income" && incomeSourceType !== undefined) updateData.income_source_type = incomeSourceType
+  if (monthlyBudget !== undefined) updateData.monthly_budget = monthlyBudget
 
   const { error } = await supabase
     .from("categories")

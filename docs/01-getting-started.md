@@ -57,10 +57,10 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 1. Crea un nuevo proyecto en Supabase
 2. Ejecuta los scripts SQL en orden desde la carpeta `scripts/`:
-   - `auth_001_setup.sql` - Configuración inicial de autenticación
-   - `auth_002_add_created_by.sql` - Agrega columnas created_by
-   - `auth_003_first_user_trigger.sql` - Trigger para primer usuario admin
-   - `auth_004_fix_created_by_fk.sql` - Fix de foreign keys
+   - `013_create_profiles.sql` - User profiles table
+   - `014_add_created_by.sql` - Add creator tracking
+   - `015_enable_rls.sql` - Row Level Security policies
+   - `016_fix_created_by_fk.sql` - Fix created_by foreign keys
 
 **Para ejecutar los scripts:**
 

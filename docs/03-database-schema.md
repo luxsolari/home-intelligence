@@ -475,10 +475,10 @@ CREATE TRIGGER before_profile_insert
 
 Los scripts de migración están en `/scripts/` y deben ejecutarse en orden:
 
-1. `auth_001_setup.sql` - Setup inicial
-2. `auth_002_add_created_by.sql` - Agrega created_by
-3. `auth_003_first_user_trigger.sql` - Trigger primer admin
-4. `auth_004_fix_created_by_fk.sql` - Fix foreign keys
+1. `013_create_profiles.sql` - User profiles table
+2. `014_add_created_by.sql` - Add creator tracking
+3. `015_enable_rls.sql` - Row Level Security policies
+4. `016_fix_created_by_fk.sql` - Fix created_by foreign keys
 
 ## Índices Recomendados
 

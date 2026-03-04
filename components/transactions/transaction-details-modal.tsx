@@ -7,15 +7,22 @@ import type { Transaction, Category } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
 }
 
 interface TransactionDetailsModalProps {
   transaction: TransactionWithCategory | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  largeAmountThreshold?: number
+  monthlyBudget?: number | null
+  currentMonthSpending?: number
 }
 
-export function TransactionDetailsModal({ transaction, open, onOpenChange }: TransactionDetailsModalProps) {
+const DEFAULT_LARGE_AMOUNT_THRESHOLD = 100000
+
+export function TransactionDetailsModal({ transaction, open, onOpenChange, largeAmountThreshold = DEFAULT_LARGE_AMOUNT_THRESHOLD, monthlyBudget, currentMonthSpending }: TransactionDetailsModalProps) {
   if (!transaction) return null
 
   const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
@@ -127,26 +134,84 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange }: Tra
           {transaction.transaction_type === "transfer" && (
             <div className="border-t pt-4">
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Detalles de Transferencia</p>
-              <div className="space-y-2">
-                <div className="flex gap-4">
-                  {transaction.is_balance_deducting && (
-                    <>
-                      <Badge variant="outline" className="text-xs">
-                        Impacta balance
-                      </Badge>
-                      {transaction.transfer_direction && (
-                        <Badge variant="outline" className="text-xs">
-                          {transaction.transfer_direction === "entrada" ? "💰 Entrada (dinero entrante)" : "📤 Salida (dinero saliente)"}
-                        </Badge>
-                      )}
-                    </>
-                  )}
-                  {transaction.category?.is_savings_transfer && (
-                    <Badge variant="outline" className="text-xs">
-                      Transferencia de ahorros
-                    </Badge>
-                  )}
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {transaction.is_balance_deducting && (
+                  <Badge variant="outline" className="text-xs">
+                    📊 Impacta balance
+                  </Badge>
+                )}
+                {transaction.transfer_direction && (
+                  <Badge variant="outline" className="text-xs">
+                    {transaction.transfer_direction === "entrada" ? "💰 Entrada" : "📤 Salida"}
+                  </Badge>
+                )}
+                {transaction.category?.is_savings_transfer && (
+                  <Badge variant="outline" className="text-xs">
+                    🏦 Ahorros
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Detail Badges */}
+          {(transaction.is_recurring ||
+            transaction.payment_method ||
+            transaction.is_tax_deductible ||
+            transaction.category?.income_source_type ||
+            transaction.debt_name ||
+            (transaction.transaction_type === "income" && transaction.is_gross_amount) ||
+            Math.abs(transaction.amount_ars) > largeAmountThreshold ||
+            (monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget) ||
+            (new Date(transaction.created_at).getTime() < new Date(transaction.transaction_date).getTime() - 24 * 60 * 60 * 1000)) && (
+            <div className="border-t pt-4">
+              <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Detalles Transaccionales</p>
+              <div className="flex flex-wrap gap-2">
+                {transaction.is_recurring && (
+                  <Badge variant="outline" className="text-xs">
+                    ⏰ Recurrente
+                  </Badge>
+                )}
+                {transaction.payment_method && (
+                  <Badge variant="outline" className="text-xs">
+                    💳 {transaction.payment_method}
+                  </Badge>
+                )}
+                {transaction.is_tax_deductible && (
+                  <Badge variant="outline" className="text-xs">
+                    📋 Deducible
+                  </Badge>
+                )}
+                {transaction.category?.income_source_type && (
+                  <Badge variant="outline" className="text-xs">
+                    📊 {transaction.category.income_source_type}
+                  </Badge>
+                )}
+                {transaction.debt_name && (
+                  <Badge variant="outline" className="text-xs">
+                    💳 Deuda: {transaction.debt_name}
+                  </Badge>
+                )}
+                {transaction.transaction_type === "income" && transaction.is_gross_amount && (
+                  <Badge variant="outline" className="text-xs">
+                    📈 Monto Bruto
+                  </Badge>
+                )}
+                {Math.abs(transaction.amount_ars) > largeAmountThreshold && (
+                  <Badge variant="outline" className="text-xs">
+                    💰 Monto Grande
+                  </Badge>
+                )}
+                {monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget && (
+                  <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">
+                    ⚠️ Supera presupuesto
+                  </Badge>
+                )}
+                {new Date(transaction.created_at).getTime() < new Date(transaction.transaction_date).getTime() - 24 * 60 * 60 * 1000 && (
+                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                    📅 Registrado anticipadamente
+                  </Badge>
+                )}
               </div>
             </div>
           )}
@@ -163,13 +228,43 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange }: Tra
           <div className="border-t pt-4">
             <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Información del Sistema</p>
             <div className="space-y-2 text-xs text-muted-foreground">
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span>Creado:</span>
-                <span className="font-mono">{formatDateCompactAR(transaction.created_at, { includeTime: true })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono">{formatDateCompactAR(transaction.created_at, { includeTime: true })}</span>
+                  {transaction.creator && (
+                    <Badge 
+                      variant="outline" 
+                      className="text-[10px] h-5"
+                      style={{ 
+                        backgroundColor: `${transaction.creator.avatar_color}15`,
+                        borderColor: transaction.creator.avatar_color,
+                        color: transaction.creator.avatar_color 
+                      }}
+                    >
+                      {transaction.creator.full_name}
+                    </Badge>
+                  )}
+                </div>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span>Última modificación:</span>
-                <span className="font-mono">{formatDateCompactAR(transaction.updated_at, { includeTime: true })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono">{formatDateCompactAR(transaction.updated_at, { includeTime: true })}</span>
+                  {transaction.updater && (
+                    <Badge 
+                      variant="outline" 
+                      className="text-[10px] h-5"
+                      style={{ 
+                        backgroundColor: `${transaction.updater.avatar_color}15`,
+                        borderColor: transaction.updater.avatar_color,
+                        color: transaction.updater.avatar_color 
+                      }}
+                    >
+                      {transaction.updater.full_name}
+                    </Badge>
+                  )}
+                </div>
               </div>
               {transaction.id && (
                 <div className="flex justify-between font-mono text-[10px] break-all">

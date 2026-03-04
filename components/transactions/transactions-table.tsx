@@ -14,16 +14,38 @@ import { TransactionDetailsModal } from "./transaction-details-modal"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
 }
 
 interface TransactionsTableProps {
   transactions: TransactionWithCategory[]
   categories: Category[]
+  largeAmountThreshold?: number
 }
 
-export function TransactionsTable({ transactions, categories }: TransactionsTableProps) {
+export function TransactionsTable({ transactions, categories, largeAmountThreshold = 100000 }: TransactionsTableProps) {
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
+
+  // Helper function to calculate category spending for current month
+  const getCategoryMonthSpending = (categoryId: string | null) => {
+    if (!categoryId) return 0
+    const currentDate = new Date()
+    const currentYear = currentDate.getFullYear()
+    const currentMonth = currentDate.getMonth() + 1
+    
+    return transactions
+      .filter(t => t.category_id === categoryId && t.year === currentYear && t.month === currentMonth && t.transaction_type === "expense")
+      .reduce((sum, t) => sum + Math.abs(t.amount_ars), 0)
+  }
+
+  // Get monthly budget for selected transaction's category
+  const getMonthlyBudget = (categoryId: string | null) => {
+    if (!categoryId) return null
+    const category = categories.find(c => c.id === categoryId)
+    return category?.monthly_budget || null
+  }
 
   const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
     if (!value || value === 0) return "-"
@@ -80,13 +102,15 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
               <TableHead className="text-right">ARS</TableHead>
               <TableHead className="text-right">USD Oficial</TableHead>
               <TableHead className="text-right">USD Crypto</TableHead>
+              <TableHead className="w-[120px]">Creador</TableHead>
+              <TableHead className="w-[120px]">Editor</TableHead>
               <TableHead className="w-[50px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {transactions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
                   No hay transacciones registradas
                 </TableCell>
               </TableRow>
@@ -105,13 +129,13 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                         <span className="text-muted-foreground">-</span>
                       )}
                       {transaction.transaction_type === "transfer" && transaction.category?.is_savings_transfer && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          Ahorros
+                        <Badge variant="outline" className="text-xs">
+                          🏦 Ahorros
                         </Badge>
                       )}
                       {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && !transaction.category?.is_savings_transfer && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          Impacta
+                        <Badge variant="outline" className="text-xs">
+                          📊 Impacta balance
                         </Badge>
                       )}
                     </div>
@@ -136,6 +160,40 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                   </TableCell>
                   <TableCell className="privacy-sensitive text-right font-mono text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
+                  </TableCell>
+                  <TableCell>
+                    {transaction.creator ? (
+                      <Badge 
+                        variant="outline" 
+                        className="text-[10px] h-5"
+                        style={{ 
+                          backgroundColor: `${transaction.creator.avatar_color}15`,
+                          borderColor: transaction.creator.avatar_color,
+                          color: transaction.creator.avatar_color 
+                        }}
+                      >
+                        {transaction.creator.full_name}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {transaction.updater ? (
+                      <Badge 
+                        variant="outline" 
+                        className="text-[10px] h-5"
+                        style={{ 
+                          backgroundColor: `${transaction.updater.avatar_color}15`,
+                          borderColor: transaction.updater.avatar_color,
+                          color: transaction.updater.avatar_color 
+                        }}
+                      >
+                        {transaction.updater.full_name}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
@@ -177,7 +235,8 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
         transaction={selectedTransaction}
         open={!!selectedTransaction}
         onOpenChange={(open) => !open && setSelectedTransaction(null)}
-      />
+        largeAmountThreshold={largeAmountThreshold}        monthlyBudget={selectedTransaction ? getMonthlyBudget(selectedTransaction.category_id) : undefined}
+        currentMonthSpending={selectedTransaction ? getCategoryMonthSpending(selectedTransaction.category_id) : undefined}      />
     </>
   )
 }

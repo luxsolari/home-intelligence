@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { createCategory, updateCategory, deleteCategory, toggleCategoryActive } from "@/lib/actions/categories"
 import type { Category, TransactionType } from "@/lib/types"
-import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react"
+import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Switch } from "@/components/ui/switch"
 
@@ -33,11 +33,22 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [newType, setNewType] = useState<TransactionType>("expense")
   const [newTransferDeducting, setNewTransferDeducting] = useState(false)
   const [newSavingsTransfer, setNewSavingsTransfer] = useState(false)
+  const [newIsRecurring, setNewIsRecurring] = useState(false)
+  const [newPaymentMethod, setNewPaymentMethod] = useState("")
+  const [newIsTaxDeductible, setNewIsTaxDeductible] = useState(false)
+  const [newIncomeSource, setNewIncomeSource] = useState("")
+  const [newMonthlyBudget, setNewMonthlyBudget] = useState("")
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [editTransferDeducting, setEditTransferDeducting] = useState(false)
   const [editSavingsTransfer, setEditSavingsTransfer] = useState(false)
+  const [editIsRecurring, setEditIsRecurring] = useState(false)
+  const [editPaymentMethod, setEditPaymentMethod] = useState("")
+  const [editIsTaxDeductible, setEditIsTaxDeductible] = useState(false)
+  const [editIncomeSource, setEditIncomeSource] = useState("")
+  const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
+  const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const expenseCategories = categories.filter((c) => c.type === "expense")
@@ -53,12 +64,22 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       newType,
       newType === "transfer" ? newTransferDeducting : false,
       newType === "transfer" ? newSavingsTransfer : false,
+      newIsRecurring,
+      newType !== "transfer" ? newPaymentMethod || null : null,
+      newType !== "transfer" ? newIsTaxDeductible : false,
+      newType === "income" ? newIncomeSource || null : null,
+      newMonthlyBudget ? Number.parseFloat(newMonthlyBudget) : null,
     )
     if (!result.success) setError(result.error || "Error al crear")
     else {
       setNewName("")
       setNewTransferDeducting(false)
       setNewSavingsTransfer(false)
+      setNewIsRecurring(false)
+      setNewPaymentMethod("")
+      setNewIsTaxDeductible(false)
+      setNewIncomeSource("")
+      setNewMonthlyBudget("")
       router.refresh()
     }
     setLoading(null)
@@ -74,6 +95,11 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       editName.trim(),
       categoryToUpdate?.type === "transfer" ? editTransferDeducting : undefined,
       categoryToUpdate?.type === "transfer" ? editSavingsTransfer : undefined,
+      editIsRecurring,
+      categoryToUpdate?.type !== "transfer" ? editPaymentMethod || null : undefined,
+      categoryToUpdate?.type !== "transfer" ? editIsTaxDeductible : undefined,
+      categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
+      editMonthlyBudget ? Number.parseFloat(editMonthlyBudget) : null,
     )
     if (!result.success) setError(result.error || "Error al actualizar")
     else {
@@ -162,23 +188,23 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     </Button>
                   </div>
                 ) : (
-                  <>
+                  <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{cat.name}</span>
                     {cat.type === "transfer" && (
                       <>
                         {cat.is_savings_transfer ? (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="outline" className="text-[10px] h-5">
                             Transferencia a ahorros
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[10px] h-5">
                             {cat.balance_deducting_default ? "Impacta balance" : "No impacta"}
                           </Badge>
                         )}
                       </>
                     )}
-                    {!cat.is_active && <Badge variant="outline" className="text-[10px]">Inactiva</Badge>}
-                  </>
+                    {!cat.is_active && <Badge variant="outline" className="text-[10px] h-5">Inactiva</Badge>}
+                  </div>
                 )}
               </div>
 
@@ -199,6 +225,23 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                       }}
                     >
                       <Pencil className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0"
+                      onClick={() => {
+                        setDefaultsEditId(cat.id)
+                        setEditName(cat.name)
+                        setEditIsRecurring(!!cat.is_recurring)
+                        setEditPaymentMethod(cat.default_payment_method || "")
+                        setEditIsTaxDeductible(!!cat.is_tax_deductible)
+                        setEditIncomeSource(cat.income_source_type || "")
+                        setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
+                      }}
+                      title="Editar valores por defecto"
+                    >
+                      <Settings className="h-3 w-3" />
                     </Button>
                   <Button
                     size="sm"
@@ -257,77 +300,156 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       </div>
 
       {/* Create new */}
-      <div className="flex items-end gap-3 rounded-lg border bg-muted/30 p-4">
-        <div className="flex-1 space-y-2">
-          <Label htmlFor="new-cat-name">Nueva categoria</Label>
-          <Input
-            id="new-cat-name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Nombre..."
-            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
-          />
+      <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
+        <div className="flex items-end gap-3">
+          <div className="flex-1 space-y-2">
+            <Label htmlFor="new-cat-name">Nueva categoria</Label>
+            <Input
+              id="new-cat-name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Nombre..."
+              onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+            />
+          </div>
+          <div className="w-40 space-y-2">
+            <Label>Tipo</Label>
+            <Select
+              value={newType}
+              onValueChange={(v) => {
+                setNewType(v as TransactionType)
+                if (v !== "transfer") {
+                  setNewTransferDeducting(false)
+                  setNewSavingsTransfer(false)
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="expense">Gasto</SelectItem>
+                <SelectItem value="income">Ingreso</SelectItem>
+                <SelectItem value="transfer">Transferencia</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {newType === "transfer" && (
+            <>
+              <div className="w-48 space-y-2">
+                <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
+                <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
+                  <Switch
+                    id="new-savings-toggle"
+                    checked={newSavingsTransfer}
+                    onCheckedChange={setNewSavingsTransfer}
+                  />
+                  <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal text-sm">
+                    {newSavingsTransfer ? "Sí" : "No"}
+                  </Label>
+                </div>
+              </div>
+              {!newSavingsTransfer && (
+                <div className="w-52 space-y-2">
+                  <Label>Impacto en balance</Label>
+                  <Select
+                    value={newTransferDeducting ? "yes" : "no"}
+                    onValueChange={(value) => setNewTransferDeducting(value === "yes")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="no">No impacta</SelectItem>
+                      <SelectItem value="yes">Impacta</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </>
+          )}
         </div>
-        <div className="w-40 space-y-2">
-          <Label>Tipo</Label>
-          <Select
-            value={newType}
-            onValueChange={(v) => {
-              setNewType(v as TransactionType)
-              if (v !== "transfer") {
-                setNewTransferDeducting(false)
-                setNewSavingsTransfer(false)
-              }
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="expense">Gasto</SelectItem>
-              <SelectItem value="income">Ingreso</SelectItem>
-              <SelectItem value="transfer">Transferencia</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {newType === "transfer" && (
-          <>
-            <div className="w-48 space-y-2">
-              <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
-              <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3">
+
+        {/* Default values for expense/income */}
+        {newType !== "transfer" && (
+          <div className="flex items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
+            <div className="w-40 space-y-2">
+              <Label htmlFor="new-is-recurring">¿Recurrente?</Label>
+              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
                 <Switch
-                  id="new-savings-toggle"
-                  checked={newSavingsTransfer}
-                  onCheckedChange={setNewSavingsTransfer}
+                  id="new-is-recurring"
+                  checked={newIsRecurring}
+                  onCheckedChange={setNewIsRecurring}
                 />
-                <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal">
-                  {newSavingsTransfer ? "Sí" : "No"}
+                <Label htmlFor="new-is-recurring" className="cursor-pointer font-normal text-sm">
+                  {newIsRecurring ? "Sí" : "No"}
                 </Label>
               </div>
             </div>
-            {!newSavingsTransfer && (
-              <div className="w-52 space-y-2">
-                <Label>Impacto en balance</Label>
-                <Select
-                  value={newTransferDeducting ? "yes" : "no"}
-                  onValueChange={(value) => setNewTransferDeducting(value === "yes")}
-                >
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="new-payment-method">Medio de pago (default)</Label>
+              <Input
+                id="new-payment-method"
+                value={newPaymentMethod}
+                onChange={(e) => setNewPaymentMethod(e.target.value)}
+                placeholder="Ej: VISA, Transferencia, Efectivo"
+              />
+            </div>
+            <div className="w-40 space-y-2">
+              <Label htmlFor="new-tax-deductible">¿Deducible?</Label>
+              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
+                <Switch
+                  id="new-tax-deductible"
+                  checked={newIsTaxDeductible}
+                  onCheckedChange={setNewIsTaxDeductible}
+                />
+                <Label htmlFor="new-tax-deductible" className="cursor-pointer font-normal text-sm">
+                  {newIsTaxDeductible ? "Sí" : "No"}
+                </Label>
+              </div>
+            </div>
+            
+            {newType === "income" && (
+              <div className="w-48 space-y-2">
+                <Label>Tipo de ingreso</Label>
+                <Select value={newIncomeSource} onValueChange={setNewIncomeSource}>
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Seleccionar..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="no">No impacta</SelectItem>
-                    <SelectItem value="yes">Impacta</SelectItem>
+                    <SelectItem value="salary">Salario</SelectItem>
+                    <SelectItem value="freelance">Freelance</SelectItem>
+                    <SelectItem value="investment">Inversión</SelectItem>
+                    <SelectItem value="gift">Regalo</SelectItem>
+                    <SelectItem value="other">Otro</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             )}
-          </>
+
+            {newType !== "transfer" && (
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="new-monthly-budget">Presupuesto mensual</Label>
+                <Input
+                  id="new-monthly-budget"
+                  type="number"
+                  value={newMonthlyBudget}
+                  onChange={(e) => setNewMonthlyBudget(e.target.value)}
+                  placeholder="Ej: 50000 (opcional)"
+                  min="0"
+                  step="1000"
+                />
+              </div>
+            )}
+          </div>
         )}
-        <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
-          {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-          Crear
-        </Button>
+
+        <div className="flex justify-end">
+          <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
+            {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+            Crear
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -340,6 +462,109 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
         {renderGroup("Ingresos", incomeCategories)}
         {transferCategories.length > 0 && renderGroup("Transferencias", transferCategories)}
       </div>
+
+      {/* Defaults Edit Dialog */}
+      {defaultsEditId && (
+        <Dialog open={!!defaultsEditId} onOpenChange={(open) => !open && setDefaultsEditId(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Valores por defecto - {categories.find((c) => c.id === defaultsEditId)?.name}</DialogTitle>
+              <DialogDescription>
+                Define los valores por defecto para las transacciones de esta categoría
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              {/* Recurring */}
+              <div className="flex items-center justify-between">
+                <Label htmlFor={`defaults-recurring-${defaultsEditId}`}>Transacciones recurrentes</Label>
+                <Switch
+                  id={`defaults-recurring-${defaultsEditId}`}
+                  checked={editIsRecurring}
+                  onCheckedChange={setEditIsRecurring}
+                />
+              </div>
+
+              {/* Payment Method */}
+              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-payment-${defaultsEditId}`}>Medio de pago por defecto</Label>
+                  <Input
+                    id={`defaults-payment-${defaultsEditId}`}
+                    value={editPaymentMethod}
+                    onChange={(e) => setEditPaymentMethod(e.target.value)}
+                    placeholder="Ej: VISA, Transferencia, Efectivo"
+                  />
+                </div>
+              )}
+
+              {/* Tax Deductible */}
+              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
+                <div className="flex items-center justify-between">
+                  <Label htmlFor={`defaults-tax-${defaultsEditId}`}>Deducible de impuestos</Label>
+                  <Switch
+                    id={`defaults-tax-${defaultsEditId}`}
+                    checked={editIsTaxDeductible}
+                    onCheckedChange={setEditIsTaxDeductible}
+                  />
+                </div>
+              )}
+
+              {/* Income Source Type */}
+              {categories.find((c) => c.id === defaultsEditId)?.type === "income" && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-income-${defaultsEditId}`}>Tipo de ingreso</Label>
+                  <Select value={editIncomeSource || "none"} onValueChange={(val) => setEditIncomeSource(val === "none" ? "" : val)}>
+                    <SelectTrigger id={`defaults-income-${defaultsEditId}`}>
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sin especificar</SelectItem>
+                      <SelectItem value="salary">Salario</SelectItem>
+                      <SelectItem value="freelance">Freelance</SelectItem>
+                      <SelectItem value="investment">Inversión</SelectItem>
+                      <SelectItem value="gift">Regalo</SelectItem>
+                      <SelectItem value="other">Otro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Monthly Budget */}
+              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-budget-${defaultsEditId}`}>Presupuesto mensual (ARS)</Label>
+                  <Input
+                    id={`defaults-budget-${defaultsEditId}`}
+                    type="number"
+                    value={editMonthlyBudget}
+                    onChange={(e) => setEditMonthlyBudget(e.target.value)}
+                    placeholder="Ej: 50000 (dejar vacío para sin límite)"
+                    min="0"
+                    step="1000"
+                  />
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDefaultsEditId(null)}>
+                Cancelar
+              </Button>
+              <Button
+                onClick={() => {
+                  handleUpdate(defaultsEditId)
+                  setDefaultsEditId(null)
+                }}
+                disabled={loading === defaultsEditId}
+              >
+                {loading === defaultsEditId && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Guardar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

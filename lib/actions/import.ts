@@ -115,6 +115,11 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
               month: dateObj.getMonth() + 1,
               year: dateObj.getFullYear(),
               notes: row.notes || null,
+              is_recurring: false,
+              payment_method: null,
+              is_tax_deductible: false,
+              debt_name: null,
+              is_gross_amount: false,
             })
             found = true
             break
@@ -133,6 +138,11 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
             month: dateObj.getMonth() + 1,
             year: dateObj.getFullYear(),
             notes: `Categoria no encontrada: ${row.category_name}`,
+            is_recurring: false,
+            payment_method: null,
+            is_tax_deductible: false,
+            debt_name: null,
+            is_gross_amount: false,
           })
         }
       } else {
@@ -147,6 +157,11 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
           month: dateObj.getMonth() + 1,
           year: dateObj.getFullYear(),
           notes: row.notes || null,
+          is_recurring: false,
+          payment_method: null,
+          is_tax_deductible: false,
+          debt_name: null,
+          is_gross_amount: false,
         })
       }
     }

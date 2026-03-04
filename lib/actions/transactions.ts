@@ -105,7 +105,8 @@ export async function getTransactions(params?: {
       .select(`
         *,
         category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
-        creator:profiles!created_by(full_name, avatar_color)
+        creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
+        updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
       .order("transaction_date", { ascending: false })
 
@@ -135,6 +136,7 @@ export async function getTransactions(params?: {
     return data as (Transaction & {
       category: { id: string; name: string; type: string; color: string; icon: string } | null
       creator: { full_name: string; avatar_color: string } | null
+      updater: { full_name: string; avatar_color: string } | null
     })[]
   } catch (err) {
     logServerError("Exception in getTransactions:", err)
@@ -144,6 +146,8 @@ export async function getTransactions(params?: {
 
 export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  
   const transactionDateStr = formData.get("transaction_date") as string
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
@@ -182,10 +186,17 @@ export async function createTransaction(formData: FormData) {
     transaction_type: transactionType,
     is_balance_deducting: isBalanceDeducting,
     transfer_direction: transferDirection,
+    is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
+    payment_method: (formData.get("payment_method") as string) || null,
+    is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
+    debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
+    is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
     transaction_date: transactionTimestamp,
     month,
     year,
     notes: (formData.get("notes") as string) || null,
+    created_by: user?.id || null,
+    updated_by: user?.id || null,
   }
 
   const { error } = await supabase.from("transactions").insert([data])
@@ -202,6 +213,8 @@ export async function createTransaction(formData: FormData) {
 
 export async function updateTransaction(id: string, formData: FormData) {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  
   const transactionDateStr = formData.get("transaction_date") as string
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
@@ -240,10 +253,16 @@ export async function updateTransaction(id: string, formData: FormData) {
     transaction_type: transactionType,
     is_balance_deducting: isBalanceDeducting,
     transfer_direction: transferDirection,
+    is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
+    payment_method: (formData.get("payment_method") as string) || null,
+    is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
+    debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
+    is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
     transaction_date: transactionTimestamp,
     month,
     year,
     notes: (formData.get("notes") as string) || null,
+    updated_by: user?.id || null,
     updated_at: new Date().toISOString(),
   }
 

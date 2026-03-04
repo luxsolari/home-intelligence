@@ -6,6 +6,7 @@ import { SettingsGeneral } from "@/components/configuracion/settings-general"
 import { SettingsProjections } from "@/components/configuracion/settings-projections"
 import { SettingsVeraz } from "@/components/configuracion/settings-veraz"
 import { SettingsCategories } from "@/components/configuracion/settings-categories"
+import { SettingsTransactions } from "@/components/configuracion/settings-transactions"
 import { SettingsRates } from "@/components/configuracion/settings-rates"
 import { SettingsTheme } from "@/components/configuracion/settings-theme"
 import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
@@ -23,12 +24,14 @@ import {
   Bell,
   Database,
   Users,
+  Zap,
 } from "lucide-react"
 
 const SECTIONS = [
   { key: "general", label: "General", icon: Settings },
   { key: "projections", label: "Proyecciones", icon: Calculator },
   { key: "veraz", label: "Veraz", icon: ShieldCheck },
+  { key: "transactions", label: "Transacciones", icon: Zap },
   { key: "categories", label: "Categorias", icon: Tag },
   { key: "rates", label: "Cotizaciones", icon: TrendingUp },
   { key: "theme", label: "Tema", icon: Palette },
@@ -111,6 +114,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "general" && <SettingsGeneral settings={settings} />}
         {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
+        {active === "transactions" && <SettingsTransactions settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
@@ -124,6 +128,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "general" && <SettingsGeneral settings={settings} />}
         {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
+        {active === "transactions" && <SettingsTransactions settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}

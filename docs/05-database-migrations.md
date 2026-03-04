@@ -1,13 +1,11 @@
 # Database Migration Scripts
 
-This folder contains all database migration scripts for the Home Intelligence application.
+The `/scripts` folder contains all database migration scripts for the Home Intelligence application.
 
 ## Script Naming Convention
 
-- `###_description.sql` - Main schema migrations (numbered sequentially)
-- `auth_###_description.sql` - Authentication and user-related migrations
+- `###_description.sql` - All migrations (numbered sequentially)
 - `###_helper_description.sql` - Helper scripts for data analysis
-- `MIGRATION_###_description.md` - Detailed migration guides
 
 ## Migration Order
 
@@ -19,15 +17,16 @@ Run migrations in numerical order:
 4. **004_seed_settings.sql** - Default application settings
 5. **005_balance_deducting_transfers.sql** - Add balance-impacting transfer support
 6. **006_add_savings_transfer_flag.sql** - Add savings transfer identification
-
-### Authentication Migrations
-
-Run auth migrations in order after main schema:
-
-1. **auth_001_create_profiles.sql** - User profiles table
-2. **auth_002_add_created_by.sql** - Add creator tracking
-3. **auth_003_enable_rls.sql** - Row Level Security policies
-4. **auth_004_fix_created_by_fk.sql** - Fix foreign key constraints
+7. **007_transaction_date_to_timestamp.sql** - Enable time tracking for transactions
+8. **008_add_transfer_direction.sql** - Add transfer direction (entrada/salida)
+9. **009_add_transaction_details.sql** - Add transaction metadata columns
+10. **010_add_category_budgets.sql** - Add monthly budget tracking per category
+11. **011_add_updated_by.sql** - Add updated_by tracking for all tables
+12. **012_fix_updated_by_fk.sql** - Fix updated_by foreign keys to reference profiles
+13. **013_create_profiles.sql** - User profiles table
+14. **014_add_created_by.sql** - Add creator tracking
+15. **015_enable_rls.sql** - Row Level Security policies
+16. **016_fix_created_by_fk.sql** - Fix created_by foreign key constraints
 
 ## Running Migrations
 
@@ -66,11 +65,29 @@ supabase db push
 supabase db execute < scripts/006_add_savings_transfer_flag.sql
 ```
 
-## Migration 006: Savings Transfer Exclusion
+## Recent Migrations
 
-This is the most recent migration. Before running:
+### Migration 012: Fix updated_by Foreign Keys
 
-1. **Read the guide**: [MIGRATION_006_savings_transfers.md](./MIGRATION_006_savings_transfers.md)
+Fixes foreign key constraints for `updated_by` columns to reference `profiles` table instead of `auth.users`, matching the pattern established by `created_by` in migration 016.
+
+**Required**: Run after migration 011.
+
+### Migration 011: Add updated_by Tracking
+
+Adds `updated_by` columns to all main tables (transactions, categories, subscriptions, assets, exchange_rates) for tracking the last editor.
+
+**Required**: Run migration 012 immediately after this.
+
+### Migration 010: Category Budgets
+
+Adds monthly budget tracking per category with `monthly_budget_ars` column.
+
+### Migration 006: Savings Transfer Exclusion
+
+Before running migration 006:
+
+1. **Read the guide**: [Migration 006: Savings Transfer Exclusion](./06-migration-006-savings-transfers.md)
 2. **Backup database**: Always backup before major changes
 3. **Run the migration**: Execute `006_add_savings_transfer_flag.sql`
 4. **Identify savings categories**: Use `006_helper_identify_savings_categories.sql`
@@ -203,7 +220,7 @@ Post-Migration:
 
 ### Getting Help
 
-1. Check the specific migration guide (MIGRATION_###_*.md)
+1. Check the specific migration guide in the docs folder
 2. Review Supabase documentation
 3. Check application logs for clues
 4. Consult team database expert
@@ -212,10 +229,10 @@ Post-Migration:
 
 - [Supabase SQL Editor](https://supabase.com/docs/guides/database/sql-editor)
 - [PostgreSQL Documentation](https://www.postgresql.org/docs/)
-- [Project Database Schema](../docs/03-database-schema.md)
-- [Migration 006 Guide](./MIGRATION_006_savings_transfers.md)
+- [Project Database Schema](./03-database-schema.md)
+- [Migration 006 Guide](./06-migration-006-savings-transfers.md)
 
 ---
 
 **Last Updated**: March 2026  
-**Current Migration Version**: 006
+**Current Migration Version**: 016
