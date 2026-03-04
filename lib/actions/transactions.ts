@@ -159,13 +159,15 @@ export async function createTransaction(formData: FormData) {
   let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
   let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
 
-  // If direction is "salida", make amounts negative for balance calculation
-  if (transferDirection === "salida") {
+  // Adjust amounts based on direction:
+  // "entrada" (money entering): store as negative (subtracting negative = adding to balance)
+  // "salida" (money leaving): store as positive (subtracting = removing from balance)
+  if (transferDirection === "entrada") {
     amountArs = -Math.abs(amountArs)
     amountUsdOficial = -Math.abs(amountUsdOficial)
     amountUsdCrypto = -Math.abs(amountUsdCrypto)
-  } else if (transferDirection === "entrada") {
-    // Ensure amounts are positive
+  } else if (transferDirection === "salida") {
+    // Ensure amounts are positive for deduction
     amountArs = Math.abs(amountArs)
     amountUsdOficial = Math.abs(amountUsdOficial)
     amountUsdCrypto = Math.abs(amountUsdCrypto)
@@ -215,13 +217,15 @@ export async function updateTransaction(id: string, formData: FormData) {
   let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
   let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
 
-  // If direction is "salida", make amounts negative for balance calculation
-  if (transferDirection === "salida") {
+  // Adjust amounts based on direction:
+  // "entrada" (money entering): store as negative (subtracting negative = adding to balance)
+  // "salida" (money leaving): store as positive (subtracting = removing from balance)
+  if (transferDirection === "entrada") {
     amountArs = -Math.abs(amountArs)
     amountUsdOficial = -Math.abs(amountUsdOficial)
     amountUsdCrypto = -Math.abs(amountUsdCrypto)
-  } else if (transferDirection === "entrada") {
-    // Ensure amounts are positive
+  } else if (transferDirection === "salida") {
+    // Ensure amounts are positive for deduction
     amountArs = Math.abs(amountArs)
     amountUsdOficial = Math.abs(amountUsdOficial)
     amountUsdCrypto = Math.abs(amountUsdCrypto)
