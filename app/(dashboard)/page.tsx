@@ -6,7 +6,7 @@ import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
 import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
 import { getAssets } from "@/lib/actions/assets"
 import { getSetting } from "@/lib/actions/settings"
 import { formatDateCompactAR } from "@/lib/utils"
@@ -23,10 +23,11 @@ export default async function DashboardPage() {
     currentMonthTotals,
     lastMonthTotals,
     yearlyTotals,
-    exchangeRatesResult,
+    initialExchangeRatesResult,
     assetsResult,
     lastVerazCheck,
     verazIntervalSetting,
+    autoSyncRatesSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
@@ -36,7 +37,16 @@ export default async function DashboardPage() {
     getAssets(),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
+    getSetting("auto_sync_rates"),
   ])
+
+  let exchangeRatesResult = initialExchangeRatesResult
+  if (autoSyncRatesSetting === "true") {
+    const syncResult = await syncExchangeRatesFromAPI()
+    if (syncResult.success) {
+      exchangeRatesResult = await getLatestExchangeRates()
+    }
+  }
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
 

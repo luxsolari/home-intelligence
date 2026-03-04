@@ -59,16 +59,28 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {rates.map((rate) => (
-                    <div key={rate.id} className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{getRateLabel(rate.rate_type)}</span>
-                        {rate.source === "api" && (
-                          <span className="rounded bg-blue-100 px-1 py-0.5 text-[9px] font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-                            API
-                          </span>
-                        )}
+                    <div key={rate.id} className="space-y-2 rounded-md bg-muted/50 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium">{getRateLabel(rate.rate_type)}</span>
+                          {rate.source === "api" && (
+                            <span className="rounded bg-blue-100 px-1 py-0.5 text-[9px] font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                              API
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="font-mono text-sm font-semibold">{formatCurrency(rate.buy_rate)}</span>
+
+                      <div className="grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
+                        <span>Compra</span>
+                        <span className="text-right">Venta</span>
+                        <span className="text-right">Spread</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 font-mono text-sm font-semibold">
+                        <span>{formatCurrency(rate.buy_rate)}</span>
+                        <span className="text-right">{formatCurrency(rate.sell_rate)}</span>
+                        <span className="text-right">{formatCurrency(rate.spread)}</span>
+                      </div>
                     </div>
                   ))}
                 </div>

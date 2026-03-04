@@ -13,10 +13,22 @@ export default async function CotizacionesPage() {
   const history = historyResult.success ? historyResult.data : []
 
   const currentRates = {
-    oficial: rates.find((r) => r.rate_type === "usd_oficial")?.buy_rate || 0,
-    crypto: rates.find((r) => r.rate_type === "usd_crypto")?.buy_rate || 0,
-    tarjeta: rates.find((r) => r.rate_type === "usd_tarjeta")?.buy_rate || 0,
-    mep: rates.find((r) => r.rate_type === "usd_mep")?.buy_rate || 0,
+    oficial: {
+      buy: rates.find((r) => r.rate_type === "usd_oficial")?.buy_rate || 0,
+      sell: rates.find((r) => r.rate_type === "usd_oficial")?.sell_rate || 0,
+    },
+    crypto: {
+      buy: rates.find((r) => r.rate_type === "usd_crypto")?.buy_rate || 0,
+      sell: rates.find((r) => r.rate_type === "usd_crypto")?.sell_rate || 0,
+    },
+    tarjeta: {
+      buy: rates.find((r) => r.rate_type === "usd_tarjeta")?.buy_rate || 0,
+      sell: rates.find((r) => r.rate_type === "usd_tarjeta")?.sell_rate || 0,
+    },
+    mep: {
+      buy: rates.find((r) => r.rate_type === "usd_mep")?.buy_rate || 0,
+      sell: rates.find((r) => r.rate_type === "usd_mep")?.sell_rate || 0,
+    },
   }
 
   const hasNoRates = rates.length === 0
