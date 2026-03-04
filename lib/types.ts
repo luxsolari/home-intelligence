@@ -41,6 +41,7 @@ export interface Transaction {
   amount_usd_crypto: number
   transaction_type: TransactionType
   is_balance_deducting: boolean
+  transfer_direction: "entrada" | "salida" | null
   transaction_date: string
   month: number
   year: number

@@ -16,6 +16,12 @@ export interface ImportRow {
   notes?: string
 }
 
+function dateStringToTimestamp(dateStr: string): string {
+  // Convert a date string (YYYY-MM-DD) to a timestamp with midnight time (00:00:00)
+  const date = new Date(dateStr + "T00:00:00")
+  return date.toISOString()
+}
+
 export interface ImportResult {
   success: boolean
   imported: number
@@ -105,7 +111,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
               amount_usd_oficial: row.amount_usd_oficial || 0,
               amount_usd_crypto: row.amount_usd_crypto || 0,
               transaction_type: normalizedType,
-              transaction_date: dateStr,
+              transaction_date: dateStringToTimestamp(dateStr),
               month: dateObj.getMonth() + 1,
               year: dateObj.getFullYear(),
               notes: row.notes || null,
@@ -123,7 +129,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
             amount_usd_oficial: row.amount_usd_oficial || 0,
             amount_usd_crypto: row.amount_usd_crypto || 0,
             transaction_type: normalizedType,
-            transaction_date: dateStr,
+            transaction_date: dateStringToTimestamp(dateStr),
             month: dateObj.getMonth() + 1,
             year: dateObj.getFullYear(),
             notes: `Categoria no encontrada: ${row.category_name}`,
@@ -137,7 +143,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
           amount_usd_oficial: row.amount_usd_oficial || 0,
           amount_usd_crypto: row.amount_usd_crypto || 0,
           transaction_type: normalizedType,
-          transaction_date: dateStr,
+          transaction_date: dateStringToTimestamp(dateStr),
           month: dateObj.getMonth() + 1,
           year: dateObj.getFullYear(),
           notes: row.notes || null,

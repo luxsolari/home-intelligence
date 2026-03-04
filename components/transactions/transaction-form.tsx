@@ -28,6 +28,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
+  const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
 
   const isEditing = !!transaction
 
@@ -70,11 +71,26 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
   const transactionDateDefault = (() => {
     if (!transaction?.transaction_date) return today
-    if (/^\d{4}-\d{2}-\d{2}$/.test(transaction.transaction_date)) {
-      return transaction.transaction_date
+    
+    // Handle timestamps with time information
+    const dateStr = transaction.transaction_date
+    if (dateStr.includes("T")) {
+      // It's a timestamp, extract just the date part
+      const date = new Date(dateStr)
+      if (!Number.isNaN(date.getTime())) {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, "0")
+        const day = String(date.getDate()).padStart(2, "0")
+        return `${year}-${month}-${day}`
+      }
+    }
+    
+    // Handle date-only strings (YYYY-MM-DD)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return dateStr
     }
 
-    const parsed = new Date(transaction.transaction_date)
+    const parsed = new Date(dateStr)
     if (!Number.isNaN(parsed.getTime())) {
       const year = parsed.getFullYear()
       const month = String(parsed.getMonth() + 1).padStart(2, "0")
@@ -156,21 +172,42 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
           </div>
 
           {selectedType === "transfer" ? (
-            <div className="space-y-2">
-              <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
-              <Select
-                name="is_balance_deducting"
-                value={isBalanceDeducting ? "true" : "false"}
-                onValueChange={(value) => setIsBalanceDeducting(value === "true")}
-              >
-                <SelectTrigger id="is_balance_deducting">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="false">No impacta balance</SelectItem>
-                  <SelectItem value="true">Impacta balance</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
+                <Select
+                  name="is_balance_deducting"
+                  value={isBalanceDeducting ? "true" : "false"}
+                  onValueChange={(value) => setIsBalanceDeducting(value === "true")}
+                >
+                  <SelectTrigger id="is_balance_deducting">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="false">No impacta balance</SelectItem>
+                    <SelectItem value="true">Impacta balance</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {isBalanceDeducting && (
+                <div className="space-y-2">
+                  <Label htmlFor="transfer_direction">Dirección de la transferencia</Label>
+                  <Select
+                    name="transfer_direction"
+                    value={transferDirection || "salida"}
+                    onValueChange={(value) => setTransferDirection(value as "entrada" | "salida")}
+                  >
+                    <SelectTrigger id="transfer_direction">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
+                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           ) : (
             <input type="hidden" name="is_balance_deducting" value="false" />

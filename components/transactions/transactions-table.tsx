@@ -10,6 +10,7 @@ import { cn, formatDateCompactAR } from "@/lib/utils"
 import { deleteTransaction } from "@/lib/actions/transactions"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
+import { TransactionDetailsModal } from "./transaction-details-modal"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
@@ -22,6 +23,7 @@ interface TransactionsTableProps {
 
 export function TransactionsTable({ transactions, categories }: TransactionsTableProps) {
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
+  const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
 
   const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
     if (!value || value === 0) return "-"
@@ -90,8 +92,8 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
               </TableRow>
             ) : (
               transactions.map((transaction) => (
-                <TableRow key={transaction.id}>
-                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date)}</TableCell>
+                <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
+                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date, { includeTime: true })}</TableCell>
                   <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -137,18 +139,18 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
+                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                         <Button variant="ghost" size="icon" className="h-8 w-8">
                           <MoreHorizontal className="h-4 w-4" />
                           <span className="sr-only">Acciones</span>
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEditingTransaction(transaction)}>
+                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditingTransaction(transaction) }}>
                           <Pencil className="mr-2 h-4 w-4" />
                           Editar
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDelete(transaction.id)} className="text-destructive">
+                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleDelete(transaction.id) }} className="text-destructive">
                           <Trash2 className="mr-2 h-4 w-4" />
                           Eliminar
                         </DropdownMenuItem>
@@ -170,6 +172,12 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
           transaction={editingTransaction}
         />
       )}
+
+      <TransactionDetailsModal
+        transaction={selectedTransaction}
+        open={!!selectedTransaction}
+        onOpenChange={(open) => !open && setSelectedTransaction(null)}
+      />
     </>
   )
 }

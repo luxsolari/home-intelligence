@@ -6,6 +6,7 @@ import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 
 function getMonthYearFromDateString(dateStr: string) {
+  // Handle both date strings (YYYY-MM-DD) and timestamp strings
   const [yearStr, monthStr] = dateStr.split("-")
   const year = Number.parseInt(yearStr, 10)
   const month = Number.parseInt(monthStr, 10)
@@ -14,6 +15,33 @@ function getMonthYearFromDateString(dateStr: string) {
     year: Number.isFinite(year) ? year : new Date().getFullYear(),
     month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
   }
+}
+
+function getDateWithCurrentTime(dateStr: string): string {
+  // Takes a date string (YYYY-MM-DD) and returns a timestamp with current time
+  const now = new Date()
+  const date = new Date(dateStr + "T00:00:00")
+  
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds(),
+    now.getMilliseconds(),
+  ).toISOString()
+}
+
+function getDateFromTimestamp(timestamp: string | Date): string {
+  // Extract YYYY-MM-DD format from a timestamp
+  const date = typeof timestamp === "string" ? new Date(timestamp) : timestamp
+  if (Number.isNaN(date.getTime())) return ""
+  
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
 }
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
@@ -121,16 +149,38 @@ export async function createTransaction(formData: FormData) {
   const transactionType = formData.get("transaction_type") as TransactionType
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
+  const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
+
+  // Convert date to timestamp with current time
+  const transactionTimestamp = getDateWithCurrentTime(transactionDateStr)
+
+  // Get raw amounts from form
+  let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
+  let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
+  let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+
+  // If direction is "salida", make amounts negative for balance calculation
+  if (transferDirection === "salida") {
+    amountArs = -Math.abs(amountArs)
+    amountUsdOficial = -Math.abs(amountUsdOficial)
+    amountUsdCrypto = -Math.abs(amountUsdCrypto)
+  } else if (transferDirection === "entrada") {
+    // Ensure amounts are positive
+    amountArs = Math.abs(amountArs)
+    amountUsdOficial = Math.abs(amountUsdOficial)
+    amountUsdCrypto = Math.abs(amountUsdCrypto)
+  }
 
   const data = {
     category_id: (formData.get("category_id") as string) || null,
     description: formData.get("description") as string,
-    amount_ars: Number.parseFloat(formData.get("amount_ars") as string) || 0,
-    amount_usd_oficial: Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0,
-    amount_usd_crypto: Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0,
+    amount_ars: amountArs,
+    amount_usd_oficial: amountUsdOficial,
+    amount_usd_crypto: amountUsdCrypto,
     transaction_type: transactionType,
     is_balance_deducting: isBalanceDeducting,
-    transaction_date: transactionDateStr,
+    transfer_direction: transferDirection,
+    transaction_date: transactionTimestamp,
     month,
     year,
     notes: (formData.get("notes") as string) || null,
@@ -155,16 +205,38 @@ export async function updateTransaction(id: string, formData: FormData) {
   const transactionType = formData.get("transaction_type") as TransactionType
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
+  const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
+
+  // Convert date to timestamp with current time
+  const transactionTimestamp = getDateWithCurrentTime(transactionDateStr)
+
+  // Get raw amounts from form
+  let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
+  let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
+  let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+
+  // If direction is "salida", make amounts negative for balance calculation
+  if (transferDirection === "salida") {
+    amountArs = -Math.abs(amountArs)
+    amountUsdOficial = -Math.abs(amountUsdOficial)
+    amountUsdCrypto = -Math.abs(amountUsdCrypto)
+  } else if (transferDirection === "entrada") {
+    // Ensure amounts are positive
+    amountArs = Math.abs(amountArs)
+    amountUsdOficial = Math.abs(amountUsdOficial)
+    amountUsdCrypto = Math.abs(amountUsdCrypto)
+  }
 
   const data = {
     category_id: (formData.get("category_id") as string) || null,
     description: formData.get("description") as string,
-    amount_ars: Number.parseFloat(formData.get("amount_ars") as string) || 0,
-    amount_usd_oficial: Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0,
-    amount_usd_crypto: Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0,
+    amount_ars: amountArs,
+    amount_usd_oficial: amountUsdOficial,
+    amount_usd_crypto: amountUsdCrypto,
     transaction_type: transactionType,
     is_balance_deducting: isBalanceDeducting,
-    transaction_date: transactionDateStr,
+    transfer_direction: transferDirection,
+    transaction_date: transactionTimestamp,
     month,
     year,
     notes: (formData.get("notes") as string) || null,

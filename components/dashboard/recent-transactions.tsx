@@ -82,7 +82,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                       <Badge variant="outline" className="text-xs font-normal">
                         {transaction.category}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">{formatDateCompactAR(transaction.date, { includeYear: false })}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateCompactAR(transaction.date, { includeYear: false, includeTime: true })}</span>
                       {transaction.creator && (
                         <CreatorBadge
                           name={transaction.creator.full_name}
