@@ -167,8 +167,8 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="false">No descuenta balance</SelectItem>
-                  <SelectItem value="true">Descuenta balance</SelectItem>
+                  <SelectItem value="false">No impacta balance</SelectItem>
+                  <SelectItem value="true">Impacta balance</SelectItem>
                 </SelectContent>
               </Select>
             </div>

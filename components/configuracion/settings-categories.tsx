@@ -147,8 +147,8 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="no">No descuenta balance</SelectItem>
-                              <SelectItem value="yes">Descuenta balance</SelectItem>
+                              <SelectItem value="no">No impacta balance</SelectItem>
+                              <SelectItem value="yes">Impacta balance</SelectItem>
                             </SelectContent>
                           </Select>
                         )}
@@ -172,7 +172,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-[10px]">
-                            {cat.balance_deducting_default ? "Descuenta balance" : "No descuenta"}
+                            {cat.balance_deducting_default ? "Impacta balance" : "No impacta"}
                           </Badge>
                         )}
                       </>
@@ -316,8 +316,8 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="no">No descuenta</SelectItem>
-                    <SelectItem value="yes">Descuenta</SelectItem>
+                    <SelectItem value="no">No impacta</SelectItem>
+                    <SelectItem value="yes">Impacta</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

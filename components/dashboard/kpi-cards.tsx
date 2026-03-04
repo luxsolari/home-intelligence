@@ -163,7 +163,7 @@ export function KPICards({ data }: KPICardsProps) {
             (a la fecha)
           </>
         }
-        titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que descuentan balance)."
+        titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que impactan balance)."
         value={formatCurrency(data.balance)}
         subtitle={data.balance >= 0 ? "Superávit" : "Déficit"}
         icon={<Wallet className="h-5 w-5" />}
@@ -194,7 +194,7 @@ export function KPICards({ data }: KPICardsProps) {
               (a la fecha)
             </>
           }
-        titleHelp="Total de gastos del mes actual a la fecha (sin incluir transferencias que descuentan balance). La variación se calcula contra el total comparable del mes anterior."
+        titleHelp="Total de gastos del mes actual a la fecha (sin incluir transferencias que impactan balance). La variación se calcula contra el total comparable del mes anterior."
         value={formatCurrency(data.totalExpenses)}
         icon={<TrendingDown className="h-5 w-5" />}
         variant="expense"
@@ -203,7 +203,7 @@ export function KPICards({ data }: KPICardsProps) {
       />
       <KPICard
         title="Ahorro estimado"
-        titleHelp={`Porcentaje estimado de ahorro al cierre de mes: (ingresos proyectados - gastos proyectados) / ingresos proyectados. Para esta proyección, ${data.savingsProjectionIncludesTransfers ? "se incluyen todas las transferencias que descuentan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
+        titleHelp={`Porcentaje estimado de ahorro al cierre de mes: (ingresos proyectados - gastos proyectados) / ingresos proyectados. Para esta proyección, ${data.savingsProjectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
         value={`${data.savingsRateProjected.toFixed(2)}%`}
         subtitle={
           <div className="space-y-1.5">
@@ -230,7 +230,7 @@ export function KPICards({ data }: KPICardsProps) {
       />
       <KPICard
         title="Gasto estimado"
-        titleHelp={`Porcentaje de gasto estimado al cierre de mes respecto a los ingresos proyectados. Para esta proyección, ${data.expenseProjectionIncludesTransfers ? "se incluyen todas las transferencias que descuentan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
+        titleHelp={`Porcentaje de gasto estimado al cierre de mes respecto a los ingresos proyectados. Para esta proyección, ${data.expenseProjectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
         value={`${data.projectedExpenseRate.toFixed(2)}%`}
         subtitle={
           <div className="space-y-1.5">

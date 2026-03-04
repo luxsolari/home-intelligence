@@ -223,7 +223,7 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                 </td>
               </tr>
               <tr className="border-b border-border bg-muted/20 font-medium">
-                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2">TRANSF. QUE DESCUENTAN BALANCE</td>
+                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2">TRANSF. QUE IMPACTAN BALANCE</td>
                 {months.map((month) => {
                   const total = month.totals.deductingTransfers[currency]
                   return (
