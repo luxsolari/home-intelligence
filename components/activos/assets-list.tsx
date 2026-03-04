@@ -68,7 +68,9 @@ export function AssetsList({ assets }: AssetsListProps) {
 
   return (
     <div className="space-y-4">
-      <h2 className="font-serif text-xl font-bold">Activos ({assets.length})</h2>
+      <h2 className="font-serif text-xl font-bold">
+        Activos (<span className="privacy-sensitive">{assets.length}</span>)
+      </h2>
 
       <div className="space-y-3">
         {assets.map((asset) => (
@@ -76,7 +78,7 @@ export function AssetsList({ assets }: AssetsListProps) {
             <div className="flex items-start justify-between">
               <div className="flex-1 space-y-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">{asset.name}</h3>
+                  <h3 className="privacy-sensitive font-semibold">{asset.name}</h3>
                   {asset.asset_type && (
                     <Badge variant="outline" className="text-xs">
                       {asset.asset_type}
@@ -88,24 +90,24 @@ export function AssetsList({ assets }: AssetsListProps) {
                   {asset.amount_usd > 0 && (
                     <div>
                       <span className="text-muted-foreground">USD: </span>
-                      <span className="font-mono font-semibold">${asset.amount_usd.toFixed(2)}</span>
+                      <span className="privacy-sensitive font-mono font-semibold">${asset.amount_usd.toFixed(2)}</span>
                     </div>
                   )}
                   {asset.amount_ars > 0 && (
                     <div>
                       <span className="text-muted-foreground">ARS: </span>
-                      <span className="font-mono font-semibold">${asset.amount_ars.toLocaleString("es-AR")}</span>
+                      <span className="privacy-sensitive font-mono font-semibold">${asset.amount_ars.toLocaleString("es-AR")}</span>
                     </div>
                   )}
                   {asset.platform && (
                     <div>
                       <span className="text-muted-foreground">Plataforma: </span>
-                      <span>{asset.platform}</span>
+                      <span className="privacy-sensitive">{asset.platform}</span>
                     </div>
                   )}
                 </div>
 
-                {asset.notes && <p className="text-sm text-muted-foreground">{asset.notes}</p>}
+                {asset.notes && <p className="privacy-sensitive text-sm text-muted-foreground">{asset.notes}</p>}
 
                 <p className="text-xs text-muted-foreground">
                   Actualizado: {formatDateCompactAR(asset.last_updated)}

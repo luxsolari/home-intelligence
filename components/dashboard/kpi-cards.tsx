@@ -1,13 +1,24 @@
 import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowUpRight, ArrowDownRight } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowUpRight, ArrowDownRight, CircleHelp } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"
+
+const projectionModelLabel: Record<ProjectionModel, string> = {
+  prorated_current: "Extrapolación mensual",
+  actual_to_date: "Sin proyección",
+  last_month: "Mes anterior",
+}
+
 interface KPICardProps {
-  title: string
+  title: React.ReactNode
+  titleHelp?: React.ReactNode
   value: string
-  subtitle?: string
-  change?: number
+  subtitle?: React.ReactNode
+  change?: number | null
   changeLabel?: string
   icon: React.ReactNode
   variant?: "default" | "income" | "expense"
@@ -17,6 +28,7 @@ interface KPICardProps {
 
 function KPICard({
   title,
+  titleHelp,
   value,
   subtitle,
   change,
@@ -26,8 +38,9 @@ function KPICard({
   valueVariant,
   subtitleVariant,
 }: KPICardProps) {
-  const isPositive = change && change > 0
-  const isNegative = change && change < 0
+  const hasNumericChange = typeof change === "number"
+  const isPositive = hasNumericChange && change > 0
+  const isNegative = hasNumericChange && change < 0
   const isExpense = variant === "expense"
   const isFavorableChange = isExpense ? isNegative : isPositive
   const isUnfavorableChange = isExpense ? isPositive : isNegative
@@ -39,10 +52,24 @@ function KPICard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</p>
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <span className="leading-tight">{title}</span>
+              {titleHelp && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label="Info" className="inline-flex">
+                      <CircleHelp className="h-3 w-3 text-muted-foreground/80" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6} className="max-w-72 text-[11px] leading-relaxed">
+                    {titleHelp}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
             <p
               className={cn(
-                "font-serif text-2xl font-bold tracking-tight",
+                "privacy-sensitive font-serif text-2xl font-bold tracking-tight",
                 resolvedValueVariant === "income" && "text-income",
                 resolvedValueVariant === "expense" && "text-expense",
               )}
@@ -50,7 +77,7 @@ function KPICard({
               {value}
             </p>
             {subtitle && (
-              <p
+              <div
                 className={cn(
                   "text-xs",
                   resolvedSubtitleVariant === "default" && "text-muted-foreground",
@@ -59,7 +86,7 @@ function KPICard({
                 )}
               >
                 {subtitle}
-              </p>
+              </div>
             )}
           </div>
           <div
@@ -78,9 +105,15 @@ function KPICard({
           <div className="mt-3 flex items-center gap-1 text-xs">
             {isPositive && <ArrowUpRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
             {isNegative && <ArrowDownRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
-            <span className={cn(isFavorableChange && "text-income", isUnfavorableChange && "text-expense")}>
-              {isPositive && "+"}
-              {change?.toFixed(2)}%
+            <span className={cn("privacy-sensitive", hasNumericChange ? isFavorableChange && "text-income" : "text-muted-foreground", hasNumericChange && isUnfavorableChange && "text-expense")}>
+              {hasNumericChange ? (
+                <>
+                  {isPositive && "+"}
+                  {change.toFixed(2)}%
+                </>
+              ) : (
+                "N/A"
+              )}
             </span>
             {changeLabel && <span className="text-muted-foreground">{changeLabel}</span>}
           </div>
@@ -94,10 +127,19 @@ interface KPICardsProps {
   data: {
     totalIncome: number
     totalExpenses: number
+    projectionBaseCurrentExpenses: number
+    projectedExpenses: number
+    projectedExpenseRate: number
+    currentExpenseRate: number
+    expenseKpiProjectionModel: ProjectionModel
+    expenseProjectionIncludesTransfers: boolean
+    savingsProjectionModel: ProjectionModel
+    savingsProjectionIncludesTransfers: boolean
     balance: number
-    savingsRate: number
-    incomeChange: number
-    expenseChange: number
+    savingsRateActual: number
+    savingsRateProjected: number
+    incomeChange: number | null
+    expenseChange: number | null
   }
 }
 
@@ -112,25 +154,16 @@ export function KPICards({ data }: KPICardsProps) {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
       <KPICard
-        title="Ingresos del Mes"
-        value={formatCurrency(data.totalIncome)}
-        icon={<TrendingUp className="h-5 w-5" />}
-        variant="income"
-        change={data.incomeChange}
-        changeLabel="vs mes anterior"
-      />
-      <KPICard
-        title="Gastos del Mes"
-        value={formatCurrency(data.totalExpenses)}
-        icon={<TrendingDown className="h-5 w-5" />}
-        variant="expense"
-        change={data.expenseChange}
-        changeLabel="vs mes anterior"
-      />
-      <KPICard
-        title="Balance del mes"
+        title={
+          <>
+            Balance del mes
+            <br />
+            (a la fecha)
+          </>
+        }
+        titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que descuentan balance)."
         value={formatCurrency(data.balance)}
         subtitle={data.balance >= 0 ? "Superávit" : "Déficit"}
         icon={<Wallet className="h-5 w-5" />}
@@ -139,11 +172,88 @@ export function KPICards({ data }: KPICardsProps) {
         subtitleVariant={data.balance >= 0 ? "income" : "expense"}
       />
       <KPICard
-        title="Tasa de Ahorro"
-        value={`${data.savingsRate.toFixed(2)}%`}
-        subtitle="del ingreso total"
+          title={
+            <>
+              Ingresos del mes
+              <br />
+              (a la fecha)
+            </>
+          }
+        titleHelp="Total de ingresos registrados en el mes actual a la fecha. La variación compara este acumulado con el total del mes anterior."
+        value={formatCurrency(data.totalIncome)}
+        icon={<TrendingUp className="h-5 w-5" />}
+        variant="income"
+        change={data.incomeChange}
+        changeLabel="variación"
+      />
+      <KPICard
+          title={
+            <>
+              Gastos del mes
+              <br />
+              (a la fecha)
+            </>
+          }
+        titleHelp="Total de gastos del mes actual a la fecha (sin incluir transferencias que descuentan balance). La variación se calcula contra el total comparable del mes anterior."
+        value={formatCurrency(data.totalExpenses)}
+        icon={<TrendingDown className="h-5 w-5" />}
+        variant="expense"
+        change={data.expenseChange}
+        changeLabel="variación"
+      />
+      <KPICard
+        title="Ahorro estimado"
+        titleHelp={`Porcentaje estimado de ahorro al cierre de mes: (ingresos proyectados - gastos proyectados) / ingresos proyectados. Para esta proyección, las transferencias que descuentan balance ${data.savingsProjectionIncludesTransfers ? "sí" : "no"} se incluyen.`}
+        value={`${data.savingsRateProjected.toFixed(2)}%`}
+        subtitle={
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Modelo</span>
+              <Badge variant="outline" className="text-[10px] font-normal">
+                {projectionModelLabel[data.savingsProjectionModel]}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
+              <Badge variant="secondary" className="text-[10px] font-normal">
+                {data.savingsProjectionIncludesTransfers ? "Sí" : "No"}
+              </Badge>
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/80 px-2.5 py-1">
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
+              <span className="privacy-sensitive font-semibold text-foreground">{data.savingsRateActual.toFixed(2)}%</span>
+            </div>
+          </div>
+        }
         icon={<PiggyBank className="h-5 w-5" />}
-        variant={data.savingsRate >= 20 ? "income" : "default"}
+        variant={data.savingsRateProjected >= 20 ? "income" : "default"}
+      />
+      <KPICard
+        title="Gasto estimado"
+        titleHelp={`Porcentaje de gasto estimado al cierre de mes respecto a los ingresos proyectados. Para esta proyección, las transferencias que descuentan balance ${data.expenseProjectionIncludesTransfers ? "sí" : "no"} se incluyen.`}
+        value={`${data.projectedExpenseRate.toFixed(2)}%`}
+        subtitle={
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Modelo</span>
+              <Badge variant="outline" className="text-[10px] font-normal">
+                {projectionModelLabel[data.expenseKpiProjectionModel]}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
+              <Badge variant="secondary" className="text-[10px] font-normal">
+                {data.expenseProjectionIncludesTransfers ? "Sí" : "No"}
+              </Badge>
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/80 px-2.5 py-1">
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
+              <span className="privacy-sensitive font-semibold text-foreground">{data.currentExpenseRate.toFixed(2)}%</span>
+            </div>
+          </div>
+        }
+        icon={<TrendingDown className="h-5 w-5" />}
+        variant="expense"
       />
     </div>
   )

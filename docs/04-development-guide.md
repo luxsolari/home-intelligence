@@ -79,6 +79,7 @@ export default async function TransaccionesPage() {
     </div>
   )
 }
+
 ```
 
 **Cuándo usar**:
@@ -560,6 +561,32 @@ await adminClient.auth.admin.deleteUser(userId)  // OK
 const supabase = await createClient()
 await supabase.from('profiles').delete()  // Mejor, usa RLS
 ```
+
+## Migraciones y Defaults de Settings
+
+### Principios
+
+- Todo setting nuevo debe tener un `default` explícito en UI y lógica de lectura.
+- Las migraciones deben ser aditivas (sin romper claves existentes).
+- En cambios de semántica, mantener backward compatibility en lectura y normalizar al guardar.
+- Si se agrega botón de restaurar defaults, mostrar feedback inmediato y persistir todos los campos del bloque.
+
+### Claves de Proyecciones (actuales)
+
+Defaults recomendados para instalación nueva o reset:
+
+- `projection_model`: `prorated_current`
+- `projection_sensitivity`: `normal`
+- `expense_projection_include_transfers`: `false`
+- `savings_projection_include_transfers`: `false`
+
+### Checklist de migración de settings
+
+- [ ] Definir clave + tipo esperado + default.
+- [ ] Aplicar fallback seguro en lectura (server).
+- [ ] Exponer valor inicial consistente en formulario (client).
+- [ ] Incluir clave en flujo de "Restaurar defaults".
+- [ ] Documentar cambio en notas de release.
 
 ## Git Workflow
 

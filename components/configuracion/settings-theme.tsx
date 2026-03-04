@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import { Button } from "@/components/ui/button"
 import { Monitor, Moon, Sun } from "lucide-react"
 
 const themes = [
@@ -49,6 +50,7 @@ function applyTheme(theme: string) {
 }
 
 export function SettingsTheme() {
+  const [resetDone, setResetDone] = useState(false)
   const [theme, setThemeState] = useState<string>(() => {
     if (typeof window === "undefined") return "system"
     try {
@@ -140,6 +142,20 @@ export function SettingsTheme() {
           ? "La aplicacion seguira automaticamente la preferencia de tu sistema operativo."
           : `Modo ${theme === "dark" ? "oscuro" : "claro"} activado.`}
       </p>
+
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setTheme("system")
+            setResetDone(true)
+            setTimeout(() => setResetDone(false), 2000)
+          }}
+        >
+          {resetDone ? "Predeterminado restaurado" : "Restaurar predeterminado"}
+        </Button>
+      </div>
     </div>
   )
 }

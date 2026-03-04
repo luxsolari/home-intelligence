@@ -94,7 +94,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                     </div>
                   </div>
                 </div>
-                <span className={cn("font-mono text-sm font-medium", getTypeColor(transaction.type))}>
+                <span className={cn("privacy-sensitive font-mono text-sm font-medium", getTypeColor(transaction.type))}>
                   {getTypePrefix(transaction.type)}
                   {formatCurrency(Math.abs(transaction.amount))}
                 </span>

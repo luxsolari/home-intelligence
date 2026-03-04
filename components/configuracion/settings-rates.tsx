@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
-import { Loader2, Save, ExternalLink } from "lucide-react"
+import { Loader2, Save, ExternalLink, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SettingsRatesProps {
@@ -34,13 +34,16 @@ const CRYPTO_OPTIONS = [
 ]
 
 const DEFAULT_CRYPTOS = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+const DEFAULT_AUTO_SYNC = false
+const DEFAULT_REFRESH_INTERVAL = "5"
 
 export function SettingsRates({ settings }: SettingsRatesProps) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [autoSync, setAutoSync] = useState(settings.auto_sync_rates === "true")
-  const [refreshInterval, setRefreshInterval] = useState(settings.rates_refresh_interval || "5")
+  const [resetDone, setResetDone] = useState(false)
+  const [autoSync, setAutoSync] = useState(settings.auto_sync_rates === "true" ? true : DEFAULT_AUTO_SYNC)
+  const [refreshInterval, setRefreshInterval] = useState(settings.rates_refresh_interval || DEFAULT_REFRESH_INTERVAL)
   const [trackedTypes, setTrackedTypes] = useState<string[]>(
     settings.tracked_rate_types ? settings.tracked_rate_types.split(",") : RATE_TYPES.map((r) => r.key),
   )
@@ -63,6 +66,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setResetDone(false)
     await upsertMultipleSettings([
       { key: "auto_sync_rates", value: autoSync ? "true" : "false" },
       { key: "rates_refresh_interval", value: refreshInterval },
@@ -73,6 +77,28 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setSaved(true)
     router.refresh()
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleResetDefaults = async () => {
+    setSaving(true)
+    setSaved(false)
+    setResetDone(false)
+    const defaultTrackedTypes = RATE_TYPES.map((r) => r.key)
+    const defaultTrackedCryptos = DEFAULT_CRYPTOS.split(",")
+    setAutoSync(DEFAULT_AUTO_SYNC)
+    setRefreshInterval(DEFAULT_REFRESH_INTERVAL)
+    setTrackedTypes(defaultTrackedTypes)
+    setTrackedCryptos(defaultTrackedCryptos)
+    await upsertMultipleSettings([
+      { key: "auto_sync_rates", value: DEFAULT_AUTO_SYNC ? "true" : "false" },
+      { key: "rates_refresh_interval", value: DEFAULT_REFRESH_INTERVAL },
+      { key: "tracked_rate_types", value: defaultTrackedTypes.join(",") },
+      { key: "tracked_cryptos", value: defaultTrackedCryptos.join(",") },
+    ])
+    setSaving(false)
+    setResetDone(true)
+    router.refresh()
+    setTimeout(() => setResetDone(false), 2000)
   }
 
   return (
@@ -202,10 +228,16 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
         </div>
       </div>
 
-      <Button onClick={handleSave} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {saved ? "Guardado" : "Guardar cambios"}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+          {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
+        </Button>
+        <Button onClick={handleSave} disabled={saving || resetDone}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          {saved ? "Guardado" : "Guardar cambios"}
+        </Button>
+      </div>
     </div>
   )
 }

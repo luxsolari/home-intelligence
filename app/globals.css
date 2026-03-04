@@ -205,3 +205,9 @@
     @apply bg-background text-foreground;
   }
 }
+
+[data-privacy-mode="on"] .app-privacy-scope .privacy-sensitive {
+  filter: blur(6px);
+  user-select: none;
+  transition: filter 150ms ease;
+}

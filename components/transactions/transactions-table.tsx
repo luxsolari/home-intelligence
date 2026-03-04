@@ -92,7 +92,7 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
               transactions.map((transaction) => (
                 <TableRow key={transaction.id}>
                   <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date)}</TableCell>
-                  <TableCell className="font-medium">{transaction.description}</TableCell>
+                  <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       {transaction.category ? (
@@ -116,7 +116,7 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "text-right font-mono",
+                      "privacy-sensitive text-right font-mono",
                       transaction.transaction_type === "income" && "text-income",
                       transaction.transaction_type === "expense" && "text-expense",
                       transaction.transaction_type === "transfer" && "text-transfer",
@@ -124,10 +124,10 @@ export function TransactionsTable({ transactions, categories }: TransactionsTabl
                   >
                     {formatCurrency(transaction.amount_ars)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">
+                  <TableCell className="privacy-sensitive text-right font-mono text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_oficial, "USD")}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">
+                  <TableCell className="privacy-sensitive text-right font-mono text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </TableCell>
                   <TableCell>

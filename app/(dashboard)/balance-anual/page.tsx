@@ -56,7 +56,7 @@ export default async function BalanceAnualPage() {
                     <div className="space-y-1">
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Ingresos</span>
-                        <span className="font-mono text-green-600 dark:text-green-400">
+                        <span className="privacy-sensitive font-mono text-green-600 dark:text-green-400">
                           {new Intl.NumberFormat("es-AR", {
                             style: "currency",
                             currency: "ARS",
@@ -68,7 +68,7 @@ export default async function BalanceAnualPage() {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Gastos</span>
-                        <span className="font-mono text-red-600 dark:text-red-400">
+                        <span className="privacy-sensitive font-mono text-red-600 dark:text-red-400">
                           {new Intl.NumberFormat("es-AR", {
                             style: "currency",
                             currency: "ARS",
@@ -82,7 +82,7 @@ export default async function BalanceAnualPage() {
                         <div className="flex justify-between font-medium">
                           <span>Balance</span>
                           <span
-                            className={`font-mono ${isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                            className={`privacy-sensitive font-mono ${isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
                           >
                             {new Intl.NumberFormat("es-AR", {
                               style: "currency",
@@ -97,7 +97,7 @@ export default async function BalanceAnualPage() {
                       <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">Tasa de ahorro</span>
                         <span
-                          className={`font-mono ${savingsRate >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                          className={`privacy-sensitive font-mono ${savingsRate >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
                         >
                           {savingsRate.toFixed(2)}%
                         </span>

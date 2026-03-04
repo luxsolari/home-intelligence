@@ -26,7 +26,16 @@ function median(values: number[]): number {
   return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
+function average(values: number[]): number {
+  if (values.length === 0) return 0
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
 export function ExchangeRatesPanel({ rates, lastUpdated, onRefresh }: ExchangeRatesPanelProps) {
+  const buyValues = rates.map((rate) => rate.buy)
+  const sellValues = rates.map((rate) => rate.sell)
+  const spreadValues = rates.map((rate) => rate.spread)
+
   const formatRate = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       minimumFractionDigits: 2,
@@ -68,9 +77,9 @@ export function ExchangeRatesPanel({ rates, lastUpdated, onRefresh }: ExchangeRa
                   {rate.label}
                 </Badge>
               </div>
-              <span className="text-right font-mono">${formatRate(rate.buy)}</span>
-              <span className="text-right font-mono">${formatRate(rate.sell)}</span>
-              <span className="text-right font-mono text-muted-foreground">{formatRate(rate.spread)}</span>
+              <span className="privacy-sensitive text-right font-mono text-income">${formatRate(rate.buy)}</span>
+              <span className="privacy-sensitive text-right font-mono text-expense">${formatRate(rate.sell)}</span>
+              <span className="privacy-sensitive text-right font-mono text-muted-foreground">{formatRate(rate.spread)}</span>
             </div>
           ))}
         </div>
@@ -81,15 +90,35 @@ export function ExchangeRatesPanel({ rates, lastUpdated, onRefresh }: ExchangeRa
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div>
                 <span className="text-muted-foreground">Mediana compra</span>
-                <p className="font-mono text-sm font-medium">
-                  ${formatRate(median(rates.map((r) => r.buy)))}
+                <p className="privacy-sensitive font-mono text-sm font-medium">
+                  ${formatRate(median(buyValues))}
                 </p>
               </div>
               <div>
                 <span className="text-muted-foreground">Promedio compra</span>
-                <p className="font-mono text-sm font-medium">
-                  ${formatRate(rates.reduce((sum, r) => sum + r.buy, 0) / rates.length)}
+                <p className="privacy-sensitive font-mono text-sm font-medium">
+                  ${formatRate(average(buyValues))}
                 </p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Mediana venta</span>
+                <p className="privacy-sensitive font-mono text-sm font-medium">
+                  ${formatRate(median(sellValues))}
+                </p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Promedio venta</span>
+                <p className="privacy-sensitive font-mono text-sm font-medium">
+                  ${formatRate(average(sellValues))}
+                </p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Mediana spread</span>
+                <p className="privacy-sensitive font-mono text-sm font-medium">{formatRate(median(spreadValues))}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Promedio spread</span>
+                <p className="privacy-sensitive font-mono text-sm font-medium">{formatRate(average(spreadValues))}</p>
               </div>
             </div>
           </div>

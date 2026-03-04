@@ -35,7 +35,7 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
           <div>
             <div className="mb-1 flex justify-between text-xs">
               <span className="text-muted-foreground">Balance Utilizado</span>
-              <span className="font-medium">{data.balanceUsed.toFixed(2)}%</span>
+              <span className="privacy-sensitive font-medium">{data.balanceUsed.toFixed(2)}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
@@ -56,29 +56,25 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
 
             <div className="grid grid-cols-4 items-center gap-2 border-t border-border pt-2 text-sm">
               <span className="font-medium text-income">Ingresos</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.totalIncome.ars)}</span>
-              <span className="text-right font-mono text-xs">
-                {formatCurrency(data.totalIncome.usd_oficial, "USD")}
-              </span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.totalIncome.usd_crypto, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.totalIncome.ars)}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.totalIncome.usd_oficial, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.totalIncome.usd_crypto, "USD")}</span>
             </div>
 
             <div className="grid grid-cols-4 items-center gap-2 text-sm">
               <span className="font-medium text-expense">Gastos</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.totalExpenses.ars)}</span>
-              <span className="text-right font-mono text-xs">
-                {formatCurrency(data.totalExpenses.usd_oficial, "USD")}
-              </span>
-              <span className="text-right font-mono text-xs">
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.totalExpenses.ars)}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.totalExpenses.usd_oficial, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">
                 {formatCurrency(data.totalExpenses.usd_crypto, "USD")}
               </span>
             </div>
 
             <div className="grid grid-cols-4 items-center gap-2 border-t border-border pt-2 text-sm font-bold">
               <span>Balance</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.balance.ars)}</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.balance.usd_oficial, "USD")}</span>
-              <span className="text-right font-mono text-xs">{formatCurrency(data.balance.usd_crypto, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.balance.ars)}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.balance.usd_oficial, "USD")}</span>
+              <span className="privacy-sensitive text-right font-mono text-xs">{formatCurrency(data.balance.usd_crypto, "USD")}</span>
             </div>
           </div>
         </div>
