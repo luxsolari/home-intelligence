@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { toLocalDateString } from "@/lib/utils"
 
 type ExportTransaction = {
   description: string | null
@@ -49,7 +50,7 @@ export async function GET() {
 
   const csv = [headers.join(";"), ...rows.map((r: CsvCell[]) => r.map((v) => `"${v}"`).join(";"))].join("\n")
 
-  const date = new Date().toISOString().split("T")[0]
+  const date = toLocalDateString(new Date())
 
   return new Response(csv, {
     headers: {

@@ -1,13 +1,28 @@
 import { Header } from "@/components/layout/header"
 import { getLatestExchangeRates, getExchangeRateHistory } from "@/lib/actions/exchange-rates"
+import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { ExchangeRateForm } from "@/components/cotizaciones/exchange-rate-form"
 import { ExchangeRateHistory } from "@/components/cotizaciones/exchange-rate-history"
+import { CryptoPricesHistory } from "@/components/cotizaciones/crypto-prices-history"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
+import { getSetting } from "@/lib/actions/settings"
 
 export default async function CotizacionesPage() {
-  const [ratesResult, historyResult] = await Promise.all([getLatestExchangeRates(), getExchangeRateHistory(20)])
+  const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting, trackedCryptosSetting] = await Promise.all([
+    getLatestExchangeRates(),
+    getExchangeRateHistory(120),
+    getCryptoPriceHistory(200),
+    getSetting("rates_refresh_interval"),
+    getSetting("tracked_cryptos"),
+  ])
+
+  const refreshInterval = parseInt(refreshIntervalSetting || "5")
+  const trackedCoinIds = (trackedCryptosSetting || "")
+    .split(",")
+    .map((coin) => coin.trim())
+    .filter(Boolean)
 
   const rates = ratesResult.success ? ratesResult.data : []
   const history = historyResult.success ? historyResult.data : []
@@ -52,11 +67,13 @@ export default async function CotizacionesPage() {
           </Card>
         )}
 
-        <ExchangeRateForm currentRates={currentRates} />
+          <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
 
-        <CryptoPricesPanel />
+        <CryptoPricesPanel refreshInterval={refreshInterval} trackedCoinIds={trackedCoinIds} />
 
         {history.length > 0 && <ExchangeRateHistory history={history} />}
+
+        <CryptoPricesHistory history={cryptoHistoryResult.success ? cryptoHistoryResult.data : []} />
       </div>
     </div>
   )

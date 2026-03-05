@@ -5,8 +5,11 @@ import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
+import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
+import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
 import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
-import { getLatestExchangeRates, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
+import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getAssets } from "@/lib/actions/assets"
 import { getSetting } from "@/lib/actions/settings"
 import {
@@ -19,6 +22,261 @@ import {
   resolveProjectionSensitivity,
 } from "@/lib/projections"
 import { formatDateCompactAR } from "@/lib/utils"
+import type { CryptoPrice, ExchangeRate } from "@/lib/types"
+
+const CRYPTO_COLORS: Record<string, string> = {
+  bitcoin: "#F7931A",
+  ethereum: "#627EEA",
+  solana: "#9945FF",
+  ripple: "#23292F",
+  cardano: "#0033AD",
+  polkadot: "#E6007A",
+  chainlink: "#2A5ADA",
+  "avalanche-2": "#E84142",
+  "matic-network": "#8247E5",
+  "the-open-network": "#0098EA",
+}
+
+const DOLAR_CASA_TO_RATE_TYPE: Record<string, ExchangeRate["rate_type"]> = {
+  oficial: "usd_oficial",
+  cripto: "usd_crypto",
+  tarjeta: "usd_tarjeta",
+  bolsa: "usd_mep",
+}
+
+type DolarApiHistoricalRate = {
+  venta: number
+}
+
+type CoinMarketChartResponse = {
+  prices: Array<[number, number]>
+}
+
+type CoinGeckoSimplePriceResponse = {
+  [coinId: string]: {
+    usd: number
+    ars: number
+    usd_market_cap: number
+    usd_24h_change: number
+    ars_24h_change: number
+  }
+}
+
+async function fetchLiveCryptoFallbackByIds(coinIds: string[]): Promise<CryptoPrice[]> {
+  if (coinIds.length === 0) return []
+
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${coinIds.join(",")}&vs_currencies=usd,ars&include_24hr_change=true&include_market_cap=true`
+    const res = await fetch(url, {
+      next: { revalidate: 120 },
+      headers: { Accept: "application/json" },
+    })
+    if (!res.ok) return []
+
+    const data = (await res.json()) as CoinGeckoSimplePriceResponse
+    const nowIso = new Date().toISOString()
+
+    return Object.entries(data).map(([coinId, values]) => ({
+      id: `live-${coinId}`,
+      coin_id: coinId,
+      symbol: coinId.toUpperCase(),
+      name: coinId,
+      price_usd: values.usd,
+      price_ars: values.ars,
+      market_cap_usd: values.usd_market_cap,
+      change_24h_usd: values.usd_24h_change,
+      change_24h_ars: values.ars_24h_change,
+      recorded_at: nowIso.slice(0, 10),
+      created_at: nowIso,
+      updated_at: nowIso,
+      sync_run_id: null,
+    }))
+  } catch {
+    return []
+  }
+}
+
+async function fetchProviderExchangeSparklines() {
+  const entries = await Promise.all(
+    Object.entries(DOLAR_CASA_TO_RATE_TYPE).map(async ([casa, rateType]) => {
+      try {
+        const res = await fetch(`https://dolarapi.com/v1/dolares/${casa}?days=30`, {
+          next: { revalidate: 300 },
+        })
+        if (!res.ok) return [rateType, [] as number[]] as const
+        const payload = (await res.json()) as DolarApiHistoricalRate[] | DolarApiHistoricalRate
+        if (!Array.isArray(payload)) return [rateType, [] as number[]] as const
+        const values = payload.map((point) => point.venta).filter((value) => typeof value === "number").slice(-30)
+        return [rateType, values] as const
+      } catch {
+        return [rateType, [] as number[]] as const
+      }
+    }),
+  )
+
+  return Object.fromEntries(entries) as Record<string, number[]>
+}
+
+async function fetchProviderCryptoSparklines(snapshotPrices: CryptoPrice[]) {
+  const entries = await Promise.all(
+    snapshotPrices.map(async (price) => {
+      try {
+        const res = await fetch(
+          `https://api.coingecko.com/api/v3/coins/${price.coin_id}/market_chart?vs_currency=usd&days=30&interval=daily`,
+          {
+            next: { revalidate: 120 },
+            headers: { Accept: "application/json" },
+          },
+        )
+        if (!res.ok) return [price.coin_id, { usd: [] as number[], ars: [] as number[] }] as const
+
+        const chart = (await res.json()) as CoinMarketChartResponse
+        const usd = (chart.prices || []).map((point) => point[1]).slice(-30)
+        const ratio = price.price_usd > 0 ? price.price_ars / price.price_usd : 0
+        const ars = usd.map((value) => value * ratio)
+        return [price.coin_id, { usd, ars }] as const
+      } catch {
+        return [price.coin_id, { usd: [] as number[], ars: [] as number[] }] as const
+      }
+    }),
+  )
+
+  return Object.fromEntries(entries) as Record<string, { usd: number[]; ars: number[] }>
+}
+
+function resolveSnapshotKey(price: CryptoPrice): string {
+  if (price.sync_run_id) return `run:${price.sync_run_id}`
+
+  const timestamp = new Date(price.created_at).getTime()
+  if (Number.isFinite(timestamp)) {
+    return String(Math.floor(timestamp / 1000) * 1000)
+  }
+
+  return `${price.recorded_at}-${price.id}`
+}
+
+function getLatestCryptoSnapshot(history: CryptoPrice[]) {
+  if (history.length === 0) {
+    return { prices: [] as CryptoPrice[], latestTimestamp: null as string | null }
+  }
+
+  const grouped = new Map<string, CryptoPrice[]>()
+
+  for (const entry of history) {
+    const key = resolveSnapshotKey(entry)
+    const current = grouped.get(key)
+    if (current) {
+      current.push(entry)
+    } else {
+      grouped.set(key, [entry])
+    }
+  }
+
+  const latestGroup = Array.from(grouped.values()).sort((a, b) => {
+    const aTs = new Date(a[0]?.created_at || 0).getTime()
+    const bTs = new Date(b[0]?.created_at || 0).getTime()
+    return bTs - aTs
+  })[0]
+
+  if (!latestGroup || latestGroup.length === 0) {
+    return { prices: [] as CryptoPrice[], latestTimestamp: null as string | null }
+  }
+
+  const latestTimestamp = latestGroup[0]?.created_at || latestGroup[0]?.recorded_at || null
+
+  return {
+    prices: latestGroup,
+    latestTimestamp,
+  }
+}
+
+function buildExchangeSparklineByType(history: ExchangeRate[], cutoffIso: string | undefined) {
+  const cutoffTime = cutoffIso ? new Date(cutoffIso).getTime() : Number.POSITIVE_INFINITY
+  const windowStartTime = cutoffTime - 30 * 24 * 60 * 60 * 1000
+  const grouped = history.reduce(
+    (acc, entry) => {
+      const ts = new Date(entry.created_at).getTime()
+      if (!Number.isFinite(ts) || ts > cutoffTime || ts < windowStartTime) return acc
+      if (!acc[entry.rate_type]) acc[entry.rate_type] = []
+      acc[entry.rate_type].push(entry)
+      return acc
+    },
+    {} as Record<string, ExchangeRate[]>,
+  )
+
+  const valuesByType: Record<string, number[]> = {}
+  for (const [rateType, entries] of Object.entries(grouped)) {
+    // Keep only one point per day (the latest snapshot of that day), up to 30 days.
+    const latestByDay = new Map<string, ExchangeRate>()
+    for (const entry of entries) {
+      const dayKey = entry.recorded_at
+      const current = latestByDay.get(dayKey)
+      if (!current || new Date(entry.created_at).getTime() > new Date(current.created_at).getTime()) {
+        latestByDay.set(dayKey, entry)
+      }
+    }
+
+    const dailyValues = Array.from(latestByDay.values())
+      .sort((a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime())
+      .map((entry) => entry.buy_rate)
+      .slice(-30)
+
+    if (dailyValues.length >= 2) {
+      valuesByType[rateType] = dailyValues
+      continue
+    }
+
+    // Fallback: use last 30 raw snapshots in the same window when daily data is too sparse.
+    valuesByType[rateType] = entries
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      .map((entry) => entry.buy_rate)
+      .slice(-30)
+  }
+
+  return valuesByType
+}
+
+function buildCryptoSparklineByCoin(history: CryptoPrice[], cutoffIso: string | null) {
+  const sampleSeries = (values: number[], maxPoints = 30) => {
+    if (values.length <= maxPoints) return values
+    const sampled: number[] = []
+    const step = (values.length - 1) / (maxPoints - 1)
+    for (let i = 0; i < maxPoints; i++) {
+      const index = Math.min(values.length - 1, Math.round(i * step))
+      sampled.push(values[index])
+    }
+    return sampled
+  }
+
+  const cutoffTime = cutoffIso ? new Date(cutoffIso).getTime() : Number.POSITIVE_INFINITY
+  const windowStartTime = cutoffTime - 30 * 24 * 60 * 60 * 1000
+  const grouped = history.reduce(
+    (acc, entry) => {
+      const ts = new Date(entry.created_at).getTime()
+      if (!Number.isFinite(ts) || ts > cutoffTime || ts < windowStartTime) return acc
+      if (!acc[entry.coin_id]) acc[entry.coin_id] = []
+      acc[entry.coin_id].push(entry)
+      return acc
+    },
+    {} as Record<string, CryptoPrice[]>,
+  )
+
+  const sparklineByCoin: Record<string, { usd: number[]; ars: number[] }> = {}
+  for (const [coinId, entries] of Object.entries(grouped)) {
+    // Use raw snapshots within the 30-day window to preserve visible movement,
+    // then downsample to 30 points for consistent rendering.
+    const orderedRaw = entries.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    const rawUsd = orderedRaw.map((entry) => entry.price_usd)
+    const rawArs = orderedRaw.map((entry) => entry.price_ars)
+
+    sparklineByCoin[coinId] = {
+      usd: sampleSeries(rawUsd.slice(-500)),
+      ars: sampleSeries(rawArs.slice(-500)),
+    }
+  }
+
+  return sparklineByCoin
+}
 
 export default async function DashboardPage() {
   const now = new Date()
@@ -33,45 +291,68 @@ export default async function DashboardPage() {
     lastMonthTotals,
     yearlyTotals,
     initialExchangeRatesResult,
+    exchangeHistoryResult,
+    cryptoHistoryResult,
     assetsResult,
     lastVerazCheck,
     verazIntervalSetting,
-    autoSyncRatesSetting,
     savingsProjectionModelSetting,
     legacySavingsIncomeProjectionModelSetting,
     expenseKpiProjectionModelSetting,
     expenseProjectionIncludeTransfersSetting,
     savingsProjectionIncludeTransfersSetting,
     projectionSensitivitySetting,
+    refreshIntervalSetting,
+    trackedCryptosSetting,
+    customCryptosSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
     getMonthlyTotals(lastMonthYear, lastMonth),
     getYearlyTotals(currentYear),
     getLatestExchangeRates(),
+    getExchangeRateHistory(5000),
+    getCryptoPriceHistory(5000),
     getAssets(),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
-    getSetting("auto_sync_rates"),
     getSetting("savings_projection_model"),
     getSetting("savings_projection_income_model"),
     getSetting("expense_projection_model"),
     getSetting("expense_projection_include_transfers"),
     getSetting("savings_projection_include_transfers"),
     getSetting("projection_sensitivity"),
+    getSetting("rates_refresh_interval"),
+    getSetting("tracked_cryptos"),
+    getSetting("custom_cryptos"),
   ])
 
   let exchangeRatesResult = initialExchangeRatesResult
-  if (autoSyncRatesSetting === "true") {
-    const syncResult = await syncExchangeRatesFromAPI()
-    if (syncResult.success) {
-      exchangeRatesResult = await getLatestExchangeRates()
-    }
-  }
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
+  const refreshInterval = parseInt(refreshIntervalSetting || "5")
+  const trackedCoinIds = (trackedCryptosSetting || "")
+    .split(",")
+    .map((coin) => coin.trim())
+    .filter(Boolean)
+
+  const customCryptoMetaById = (() => {
+    try {
+      const parsed = JSON.parse(customCryptosSetting || "[]") as Array<{ id: string; symbol?: string; name?: string }>
+      if (!Array.isArray(parsed)) return {} as Record<string, { symbol?: string; name?: string }>
+      return Object.fromEntries(
+        parsed
+          .filter((item) => item?.id)
+          .map((item) => [item.id, { symbol: item.symbol, name: item.name }]),
+      ) as Record<string, { symbol?: string; name?: string }>
+    } catch {
+      return {} as Record<string, { symbol?: string; name?: string }>
+    }
+  })()
 
   const exchangeRates = exchangeRatesResult.success ? exchangeRatesResult.data : []
+  const exchangeHistory = exchangeHistoryResult.success ? exchangeHistoryResult.data : []
+  const cryptoHistory = cryptoHistoryResult.success ? cryptoHistoryResult.data : []
   const assets = assetsResult.success && assetsResult.data ? assetsResult.data : []
 
   // Calculate KPI data
@@ -231,10 +512,76 @@ export default async function DashboardPage() {
     daysUntilNext = Math.ceil((nextCheckDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
   }
 
-  const lastUpdated = formatDateCompactAR(now, { includeTime: true })
+  const latestExchangeTimestamp = exchangeRates
+    .map((rate) => rate.created_at)
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
+  const lastUpdated = latestExchangeTimestamp
+    ? formatDateCompactAR(latestExchangeTimestamp, { includeTime: true })
+    : "-"
+
+  const latestCryptoSnapshot = getLatestCryptoSnapshot(cryptoHistory)
+  const filteredLatestCryptoPrices =
+    trackedCoinIds.length > 0
+      ? latestCryptoSnapshot.prices.filter((price) => trackedCoinIds.includes(price.coin_id))
+      : latestCryptoSnapshot.prices
+
+  const missingTrackedCoinIds =
+    trackedCoinIds.length > 0
+      ? trackedCoinIds.filter((coinId) => !filteredLatestCryptoPrices.some((price) => price.coin_id === coinId))
+      : []
+
+  const liveMissingCryptoPrices = await fetchLiveCryptoFallbackByIds(missingTrackedCoinIds)
+  const mergedLatestCryptoPrices = [...filteredLatestCryptoPrices, ...liveMissingCryptoPrices].sort(
+    (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0),
+  )
+
+  const exchangeSparklineFallback = buildExchangeSparklineByType(exchangeHistory, latestExchangeTimestamp)
+  const cryptoSparklineFallback = buildCryptoSparklineByCoin(cryptoHistory, latestCryptoSnapshot.latestTimestamp)
+
+  const [exchangeSparklineProvider, cryptoSparklineProvider] = await Promise.all([
+    fetchProviderExchangeSparklines(),
+    fetchProviderCryptoSparklines(mergedLatestCryptoPrices),
+  ])
+
+  const exchangeSparklineByType = Object.fromEntries(
+    Object.keys(DOLAR_CASA_TO_RATE_TYPE).map((casa) => {
+      const rateType = DOLAR_CASA_TO_RATE_TYPE[casa]
+      const provider = exchangeSparklineProvider[rateType] || []
+      const fallback = exchangeSparklineFallback[rateType] || []
+      return [rateType, provider.length > 1 ? provider : fallback]
+    }),
+  ) as Record<string, number[]>
+
+  const latestCryptoPricesWithSparklines = mergedLatestCryptoPrices.map((price) => {
+    const customMeta = customCryptoMetaById[price.coin_id]
+    return {
+      id: price.coin_id,
+      symbol: customMeta?.symbol || price.symbol,
+      name: customMeta?.name || price.name,
+      color: CRYPTO_COLORS[price.coin_id] || "#888888",
+      price_usd: price.price_usd,
+      price_ars: price.price_ars,
+      market_cap_usd: price.market_cap_usd || 0,
+      change_24h_usd: price.change_24h_usd || 0,
+      change_24h_ars: price.change_24h_ars || 0,
+      sparkline_usd:
+        (cryptoSparklineProvider[price.coin_id]?.usd?.length || 0) > 1
+          ? cryptoSparklineProvider[price.coin_id].usd
+          : cryptoSparklineFallback[price.coin_id]?.usd || [],
+      sparkline_ars:
+        (cryptoSparklineProvider[price.coin_id]?.ars?.length || 0) > 1
+          ? cryptoSparklineProvider[price.coin_id].ars
+          : cryptoSparklineFallback[price.coin_id]?.ars || [],
+    }
+  })
+
+  const latestCryptoUpdated = latestCryptoSnapshot.latestTimestamp
+    ? formatDateCompactAR(latestCryptoSnapshot.latestTimestamp, { includeTime: true })
+    : null
 
   return (
     <div className="flex flex-col">
+      <AutoSyncOnLoad enabled />
       <Header title="Dashboard" subtitle="Resumen de tus finanzas personales" />
 
       <div className="space-y-6 p-6">
@@ -245,16 +592,23 @@ export default async function DashboardPage() {
         <KPICards data={kpiData} />
 
         {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Left Column - 2/3 width */}
-          <div className="space-y-6 lg:col-span-2">
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Left Column - reduced width to give quote panels more room */}
+          <div className="space-y-6 lg:col-span-6">
             <RecentTransactions transactions={formattedTransactions} />
             <BalanceSummary data={balanceData} />
           </div>
 
-          {/* Right Column - 1/3 width */}
-          <div className="space-y-6">
-            <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} />
+          {/* Right Column - wider for quote panel content density */}
+          <div className="space-y-6 lg:col-span-6">
+            <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
+            <CryptoPricesPanel
+              refreshInterval={refreshInterval}
+              mode="history"
+              initialPrices={latestCryptoPricesWithSparklines}
+              lastUpdated={latestCryptoUpdated}
+              trackedCoinIds={trackedCoinIds}
+            />
             <AssetsSummary assets={formattedAssets} />
           </div>
         </div>

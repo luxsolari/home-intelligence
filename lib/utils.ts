@@ -47,6 +47,15 @@ export function formatDateCompactAR(input: Date | string | number, options: Comp
   return result
 }
 
+/**
+ * Convert a Date to YYYY-MM-DD format using local timezone (not UTC)
+ * Essential for date-only fields to avoid timezone-induced off-by-one errors
+ * (e.g., recording tomorrow's date when it's still today locally)
+ */
+export function toLocalDateString(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
 function normalizeHexColor(color: string): string | null {
   const hex = color.trim().replace("#", "")
 

@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { SparklineChart } from "@/components/ui/sparkline-chart"
 import {
   RefreshCw,
   Loader2,
@@ -27,14 +28,46 @@ interface CryptoPrice {
   market_cap_usd: number
   change_24h_usd: number
   change_24h_ars: number
+  sparkline_usd?: number[]
+  sparkline_ars?: number[]
 }
 
-export function CryptoPricesPanel() {
-  const [prices, setPrices] = useState<CryptoPrice[]>([])
+interface CryptoPricesPanelProps {
+  refreshInterval?: number
+  mode?: "live" | "history"
+  initialPrices?: CryptoPrice[]
+  lastUpdated?: string | null
+  trackedCoinIds?: string[]
+}
+
+export function CryptoPricesPanel({
+  refreshInterval = 5,
+  mode = "live",
+  initialPrices = [],
+  lastUpdated = null,
+  trackedCoinIds = [],
+}: CryptoPricesPanelProps) {
+  const [prices, setPrices] = useState<CryptoPrice[]>(initialPrices)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
   const [showArs, setShowArs] = useState(false)
+  const showLiveMode = mode === "live"
+  const trackedCoinsKey = useMemo(
+    () => trackedCoinIds.filter(Boolean).join(","),
+    [trackedCoinIds],
+  )
+  const normalizedTrackedCoins = useMemo(
+    () => (trackedCoinsKey ? trackedCoinsKey.split(",") : []),
+    [trackedCoinsKey],
+  )
+
+  const applyTrackedFilter = useCallback((data: CryptoPrice[]) => {
+    if (normalizedTrackedCoins.length === 0) return data
+    const allowed = new Set(normalizedTrackedCoins)
+    return data.filter((coin) => allowed.has(coin.id))
+  }, [normalizedTrackedCoins])
 
   const formatUSD = (value: number) => {
     if (value >= 1) {
@@ -70,14 +103,34 @@ export function CryptoPricesPanel() {
 
   const formatChange = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
 
+  const formatRange = (values: number[]) => {
+    if (!values || values.length === 0) return null
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const delta = max - min
+    const base = min > 0 ? min : values[0] || 1
+    const pct = base > 0 ? (delta / base) * 100 : 0
+    return {
+      pct,
+      positive: values[values.length - 1] >= values[0],
+    }
+  }
+
   const fetchPrices = useCallback(async () => {
+    if (!showLiveMode) return
     setLoading(true)
     setError(null)
+    setWarning(null)
     try {
-      const res = await fetch("/api/cotizaciones/crypto")
+      const query =
+        normalizedTrackedCoins.length > 0
+          ? `?coins=${encodeURIComponent(normalizedTrackedCoins.join(","))}`
+          : ""
+      const res = await fetch(`/api/cotizaciones/crypto${query}`)
       const json = await res.json()
       if (json.success) {
-        setPrices(json.data)
+        setPrices(applyTrackedFilter(json.data))
+        setWarning(typeof json.warning === "string" ? json.warning : null)
         setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
       } else {
         setError(json.error || "Error al obtener precios crypto")
@@ -87,16 +140,27 @@ export function CryptoPricesPanel() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [showLiveMode, normalizedTrackedCoins, applyTrackedFilter])
 
   useEffect(() => {
+    if (!showLiveMode) return
     fetchPrices()
-  }, [fetchPrices])
+  }, [fetchPrices, showLiveMode])
 
   useEffect(() => {
-    const interval = setInterval(fetchPrices, 2 * 60 * 1000)
+    if (!showLiveMode) return
+    const interval = setInterval(fetchPrices, refreshInterval * 60 * 1000)
     return () => clearInterval(interval)
-  }, [fetchPrices])
+  }, [fetchPrices, refreshInterval, showLiveMode])
+
+  useEffect(() => {
+    if (!showLiveMode) {
+      setPrices(applyTrackedFilter(initialPrices))
+      setError(null)
+      setWarning(null)
+      setLoading(false)
+    }
+  }, [initialPrices, showLiveMode, trackedCoinsKey, applyTrackedFilter])
 
   return (
     <Card className="p-6">
@@ -112,10 +176,10 @@ export function CryptoPricesPanel() {
             <div>
               <h3 className="font-serif text-lg font-semibold">Criptomonedas en Vivo</h3>
               <p className="text-sm text-muted-foreground">
-                Datos de coingecko.com
-                {lastFetched && (
+                {showLiveMode ? "Datos de coingecko.com" : "Ultimo snapshot guardado en historial"}
+                {(showLiveMode ? lastFetched : lastUpdated) && (
                   <span className="ml-2 inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> {lastFetched}
+                    <Clock className="h-3 w-3" /> {showLiveMode ? lastFetched : lastUpdated}
                   </span>
                 )}
               </p>
@@ -141,14 +205,22 @@ export function CryptoPricesPanel() {
               </button>
             </div>
 
-            <Button variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
-              <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refrescar
-            </Button>
+            {showLiveMode && (
+              <Button variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                Refrescar
+              </Button>
+            )}
           </div>
         </div>
 
         {/* Content */}
+        {warning && !error && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            {warning}
+          </div>
+        )}
+
         {error ? (
           <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
             {error}
@@ -162,6 +234,13 @@ export function CryptoPricesPanel() {
                   <th className="pb-2 text-left font-medium">Activo</th>
                   <th className="pb-2 text-right font-medium">Precio</th>
                   <th className="pb-2 text-right font-medium">24h</th>
+                  <th className="hidden pb-2 text-right font-medium md:table-cell">7d</th>
+                  <th className="hidden pb-2 font-medium md:table-cell">
+                    <div className="flex justify-end gap-2">
+                      <span className="w-[72px] text-center">30d</span>
+                      <span className="w-[72px]" aria-hidden="true" />
+                    </div>
+                  </th>
                   <th className="hidden pb-2 text-right font-medium sm:table-cell">Market Cap</th>
                 </tr>
               </thead>
@@ -191,7 +270,7 @@ export function CryptoPricesPanel() {
                       </td>
                       <td className="py-3 text-right">
                         <Badge
-                          className={cn("font-mono text-[11px]", getChangeBadgeStyle(isPositive))}
+                          className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(isPositive))}
                         >
                           {isPositive ? (
                             <ArrowUpRight className="mr-0.5 h-3 w-3" />
@@ -200,6 +279,51 @@ export function CryptoPricesPanel() {
                           )}
                           {formatChange(change)}
                         </Badge>
+                      </td>
+                      <td className="hidden py-3 md:table-cell">
+                        <div className="flex justify-end">
+                          {(() => {
+                            const series = (showArs ? coin.sparkline_ars : coin.sparkline_usd) || []
+                            const range7d = formatRange(series.slice(-7))
+                            if (!range7d) return <span className="text-[10px] text-muted-foreground">-</span>
+                            return (
+                              <Badge
+                                className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(range7d.positive))}
+                              >
+                                {range7d.pct.toFixed(2)}%
+                              </Badge>
+                            )
+                          })()}
+                        </div>
+                      </td>
+                      <td className="hidden py-3 md:table-cell">
+                        <div className="flex items-center justify-end gap-2">
+                          {(() => {
+                            const range = formatRange((showArs ? coin.sparkline_ars : coin.sparkline_usd) || [])
+                            if (!range) return null
+                            return (
+                              <Badge
+                                className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(range.positive))}
+                              >
+                                {range.pct.toFixed(2)}%
+                              </Badge>
+                            )
+                          })()}
+                          <div className="flex h-8 w-[72px] items-center justify-center">
+                            <div className="h-8 w-16">
+                              {(showArs ? coin.sparkline_ars : coin.sparkline_usd) &&
+                              (showArs ? coin.sparkline_ars : coin.sparkline_usd)!.length > 0 ? (
+                                <SparklineChart
+                                  data={(showArs ? coin.sparkline_ars : coin.sparkline_usd)!.map((v, i) => ({ value: v, date: String(i) }))}
+                                  color={isPositive ? "#10b981" : "#ef4444"}
+                                  height={28}
+                                />
+                              ) : (
+                                <div className="flex h-7 items-center text-[10px] text-muted-foreground">-</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </td>
                       <td className="hidden py-3 text-right font-mono text-xs text-muted-foreground sm:table-cell">
                         {formatMarketCap(coin.market_cap_usd)}

@@ -8,10 +8,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { updateExchangeRate, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
-import { Loader2, RefreshCw, Wifi, WifiOff, ArrowDown, ArrowUp, Minus, Clock } from "lucide-react"
+import { updateExchangeRate } from "@/lib/actions/exchange-rates"
+import { Loader2, RefreshCw, Wifi, WifiOff, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { logClientError } from "@/lib/server-error-utils"
+import { SparklineChart } from "@/components/ui/sparkline-chart"
+import { cn, getChangeBadgeStyle } from "@/lib/utils"
 
 interface LiveRate {
   rate_type: string
@@ -21,6 +24,8 @@ interface LiveRate {
   spread: number
   updated_at: string
   source: string
+  sparkline?: number[]
+  sparkline_source?: "dolarapi" | "fallback" | "none"
 }
 
 type RateKey = "oficial" | "crypto" | "tarjeta" | "mep"
@@ -29,6 +34,7 @@ type RatesState = Record<RateKey, RateValue>
 
 interface ExchangeRateFormProps {
   currentRates: RatesState
+  refreshInterval?: number
 }
 
 const RATE_CONFIG = [
@@ -38,7 +44,7 @@ const RATE_CONFIG = [
   { key: "mep", type: "usd_mep", label: "USD MEP", color: "bg-emerald-500" },
 ] as const
 
-export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
+export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
@@ -47,9 +53,17 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
   const [rates, setRates] = useState(currentRates)
   const [liveRates, setLiveRates] = useState<LiveRate[]>([])
   const [liveError, setLiveError] = useState<string | null>(null)
+  const [liveWarning, setLiveWarning] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
 
-  const formatCurrency = (value: number) =>
+  const colorMap: Record<string, string> = {
+    "bg-blue-500": "#3b82f6",
+    "bg-orange-500": "#f97316",
+    "bg-purple-500": "#a855f7",
+    "bg-emerald-500": "#10b981",
+  }
+
+  const formatCurrency = (value: number) => 
     new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(value)
 
   const getLiveRate = (rateType: string) => liveRates.find((r) => r.rate_type === rateType)
@@ -61,14 +75,40 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     return live.buy_rate - currentValue
   }
 
+  const formatPct = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
+
+  const get24hChange = (series?: number[]) => {
+    if (!series || series.length < 2) return null
+    const previous = series[series.length - 2]
+    const latest = series[series.length - 1]
+    if (!Number.isFinite(previous) || previous === 0) return null
+    const pct = ((latest - previous) / previous) * 100
+    return { pct, positive: pct >= 0 }
+  }
+
+  const getRange = (series?: number[]) => {
+    if (!series || series.length < 2) return null
+    const min = Math.min(...series)
+    const max = Math.max(...series)
+    const base = min > 0 ? min : series[0] || 1
+    if (!Number.isFinite(base) || base === 0) return null
+    const pct = ((max - min) / base) * 100
+    return {
+      pct,
+      positive: series[series.length - 1] >= series[0],
+    }
+  }
+
   const fetchLiveRates = useCallback(async () => {
     setFetchingLive(true)
     setLiveError(null)
+    setLiveWarning(null)
     try {
       const res = await fetch("/api/cotizaciones")
       const json = await res.json()
       if (json.success) {
         setLiveRates(json.data)
+        setLiveWarning(typeof json.warning === "string" ? json.warning : null)
         setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
       } else {
         setLiveError(json.error || "Error al obtener cotizaciones")
@@ -85,16 +125,22 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     fetchLiveRates()
   }, [fetchLiveRates])
 
-  // Auto-refresh every 5 minutes
+  // Auto-refresh based on configured interval
   useEffect(() => {
-    const interval = setInterval(fetchLiveRates, 5 * 60 * 1000)
+    const interval = setInterval(fetchLiveRates, refreshInterval * 60 * 1000)
     return () => clearInterval(interval)
-  }, [fetchLiveRates])
+  }, [fetchLiveRates, refreshInterval])
 
   const handleSyncFromAPI = async () => {
     setSyncing(true)
     try {
-      const result = await syncExchangeRatesFromAPI()
+      const res = await fetch("/api/sync/all-prices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force: true }),
+      })
+      const result = await res.json()
+
       if (result.success && result.rates) {
         const newRates = { ...rates }
         result.rates.forEach((r) => {
@@ -205,6 +251,12 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
             </div>
           </div>
 
+          {liveWarning && !liveError && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+              {liveWarning}
+            </div>
+          )}
+
           {liveError ? (
             <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
               {liveError}
@@ -215,6 +267,10 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
                 const live = getLiveRate(config.type)
                 const diff = getDiff(config.type, currentRates[config.key].buy)
                 if (!live) return null
+                const series = live.sparkline || []
+                const change24h = get24hChange(series)
+                const range7d = getRange(series.slice(-7))
+                const range30d = getRange(series)
                 return (
                   <button
                     type="button"
@@ -226,6 +282,18 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
                       <div className={`h-2 w-2 rounded-full ${config.color}`} />
                       <span className="text-xs font-medium text-muted-foreground">{config.label}</span>
                     </div>
+                    <div className="mb-2 h-8 w-full border-b border-border pb-1">
+                      {live.sparkline && live.sparkline.length > 1 ? (
+                        <SparklineChart
+                          data={live.sparkline.map((value, idx) => ({ value, date: String(idx) }))}
+                          color={colorMap[config.color] || "#10b981"}
+                          height={24}
+                          emphasizeVariation
+                        />
+                      ) : (
+                        <div className="flex h-6 items-center justify-center text-[10px] text-muted-foreground">Sin historial 30d proveedor</div>
+                      )}
+                    </div>
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-lg font-bold">{formatCurrency(live.buy_rate)}</span>
                     </div>
@@ -233,16 +301,36 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
                       <span className="text-[11px] text-muted-foreground">
                         V: {formatCurrency(live.sell_rate)}
                       </span>
-                      {diff !== null && diff !== 0 && (
-                        <Badge variant="outline" className={`text-[10px] ${diff > 0 ? "border-income/50 text-income" : "border-expense/50 text-expense"}`}>
-                          {diff > 0 ? <ArrowUp className="mr-0.5 h-2.5 w-2.5" /> : <ArrowDown className="mr-0.5 h-2.5 w-2.5" />}
-                          {formatCurrency(Math.abs(diff))}
+                      <span className="text-[10px] text-muted-foreground">
+                        {diff !== null ? `${diff > 0 ? "+" : ""}${formatCurrency(diff)} vs guardado` : ""}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-wide text-muted-foreground">
+                      <span className="w-[62px] text-center">24h</span>
+                      <span className="w-[62px] text-center">7d</span>
+                      <span className="w-[62px] text-center">30d</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+                      {change24h ? (
+                        <Badge className={cn("w-[62px] justify-center font-mono text-[10px] tabular-nums", getChangeBadgeStyle(change24h.positive))}>
+                          {formatPct(change24h.pct)}
                         </Badge>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">-</span>
                       )}
-                      {diff === 0 && (
-                        <Badge variant="outline" className="text-[10px]">
-                          <Minus className="mr-0.5 h-2.5 w-2.5" /> Sin cambio
+                      {range7d ? (
+                        <Badge className={cn("w-[62px] justify-center font-mono text-[10px] tabular-nums", getChangeBadgeStyle(range7d.positive))}>
+                          {range7d.pct.toFixed(2)}%
                         </Badge>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">-</span>
+                      )}
+                      {range30d ? (
+                        <Badge className={cn("w-[62px] justify-center font-mono text-[10px] tabular-nums", getChangeBadgeStyle(range30d.positive))}>
+                          {range30d.pct.toFixed(2)}%
+                        </Badge>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">-</span>
                       )}
                     </div>
                     <span className="absolute right-2 top-2 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
