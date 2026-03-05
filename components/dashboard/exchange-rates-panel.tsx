@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { DollarSign, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { getCategoryBadgeStyle, cn } from "@/lib/utils"
 
 interface ExchangeRate {
   type: string
@@ -73,7 +74,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, onRefresh }: ExchangeRa
           {rates.map((rate) => (
             <div key={rate.type} className="grid grid-cols-4 items-center gap-2 text-sm">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-xs font-normal">
+                <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>
                   {rate.label}
                 </Badge>
               </div>

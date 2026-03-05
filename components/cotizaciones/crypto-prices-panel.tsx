@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
 } from "lucide-react"
+import { getChangeBadgeStyle, cn } from "@/lib/utils"
 
 interface CryptoPrice {
   id: string
@@ -190,12 +191,7 @@ export function CryptoPricesPanel() {
                       </td>
                       <td className="py-3 text-right">
                         <Badge
-                          variant="outline"
-                          className={`font-mono text-[11px] ${
-                            isPositive
-                              ? "border-income/30 text-income"
-                              : "border-expense/30 text-expense"
-                          }`}
+                          className={cn("font-mono text-[11px]", getChangeBadgeStyle(isPositive))}
                         >
                           {isPositive ? (
                             <ArrowUpRight className="mr-0.5 h-3 w-3" />

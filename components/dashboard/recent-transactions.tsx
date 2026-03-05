@@ -4,7 +4,7 @@ import { CreatorBadge } from "@/components/ui/creator-badge"
 import { Receipt, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { cn, formatDateCompactAR } from "@/lib/utils"
+import { cn, formatDateCompactAR, getCategoryBadgeStyle } from "@/lib/utils"
 
 interface Transaction {
   id: string
@@ -79,7 +79,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{transaction.description}</span>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-normal">
+                      <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>
                         {transaction.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateCompactAR(transaction.date, { includeYear: false, includeTime: true })}</span>

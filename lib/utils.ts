@@ -114,3 +114,76 @@ export function getTransactionTypeBadgeStyle(type: string) {
       return ""
   }
 }
+
+/**
+ * Returns theme-aware badge classes for category badges
+ * Light mode: dark border + muted background
+ * Dark mode: transparent background with border
+ */
+export function getCategoryBadgeStyle() {
+  return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+}
+
+/**
+ * Returns theme-aware badge classes for status/info badges
+ * Light mode: medium fill + white text
+ * Dark mode: tinted background + colored text
+ */
+export function getStatusBadgeStyle(variant: "default" | "info" | "success" | "warning" | "danger" = "default") {
+  switch (variant) {
+    case "info":
+      return "bg-blue-600 text-white border-blue-600 dark:bg-blue-500/25 dark:text-blue-400 dark:border-blue-500/45"
+    case "success":
+      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+    case "warning":
+      return "bg-amber-600 text-white border-amber-600 dark:bg-amber-500/25 dark:text-amber-400 dark:border-amber-500/45"
+    case "danger":
+      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+    case "default":
+    default:
+      return "bg-slate-600 text-white border-slate-600 dark:bg-slate-500/25 dark:text-slate-300 dark:border-slate-500/45"
+  }
+}
+
+/**
+ * Returns theme-aware badge classes for change indicators (positive/negative)
+ * Light mode: dark fill + white text
+ * Dark mode: tinted background + colored text
+ */
+export function getChangeBadgeStyle(isPositive: boolean, isFavorable?: boolean) {
+  // If isFavorable is not specified, default based on positive/negative
+  const favorable = isFavorable !== undefined ? isFavorable : isPositive
+  
+  if (favorable) {
+    return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+  } else {
+    return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+  }
+}
+
+/**
+ * Returns theme-aware badge classes for metric/secondary badges
+ * Light mode: subtle fill + dark text
+ * Dark mode: subtle tinted background + light text
+ */
+export function getMetricBadgeStyle() {
+  return "bg-muted/80 text-foreground border-border/80 dark:bg-muted/30 dark:text-foreground dark:border-border/60"
+}
+
+/**
+ * Returns theme-aware badge classes for alert badges (trials, renewals, etc.)
+ * Light mode: colored background + dark text
+ * Dark mode: dark background + light colored text
+ */
+export function getAlertBadgeStyle(severity: "info" | "warning" | "danger" = "info") {
+  switch (severity) {
+    case "info":
+      return "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800"
+    case "warning":
+      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-800"
+    case "danger":
+      return "bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-800"
+    default:
+      return "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800"
+  }
+}

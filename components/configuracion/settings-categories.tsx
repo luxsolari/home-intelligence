@@ -20,6 +20,7 @@ import type { Category, TransactionType } from "@/lib/types"
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Switch } from "@/components/ui/switch"
+import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
 
 interface SettingsCategoriesProps {
   categories: Category[]
@@ -193,17 +194,17 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     {cat.type === "transfer" && (
                       <>
                         {cat.is_savings_transfer ? (
-                          <Badge variant="outline" className="text-[10px] h-5">
+                          <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
                             Transferencia a ahorros
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] h-5">
+                          <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
                             {cat.balance_deducting_default ? "Impacta balance" : "No impacta"}
                           </Badge>
                         )}
                       </>
                     )}
-                    {!cat.is_active && <Badge variant="outline" className="text-[10px] h-5">Inactiva</Badge>}
+                    {!cat.is_active && <Badge className={cn("text-[10px] h-5", getStatusBadgeStyle("default"))}>Inactiva</Badge>}
                   </div>
                 )}
               </div>

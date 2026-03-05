@@ -10,7 +10,7 @@ import type { Asset } from "@/lib/types"
 import { AssetForm } from "./asset-form"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { formatDateCompactAR } from "@/lib/utils"
+import { formatDateCompactAR, getCategoryBadgeStyle, cn } from "@/lib/utils"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -80,7 +80,7 @@ export function AssetsList({ assets }: AssetsListProps) {
                 <div className="flex items-center gap-2">
                   <h3 className="privacy-sensitive font-semibold">{asset.name}</h3>
                   {asset.asset_type && (
-                    <Badge variant="outline" className="text-xs">
+                    <Badge className={cn("text-xs", getCategoryBadgeStyle())}>
                       {asset.asset_type}
                     </Badge>
                   )}
