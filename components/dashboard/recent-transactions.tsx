@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import type { CSSProperties } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -5,6 +8,14 @@ import { Receipt, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { cn, formatDateCompactAR, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { TransactionDetailsModal } from "@/components/transactions/transaction-details-modal"
+import type { Transaction as BaseTransaction } from "@/lib/types"
+
+type TransactionWithCategory = BaseTransaction & {
+  category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
+}
 
 interface Transaction {
   id: string
@@ -21,6 +32,8 @@ interface RecentTransactionsProps {
 }
 
 export function RecentTransactions({ transactions }: RecentTransactionsProps) {
+  const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
+
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -54,6 +67,23 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
     }
   }
 
+  const handleOpenTransactionDetails = async (transactionId: string) => {
+    try {
+      const response = await fetch(`/api/transactions/${transactionId}`, {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      })
+
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || !payload?.success || !payload?.data) return
+
+      setSelectedTransaction(payload.data as TransactionWithCategory)
+    } catch {
+      // Keep card interaction resilient if the detail request fails.
+    }
+  }
+
   return (
     <Card className="border border-border">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -74,7 +104,11 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
         ) : (
           <div className="space-y-3">
             {transactions.map((transaction) => (
-              <div key={transaction.id} className="flex items-center justify-between py-2">
+              <div
+                key={transaction.id}
+                className="flex cursor-pointer items-center justify-between rounded-md py-2 transition-colors hover:bg-muted/30"
+                onClick={() => handleOpenTransactionDetails(transaction.id)}
+              >
                 <div className="flex items-center gap-3">
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{transaction.description}</span>
@@ -104,6 +138,12 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
           </div>
         )}
       </CardContent>
+
+      <TransactionDetailsModal
+        transaction={selectedTransaction}
+        open={!!selectedTransaction}
+        onOpenChange={(open) => !open && setSelectedTransaction(null)}
+      />
     </Card>
   )
 }

@@ -144,6 +144,51 @@ export async function getTransactions(params?: {
   }
 }
 
+export async function getTopTransactionsByAmount(params?: { limit?: number; month?: number; year?: number }) {
+  try {
+    const supabase = await createClient()
+
+    const limit = params?.limit ?? 5
+
+    let query = supabase
+      .from("transactions")
+      .select(`
+        *,
+        category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
+        updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
+      `)
+      .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
+      .order("amount_ars", { ascending: false })
+      .order("transaction_date", { ascending: false })
+
+    if (params?.month) {
+      query = query.eq("month", params.month)
+    }
+    if (params?.year) {
+      query = query.eq("year", params.year)
+    }
+
+    query = query.limit(limit)
+
+    const { data, error } = await query
+
+    if (error) {
+      console.error("Error fetching top transactions by amount:", error)
+      return []
+    }
+
+    return data as (Transaction & {
+      category: { id: string; name: string; type: string; color: string; icon: string } | null
+      creator: { full_name: string; avatar_color: string } | null
+      updater: { full_name: string; avatar_color: string } | null
+    })[]
+  } catch (err) {
+    logServerError("Exception in getTopTransactionsByAmount:", err)
+    return []
+  }
+}
+
 export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
