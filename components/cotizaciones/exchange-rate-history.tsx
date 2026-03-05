@@ -39,7 +39,20 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
     {} as { [key: string]: ExchangeRate[] },
   )
 
-  const sortedDates = Object.keys(groupedByDate).sort((a, b) => b.localeCompare(a))
+  // Deduplicate: keep only the latest entry per rate_type per date
+  // (history comes ordered by created_at DESC so the first occurrence is the latest)
+  const deduplicatedByDate = Object.fromEntries(
+    Object.entries(groupedByDate).map(([date, rates]) => {
+      const seen = new Set<string>()
+      return [date, rates.filter((r) => {
+        if (seen.has(r.rate_type)) return false
+        seen.add(r.rate_type)
+        return true
+      })]
+    }),
+  )
+
+  const sortedDates = Object.keys(deduplicatedByDate).sort((a, b) => b.localeCompare(a))
 
   return (
     <Card className="p-6">
@@ -51,7 +64,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
 
         <div className="space-y-4">
           {sortedDates.slice(0, 10).map((date) => {
-            const rates = groupedByDate[date]
+            const rates = deduplicatedByDate[date]
             return (
               <div key={date} className="border-b border-border pb-4 last:border-0">
                 <div className="mb-2 text-sm font-medium text-muted-foreground">

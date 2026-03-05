@@ -29,7 +29,11 @@ interface CryptoPrice {
   change_24h_ars: number
 }
 
-export function CryptoPricesPanel() {
+interface CryptoPricesPanelProps {
+  refreshInterval?: number
+}
+
+export function CryptoPricesPanel({ refreshInterval = 5 }: CryptoPricesPanelProps) {
   const [prices, setPrices] = useState<CryptoPrice[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -94,9 +98,9 @@ export function CryptoPricesPanel() {
   }, [fetchPrices])
 
   useEffect(() => {
-    const interval = setInterval(fetchPrices, 2 * 60 * 1000)
+    const interval = setInterval(fetchPrices, refreshInterval * 60 * 1000)
     return () => clearInterval(interval)
-  }, [fetchPrices])
+  }, [fetchPrices, refreshInterval])
 
   return (
     <Card className="p-6">

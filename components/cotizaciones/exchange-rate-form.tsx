@@ -12,6 +12,7 @@ import { updateExchangeRate, syncExchangeRatesFromAPI } from "@/lib/actions/exch
 import { Loader2, RefreshCw, Wifi, WifiOff, ArrowDown, ArrowUp, Minus, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { logClientError } from "@/lib/server-error-utils"
 
 interface LiveRate {
   rate_type: string
@@ -29,6 +30,7 @@ type RatesState = Record<RateKey, RateValue>
 
 interface ExchangeRateFormProps {
   currentRates: RatesState
+  refreshInterval?: number
 }
 
 const RATE_CONFIG = [
@@ -38,7 +40,7 @@ const RATE_CONFIG = [
   { key: "mep", type: "usd_mep", label: "USD MEP", color: "bg-emerald-500" },
 ] as const
 
-export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
+export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
@@ -85,11 +87,11 @@ export function ExchangeRateForm({ currentRates }: ExchangeRateFormProps) {
     fetchLiveRates()
   }, [fetchLiveRates])
 
-  // Auto-refresh every 5 minutes
+  // Auto-refresh based on configured interval
   useEffect(() => {
-    const interval = setInterval(fetchLiveRates, 5 * 60 * 1000)
+    const interval = setInterval(fetchLiveRates, refreshInterval * 60 * 1000)
     return () => clearInterval(interval)
-  }, [fetchLiveRates])
+  }, [fetchLiveRates, refreshInterval])
 
   const handleSyncFromAPI = async () => {
     setSyncing(true)

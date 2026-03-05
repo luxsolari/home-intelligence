@@ -5,6 +5,7 @@ import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
+import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
 import { getLatestExchangeRates, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
 import { getAssets } from "@/lib/actions/assets"
@@ -43,6 +44,7 @@ export default async function DashboardPage() {
     expenseProjectionIncludeTransfersSetting,
     savingsProjectionIncludeTransfersSetting,
     projectionSensitivitySetting,
+    refreshIntervalSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
@@ -59,6 +61,7 @@ export default async function DashboardPage() {
     getSetting("expense_projection_include_transfers"),
     getSetting("savings_projection_include_transfers"),
     getSetting("projection_sensitivity"),
+    getSetting("rates_refresh_interval"),
   ])
 
   let exchangeRatesResult = initialExchangeRatesResult
@@ -70,6 +73,7 @@ export default async function DashboardPage() {
   }
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
+  const refreshInterval = parseInt(refreshIntervalSetting || "5")
 
   const exchangeRates = exchangeRatesResult.success ? exchangeRatesResult.data : []
   const assets = assetsResult.success && assetsResult.data ? assetsResult.data : []
@@ -255,6 +259,7 @@ export default async function DashboardPage() {
           {/* Right Column - 1/3 width */}
           <div className="space-y-6">
             <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} />
+            <CryptoPricesPanel refreshInterval={refreshInterval} />
             <AssetsSummary assets={formattedAssets} />
           </div>
         </div>

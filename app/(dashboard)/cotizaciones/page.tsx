@@ -5,9 +5,16 @@ import { ExchangeRateHistory } from "@/components/cotizaciones/exchange-rate-his
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
+import { getSetting } from "@/lib/actions/settings"
 
 export default async function CotizacionesPage() {
-  const [ratesResult, historyResult] = await Promise.all([getLatestExchangeRates(), getExchangeRateHistory(20)])
+  const [ratesResult, historyResult, refreshIntervalSetting] = await Promise.all([
+    getLatestExchangeRates(),
+    getExchangeRateHistory(20),
+    getSetting("rates_refresh_interval"),
+  ])
+
+  const refreshInterval = parseInt(refreshIntervalSetting || "5")
 
   const rates = ratesResult.success ? ratesResult.data : []
   const history = historyResult.success ? historyResult.data : []
@@ -52,9 +59,9 @@ export default async function CotizacionesPage() {
           </Card>
         )}
 
-        <ExchangeRateForm currentRates={currentRates} />
+        <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
 
-        <CryptoPricesPanel />
+        <CryptoPricesPanel refreshInterval={refreshInterval} />
 
         {history.length > 0 && <ExchangeRateHistory history={history} />}
       </div>
