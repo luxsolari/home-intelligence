@@ -10,6 +10,19 @@ type SyncRequestBody = {
   force?: boolean
 }
 
+const DEFAULT_REFRESH_INTERVAL_MINUTES = 5
+
+function parseRefreshIntervalMinutes(value: string | null): number {
+  const parsed = Number.parseInt(value || "", 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_REFRESH_INTERVAL_MINUTES
+}
+
+function parseIsoDate(value: string | null): Date | null {
+  if (!value) return null
+  const parsed = new Date(value)
+  return Number.isFinite(parsed.getTime()) ? parsed : null
+}
+
 async function getSettingAdmin(key: string) {
   const supabase = createAdminClient()
   const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
@@ -28,41 +41,47 @@ async function upsertSettingsAdmin(entries: Array<{ key: string; value: string }
   }
 }
 
-async function shouldSkipByInterval() {
-  const refreshIntervalStr = await getSettingAdmin("rates_refresh_interval")
-  const refreshIntervalMinutes = parseInt(refreshIntervalStr || "5", 10)
-
-  const lastSyncStr = (await getSettingAdmin("last_all_prices_sync")) || (await getSettingAdmin("last_exchange_rates_sync"))
-  const lastSyncTime = lastSyncStr ? new Date(lastSyncStr) : null
+async function shouldSyncByInterval(lastSyncKey: string, refreshIntervalMinutes: number) {
+  const lastSyncStr = await getSettingAdmin(lastSyncKey)
+  const lastSyncTime = parseIsoDate(lastSyncStr)
   const now = new Date()
 
-  if (lastSyncTime) {
-    const minutesSinceLastSync = (now.getTime() - lastSyncTime.getTime()) / (1000 * 60)
-    if (minutesSinceLastSync < refreshIntervalMinutes) {
-      return {
-        skip: true,
-        now,
-        nextSync: new Date(lastSyncTime.getTime() + refreshIntervalMinutes * 60 * 1000),
-      }
-    }
+  if (!lastSyncTime) {
+    return { shouldSync: true, now, nextSync: null as string | null }
   }
 
-  return { skip: false, now }
+  const nextSyncAt = new Date(lastSyncTime.getTime() + refreshIntervalMinutes * 60 * 1000)
+  const shouldSync = now.getTime() >= nextSyncAt.getTime()
+
+  return {
+    shouldSync,
+    now,
+    nextSync: nextSyncAt.toISOString(),
+  }
 }
 
 export async function POST(request: Request) {
   try {
     const body = ((await request.json().catch(() => ({}))) || {}) as SyncRequestBody
     const force = body.force === true
+    const now = new Date()
+
+    const refreshIntervalMinutes = parseRefreshIntervalMinutes(await getSettingAdmin("rates_refresh_interval"))
+    const [exchangeCheck, cryptoCheck] = await Promise.all([
+      shouldSyncByInterval("last_exchange_rates_sync", refreshIntervalMinutes),
+      shouldSyncByInterval("last_crypto_prices_sync", refreshIntervalMinutes),
+    ])
 
     if (!force) {
-      const intervalCheck = await shouldSkipByInterval()
-      if (intervalCheck.skip) {
+      if (!exchangeCheck.shouldSync && !cryptoCheck.shouldSync) {
         return NextResponse.json(
           {
             success: false,
             error: "Too soon to sync prices",
-            nextSync: intervalCheck.nextSync?.toISOString(),
+            nextSync: {
+              exchangeRates: exchangeCheck.nextSync,
+              cryptoPrices: cryptoCheck.nextSync,
+            },
           },
           { status: 200 },
         )
@@ -70,13 +89,31 @@ export async function POST(request: Request) {
     }
 
     const syncRunId = randomUUID()
-    const now = new Date()
     const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
 
+    const shouldSyncRates = force || exchangeCheck.shouldSync
+    const shouldSyncCrypto = force || cryptoCheck.shouldSync
+
+    const skippedRatesResult: Awaited<ReturnType<typeof syncExchangeRatesFromAPI>> = {
+      success: true,
+      rates: [],
+    }
+    const skippedCryptoResult: Awaited<ReturnType<typeof syncCryptoPricesFromAPI>> = {
+      success: true,
+      prices: [],
+    }
+
     const [ratesResult, cryptoResult] = await Promise.all([
-      syncExchangeRatesFromAPI({ syncRunId, useAdmin: true }),
-      syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true }),
+      shouldSyncRates
+        ? syncExchangeRatesFromAPI({ syncRunId, useAdmin: true })
+        : Promise.resolve(skippedRatesResult),
+      shouldSyncCrypto
+        ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true })
+        : Promise.resolve(skippedCryptoResult),
     ])
+
+    const attemptedRatesSync = shouldSyncRates
+    const attemptedCryptoSync = shouldSyncCrypto
 
     if (!ratesResult.success && !cryptoResult.success) {
       return NextResponse.json(
@@ -93,8 +130,12 @@ export async function POST(request: Request) {
     }
 
     const settingsToUpsert: Array<{ key: string; value: string }> = [{ key: "last_all_prices_sync", value: now.toISOString() }]
-    if (ratesResult.success) settingsToUpsert.push({ key: "last_exchange_rates_sync", value: now.toISOString() })
-    if (cryptoResult.success) settingsToUpsert.push({ key: "last_crypto_prices_sync", value: now.toISOString() })
+    if (attemptedRatesSync && ratesResult.success) {
+      settingsToUpsert.push({ key: "last_exchange_rates_sync", value: now.toISOString() })
+    }
+    if (attemptedCryptoSync && cryptoResult.success) {
+      settingsToUpsert.push({ key: "last_crypto_prices_sync", value: now.toISOString() })
+    }
     await upsertSettingsAdmin(settingsToUpsert)
 
     return NextResponse.json({
@@ -110,6 +151,10 @@ export async function POST(request: Request) {
       crypto: cryptoResult.prices,
       ratesError: ratesResult.success ? undefined : ratesResult.error,
       cryptoError: cryptoResult.success ? undefined : cryptoResult.error,
+      attempted: {
+        exchangeRates: attemptedRatesSync,
+        cryptoPrices: attemptedCryptoSync,
+      },
     })
   } catch (error) {
     return NextResponse.json(
