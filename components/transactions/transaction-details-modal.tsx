@@ -4,7 +4,7 @@ import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
-import type { Transaction, Category } from "@/lib/types"
+import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
@@ -51,9 +51,9 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="app-privacy-scope max-w-2xl" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="font-serif text-lg">{transaction.description}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-serif text-lg">{transaction.description}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -61,14 +61,14 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="flex gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Tipo</p>
-              <Badge variant="outline" className={cn("text-sm", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
+              <Badge variant="outline" className={cn("privacy-sensitive text-sm", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                 {getTypeLabel(transaction.transaction_type)}
               </Badge>
             </div>
             {transaction.category && (
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Categoría</p>
-                <Badge variant="outline" className="text-sm">
+                <Badge variant="outline" className="privacy-sensitive text-sm">
                   {transaction.category.name}
                 </Badge>
               </div>
@@ -79,11 +79,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Fecha de Transacción</p>
-              <p className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date, { includeTime: true })}</p>
+              <p className="privacy-sensitive font-mono text-sm">{formatDateCompactAR(transaction.transaction_date, { includeTime: true })}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Mes/Año Registrado</p>
-              <p className="text-sm">{transaction.month}/{transaction.year}</p>
+              <p className="privacy-sensitive text-sm">{transaction.month}/{transaction.year}</p>
             </div>
           </div>
 
@@ -94,7 +94,13 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               {transaction.amount_ars !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">Pesos Argentinos (ARS)</span>
-                  <span className={cn("font-mono text-sm font-medium", transaction.transaction_type === "income" && "text-income", transaction.transaction_type === "expense" && "text-expense")}>
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono text-sm font-medium",
+                      transaction.transaction_type === "income" && "text-income",
+                      transaction.transaction_type === "expense" && "text-expense",
+                    )}
+                  >
                     {formatCurrency(transaction.amount_ars, "ARS")}
                   </span>
                 </div>
@@ -102,7 +108,13 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               {transaction.amount_usd_oficial !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">USD Oficial</span>
-                  <span className={cn("font-mono text-sm font-medium", transaction.transaction_type === "income" && "text-income", transaction.transaction_type === "expense" && "text-expense")}>
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono text-sm font-medium",
+                      transaction.transaction_type === "income" && "text-income",
+                      transaction.transaction_type === "expense" && "text-expense",
+                    )}
+                  >
                     {formatCurrency(transaction.amount_usd_oficial, "USD")}
                   </span>
                 </div>
@@ -110,7 +122,13 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               {transaction.amount_usd_crypto !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">USD Crypto</span>
-                  <span className={cn("font-mono text-sm font-medium", transaction.transaction_type === "income" && "text-income", transaction.transaction_type === "expense" && "text-expense")}>
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono text-sm font-medium",
+                      transaction.transaction_type === "income" && "text-income",
+                      transaction.transaction_type === "expense" && "text-expense",
+                    )}
+                  >
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </span>
                 </div>
@@ -124,17 +142,17 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Detalles de Transferencia</p>
               <div className="flex flex-wrap gap-2">
                 {transaction.is_balance_deducting && (
-                  <Badge variant="outline" className="text-xs">
+                  <Badge variant="outline" className="privacy-sensitive text-xs">
                     📊 Impacta balance
                   </Badge>
                 )}
                 {transaction.transfer_direction && (
-                  <Badge variant="outline" className="text-xs">
+                  <Badge variant="outline" className="privacy-sensitive text-xs">
                     {transaction.transfer_direction === "entrada" ? "💰 Entrada" : "📤 Salida"}
                   </Badge>
                 )}
                 {transaction.category?.is_savings_transfer && (
-                  <Badge variant="outline" className="text-xs">
+                  <Badge variant="outline" className="privacy-sensitive text-xs">
                     🏦 Ahorros
                   </Badge>
                 )}
@@ -208,7 +226,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           {transaction.notes && (
             <div className="border-t pt-4">
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Notas</p>
-              <p className="text-sm text-muted-foreground">{transaction.notes}</p>
+              <p className="privacy-sensitive text-sm text-muted-foreground">{transaction.notes}</p>
             </div>
           )}
 
@@ -219,11 +237,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               <div className="flex justify-between items-center">
                 <span>Creado:</span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono">{formatDateCompactAR(transaction.created_at, { includeTime: true })}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateCompactAR(transaction.created_at, { includeTime: true })}</span>
                   {transaction.creator && (
                     <Badge 
                       variant="outline" 
-                      className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                      className="privacy-sensitive text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
                       style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
                     >
                       {transaction.creator.full_name}
@@ -234,11 +252,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               <div className="flex justify-between items-center">
                 <span>Última modificación:</span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono">{formatDateCompactAR(transaction.updated_at, { includeTime: true })}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateCompactAR(transaction.updated_at, { includeTime: true })}</span>
                   {transaction.updater && (
                     <Badge 
                       variant="outline" 
-                      className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                      className="privacy-sensitive text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
                       style={getUserBadgeStyle(transaction.updater.avatar_color) as CSSProperties}
                     >
                       {transaction.updater.full_name}
@@ -247,7 +265,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                 </div>
               </div>
               {transaction.id && (
-                <div className="flex justify-between font-mono text-[10px] break-all">
+                <div className="privacy-sensitive flex justify-between font-mono text-[10px] break-all">
                   <span className="mr-2">ID:</span>
                   <span>{transaction.id}</span>
                 </div>

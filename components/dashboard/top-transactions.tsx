@@ -1,0 +1,212 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import type { CSSProperties } from "react"
+import Link from "next/link"
+import { ArrowRight, Trophy } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn, formatDateCompactAR, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { TransactionDetailsModal } from "@/components/transactions/transaction-details-modal"
+import type { Transaction as BaseTransaction } from "@/lib/types"
+
+type TransactionWithCategory = BaseTransaction & {
+  category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
+}
+
+interface Transaction {
+  id: string
+  description: string
+  category: string
+  amount: number
+  type: "expense" | "income" | "transfer"
+  date: string
+  creator?: { full_name: string; avatar_color: string } | null
+}
+
+interface TopTransactionsProps {
+  initialTransactions: Transaction[]
+  initialScope?: "all" | "month"
+}
+
+type TopTransactionsApiResponse = {
+  success: boolean
+  transactions: Transaction[]
+  error?: string
+}
+
+export function TopTransactions({ initialTransactions, initialScope = "month" }: TopTransactionsProps) {
+  const [scope, setScope] = useState<"all" | "month">(initialScope)
+  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
+  const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value)
+  }
+
+  const getTypeColor = (type: string) => {
+    switch (type) {
+      case "income":
+        return "text-income"
+      case "expense":
+        return "text-expense"
+      case "transfer":
+        return "text-transfer"
+      default:
+        return "text-foreground"
+    }
+  }
+
+  const getTypeLabel = (type: string) => {
+    switch (type) {
+      case "income":
+        return "Ingreso"
+      case "expense":
+        return "Gasto"
+      case "transfer":
+        return "Transferencia"
+      default:
+        return "Otro"
+    }
+  }
+
+  const handleScopeChange = (nextScope: "all" | "month") => {
+    if (nextScope === scope || isPending) return
+
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/dashboard/top-transactions?scope=${nextScope}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        })
+
+        const payload = (await response.json().catch(() => null)) as TopTransactionsApiResponse | null
+        if (!response.ok || !payload?.success || !Array.isArray(payload.transactions)) {
+          return
+        }
+
+        setScope(nextScope)
+        setTransactions(payload.transactions)
+      } catch {
+        // Keep the previous state on transient fetch errors.
+      }
+    })
+  }
+
+  const handleOpenTransactionDetails = async (transactionId: string) => {
+    try {
+      const response = await fetch(`/api/transactions/${transactionId}`, {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      })
+
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || !payload?.success || !payload?.data) return
+
+      setSelectedTransaction(payload.data as TransactionWithCategory)
+    } catch {
+      // Keep card interaction resilient if the detail request fails.
+    }
+  }
+
+  return (
+    <Card className="border border-border">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <div className="flex items-center gap-2">
+          <Trophy className="h-4 w-4 text-muted-foreground" />
+          <CardTitle className="font-serif text-base font-bold">Top 5 Transacciones</CardTitle>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center rounded-md border border-border p-0.5">
+            <Button
+              type="button"
+              variant={scope === "all" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => handleScopeChange("all")}
+              disabled={isPending}
+            >
+              Histórico
+            </Button>
+            <Button
+              type="button"
+              variant={scope === "month" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => handleScopeChange("month")}
+              disabled={isPending}
+            >
+              Mes actual
+            </Button>
+          </div>
+          <Button variant="ghost" size="sm" className="text-xs" asChild>
+            <Link href="/transacciones">
+              Ver todas
+              <ArrowRight className="ml-1 h-3 w-3" />
+            </Link>
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-0">
+        {transactions.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">No hay transacciones para mostrar</p>
+        ) : (
+          <div className="space-y-3">
+            {transactions.map((transaction, index) => (
+              <div
+                key={transaction.id}
+                className="flex cursor-pointer items-center justify-between rounded-md py-2 transition-colors hover:bg-muted/30"
+                onClick={() => handleOpenTransactionDetails(transaction.id)}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="font-mono text-xs text-muted-foreground">#{index + 1}</span>
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">{transaction.description}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>{transaction.category}</Badge>
+                      <Badge variant="outline" className={cn("text-xs", getTypeColor(transaction.type))}>
+                        {getTypeLabel(transaction.type)}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDateCompactAR(transaction.date, { includeYear: false, includeTime: true })}
+                      </span>
+                      {transaction.creator && (
+                        <Badge
+                          variant="outline"
+                          className="h-5 bg-[var(--user-badge-bg-light)] text-[10px] font-medium text-[var(--user-badge-text-light)] border-[var(--user-badge-border-light)] dark:bg-[var(--user-badge-bg-dark)] dark:text-[var(--user-badge-text-dark)] dark:border-[var(--user-badge-border-dark)]"
+                          style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
+                        >
+                          {transaction.creator.full_name}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <span className={cn("privacy-sensitive shrink-0 font-mono text-sm font-medium", getTypeColor(transaction.type))}>
+                  {formatCurrency(Math.abs(transaction.amount))}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      <TransactionDetailsModal
+        transaction={selectedTransaction}
+        open={!!selectedTransaction}
+        onOpenChange={(open) => !open && setSelectedTransaction(null)}
+      />
+    </Card>
+  )
+}

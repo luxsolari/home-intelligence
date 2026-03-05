@@ -9,6 +9,19 @@ type SyncRequestBody = {
   syncRunId?: string
 }
 
+const DEFAULT_REFRESH_INTERVAL_MINUTES = 5
+
+function parseRefreshIntervalMinutes(value: string | null): number {
+  const parsed = Number.parseInt(value || "", 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_REFRESH_INTERVAL_MINUTES
+}
+
+function parseIsoDate(value: string | null): Date | null {
+  if (!value) return null
+  const parsed = new Date(value)
+  return Number.isFinite(parsed.getTime()) ? parsed : null
+}
+
 async function getSettingAdmin(key: string) {
   const supabase = createAdminClient()
   const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
@@ -27,10 +40,10 @@ async function upsertSettingAdmin(key: string, value: string) {
 
 async function shouldSkipByInterval(lastSyncKey: string) {
   const refreshIntervalStr = await getSettingAdmin("rates_refresh_interval")
-  const refreshIntervalMinutes = parseInt(refreshIntervalStr || "5", 10)
+  const refreshIntervalMinutes = parseRefreshIntervalMinutes(refreshIntervalStr)
 
   const lastSyncStr = await getSettingAdmin(lastSyncKey)
-  const lastSyncTime = lastSyncStr ? new Date(lastSyncStr) : null
+  const lastSyncTime = parseIsoDate(lastSyncStr)
   const now = new Date()
 
   if (lastSyncTime) {

@@ -2,12 +2,13 @@ import { Header } from "@/components/layout/header"
 import { KPICards } from "@/components/dashboard/kpi-cards"
 import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
+import { TopTransactions } from "@/components/dashboard/top-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
-import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
+import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getAssets } from "@/lib/actions/assets"
@@ -287,6 +288,7 @@ export default async function DashboardPage() {
 
   const [
     recentTransactions,
+    topTransactions,
     currentMonthTotals,
     lastMonthTotals,
     yearlyTotals,
@@ -307,6 +309,11 @@ export default async function DashboardPage() {
     customCryptosSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
+    getTopTransactionsByAmount({
+      limit: 5,
+      month: currentMonth,
+      year: currentYear,
+    }),
     getMonthlyTotals(currentYear, currentMonth),
     getMonthlyTotals(lastMonthYear, lastMonth),
     getYearlyTotals(currentYear),
@@ -327,7 +334,7 @@ export default async function DashboardPage() {
     getSetting("custom_cryptos"),
   ])
 
-  let exchangeRatesResult = initialExchangeRatesResult
+  const exchangeRatesResult = initialExchangeRatesResult
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
@@ -472,6 +479,16 @@ export default async function DashboardPage() {
     creator: t.creator,
   }))
 
+  const formattedTopTransactions = topTransactions.map((t) => ({
+    id: t.id,
+    description: t.description || "Sin descripción",
+    category: t.category?.name || "Sin categoría",
+    amount: t.amount_ars,
+    type: t.transaction_type as "expense" | "income" | "transfer",
+    date: t.transaction_date,
+    creator: t.creator,
+  }))
+
   // Calculate yearly balance data
   const yearlyIncome = yearlyTotals?.income || { ars: 0, usd_oficial: 0, usd_crypto: 0 }
   const yearlyExpenses = yearlyTotals?.expense || { ars: 0, usd_oficial: 0, usd_crypto: 0 }
@@ -596,6 +613,10 @@ export default async function DashboardPage() {
           {/* Left Column - reduced width to give quote panels more room */}
           <div className="space-y-6 lg:col-span-6">
             <RecentTransactions transactions={formattedTransactions} />
+            <TopTransactions
+              initialTransactions={formattedTopTransactions}
+              initialScope="month"
+            />
             <BalanceSummary data={balanceData} />
           </div>
 
