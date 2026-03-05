@@ -7,7 +7,7 @@ import { DashboardPrivacyToggle } from "@/components/dashboard/privacy-toggle"
 import { Badge } from "@/components/ui/badge"
 import useSWR from "swr"
 import type { AppNotification } from "@/lib/actions/notifications"
-import { formatDateCompactAR } from "@/lib/utils"
+import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
@@ -64,7 +64,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
         <div className="flex items-center gap-2">
           <h1 className="font-serif text-xl font-bold tracking-tight">{title}</h1>
           {privacyEnabled && (
-            <Badge variant="secondary" className="gap-1 text-[10px] uppercase tracking-wide">
+            <Badge className={cn("gap-1 text-[10px] uppercase tracking-wide", getMetricBadgeStyle())}>
               <ShieldAlert className="h-3 w-3" />
               Modo privado
             </Badge>
@@ -79,7 +79,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <CalendarDays className="h-4 w-4" />
           <span>{formattedDate}</span>
-          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">Semana {weekNumber}</span>
+          <Badge className={cn("text-[10px] font-medium", getMetricBadgeStyle())}>Semana {weekNumber}</Badge>
         </div>
         <NotificationsPopover initialNotifications={notifications} />
       </div>

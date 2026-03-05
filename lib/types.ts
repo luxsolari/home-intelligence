@@ -3,6 +3,7 @@
 export type TransactionType = "expense" | "income" | "transfer"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionPeriod = "monthly" | "annual"
+export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonus" | "other"
 
 export interface Category {
   id: string
@@ -10,6 +11,12 @@ export interface Category {
   type: TransactionType
   balance_deducting_default: boolean
   is_savings_transfer: boolean
+  is_recurring: boolean
+  default_payment_method: string | null
+  is_tax_deductible: boolean
+  income_source_type: IncomeSourceType | null
+  monthly_budget: number | null
+  budget_currency: string
   color: string
   icon: string
   sort_order: number
@@ -41,11 +48,18 @@ export interface Transaction {
   amount_usd_crypto: number
   transaction_type: TransactionType
   is_balance_deducting: boolean
+  transfer_direction: "entrada" | "salida" | null
+  is_recurring: boolean
+  payment_method: string | null
+  is_tax_deductible: boolean | null
+  debt_name: string | null
+  is_gross_amount: boolean
   transaction_date: string
   month: number
   year: number
   notes: string | null
   created_by: string | null
+  updated_by: string | null
   created_at: string
   updated_at: string
 }

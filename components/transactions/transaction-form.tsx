@@ -28,6 +28,12 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
+  const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
+  const [isRecurring, setIsRecurring] = useState(transaction?.is_recurring || false)
+  const [paymentMethod, setPaymentMethod] = useState(transaction?.payment_method || "")
+  const [isTaxDeductible, setIsTaxDeductible] = useState(transaction?.is_tax_deductible || false)
+  const [debtName, setDebtName] = useState(transaction?.debt_name || "")
+  const [isGrossAmount, setIsGrossAmount] = useState(transaction?.is_gross_amount || false)
 
   const isEditing = !!transaction
 
@@ -48,6 +54,25 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   async function handleSubmit(formData: FormData) {
     setIsLoading(true)
     try {
+      // Append select and state values to formData (Radix Select components don't auto-register)
+      formData.append("transaction_type", selectedType)
+      formData.append("category_id", selectedCategoryId || "")
+      if (selectedType === "transfer" && transferDirection) {
+        formData.append("transfer_direction", transferDirection)
+      }
+      formData.append("is_recurring", isRecurring ? "true" : "false")
+      if (paymentMethod) {
+        formData.append("payment_method", paymentMethod)
+      }
+      formData.append("is_tax_deductible", isTaxDeductible ? "true" : "false")
+      if (debtName) {
+        formData.append("debt_name", debtName)
+      }
+      formData.append("is_gross_amount", isGrossAmount ? "true" : "false")
+      if (isBalanceDeducting !== undefined) {
+        formData.append("is_balance_deducting", isBalanceDeducting ? "true" : "false")
+      }
+
       const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
 
       if (result.success) {
@@ -70,11 +95,26 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
   const transactionDateDefault = (() => {
     if (!transaction?.transaction_date) return today
-    if (/^\d{4}-\d{2}-\d{2}$/.test(transaction.transaction_date)) {
-      return transaction.transaction_date
+    
+    // Handle timestamps with time information
+    const dateStr = transaction.transaction_date
+    if (dateStr.includes("T")) {
+      // It's a timestamp, extract just the date part
+      const date = new Date(dateStr)
+      if (!Number.isNaN(date.getTime())) {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, "0")
+        const day = String(date.getDate()).padStart(2, "0")
+        return `${year}-${month}-${day}`
+      }
+    }
+    
+    // Handle date-only strings (YYYY-MM-DD)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return dateStr
     }
 
-    const parsed = new Date(transaction.transaction_date)
+    const parsed = new Date(dateStr)
     if (!Number.isNaN(parsed.getTime())) {
       const year = parsed.getFullYear()
       const month = String(parsed.getMonth() + 1).padStart(2, "0")
@@ -156,21 +196,42 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
           </div>
 
           {selectedType === "transfer" ? (
-            <div className="space-y-2">
-              <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
-              <Select
-                name="is_balance_deducting"
-                value={isBalanceDeducting ? "true" : "false"}
-                onValueChange={(value) => setIsBalanceDeducting(value === "true")}
-              >
-                <SelectTrigger id="is_balance_deducting">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="false">No impacta balance</SelectItem>
-                  <SelectItem value="true">Impacta balance</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
+                <Select
+                  name="is_balance_deducting"
+                  value={isBalanceDeducting ? "true" : "false"}
+                  onValueChange={(value) => setIsBalanceDeducting(value === "true")}
+                >
+                  <SelectTrigger id="is_balance_deducting">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="false">No impacta balance</SelectItem>
+                    <SelectItem value="true">Impacta balance</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {isBalanceDeducting && (
+                <div className="space-y-2">
+                  <Label htmlFor="transfer_direction">Dirección de la transferencia</Label>
+                  <Select
+                    name="transfer_direction"
+                    value={transferDirection || "salida"}
+                    onValueChange={(value) => setTransferDirection(value as "entrada" | "salida")}
+                  >
+                    <SelectTrigger id="transfer_direction">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
+                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           ) : (
             <input type="hidden" name="is_balance_deducting" value="false" />
@@ -235,6 +296,103 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
                 placeholder="0.00"
               />
             </div>
+          </div>
+
+          {/* Transaction Details */}
+          <div className="border-t pt-4 space-y-4">
+            <p className="text-sm font-medium text-muted-foreground">Detalles Adicionales</p>
+
+            {/* Recurring - All types */}
+            <div className="flex items-center gap-3">
+              <input
+                id="is_recurring"
+                name="is_recurring"
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="is_recurring" className="font-normal cursor-pointer">
+                Recurrente
+              </Label>
+            </div>
+
+            {/* Payment Method - Expense/Income/Transfer */}
+            {selectedType !== "transfer" && (
+              <div className="space-y-2">
+                <Label htmlFor="payment_method">Medio de Pago (opcional)</Label>
+                <Input
+                  id="payment_method"
+                  name="payment_method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  placeholder="Ej: VISA, Transferencia, Efectivo"
+                />
+              </div>
+            )}
+
+            {/* Tax Deductible - Expense */}
+            {selectedType === "expense" && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_tax_deductible"
+                    name="is_tax_deductible"
+                    type="checkbox"
+                    checked={isTaxDeductible}
+                    onChange={(e) => setIsTaxDeductible(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_tax_deductible" className="font-normal cursor-pointer">
+                    Deducible de impuestos
+                  </Label>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="debt_name">Deuda/Préstamo (opcional)</Label>
+                  <Input
+                    id="debt_name"
+                    name="debt_name"
+                    value={debtName}
+                    onChange={(e) => setDebtName(e.target.value)}
+                    placeholder="Ej: Préstamo Personal, Tarjeta AMEX"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Tax Deductible & Gross/Net - Income */}
+            {selectedType === "income" && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_tax_deductible_income"
+                    name="is_tax_deductible"
+                    type="checkbox"
+                    checked={isTaxDeductible}
+                    onChange={(e) => setIsTaxDeductible(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_tax_deductible_income" className="font-normal cursor-pointer">
+                    Sujeto a impuesto
+                  </Label>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <input
+                    id="is_gross_amount"
+                    name="is_gross_amount"
+                    type="checkbox"
+                    checked={isGrossAmount}
+                    onChange={(e) => setIsGrossAmount(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <Label htmlFor="is_gross_amount" className="font-normal cursor-pointer">
+                    Monto bruto (antes de impuestos)
+                  </Label>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Notes */}

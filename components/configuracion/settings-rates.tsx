@@ -126,7 +126,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
                 </a>
                 <p className="text-[11px] text-muted-foreground">API gratuita, sin autenticacion</p>
               </div>
-              <span className="rounded bg-income/10 px-2 py-0.5 text-[11px] font-medium text-income">Activo</span>
+              <span className="rounded border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
             </div>
           </div>
 
@@ -144,7 +144,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
                 </a>
                 <p className="text-[11px] text-muted-foreground">API gratuita, precios en USD y ARS</p>
               </div>
-              <span className="rounded bg-income/10 px-2 py-0.5 text-[11px] font-medium text-income">Activo</span>
+              <span className="rounded border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
             </div>
           </div>
         </div>

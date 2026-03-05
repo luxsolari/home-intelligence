@@ -89,7 +89,7 @@ ERROR: insert or update on table "transactions" violates foreign key constraint
 
 **Solución**:
 1. Verifica que la referencia existe (ej: category_id válido)
-2. Ejecuta `auth_004_fix_created_by_fk.sql` si es problema con created_by
+2. Ejecuta `016_fix_created_by_fk.sql` si es problema con created_by
 3. Chequea integridad referencial:
 
 ```sql

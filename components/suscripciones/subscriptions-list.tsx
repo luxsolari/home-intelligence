@@ -24,6 +24,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Switch } from "@/components/ui/switch"
+import { getCategoryBadgeStyle, getAlertBadgeStyle, cn } from "@/lib/utils"
 
 interface SubscriptionsListProps {
   subscriptions: Subscription[]
@@ -111,12 +112,11 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                   </div>
 
                   {subscription.is_trial && (
-                    <div
-                      className={`flex items-center gap-2 rounded-md px-2 py-1 text-xs ${
-                        isTrialEnding
-                          ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
-                          : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200"
-                      }`}
+                    <Badge
+                      className={cn(
+                        "flex items-center gap-2 text-xs",
+                        isTrialEnding ? getAlertBadgeStyle("danger") : getAlertBadgeStyle("info")
+                      )}
                     >
                       <AlertCircle className="h-3 w-3" />
                       <span>
@@ -124,7 +124,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                         {trialDaysRemaining !== null &&
                           ` (${trialDaysRemaining} ${trialDaysRemaining === 1 ? "día" : "días"})`}
                       </span>
-                    </div>
+                    </Badge>
                   )}
 
                   <div className="space-y-1 text-sm">
@@ -211,7 +211,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                     <div className="flex-1">
                       <h4 className="privacy-sensitive font-semibold">{subscription.service_name}</h4>
                       {subscription.category && (
-                        <Badge variant="outline" className="mt-1 text-xs">
+                        <Badge className={cn("mt-1 text-xs", getCategoryBadgeStyle())}>
                           {subscription.category}
                         </Badge>
                       )}

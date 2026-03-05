@@ -40,6 +40,7 @@ Documentación completa disponible en [`/docs`](./docs):
 - [Arquitectura del Sistema](./docs/02-architecture.md)
 - [Esquema de Base de Datos](./docs/03-database-schema.md)
 - [Guía de Desarrollo](./docs/04-development-guide.md)
+- [Migraciones de Base de Datos](./docs/05-database-migrations.md)
 - [Instrucciones para IA](./docs/08-ai-instructions.md)
 - [Troubleshooting](./docs/10-troubleshooting.md)
 

@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowUpRight, ArrowDownRight, CircleHelp } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, getCategoryBadgeStyle, getMetricBadgeStyle } from "@/lib/utils"
 
 type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"
 
@@ -209,17 +209,17 @@ export function KPICards({ data }: KPICardsProps) {
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">Modelo</span>
-              <Badge variant="outline" className="text-[10px] font-normal">
+              <Badge className={cn("text-[10px] font-normal", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.savingsProjectionModel]}
               </Badge>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
-              <Badge variant="secondary" className="text-[10px] font-normal">
+              <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
                 {data.savingsProjectionIncludesTransfers ? "Sí" : "No"}
               </Badge>
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/80 px-2.5 py-1">
+            <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
               <span className="privacy-sensitive font-semibold text-foreground">{data.savingsRateActual.toFixed(2)}%</span>
             </div>
@@ -236,17 +236,17 @@ export function KPICards({ data }: KPICardsProps) {
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">Modelo</span>
-              <Badge variant="outline" className="text-[10px] font-normal">
+              <Badge className={cn("text-[10px] font-normal", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.expenseKpiProjectionModel]}
               </Badge>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
-              <Badge variant="secondary" className="text-[10px] font-normal">
+              <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
                 {data.expenseProjectionIncludesTransfers ? "Sí" : "No"}
               </Badge>
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/80 px-2.5 py-1">
+            <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
               <span className="privacy-sensitive font-semibold text-foreground">{data.currentExpenseRate.toFixed(2)}%</span>
             </div>

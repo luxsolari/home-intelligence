@@ -19,10 +19,10 @@ export function RoleBadge({ role, size = "sm", showIcon = false, className }: Ro
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded font-medium",
+        "inline-flex items-center gap-1 rounded border font-medium",
         isAdmin
-          ? "bg-expense/10 text-expense dark:bg-expense/20"
-          : "bg-income/10 text-income dark:bg-income/20",
+          ? "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45"
+          : "bg-income/20 text-income border-income/40 dark:bg-income/25 dark:border-income/45",
         sizeClasses[size],
         className,
       )}
