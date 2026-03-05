@@ -7,9 +7,11 @@ import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
-import { getLatestExchangeRates, syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getAssets } from "@/lib/actions/assets"
 import { getSetting } from "@/lib/actions/settings"
+import { syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
+import { syncCryptoPricesFromAPI } from "@/lib/actions/crypto-prices"
 import {
   calculateExpenseRate,
   calculateMonthOverMonthChange,
@@ -45,6 +47,7 @@ export default async function DashboardPage() {
     savingsProjectionIncludeTransfersSetting,
     projectionSensitivitySetting,
     refreshIntervalSetting,
+    lastSyncTimeSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
@@ -62,15 +65,31 @@ export default async function DashboardPage() {
     getSetting("savings_projection_include_transfers"),
     getSetting("projection_sensitivity"),
     getSetting("rates_refresh_interval"),
+    getSetting("last_exchange_rates_sync"),
   ])
 
-  let exchangeRatesResult = initialExchangeRatesResult
+  // Trigger sync via API if auto-sync is enabled and enough time has passed
+  // This is done asynchronously via background fetch to avoid blocking page render
   if (autoSyncRatesSetting === "true") {
-    const syncResult = await syncExchangeRatesFromAPI()
-    if (syncResult.success) {
-      exchangeRatesResult = await getLatestExchangeRates()
+    const refreshIntervalMinutes = parseInt(refreshIntervalSetting || "5", 10)
+    const lastSyncTime = lastSyncTimeSetting ? new Date(lastSyncTimeSetting) : null
+    const shouldSync =
+      !lastSyncTime || (now.getTime() - lastSyncTime.getTime()) / (1000 * 60) >= refreshIntervalMinutes
+
+    if (shouldSync) {
+      // Trigger both exchange rates and crypto prices sync in background (non-blocking)
+      Promise.all([
+        fetch("/api/sync/exchange-rates", { method: "GET" }).catch(() => {
+          // Silently fail - sync will retry on next page load
+        }),
+        syncCryptoPricesFromAPI().catch(() => {
+          // Silently fail - sync will retry on next page load
+        }),
+      ])
     }
   }
+
+  let exchangeRatesResult = initialExchangeRatesResult
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")

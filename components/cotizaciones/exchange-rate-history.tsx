@@ -27,32 +27,26 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
     return labels[type] || type
   }
 
-  const groupedByDate = history.reduce(
+  const groupedBySnapshot = history.reduce(
     (acc, rate) => {
-      const dateKey = rate.recorded_at
-      if (!acc[dateKey]) {
-        acc[dateKey] = []
+      const timestamp = new Date(rate.created_at).getTime()
+      const snapshotKey = Number.isFinite(timestamp)
+        ? String(Math.floor(timestamp / 1000) * 1000)
+        : `${rate.recorded_at}-fallback`
+
+      if (!acc[snapshotKey]) {
+        acc[snapshotKey] = []
       }
-      acc[dateKey].push(rate)
+      acc[snapshotKey].push(rate)
       return acc
     },
     {} as { [key: string]: ExchangeRate[] },
   )
 
-  // Deduplicate: keep only the latest entry per rate_type per date
-  // (history comes ordered by created_at DESC so the first occurrence is the latest)
-  const deduplicatedByDate = Object.fromEntries(
-    Object.entries(groupedByDate).map(([date, rates]) => {
-      const seen = new Set<string>()
-      return [date, rates.filter((r) => {
-        if (seen.has(r.rate_type)) return false
-        seen.add(r.rate_type)
-        return true
-      })]
-    }),
-  )
+  const sortedSnapshots = Object.keys(groupedBySnapshot).sort((a, b) => Number(b) - Number(a))
 
-  const sortedDates = Object.keys(deduplicatedByDate).sort((a, b) => b.localeCompare(a))
+  // Define the order of rate types for consistent display
+  const RATE_TYPE_ORDER = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
 
   return (
     <Card className="p-6">
@@ -63,15 +57,24 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
         </div>
 
         <div className="space-y-4">
-          {sortedDates.slice(0, 10).map((date) => {
-            const rates = deduplicatedByDate[date]
+          {sortedSnapshots.slice(0, 20).map((snapshot) => {
+            const rates = groupedBySnapshot[snapshot]
+            // Sort rates according to predefined order
+            const sortedRates = [...rates].sort(
+              (a, b) => RATE_TYPE_ORDER.indexOf(a.rate_type) - RATE_TYPE_ORDER.indexOf(b.rate_type),
+            )
+
+            const snapshotLabel = Number.isFinite(Number(snapshot))
+              ? formatDateCompactAR(new Date(Number(snapshot)), { includeTime: true })
+              : formatDateCompactAR(rates[0]?.recorded_at || "")
+
             return (
-              <div key={date} className="border-b border-border pb-4 last:border-0">
+              <div key={snapshot} className="border-b border-border pb-4 last:border-0">
                 <div className="mb-2 text-sm font-medium text-muted-foreground">
-                  {formatDateCompactAR(date)}
+                  {snapshotLabel}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {rates.map((rate) => (
+                  {sortedRates.map((rate) => (
                     <div key={rate.id} className="space-y-2 rounded-md bg-muted/50 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">

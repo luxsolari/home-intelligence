@@ -13,6 +13,7 @@ import { Loader2, RefreshCw, Wifi, WifiOff, ArrowDown, ArrowUp, Minus, Clock } f
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { logClientError } from "@/lib/server-error-utils"
+import { SparklineChart } from "@/components/ui/sparkline-chart"
 
 interface LiveRate {
   rate_type: string
@@ -31,6 +32,7 @@ type RatesState = Record<RateKey, RateValue>
 interface ExchangeRateFormProps {
   currentRates: RatesState
   refreshInterval?: number
+  history?: Array<{ rate_type: string; buy_rate: number; sell_rate: number; recorded_at: string; created_at?: string }>
 }
 
 const RATE_CONFIG = [
@@ -40,7 +42,7 @@ const RATE_CONFIG = [
   { key: "mep", type: "usd_mep", label: "USD MEP", color: "bg-emerald-500" },
 ] as const
 
-export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
+export function ExchangeRateForm({ currentRates, refreshInterval = 5, history = [] }: ExchangeRateFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
@@ -51,7 +53,39 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
   const [liveError, setLiveError] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
 
-  const formatCurrency = (value: number) =>
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const historyLast7Days = history.filter((entry) => {
+    const sourceDate = entry.created_at || entry.recorded_at
+    const timestamp = new Date(sourceDate).getTime()
+    return Number.isFinite(timestamp) ? timestamp >= sevenDaysAgo : false
+  })
+
+  const byRateType = historyLast7Days.reduce(
+    (acc, entry) => {
+      if (!acc[entry.rate_type]) acc[entry.rate_type] = []
+      acc[entry.rate_type].push(entry)
+      return acc
+    },
+    {} as Record<string, Array<{ rate_type: string; buy_rate: number; sell_rate: number; recorded_at: string; created_at?: string }>>,
+  )
+
+  const sparklineDataByRateType = Object.fromEntries(
+    Object.entries(byRateType).map(([rateType, entries]) => [
+      rateType,
+      entries
+        .sort((a, b) => new Date(a.created_at || a.recorded_at).getTime() - new Date(b.created_at || b.recorded_at).getTime())
+        .map((e) => ({ value: e.buy_rate, date: e.created_at || e.recorded_at })),
+    ]),
+  )
+
+  const colorMap: Record<string, string> = {
+    "bg-blue-500": "#3b82f6",
+    "bg-orange-500": "#f97316",
+    "bg-purple-500": "#a855f7",
+    "bg-emerald-500": "#10b981",
+  }
+
+  const formatCurrency = (value: number) => 
     new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(value)
 
   const getLiveRate = (rateType: string) => liveRates.find((r) => r.rate_type === rateType)
@@ -227,6 +261,17 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
                     <div className="mb-1 flex items-center gap-2">
                       <div className={`h-2 w-2 rounded-full ${config.color}`} />
                       <span className="text-xs font-medium text-muted-foreground">{config.label}</span>
+                    </div>
+                    <div className="mb-2 h-8 w-full border-b border-border pb-1">
+                      {sparklineDataByRateType[config.type] && sparklineDataByRateType[config.type].length > 1 ? (
+                        <SparklineChart
+                          data={sparklineDataByRateType[config.type]}
+                          color={colorMap[config.color] || "#10b981"}
+                          height={24}
+                        />
+                      ) : (
+                        <div className="flex h-6 items-center justify-center text-[10px] text-muted-foreground">Sin historial 7d</div>
+                      )}
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-lg font-bold">{formatCurrency(live.buy_rate)}</span>

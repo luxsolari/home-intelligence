@@ -154,14 +154,16 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="space-y-0.5">
-            <Label>Auto-sincronizar al abrir dashboard</Label>
-            <p className="text-xs text-muted-foreground">Actualiza cotizaciones del dolar automaticamente</p>
+            <Label>Auto-sincronizar cotizaciones</Label>
+            <p className="text-xs text-muted-foreground">
+              Actualiza cotizaciones del dolar cuando cargas el dashboard (respetando la frecuencia configurada)
+            </p>
           </div>
           <Switch checked={autoSync} onCheckedChange={setAutoSync} />
         </div>
 
         <div className="space-y-2">
-          <Label>Frecuencia de refresh (paneles live)</Label>
+          <Label>Frecuencia de actualización automática</Label>
           <Select value={refreshInterval} onValueChange={setRefreshInterval}>
             <SelectTrigger>
               <SelectValue />
@@ -174,7 +176,9 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
               <SelectItem value="30">Cada 30 minutos</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">Aplica tanto al panel de dolar como al de criptomonedas</p>
+          <p className="text-xs text-muted-foreground">
+            Solo sincroniza si han pasado los minutos especificados desde la última actualización automática
+          </p>
         </div>
       </div>
 

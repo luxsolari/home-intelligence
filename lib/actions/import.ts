@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { TransactionType } from "@/lib/types"
 import { normalizeTransactionType, normalizeCategory } from "@/lib/csv-parser"
+import { toLocalDateString } from "@/lib/utils"
 
 export interface ImportRow {
   description: string
@@ -76,13 +77,13 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
         // If no date, use the 15th of current month as default
         const now = new Date()
         dateObj = new Date(now.getFullYear(), now.getMonth(), 15)
-        dateStr = dateObj.toISOString().split("T")[0]
+        dateStr = toLocalDateString(dateObj)
       } else {
         // Try DD/MM/YYYY format (Argentine)
         const ddmmyyyy = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
         if (ddmmyyyy) {
           dateObj = new Date(parseInt(ddmmyyyy[3]), parseInt(ddmmyyyy[2]) - 1, parseInt(ddmmyyyy[1]))
-          dateStr = dateObj.toISOString().split("T")[0]
+          dateStr = toLocalDateString(dateObj)
         } else {
           // Try YYYY-MM-DD or other Date.parse formats
           dateObj = new Date(dateStr)

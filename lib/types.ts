@@ -38,6 +38,21 @@ export interface ExchangeRate {
   created_at: string
 }
 
+export interface CryptoPrice {
+  id: string
+  coin_id: string
+  symbol: string
+  name: string
+  price_usd: number
+  price_ars: number
+  market_cap_usd: number | null
+  change_24h_usd: number | null
+  change_24h_ars: number | null
+  recorded_at: string
+  created_at: string
+  updated_at: string
+}
+
 export interface Transaction {
   id: string
   category_id: string | null

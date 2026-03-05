@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { ExchangeRate } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
+import { toLocalDateString } from "@/lib/utils"
 
 type ApiExchangeRate = {
   rate_type: string
@@ -84,7 +85,7 @@ export async function updateExchangeRate(
     // If sellRate not provided, use buyRate (simple update)
     const actualSellRate = sellRate ?? buyRate
     const spread = actualSellRate - buyRate
-    const today = new Date().toISOString().split("T")[0]
+    const today = toLocalDateString(new Date())
 
     const { error } = await supabase.from("exchange_rates").insert([
       {
@@ -118,7 +119,7 @@ export async function syncExchangeRatesFromAPI(): Promise<{
 }> {
   try {
     const supabase = await createClient()
-    const today = new Date().toISOString().split("T")[0]
+    const today = toLocalDateString(new Date())
 
     const response = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" })
     if (!response.ok) {
@@ -172,7 +173,7 @@ export async function syncExchangeRatesFromAPI(): Promise<{
 }
 
 export async function getExchangeRateHistory(
-  limit = 20,
+  limit = 120,
 ): Promise<{ success: boolean; data: ExchangeRate[]; error?: string }> {
   try {
     const supabase = await createClient()
@@ -180,8 +181,8 @@ export async function getExchangeRateHistory(
     const { data, error } = await supabase
       .from("exchange_rates")
       .select("*")
-      .order("recorded_at", { ascending: false })
       .order("created_at", { ascending: false })
+      .order("recorded_at", { ascending: false })
       .limit(limit)
 
     if (error) {

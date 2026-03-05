@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { SparklineChart } from "@/components/ui/sparkline-chart"
 import {
   RefreshCw,
   Loader2,
@@ -31,14 +32,36 @@ interface CryptoPrice {
 
 interface CryptoPricesPanelProps {
   refreshInterval?: number
+  history?: Array<{ coin_id: string; price_usd: number; price_ars: number; created_at: string; recorded_at: string }>
 }
 
-export function CryptoPricesPanel({ refreshInterval = 5 }: CryptoPricesPanelProps) {
+export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoPricesPanelProps) {
   const [prices, setPrices] = useState<CryptoPrice[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
   const [showArs, setShowArs] = useState(false)
+
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const sparklineByCoin = history.reduce(
+    (acc, point) => {
+      const ts = new Date(point.created_at || point.recorded_at).getTime()
+      if (!Number.isFinite(ts) || ts < sevenDaysAgo) return acc
+      if (!acc[point.coin_id]) acc[point.coin_id] = []
+      acc[point.coin_id].push({
+        value: showArs ? point.price_ars : point.price_usd,
+        date: point.created_at || point.recorded_at,
+      })
+      return acc
+    },
+    {} as Record<string, Array<{ value: number; date: string }>>,
+  )
+
+  Object.keys(sparklineByCoin).forEach((coinId) => {
+    sparklineByCoin[coinId] = sparklineByCoin[coinId].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    )
+  })
 
   const formatUSD = (value: number) => {
     if (value >= 1) {
@@ -164,6 +187,7 @@ export function CryptoPricesPanel({ refreshInterval = 5 }: CryptoPricesPanelProp
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="pb-2 text-left font-medium">#</th>
                   <th className="pb-2 text-left font-medium">Activo</th>
+                  <th className="hidden pb-2 text-left font-medium md:table-cell">7d</th>
                   <th className="pb-2 text-right font-medium">Precio</th>
                   <th className="pb-2 text-right font-medium">24h</th>
                   <th className="hidden pb-2 text-right font-medium sm:table-cell">Market Cap</th>
@@ -188,6 +212,19 @@ export function CryptoPricesPanel({ refreshInterval = 5 }: CryptoPricesPanelProp
                             <p className="text-sm font-medium">{coin.name}</p>
                             <p className="text-[11px] text-muted-foreground">{coin.symbol}</p>
                           </div>
+                        </div>
+                      </td>
+                      <td className="hidden py-3 md:table-cell">
+                        <div className="h-8 w-24">
+                          {sparklineByCoin[coin.id] && sparklineByCoin[coin.id].length > 1 ? (
+                            <SparklineChart
+                              data={sparklineByCoin[coin.id]}
+                              color={isPositive ? "#10b981" : "#ef4444"}
+                              height={28}
+                            />
+                          ) : (
+                            <div className="flex h-7 items-center text-[10px] text-muted-foreground">-</div>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 text-right font-mono text-sm font-semibold">
