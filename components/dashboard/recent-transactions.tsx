@@ -1,10 +1,10 @@
+import type { CSSProperties } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { CreatorBadge } from "@/components/ui/creator-badge"
 import { Receipt, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { cn, formatDateCompactAR, getCategoryBadgeStyle } from "@/lib/utils"
+import { cn, formatDateCompactAR, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 
 interface Transaction {
   id: string
@@ -84,12 +84,13 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateCompactAR(transaction.date, { includeYear: false, includeTime: true })}</span>
                       {transaction.creator && (
-                        <CreatorBadge
-                          name={transaction.creator.full_name}
-                          color={transaction.creator.avatar_color}
-                          showName={false}
-                          size="sm"
-                        />
+                        <Badge 
+                          variant="outline" 
+                          className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                          style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
+                        >
+                          {transaction.creator.full_name}
+                        </Badge>
                       )}
                     </div>
                   </div>
