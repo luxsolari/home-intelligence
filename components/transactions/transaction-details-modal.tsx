@@ -1,5 +1,6 @@
 "use client"
 
+import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
@@ -222,8 +223,8 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                   {transaction.creator && (
                     <Badge 
                       variant="outline" 
-                      className="text-[10px] h-5 font-medium"
-                      style={getUserBadgeStyle(transaction.creator.avatar_color)}
+                      className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                      style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
                     >
                       {transaction.creator.full_name}
                     </Badge>
@@ -237,8 +238,8 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                   {transaction.updater && (
                     <Badge 
                       variant="outline" 
-                      className="text-[10px] h-5 font-medium"
-                      style={getUserBadgeStyle(transaction.updater.avatar_color)}
+                      className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                      style={getUserBadgeStyle(transaction.updater.avatar_color) as CSSProperties}
                     >
                       {transaction.updater.full_name}
                     </Badge>

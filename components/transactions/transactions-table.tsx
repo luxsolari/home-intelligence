@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import type { CSSProperties } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -152,8 +153,8 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     {transaction.creator ? (
                       <Badge 
                         variant="outline" 
-                        className="text-[10px] h-5 font-medium"
-                        style={getUserBadgeStyle(transaction.creator.avatar_color)}
+                        className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                        style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
                       >
                         {transaction.creator.full_name}
                       </Badge>
@@ -165,8 +166,8 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     {transaction.updater ? (
                       <Badge 
                         variant="outline" 
-                        className="text-[10px] h-5 font-medium"
-                        style={getUserBadgeStyle(transaction.updater.avatar_color)}
+                        className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                        style={getUserBadgeStyle(transaction.updater.avatar_color) as CSSProperties}
                       >
                         {transaction.updater.full_name}
                       </Badge>

@@ -76,13 +76,29 @@ function darkenHexColor(color: string, factor = 0.45): string {
   return `#${red.toString(16).padStart(2, "0")}${green.toString(16).padStart(2, "0")}${blue.toString(16).padStart(2, "0")}`
 }
 
-export function getUserBadgeStyle(color?: string) {
-  const darkColor = darkenHexColor(color || "#64748b", 0.45)
+function hexToRgb(color: string) {
+  const normalized = normalizeHexColor(color)
+  if (!normalized) return { r: 100, g: 116, b: 139 }
 
   return {
-    backgroundColor: darkColor,
-    borderColor: darkColor,
-    color: "#ffffff",
+    r: parseInt(normalized.slice(0, 2), 16),
+    g: parseInt(normalized.slice(2, 4), 16),
+    b: parseInt(normalized.slice(4, 6), 16),
+  }
+}
+
+export function getUserBadgeStyle(color?: string) {
+  const baseColor = color || "#64748b"
+  const darkColor = darkenHexColor(baseColor, 0.45)
+  const { r, g, b } = hexToRgb(baseColor)
+
+  return {
+    "--user-badge-bg-light": darkColor,
+    "--user-badge-border-light": darkColor,
+    "--user-badge-text-light": "#ffffff",
+    "--user-badge-bg-dark": `rgba(${r}, ${g}, ${b}, 0.25)`,
+    "--user-badge-border-dark": `rgba(${r}, ${g}, ${b}, 0.45)`,
+    "--user-badge-text-dark": baseColor,
   }
 }
 
