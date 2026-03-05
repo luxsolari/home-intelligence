@@ -71,10 +71,11 @@ export async function POST(request: Request) {
 
     const syncRunId = randomUUID()
     const now = new Date()
+    const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
 
     const [ratesResult, cryptoResult] = await Promise.all([
       syncExchangeRatesFromAPI({ syncRunId, useAdmin: true }),
-      syncCryptoPricesFromAPI(undefined, { syncRunId, useAdmin: true }),
+      syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true }),
     ])
 
     if (!ratesResult.success && !cryptoResult.success) {

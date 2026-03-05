@@ -52,6 +52,50 @@ type CoinMarketChartResponse = {
   prices: Array<[number, number]>
 }
 
+type CoinGeckoSimplePriceResponse = {
+  [coinId: string]: {
+    usd: number
+    ars: number
+    usd_market_cap: number
+    usd_24h_change: number
+    ars_24h_change: number
+  }
+}
+
+async function fetchLiveCryptoFallbackByIds(coinIds: string[]): Promise<CryptoPrice[]> {
+  if (coinIds.length === 0) return []
+
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${coinIds.join(",")}&vs_currencies=usd,ars&include_24hr_change=true&include_market_cap=true`
+    const res = await fetch(url, {
+      next: { revalidate: 120 },
+      headers: { Accept: "application/json" },
+    })
+    if (!res.ok) return []
+
+    const data = (await res.json()) as CoinGeckoSimplePriceResponse
+    const nowIso = new Date().toISOString()
+
+    return Object.entries(data).map(([coinId, values]) => ({
+      id: `live-${coinId}`,
+      coin_id: coinId,
+      symbol: coinId.toUpperCase(),
+      name: coinId,
+      price_usd: values.usd,
+      price_ars: values.ars,
+      market_cap_usd: values.usd_market_cap,
+      change_24h_usd: values.usd_24h_change,
+      change_24h_ars: values.ars_24h_change,
+      recorded_at: nowIso.slice(0, 10),
+      created_at: nowIso,
+      updated_at: nowIso,
+      sync_run_id: null,
+    }))
+  } catch {
+    return []
+  }
+}
+
 async function fetchProviderExchangeSparklines() {
   const entries = await Promise.all(
     Object.entries(DOLAR_CASA_TO_RATE_TYPE).map(async ([casa, rateType]) => {
@@ -259,6 +303,8 @@ export default async function DashboardPage() {
     savingsProjectionIncludeTransfersSetting,
     projectionSensitivitySetting,
     refreshIntervalSetting,
+    trackedCryptosSetting,
+    customCryptosSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getMonthlyTotals(currentYear, currentMonth),
@@ -277,12 +323,32 @@ export default async function DashboardPage() {
     getSetting("savings_projection_include_transfers"),
     getSetting("projection_sensitivity"),
     getSetting("rates_refresh_interval"),
+    getSetting("tracked_cryptos"),
+    getSetting("custom_cryptos"),
   ])
 
   let exchangeRatesResult = initialExchangeRatesResult
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
+  const trackedCoinIds = (trackedCryptosSetting || "")
+    .split(",")
+    .map((coin) => coin.trim())
+    .filter(Boolean)
+
+  const customCryptoMetaById = (() => {
+    try {
+      const parsed = JSON.parse(customCryptosSetting || "[]") as Array<{ id: string; symbol?: string; name?: string }>
+      if (!Array.isArray(parsed)) return {} as Record<string, { symbol?: string; name?: string }>
+      return Object.fromEntries(
+        parsed
+          .filter((item) => item?.id)
+          .map((item) => [item.id, { symbol: item.symbol, name: item.name }]),
+      ) as Record<string, { symbol?: string; name?: string }>
+    } catch {
+      return {} as Record<string, { symbol?: string; name?: string }>
+    }
+  })()
 
   const exchangeRates = exchangeRatesResult.success ? exchangeRatesResult.data : []
   const exchangeHistory = exchangeHistoryResult.success ? exchangeHistoryResult.data : []
@@ -454,12 +520,27 @@ export default async function DashboardPage() {
     : "-"
 
   const latestCryptoSnapshot = getLatestCryptoSnapshot(cryptoHistory)
+  const filteredLatestCryptoPrices =
+    trackedCoinIds.length > 0
+      ? latestCryptoSnapshot.prices.filter((price) => trackedCoinIds.includes(price.coin_id))
+      : latestCryptoSnapshot.prices
+
+  const missingTrackedCoinIds =
+    trackedCoinIds.length > 0
+      ? trackedCoinIds.filter((coinId) => !filteredLatestCryptoPrices.some((price) => price.coin_id === coinId))
+      : []
+
+  const liveMissingCryptoPrices = await fetchLiveCryptoFallbackByIds(missingTrackedCoinIds)
+  const mergedLatestCryptoPrices = [...filteredLatestCryptoPrices, ...liveMissingCryptoPrices].sort(
+    (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0),
+  )
+
   const exchangeSparklineFallback = buildExchangeSparklineByType(exchangeHistory, latestExchangeTimestamp)
   const cryptoSparklineFallback = buildCryptoSparklineByCoin(cryptoHistory, latestCryptoSnapshot.latestTimestamp)
 
   const [exchangeSparklineProvider, cryptoSparklineProvider] = await Promise.all([
     fetchProviderExchangeSparklines(),
-    fetchProviderCryptoSparklines(latestCryptoSnapshot.prices),
+    fetchProviderCryptoSparklines(mergedLatestCryptoPrices),
   ])
 
   const exchangeSparklineByType = Object.fromEntries(
@@ -471,25 +552,28 @@ export default async function DashboardPage() {
     }),
   ) as Record<string, number[]>
 
-  const latestCryptoPricesWithSparklines = latestCryptoSnapshot.prices.map((price) => ({
-    id: price.coin_id,
-    symbol: price.symbol,
-    name: price.name,
-    color: CRYPTO_COLORS[price.coin_id] || "#888888",
-    price_usd: price.price_usd,
-    price_ars: price.price_ars,
-    market_cap_usd: price.market_cap_usd || 0,
-    change_24h_usd: price.change_24h_usd || 0,
-    change_24h_ars: price.change_24h_ars || 0,
-    sparkline_usd:
-      (cryptoSparklineProvider[price.coin_id]?.usd?.length || 0) > 1
-        ? cryptoSparklineProvider[price.coin_id].usd
-        : cryptoSparklineFallback[price.coin_id]?.usd || [],
-    sparkline_ars:
-      (cryptoSparklineProvider[price.coin_id]?.ars?.length || 0) > 1
-        ? cryptoSparklineProvider[price.coin_id].ars
-        : cryptoSparklineFallback[price.coin_id]?.ars || [],
-  }))
+  const latestCryptoPricesWithSparklines = mergedLatestCryptoPrices.map((price) => {
+    const customMeta = customCryptoMetaById[price.coin_id]
+    return {
+      id: price.coin_id,
+      symbol: customMeta?.symbol || price.symbol,
+      name: customMeta?.name || price.name,
+      color: CRYPTO_COLORS[price.coin_id] || "#888888",
+      price_usd: price.price_usd,
+      price_ars: price.price_ars,
+      market_cap_usd: price.market_cap_usd || 0,
+      change_24h_usd: price.change_24h_usd || 0,
+      change_24h_ars: price.change_24h_ars || 0,
+      sparkline_usd:
+        (cryptoSparklineProvider[price.coin_id]?.usd?.length || 0) > 1
+          ? cryptoSparklineProvider[price.coin_id].usd
+          : cryptoSparklineFallback[price.coin_id]?.usd || [],
+      sparkline_ars:
+        (cryptoSparklineProvider[price.coin_id]?.ars?.length || 0) > 1
+          ? cryptoSparklineProvider[price.coin_id].ars
+          : cryptoSparklineFallback[price.coin_id]?.ars || [],
+    }
+  })
 
   const latestCryptoUpdated = latestCryptoSnapshot.latestTimestamp
     ? formatDateCompactAR(latestCryptoSnapshot.latestTimestamp, { includeTime: true })
@@ -523,6 +607,7 @@ export default async function DashboardPage() {
               mode="history"
               initialPrices={latestCryptoPricesWithSparklines}
               lastUpdated={latestCryptoUpdated}
+              trackedCoinIds={trackedCoinIds}
             />
             <AssetsSummary assets={formattedAssets} />
           </div>

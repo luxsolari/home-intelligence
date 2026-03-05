@@ -53,6 +53,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
   const [rates, setRates] = useState(currentRates)
   const [liveRates, setLiveRates] = useState<LiveRate[]>([])
   const [liveError, setLiveError] = useState<string | null>(null)
+  const [liveWarning, setLiveWarning] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
 
   const colorMap: Record<string, string> = {
@@ -101,11 +102,13 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
   const fetchLiveRates = useCallback(async () => {
     setFetchingLive(true)
     setLiveError(null)
+    setLiveWarning(null)
     try {
       const res = await fetch("/api/cotizaciones")
       const json = await res.json()
       if (json.success) {
         setLiveRates(json.data)
+        setLiveWarning(typeof json.warning === "string" ? json.warning : null)
         setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
       } else {
         setLiveError(json.error || "Error al obtener cotizaciones")
@@ -247,6 +250,12 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
               </Button>
             </div>
           </div>
+
+          {liveWarning && !liveError && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+              {liveWarning}
+            </div>
+          )}
 
           {liveError ? (
             <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">

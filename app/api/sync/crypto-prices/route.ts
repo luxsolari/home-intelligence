@@ -70,7 +70,8 @@ async function runCryptoSync(body: SyncRequestBody) {
   }
 
   const now = new Date()
-  const result = await syncCryptoPricesFromAPI(undefined, { syncRunId: body.syncRunId, useAdmin: true })
+  const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
+  const result = await syncCryptoPricesFromAPI(trackedCryptos, { syncRunId: body.syncRunId, useAdmin: true })
 
   if (!result.success) {
     return NextResponse.json(

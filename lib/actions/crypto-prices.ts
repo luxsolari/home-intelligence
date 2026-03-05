@@ -28,6 +28,24 @@ const COIN_META: Record<string, { symbol: string; name: string }> = {
   "the-open-network": { symbol: "TON", name: "TON" },
 }
 
+function toFallbackSymbol(coinId: string) {
+  return coinId
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.slice(0, 3))
+    .join("")
+    .toUpperCase()
+    .slice(0, 8)
+}
+
+function toFallbackName(coinId: string) {
+  return coinId
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ")
+}
+
 export async function syncCryptoPricesFromAPI(
   coinIds?: string,
   options?: { syncRunId?: string; useAdmin?: boolean },
@@ -71,9 +89,11 @@ export async function syncCryptoPricesFromAPI(
     const data = (await response.json()) as Record<string, CoinGeckoPrice>
 
     const pricesToSave = Object.entries(data)
-      .filter(([coinId]) => COIN_META[coinId])
       .map(([coinId, prices]) => {
-        const meta = COIN_META[coinId]
+        const meta = COIN_META[coinId] || {
+          symbol: toFallbackSymbol(coinId),
+          name: toFallbackName(coinId),
+        }
         return {
           coin_id: coinId,
           symbol: meta.symbol,

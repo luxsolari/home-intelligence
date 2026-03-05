@@ -10,14 +10,19 @@ import { AlertCircle } from "lucide-react"
 import { getSetting } from "@/lib/actions/settings"
 
 export default async function CotizacionesPage() {
-  const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting] = await Promise.all([
+  const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting, trackedCryptosSetting] = await Promise.all([
     getLatestExchangeRates(),
     getExchangeRateHistory(120),
     getCryptoPriceHistory(200),
     getSetting("rates_refresh_interval"),
+    getSetting("tracked_cryptos"),
   ])
 
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
+  const trackedCoinIds = (trackedCryptosSetting || "")
+    .split(",")
+    .map((coin) => coin.trim())
+    .filter(Boolean)
 
   const rates = ratesResult.success ? ratesResult.data : []
   const history = historyResult.success ? historyResult.data : []
@@ -64,7 +69,7 @@ export default async function CotizacionesPage() {
 
           <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
 
-        <CryptoPricesPanel refreshInterval={refreshInterval} />
+        <CryptoPricesPanel refreshInterval={refreshInterval} trackedCoinIds={trackedCoinIds} />
 
         {history.length > 0 && <ExchangeRateHistory history={history} />}
 

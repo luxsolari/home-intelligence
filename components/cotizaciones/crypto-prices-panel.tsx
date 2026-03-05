@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +37,7 @@ interface CryptoPricesPanelProps {
   mode?: "live" | "history"
   initialPrices?: CryptoPrice[]
   lastUpdated?: string | null
+  trackedCoinIds?: string[]
 }
 
 export function CryptoPricesPanel({
@@ -44,13 +45,29 @@ export function CryptoPricesPanel({
   mode = "live",
   initialPrices = [],
   lastUpdated = null,
+  trackedCoinIds = [],
 }: CryptoPricesPanelProps) {
   const [prices, setPrices] = useState<CryptoPrice[]>(initialPrices)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
   const [showArs, setShowArs] = useState(false)
   const showLiveMode = mode === "live"
+  const trackedCoinsKey = useMemo(
+    () => trackedCoinIds.filter(Boolean).join(","),
+    [trackedCoinIds],
+  )
+  const normalizedTrackedCoins = useMemo(
+    () => (trackedCoinsKey ? trackedCoinsKey.split(",") : []),
+    [trackedCoinsKey],
+  )
+
+  const applyTrackedFilter = useCallback((data: CryptoPrice[]) => {
+    if (normalizedTrackedCoins.length === 0) return data
+    const allowed = new Set(normalizedTrackedCoins)
+    return data.filter((coin) => allowed.has(coin.id))
+  }, [normalizedTrackedCoins])
 
   const formatUSD = (value: number) => {
     if (value >= 1) {
@@ -103,11 +120,17 @@ export function CryptoPricesPanel({
     if (!showLiveMode) return
     setLoading(true)
     setError(null)
+    setWarning(null)
     try {
-      const res = await fetch("/api/cotizaciones/crypto")
+      const query =
+        normalizedTrackedCoins.length > 0
+          ? `?coins=${encodeURIComponent(normalizedTrackedCoins.join(","))}`
+          : ""
+      const res = await fetch(`/api/cotizaciones/crypto${query}`)
       const json = await res.json()
       if (json.success) {
-        setPrices(json.data)
+        setPrices(applyTrackedFilter(json.data))
+        setWarning(typeof json.warning === "string" ? json.warning : null)
         setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
       } else {
         setError(json.error || "Error al obtener precios crypto")
@@ -117,7 +140,7 @@ export function CryptoPricesPanel({
     } finally {
       setLoading(false)
     }
-  }, [showLiveMode])
+  }, [showLiveMode, normalizedTrackedCoins, applyTrackedFilter])
 
   useEffect(() => {
     if (!showLiveMode) return
@@ -132,11 +155,12 @@ export function CryptoPricesPanel({
 
   useEffect(() => {
     if (!showLiveMode) {
-      setPrices(initialPrices)
+      setPrices(applyTrackedFilter(initialPrices))
       setError(null)
+      setWarning(null)
       setLoading(false)
     }
-  }, [initialPrices, showLiveMode])
+  }, [initialPrices, showLiveMode, trackedCoinsKey, applyTrackedFilter])
 
   return (
     <Card className="p-6">
@@ -191,6 +215,12 @@ export function CryptoPricesPanel({
         </div>
 
         {/* Content */}
+        {warning && !error && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            {warning}
+          </div>
+        )}
+
         {error ? (
           <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
             {error}
