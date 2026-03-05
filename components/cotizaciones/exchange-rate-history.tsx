@@ -30,7 +30,9 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
   const groupedBySnapshot = history.reduce(
     (acc, rate) => {
       const timestamp = new Date(rate.created_at).getTime()
-      const snapshotKey = Number.isFinite(timestamp)
+      const snapshotKey = rate.sync_run_id
+        ? `run:${rate.sync_run_id}`
+        : Number.isFinite(timestamp)
         ? String(Math.floor(timestamp / 1000) * 1000)
         : `${rate.recorded_at}-fallback`
 
@@ -43,7 +45,13 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
     {} as { [key: string]: ExchangeRate[] },
   )
 
-  const sortedSnapshots = Object.keys(groupedBySnapshot).sort((a, b) => Number(b) - Number(a))
+  const sortedSnapshots = Object.keys(groupedBySnapshot).sort((a, b) => {
+    const aRate = groupedBySnapshot[a]?.[0]
+    const bRate = groupedBySnapshot[b]?.[0]
+    const aTs = aRate ? new Date(aRate.created_at).getTime() : 0
+    const bTs = bRate ? new Date(bRate.created_at).getTime() : 0
+    return bTs - aTs
+  })
 
   // Define the order of rate types for consistent display
   const RATE_TYPE_ORDER = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
@@ -57,15 +65,16 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
         </div>
 
         <div className="space-y-4">
-          {sortedSnapshots.slice(0, 20).map((snapshot) => {
+          {sortedSnapshots.slice(0, 5).map((snapshot) => {
             const rates = groupedBySnapshot[snapshot]
             // Sort rates according to predefined order
             const sortedRates = [...rates].sort(
               (a, b) => RATE_TYPE_ORDER.indexOf(a.rate_type) - RATE_TYPE_ORDER.indexOf(b.rate_type),
             )
 
-            const snapshotLabel = Number.isFinite(Number(snapshot))
-              ? formatDateCompactAR(new Date(Number(snapshot)), { includeTime: true })
+            const snapshotDate = rates[0]?.created_at ? new Date(rates[0].created_at) : null
+            const snapshotLabel = snapshotDate
+              ? formatDateCompactAR(snapshotDate, { includeTime: true })
               : formatDateCompactAR(rates[0]?.recorded_at || "")
 
             return (

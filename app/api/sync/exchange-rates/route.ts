@@ -1,75 +1,118 @@
 import { NextResponse } from "next/server"
 import { syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
-import { getSetting, upsertSetting } from "@/lib/actions/settings"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 export const dynamic = "force-dynamic"
 
-/**
- * API endpoint for syncing exchange rates
- * Can be called by Vercel Cron or manually via GET request
- * Respects the auto_sync_rates setting and refresh interval
- */
-export async function GET(request: Request) {
-  try {
-    // Check if auto-sync is enabled
-    const autoSyncEnabled = await getSetting("auto_sync_rates")
-    if (autoSyncEnabled !== "true") {
-      return NextResponse.json(
-        { success: false, error: "Auto-sync is disabled" },
-        { status: 200 },
-      )
-    }
+type SyncRequestBody = {
+  force?: boolean
+  syncRunId?: string
+}
 
-    // Get the refresh interval (in minutes)
-    const refreshIntervalStr = await getSetting("rates_refresh_interval")
-    const refreshIntervalMinutes = parseInt(refreshIntervalStr || "5", 10)
+async function getSettingAdmin(key: string) {
+  const supabase = createAdminClient()
+  const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
+  return data?.value ?? null
+}
 
-    // Get the last sync time
-    const lastSyncStr = await getSetting("last_exchange_rates_sync")
-    const lastSyncTime = lastSyncStr ? new Date(lastSyncStr) : null
+async function upsertSettingAdmin(key: string, value: string) {
+  const supabase = createAdminClient()
+  const { data: existing } = await supabase.from("settings").select("id").eq("key", key).maybeSingle()
+  if (existing) {
+    await supabase.from("settings").update({ value, updated_at: new Date().toISOString() }).eq("key", key)
+  } else {
+    await supabase.from("settings").insert({ key, value })
+  }
+}
 
-    // Check if enough time has passed since last sync
-    const now = new Date()
-    if (lastSyncTime) {
-      const minutesSinceLastSync = (now.getTime() - lastSyncTime.getTime()) / (1000 * 60)
-      if (minutesSinceLastSync < refreshIntervalMinutes) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Too soon to sync. Next sync in ${Math.ceil(refreshIntervalMinutes - minutesSinceLastSync)} minutes`,
-            lastSync: lastSyncTime.toISOString(),
-            nextSync: new Date(lastSyncTime.getTime() + refreshIntervalMinutes * 60 * 1000).toISOString(),
-          },
-          { status: 200 },
-        )
+async function shouldSkipByInterval(lastSyncKey: string) {
+  const refreshIntervalStr = await getSettingAdmin("rates_refresh_interval")
+  const refreshIntervalMinutes = parseInt(refreshIntervalStr || "5", 10)
+
+  const lastSyncStr = await getSettingAdmin(lastSyncKey)
+  const lastSyncTime = lastSyncStr ? new Date(lastSyncStr) : null
+  const now = new Date()
+
+  if (lastSyncTime) {
+    const minutesSinceLastSync = (now.getTime() - lastSyncTime.getTime()) / (1000 * 60)
+    if (minutesSinceLastSync < refreshIntervalMinutes) {
+      return {
+        skip: true,
+        now,
+        nextSync: new Date(lastSyncTime.getTime() + refreshIntervalMinutes * 60 * 1000),
       }
     }
+  }
 
-    // Perform the sync
-    const result = await syncExchangeRatesFromAPI()
+  return { skip: false, now }
+}
 
-    if (result.success) {
-      // Update the last sync time
-      await upsertSetting("last_exchange_rates_sync", now.toISOString())
+async function runExchangeSync(body: SyncRequestBody) {
+  const force = body.force === true
 
-      return NextResponse.json({
-        success: true,
-        message: "Exchange rates synced successfully",
-        syncedAt: now.toISOString(),
-        rates: result.rates,
-      })
-    } else {
+  if (!force) {
+    const autoSyncEnabled = await getSettingAdmin("auto_sync_rates")
+    if (autoSyncEnabled !== "true") {
+      return NextResponse.json({ success: false, error: "Auto-sync is disabled" }, { status: 200 })
+    }
+
+    const intervalCheck = await shouldSkipByInterval("last_exchange_rates_sync")
+    if (intervalCheck.skip) {
       return NextResponse.json(
         {
           success: false,
-          error: result.error || "Failed to sync exchange rates",
-          attemptedAt: now.toISOString(),
+          error: "Too soon to sync exchange rates",
+          nextSync: intervalCheck.nextSync?.toISOString(),
         },
         { status: 200 },
       )
     }
+  }
+
+  const now = new Date()
+  const result = await syncExchangeRatesFromAPI({ syncRunId: body.syncRunId, useAdmin: true })
+
+  if (!result.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: result.error || "Failed to sync exchange rates",
+        attemptedAt: now.toISOString(),
+      },
+      { status: 200 },
+    )
+  }
+
+  await upsertSettingAdmin("last_exchange_rates_sync", now.toISOString())
+
+  return NextResponse.json({
+    success: true,
+    message: "Exchange rates synced successfully",
+    syncedAt: now.toISOString(),
+    rates: result.rates,
+  })
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = ((await request.json().catch(() => ({}))) || {}) as SyncRequestBody
+    return await runExchangeSync(body)
   } catch (error) {
-    console.error("Error in sync endpoint:", error)
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Internal server error",
+        message: error instanceof Error ? error.message : String(error),
+      },
+      { status: 500 },
+    )
+  }
+}
+
+export async function GET() {
+  try {
+    return await runExchangeSync({ force: false })
+  } catch (error) {
     return NextResponse.json(
       {
         success: false,

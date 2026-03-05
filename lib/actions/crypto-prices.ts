@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { CryptoPrice } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
@@ -29,25 +30,42 @@ const COIN_META: Record<string, { symbol: string; name: string }> = {
 
 export async function syncCryptoPricesFromAPI(
   coinIds?: string,
+  options?: { syncRunId?: string; useAdmin?: boolean },
 ): Promise<{
   success: boolean
   prices?: { coin_id: string; symbol: string; name: string; price_usd: number; price_ars: number }[]
   error?: string
 }> {
   try {
-    const supabase = await createClient()
+    const supabase = options?.useAdmin ? createAdminClient() : await createClient()
     const today = toLocalDateString(new Date())
-    const coins = coinIds || "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+    const coins = coinIds || defaultCoins
 
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${coins}&vs_currencies=usd,ars&include_24hr_change=true&include_market_cap=true`
+    const fetchPrices = async (coinList: string) => {
+      const url = `https://api.coingecko.com/api/v3/simple/price?ids=${coinList}&vs_currencies=usd,ars&include_24hr_change=true&include_market_cap=true`
+      return fetch(url, {
+        next: { revalidate: 120 },
+        headers: { Accept: "application/json" },
+      })
+    }
 
-    const response = await fetch(url, {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    })
+    let response = await fetchPrices(coins)
+
+    // If rate-limited, retry once with a reduced subset to maximize save chances.
+    if (response.status === 429) {
+      const reduced = coins.split(",").slice(0, 4).join(",")
+      if (reduced && reduced !== coins) {
+        response = await fetchPrices(reduced)
+      }
+    }
 
     if (!response.ok) {
-      return { success: false, error: `CoinGecko API error: ${response.statusText}` }
+      const errBody = await response.text().catch(() => "")
+      return {
+        success: false,
+        error: `CoinGecko API error ${response.status}: ${response.statusText}${errBody ? ` - ${errBody.slice(0, 120)}` : ""}`,
+      }
     }
 
     const data = (await response.json()) as Record<string, CoinGeckoPrice>
@@ -66,6 +84,7 @@ export async function syncCryptoPricesFromAPI(
           change_24h_usd: prices.usd_24h_change,
           change_24h_ars: prices.ars_24h_change,
           recorded_at: today,
+          sync_run_id: options?.syncRunId ?? null,
         }
       })
 

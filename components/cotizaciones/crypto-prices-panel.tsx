@@ -28,40 +28,29 @@ interface CryptoPrice {
   market_cap_usd: number
   change_24h_usd: number
   change_24h_ars: number
+  sparkline_usd?: number[]
+  sparkline_ars?: number[]
 }
 
 interface CryptoPricesPanelProps {
   refreshInterval?: number
-  history?: Array<{ coin_id: string; price_usd: number; price_ars: number; created_at: string; recorded_at: string }>
+  mode?: "live" | "history"
+  initialPrices?: CryptoPrice[]
+  lastUpdated?: string | null
 }
 
-export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoPricesPanelProps) {
-  const [prices, setPrices] = useState<CryptoPrice[]>([])
+export function CryptoPricesPanel({
+  refreshInterval = 5,
+  mode = "live",
+  initialPrices = [],
+  lastUpdated = null,
+}: CryptoPricesPanelProps) {
+  const [prices, setPrices] = useState<CryptoPrice[]>(initialPrices)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
   const [showArs, setShowArs] = useState(false)
-
-  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
-  const sparklineByCoin = history.reduce(
-    (acc, point) => {
-      const ts = new Date(point.created_at || point.recorded_at).getTime()
-      if (!Number.isFinite(ts) || ts < sevenDaysAgo) return acc
-      if (!acc[point.coin_id]) acc[point.coin_id] = []
-      acc[point.coin_id].push({
-        value: showArs ? point.price_ars : point.price_usd,
-        date: point.created_at || point.recorded_at,
-      })
-      return acc
-    },
-    {} as Record<string, Array<{ value: number; date: string }>>,
-  )
-
-  Object.keys(sparklineByCoin).forEach((coinId) => {
-    sparklineByCoin[coinId] = sparklineByCoin[coinId].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    )
-  })
+  const showLiveMode = mode === "live"
 
   const formatUSD = (value: number) => {
     if (value >= 1) {
@@ -97,7 +86,21 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
 
   const formatChange = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
 
+  const formatRange = (values: number[]) => {
+    if (!values || values.length === 0) return null
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const delta = max - min
+    const base = min > 0 ? min : values[0] || 1
+    const pct = base > 0 ? (delta / base) * 100 : 0
+    return {
+      pct,
+      positive: values[values.length - 1] >= values[0],
+    }
+  }
+
   const fetchPrices = useCallback(async () => {
+    if (!showLiveMode) return
     setLoading(true)
     setError(null)
     try {
@@ -114,16 +117,26 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [showLiveMode])
 
   useEffect(() => {
+    if (!showLiveMode) return
     fetchPrices()
-  }, [fetchPrices])
+  }, [fetchPrices, showLiveMode])
 
   useEffect(() => {
+    if (!showLiveMode) return
     const interval = setInterval(fetchPrices, refreshInterval * 60 * 1000)
     return () => clearInterval(interval)
-  }, [fetchPrices, refreshInterval])
+  }, [fetchPrices, refreshInterval, showLiveMode])
+
+  useEffect(() => {
+    if (!showLiveMode) {
+      setPrices(initialPrices)
+      setError(null)
+      setLoading(false)
+    }
+  }, [initialPrices, showLiveMode])
 
   return (
     <Card className="p-6">
@@ -139,10 +152,10 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
             <div>
               <h3 className="font-serif text-lg font-semibold">Criptomonedas en Vivo</h3>
               <p className="text-sm text-muted-foreground">
-                Datos de coingecko.com
-                {lastFetched && (
+                {showLiveMode ? "Datos de coingecko.com" : "Ultimo snapshot guardado en historial"}
+                {(showLiveMode ? lastFetched : lastUpdated) && (
                   <span className="ml-2 inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> {lastFetched}
+                    <Clock className="h-3 w-3" /> {showLiveMode ? lastFetched : lastUpdated}
                   </span>
                 )}
               </p>
@@ -168,10 +181,12 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
               </button>
             </div>
 
-            <Button variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
-              <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refrescar
-            </Button>
+            {showLiveMode && (
+              <Button variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                Refrescar
+              </Button>
+            )}
           </div>
         </div>
 
@@ -187,9 +202,15 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="pb-2 text-left font-medium">#</th>
                   <th className="pb-2 text-left font-medium">Activo</th>
-                  <th className="hidden pb-2 text-left font-medium md:table-cell">7d</th>
                   <th className="pb-2 text-right font-medium">Precio</th>
                   <th className="pb-2 text-right font-medium">24h</th>
+                  <th className="hidden pb-2 text-right font-medium md:table-cell">7d</th>
+                  <th className="hidden pb-2 font-medium md:table-cell">
+                    <div className="flex justify-end gap-2">
+                      <span className="w-[72px] text-center">30d</span>
+                      <span className="w-[72px]" aria-hidden="true" />
+                    </div>
+                  </th>
                   <th className="hidden pb-2 text-right font-medium sm:table-cell">Market Cap</th>
                 </tr>
               </thead>
@@ -214,25 +235,12 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
                           </div>
                         </div>
                       </td>
-                      <td className="hidden py-3 md:table-cell">
-                        <div className="h-8 w-24">
-                          {sparklineByCoin[coin.id] && sparklineByCoin[coin.id].length > 1 ? (
-                            <SparklineChart
-                              data={sparklineByCoin[coin.id]}
-                              color={isPositive ? "#10b981" : "#ef4444"}
-                              height={28}
-                            />
-                          ) : (
-                            <div className="flex h-7 items-center text-[10px] text-muted-foreground">-</div>
-                          )}
-                        </div>
-                      </td>
                       <td className="py-3 text-right font-mono text-sm font-semibold">
                         {showArs ? formatARS(coin.price_ars) : formatUSD(coin.price_usd)}
                       </td>
                       <td className="py-3 text-right">
                         <Badge
-                          className={cn("font-mono text-[11px]", getChangeBadgeStyle(isPositive))}
+                          className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(isPositive))}
                         >
                           {isPositive ? (
                             <ArrowUpRight className="mr-0.5 h-3 w-3" />
@@ -241,6 +249,51 @@ export function CryptoPricesPanel({ refreshInterval = 5, history = [] }: CryptoP
                           )}
                           {formatChange(change)}
                         </Badge>
+                      </td>
+                      <td className="hidden py-3 md:table-cell">
+                        <div className="flex justify-end">
+                          {(() => {
+                            const series = (showArs ? coin.sparkline_ars : coin.sparkline_usd) || []
+                            const range7d = formatRange(series.slice(-7))
+                            if (!range7d) return <span className="text-[10px] text-muted-foreground">-</span>
+                            return (
+                              <Badge
+                                className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(range7d.positive))}
+                              >
+                                {range7d.pct.toFixed(2)}%
+                              </Badge>
+                            )
+                          })()}
+                        </div>
+                      </td>
+                      <td className="hidden py-3 md:table-cell">
+                        <div className="flex items-center justify-end gap-2">
+                          {(() => {
+                            const range = formatRange((showArs ? coin.sparkline_ars : coin.sparkline_usd) || [])
+                            if (!range) return null
+                            return (
+                              <Badge
+                                className={cn("w-[72px] justify-center font-mono text-[11px] tabular-nums", getChangeBadgeStyle(range.positive))}
+                              >
+                                {range.pct.toFixed(2)}%
+                              </Badge>
+                            )
+                          })()}
+                          <div className="flex h-8 w-[72px] items-center justify-center">
+                            <div className="h-8 w-16">
+                              {(showArs ? coin.sparkline_ars : coin.sparkline_usd) &&
+                              (showArs ? coin.sparkline_ars : coin.sparkline_usd)!.length > 0 ? (
+                                <SparklineChart
+                                  data={(showArs ? coin.sparkline_ars : coin.sparkline_usd)!.map((v, i) => ({ value: v, date: String(i) }))}
+                                  color={isPositive ? "#10b981" : "#ef4444"}
+                                  height={28}
+                                />
+                              ) : (
+                                <div className="flex h-7 items-center text-[10px] text-muted-foreground">-</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </td>
                       <td className="hidden py-3 text-right font-mono text-xs text-muted-foreground sm:table-cell">
                         {formatMarketCap(coin.market_cap_usd)}

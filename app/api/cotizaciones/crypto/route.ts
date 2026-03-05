@@ -25,6 +25,10 @@ interface CoinGeckoResponse {
   }
 }
 
+interface CoinMarketChartResponse {
+  prices: Array<[number, number]>
+}
+
 const COIN_META: Record<string, { symbol: string; name: string; color: string }> = {
   bitcoin: { symbol: "BTC", name: "Bitcoin", color: "#F7931A" },
   ethereum: { symbol: "ETH", name: "Ethereum", color: "#627EEA" },
@@ -67,8 +71,29 @@ export async function GET(request: Request) {
 
     const data: CoinGeckoResponse = await response.json()
 
+    const sparklineEntries = await Promise.all(
+      Object.keys(data).map(async (coinId) => {
+        try {
+          const chartRes = await fetch(
+            `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=30&interval=daily`,
+            { next: { revalidate: 120 }, headers: { Accept: "application/json" } },
+          )
+          if (!chartRes.ok) return [coinId, []] as const
+          const chart = (await chartRes.json()) as CoinMarketChartResponse
+          const values = (chart.prices || []).map((point) => point[1]).slice(-30)
+          return [coinId, values] as const
+        } catch {
+          return [coinId, []] as const
+        }
+      }),
+    )
+
+    const sparklineMap = Object.fromEntries(sparklineEntries)
+
     const prices = Object.entries(data).map(([coinId, values]) => {
       const meta = COIN_META[coinId] || { symbol: coinId.toUpperCase(), name: coinId, color: "#888888" }
+      const usdSparkline = sparklineMap[coinId] || []
+      const ratio = values.usd > 0 ? values.ars / values.usd : 0
       return {
         id: coinId,
         symbol: meta.symbol,
@@ -79,6 +104,8 @@ export async function GET(request: Request) {
         market_cap_usd: values.usd_market_cap,
         change_24h_usd: values.usd_24h_change,
         change_24h_ars: values.ars_24h_change,
+        sparkline_usd: usdSparkline,
+        sparkline_ars: usdSparkline.map((v) => v * ratio),
       }
     })
 

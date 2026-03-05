@@ -34,6 +34,7 @@ export interface ExchangeRate {
   spread: number
   source: "api" | "manual"
   recorded_at: string
+  sync_run_id?: string | null
   created_by: string | null
   created_at: string
 }
@@ -49,6 +50,7 @@ export interface CryptoPrice {
   change_24h_usd: number | null
   change_24h_ars: number | null
   recorded_at: string
+  sync_run_id?: string | null
   created_at: string
   updated_at: string
 }

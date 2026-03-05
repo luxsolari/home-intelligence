@@ -62,12 +62,9 @@ export default async function CotizacionesPage() {
           </Card>
         )}
 
-          <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} history={history} />
+          <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
 
-        <CryptoPricesPanel
-          refreshInterval={refreshInterval}
-          history={cryptoHistoryResult.success ? cryptoHistoryResult.data : []}
-        />
+        <CryptoPricesPanel refreshInterval={refreshInterval} />
 
         {history.length > 0 && <ExchangeRateHistory history={history} />}
 

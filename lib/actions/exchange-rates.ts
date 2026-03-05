@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { ExchangeRate } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
@@ -112,13 +113,13 @@ export async function updateExchangeRate(
   }
 }
 
-export async function syncExchangeRatesFromAPI(): Promise<{
+export async function syncExchangeRatesFromAPI(options?: { syncRunId?: string; useAdmin?: boolean }): Promise<{
   success: boolean
   rates?: { rate_type: string; buy_rate: number; sell_rate: number }[]
   error?: string
 }> {
   try {
-    const supabase = await createClient()
+    const supabase = options?.useAdmin ? createAdminClient() : await createClient()
     const today = toLocalDateString(new Date())
 
     const response = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" })
@@ -148,6 +149,7 @@ export async function syncExchangeRatesFromAPI(): Promise<{
       spread: r.spread ?? r.sell_rate - r.buy_rate,
       source: "api",
       recorded_at: today,
+      sync_run_id: options?.syncRunId ?? null,
     }))
 
     const { error } = await supabase.from("exchange_rates").insert(inserts)

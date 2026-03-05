@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, Save, ExternalLink, RotateCcw } from "lucide-react"
@@ -34,7 +33,6 @@ const CRYPTO_OPTIONS = [
 ]
 
 const DEFAULT_CRYPTOS = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
-const DEFAULT_AUTO_SYNC = false
 const DEFAULT_REFRESH_INTERVAL = "5"
 
 export function SettingsRates({ settings }: SettingsRatesProps) {
@@ -42,7 +40,6 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
-  const [autoSync, setAutoSync] = useState(settings.auto_sync_rates === "true" ? true : DEFAULT_AUTO_SYNC)
   const [refreshInterval, setRefreshInterval] = useState(settings.rates_refresh_interval || DEFAULT_REFRESH_INTERVAL)
   const [trackedTypes, setTrackedTypes] = useState<string[]>(
     settings.tracked_rate_types ? settings.tracked_rate_types.split(",") : RATE_TYPES.map((r) => r.key),
@@ -68,7 +65,6 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setSaved(false)
     setResetDone(false)
     await upsertMultipleSettings([
-      { key: "auto_sync_rates", value: autoSync ? "true" : "false" },
       { key: "rates_refresh_interval", value: refreshInterval },
       { key: "tracked_rate_types", value: trackedTypes.join(",") },
       { key: "tracked_cryptos", value: trackedCryptos.join(",") },
@@ -85,12 +81,10 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setResetDone(false)
     const defaultTrackedTypes = RATE_TYPES.map((r) => r.key)
     const defaultTrackedCryptos = DEFAULT_CRYPTOS.split(",")
-    setAutoSync(DEFAULT_AUTO_SYNC)
     setRefreshInterval(DEFAULT_REFRESH_INTERVAL)
     setTrackedTypes(defaultTrackedTypes)
     setTrackedCryptos(defaultTrackedCryptos)
     await upsertMultipleSettings([
-      { key: "auto_sync_rates", value: DEFAULT_AUTO_SYNC ? "true" : "false" },
       { key: "rates_refresh_interval", value: DEFAULT_REFRESH_INTERVAL },
       { key: "tracked_rate_types", value: defaultTrackedTypes.join(",") },
       { key: "tracked_cryptos", value: defaultTrackedCryptos.join(",") },
@@ -152,16 +146,6 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
 
       {/* Sync settings */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label>Auto-sincronizar cotizaciones</Label>
-            <p className="text-xs text-muted-foreground">
-              Actualiza cotizaciones del dolar cuando cargas el dashboard (respetando la frecuencia configurada)
-            </p>
-          </div>
-          <Switch checked={autoSync} onCheckedChange={setAutoSync} />
-        </div>
-
         <div className="space-y-2">
           <Label>Frecuencia de actualización automática</Label>
           <Select value={refreshInterval} onValueChange={setRefreshInterval}>
@@ -177,7 +161,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Solo sincroniza si han pasado los minutos especificados desde la última actualización automática
+            Actualiza cotizaciones al cargar el dashboard, solo si han pasado los minutos configurados desde la última actualización.
           </p>
         </div>
       </div>
