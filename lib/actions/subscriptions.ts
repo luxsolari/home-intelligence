@@ -4,6 +4,7 @@ import { createServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { Subscription } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
+import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date-utils"
 
 export async function getSubscriptions(): Promise<{
   success: boolean
@@ -34,6 +35,16 @@ export async function createSubscription(formData: FormData): Promise<{
   try {
     const supabase = await createServerClient()
 
+    const renewalDateOnly = normalizeDateOnly(formData.get("renewal_date") as string)
+    const trialDateOnly = normalizeDateOnly(formData.get("trial_end_date") as string)
+
+    const renewalAt = renewalDateOnly
+      ? combineDateOnlyAndTimeToISOString(renewalDateOnly, "00:00")
+      : null
+    const trialEndAt = trialDateOnly
+      ? combineDateOnlyAndTimeToISOString(trialDateOnly, "00:00")
+      : null
+
     const subscription = {
       service_name: formData.get("service_name") as string,
       category: formData.get("category") as string,
@@ -42,10 +53,12 @@ export async function createSubscription(formData: FormData): Promise<{
       cost_ars: Number.parseFloat(formData.get("cost_ars") as string) || 0,
       period: formData.get("period") as "monthly" | "annual",
       payment_method: formData.get("payment_method") as string,
-      renewal_date: formData.get("renewal_date") as string,
+      renewal_date: renewalDateOnly || null,
+      renewal_at: renewalAt,
       is_active: formData.get("is_active") === "true",
       is_trial: formData.get("is_trial") === "true",
-      trial_end_date: formData.get("trial_end_date") as string | null,
+      trial_end_date: trialDateOnly || null,
+      trial_end_at: trialEndAt,
     }
 
     const { error } = await supabase.from("subscriptions").insert([subscription])
@@ -75,6 +88,16 @@ export async function updateSubscription(
   try {
     const supabase = await createServerClient()
 
+    const renewalDateOnly = normalizeDateOnly(formData.get("renewal_date") as string)
+    const trialDateOnly = normalizeDateOnly(formData.get("trial_end_date") as string)
+
+    const renewalAt = renewalDateOnly
+      ? combineDateOnlyAndTimeToISOString(renewalDateOnly, "00:00")
+      : null
+    const trialEndAt = trialDateOnly
+      ? combineDateOnlyAndTimeToISOString(trialDateOnly, "00:00")
+      : null
+
     const subscription = {
       service_name: formData.get("service_name") as string,
       category: formData.get("category") as string,
@@ -83,10 +106,12 @@ export async function updateSubscription(
       cost_ars: Number.parseFloat(formData.get("cost_ars") as string) || 0,
       period: formData.get("period") as "monthly" | "annual",
       payment_method: formData.get("payment_method") as string,
-      renewal_date: formData.get("renewal_date") as string,
+      renewal_date: renewalDateOnly || null,
+      renewal_at: renewalAt,
       is_active: formData.get("is_active") === "true",
       is_trial: formData.get("is_trial") === "true",
-      trial_end_date: formData.get("trial_end_date") as string | null,
+      trial_end_date: trialDateOnly || null,
+      trial_end_at: trialEndAt,
     }
 
     const { error } = await supabase.from("subscriptions").update(subscription).eq("id", id)

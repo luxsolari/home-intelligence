@@ -16,13 +16,14 @@ Bienvenido a la documentación de **Home Intelligence**, una aplicación de fina
 
 ### Para Agentes de IA
 
-8. [**Instrucciones para IA**](./08-ai-instructions.md) - Guía específica para agentes de IA trabajando en el proyecto
-9. [**Contexto del Proyecto**](./09-project-context.md) - Historia, decisiones y evolución del proyecto
+1. [**Instrucciones para IA**](./08-ai-instructions.md) - Guía específica para agentes de IA trabajando en el proyecto
+2. [**Contexto del Proyecto**](./09-project-context.md) - Historia, decisiones y evolución del proyecto
 
 ### Recursos Adicionales
 
-10. [**Troubleshooting**](./10-troubleshooting.md) - Soluciones a problemas comunes
-11. [**Roadmap**](./11-roadmap.md) - Funcionalidades planificadas y mejoras futuras
+1. [**Troubleshooting**](./10-troubleshooting.md) - Soluciones a problemas comunes
+2. [**Roadmap**](./11-roadmap.md) - Funcionalidades planificadas y mejoras futuras
+3. [**Contrato de Manejo de Fechas**](./14-date-handling-contract.md) - Reglas para fechas date-only y datetime
 
 ## Información General del Proyecto
 

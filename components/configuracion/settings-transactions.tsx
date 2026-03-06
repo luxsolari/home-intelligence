@@ -52,7 +52,7 @@ export function SettingsTransactions({ settings }: SettingsTransactionsProps) {
         <div>
           <h4 className="font-medium mb-2">Monto Grande (Badge Automático)</h4>
           <p className="text-sm text-muted-foreground mb-4">
-            Las transacciones que excedan este monto mostrarán un badge "💰 Monto Grande"
+            Las transacciones que excedan este monto mostrarán un badge &quot;💰 Monto Grande&quot;
           </p>
         </div>
 

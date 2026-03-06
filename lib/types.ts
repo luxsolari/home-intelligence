@@ -72,6 +72,7 @@ export interface Transaction {
   debt_name: string | null
   is_gross_amount: boolean
   transaction_date: string
+  transaction_occurred_at?: string | null
   month: number
   year: number
   notes: string | null
@@ -91,9 +92,11 @@ export interface Subscription {
   period: SubscriptionPeriod
   payment_method: string | null
   renewal_date: string | null
+  renewal_at?: string | null
   is_active: boolean
   is_trial: boolean
   trial_end_date: string | null
+  trial_end_at?: string | null
   created_by: string | null
   created_at: string
   updated_at: string

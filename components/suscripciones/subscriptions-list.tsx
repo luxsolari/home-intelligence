@@ -9,8 +9,6 @@ import { deleteSubscription, toggleSubscriptionActive } from "@/lib/actions/subs
 import { logClientError } from "@/lib/server-error-utils"
 import { Edit, Trash2, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { differenceInDays, format } from "date-fns"
-import { es } from "date-fns/locale"
 import { useState } from "react"
 import {
   AlertDialog,
@@ -25,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Switch } from "@/components/ui/switch"
 import { getCategoryBadgeStyle, getAlertBadgeStyle, cn } from "@/lib/utils"
+import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normalizeDateOnly } from "@/lib/date-utils"
 
 interface SubscriptionsListProps {
   subscriptions: Subscription[]
@@ -68,14 +67,20 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
     return "-"
   }
 
+  const subscriptionDateTime = (value: string | null) => (value && value.includes("T") ? value : null)
+
   const getDaysUntilRenewal = (renewalDate: string | null) => {
+    const renewalAt = subscriptionDateTime(renewalDate)
+    if (renewalAt) return daysUntilDateTime(renewalAt)
     if (!renewalDate) return null
-    return differenceInDays(new Date(renewalDate), new Date())
+    return daysUntilDateOnly(normalizeDateOnly(renewalDate))
   }
 
   const getTrialDaysRemaining = (trialEndDate: string | null) => {
+    const trialAt = subscriptionDateTime(trialEndDate)
+    if (trialAt) return daysUntilDateTime(trialAt)
     if (!trialEndDate) return null
-    return differenceInDays(new Date(trialEndDate), new Date())
+    return daysUntilDateOnly(normalizeDateOnly(trialEndDate))
   }
 
   const activeSubscriptions = subscriptions.filter((s) => s.is_active)
@@ -88,8 +93,10 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
         <h3 className="mb-4 font-serif text-lg font-semibold">Suscripciones Activas ({activeSubscriptions.length})</h3>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {activeSubscriptions.map((subscription) => {
-            const daysUntilRenewal = getDaysUntilRenewal(subscription.renewal_date)
-            const trialDaysRemaining = getTrialDaysRemaining(subscription.trial_end_date)
+            const renewalValue = subscription.renewal_at || subscription.renewal_date
+            const trialValue = subscription.trial_end_at || subscription.trial_end_date
+            const daysUntilRenewal = getDaysUntilRenewal(renewalValue)
+            const trialDaysRemaining = getTrialDaysRemaining(trialValue)
             const isRenewalSoon = daysUntilRenewal !== null && daysUntilRenewal <= 7
             const isTrialEnding = trialDaysRemaining !== null && trialDaysRemaining <= 3
 
@@ -144,11 +151,11 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                         <span className="privacy-sensitive font-mono text-xs">{subscription.payment_method}</span>
                       </div>
                     )}
-                    {subscription.renewal_date && (
+                    {renewalValue && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Renueva:</span>
                         <span className={isRenewalSoon ? "font-medium text-amber-600" : ""}>
-                          {format(new Date(subscription.renewal_date), "dd MMM yyyy", { locale: es })}
+                          {formatDateOnlyCompactAR(normalizeDateOnly(renewalValue))}
                           {daysUntilRenewal !== null && ` (${daysUntilRenewal}d)`}
                         </span>
                       </div>

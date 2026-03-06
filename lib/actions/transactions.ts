@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
+import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, normalizeTimeHHmm, toTimeHHmmFromDate } from "@/lib/date-utils"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -15,33 +16,6 @@ function getMonthYearFromDateString(dateStr: string) {
     year: Number.isFinite(year) ? year : new Date().getFullYear(),
     month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
   }
-}
-
-function getDateWithCurrentTime(dateStr: string): string {
-  // Takes a date string (YYYY-MM-DD) and returns a timestamp with current time
-  const now = new Date()
-  const date = new Date(dateStr + "T00:00:00")
-  
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
-    now.getMilliseconds(),
-  ).toISOString()
-}
-
-function getDateFromTimestamp(timestamp: string | Date): string {
-  // Extract YYYY-MM-DD format from a timestamp
-  const date = typeof timestamp === "string" ? new Date(timestamp) : timestamp
-  if (Number.isNaN(date.getTime())) return ""
-  
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
 }
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
@@ -192,16 +166,25 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
 export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
-  const transactionDateStr = formData.get("transaction_date") as string
+
+  const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
+  if (!transactionDateStr) {
+    return { success: false, error: "Fecha invalida" }
+  }
+
+  const transactionTimeStr =
+    normalizeTimeHHmm(formData.get("transaction_time") as string) ||
+    toTimeHHmmFromDate(new Date())
+  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr)
+  if (!transactionOccurredAt) {
+    return { success: false, error: "Hora invalida" }
+  }
+
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
   const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
-
-  // Convert date to timestamp with current time
-  const transactionTimestamp = getDateWithCurrentTime(transactionDateStr)
 
   // Get raw amounts from form
   let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
@@ -236,7 +219,8 @@ export async function createTransaction(formData: FormData) {
     is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
     debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
     is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
-    transaction_date: transactionTimestamp,
+    transaction_date: transactionDateStr,
+    transaction_occurred_at: transactionOccurredAt,
     month,
     year,
     notes: (formData.get("notes") as string) || null,
@@ -259,16 +243,25 @@ export async function createTransaction(formData: FormData) {
 export async function updateTransaction(id: string, formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
-  const transactionDateStr = formData.get("transaction_date") as string
+
+  const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
+  if (!transactionDateStr) {
+    return { success: false, error: "Fecha invalida" }
+  }
+
+  const transactionTimeStr =
+    normalizeTimeHHmm(formData.get("transaction_time") as string) ||
+    toTimeHHmmFromDate(new Date())
+  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr)
+  if (!transactionOccurredAt) {
+    return { success: false, error: "Hora invalida" }
+  }
+
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
   const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
-
-  // Convert date to timestamp with current time
-  const transactionTimestamp = getDateWithCurrentTime(transactionDateStr)
 
   // Get raw amounts from form
   let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
@@ -303,7 +296,8 @@ export async function updateTransaction(id: string, formData: FormData) {
     is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
     debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
     is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
-    transaction_date: transactionTimestamp,
+    transaction_date: transactionDateStr,
+    transaction_occurred_at: transactionOccurredAt,
     month,
     year,
     notes: (formData.get("notes") as string) || null,

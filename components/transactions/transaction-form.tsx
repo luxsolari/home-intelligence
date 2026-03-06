@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
+import { getLocalTimeFromDateTime, normalizeDateOnly, toDateOnlyStringFromDate, toTimeHHmmFromDate } from "@/lib/date-utils"
 import type { Category, Transaction, TransactionType } from "@/lib/types"
 
 interface TransactionFormProps {
@@ -85,44 +86,23 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
     }
   }
 
-  const today = (() => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, "0")
-    const day = String(now.getDate()).padStart(2, "0")
-    return `${year}-${month}-${day}`
-  })()
+  const today = toDateOnlyStringFromDate(new Date())
 
   const transactionDateDefault = (() => {
     if (!transaction?.transaction_date) return today
-    
-    // Handle timestamps with time information
-    const dateStr = transaction.transaction_date
-    if (dateStr.includes("T")) {
-      // It's a timestamp, extract just the date part
-      const date = new Date(dateStr)
-      if (!Number.isNaN(date.getTime())) {
-        const year = date.getFullYear()
-        const month = String(date.getMonth() + 1).padStart(2, "0")
-        const day = String(date.getDate()).padStart(2, "0")
-        return `${year}-${month}-${day}`
-      }
-    }
-    
-    // Handle date-only strings (YYYY-MM-DD)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return dateStr
+    return normalizeDateOnly(transaction.transaction_date) || today
+  })()
+
+  const transactionTimeDefault = (() => {
+    if (transaction?.transaction_occurred_at) {
+      const fromOccurredAt = getLocalTimeFromDateTime(transaction.transaction_occurred_at)
+      if (fromOccurredAt) return fromOccurredAt
     }
 
-    const parsed = new Date(dateStr)
-    if (!Number.isNaN(parsed.getTime())) {
-      const year = parsed.getFullYear()
-      const month = String(parsed.getMonth() + 1).padStart(2, "0")
-      const day = String(parsed.getDate()).padStart(2, "0")
-      return `${year}-${month}-${day}`
-    }
+    const fallback = getLocalTimeFromDateTime(transaction?.transaction_date)
+    if (fallback) return fallback
 
-    return today
+    return toTimeHHmmFromDate(new Date())
   })()
 
   return (
@@ -249,16 +229,29 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
             />
           </div>
 
-          {/* Date */}
-          <div className="space-y-2">
-            <Label htmlFor="transaction_date">Fecha</Label>
-            <Input
-              id="transaction_date"
-              name="transaction_date"
-              type="date"
-              defaultValue={transactionDateDefault}
-              required
-            />
+          {/* Date and Time */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="transaction_date">Fecha</Label>
+              <Input
+                id="transaction_date"
+                name="transaction_date"
+                type="date"
+                defaultValue={transactionDateDefault}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="transaction_time">Hora</Label>
+              <Input
+                id="transaction_time"
+                name="transaction_time"
+                type="time"
+                defaultValue={transactionTimeDefault}
+                required
+              />
+            </div>
           </div>
 
           {/* Amounts */}

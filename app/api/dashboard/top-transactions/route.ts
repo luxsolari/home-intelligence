@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       category: t.category?.name || "Sin categoria",
       amount: t.amount_ars,
       type: t.transaction_type as "expense" | "income" | "transfer",
-      date: t.transaction_date,
+      date: t.transaction_occurred_at || t.transaction_date,
       creator: t.creator,
     }))
 

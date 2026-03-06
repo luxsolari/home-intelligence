@@ -12,7 +12,6 @@ import { createAsset, updateAsset } from "@/lib/actions/assets"
 import type { Asset } from "@/lib/types"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { toLocalDateString } from "@/lib/utils"
 
 interface AssetFormProps {
   asset?: Asset
@@ -37,7 +36,7 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
       asset_type: formData.get("asset_type") as string,
       platform: formData.get("platform") as string,
       notes: formData.get("notes") as string,
-      last_updated: toLocalDateString(new Date()),
+      last_updated: new Date().toISOString(),
     }
 
     try {

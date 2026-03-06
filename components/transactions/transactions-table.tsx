@@ -105,7 +105,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
             ) : (
               transactions.map((transaction) => (
                 <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
-                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_date, { includeTime: true })}</TableCell>
+                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_occurred_at || transaction.transaction_date, { includeTime: true })}</TableCell>
                   <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

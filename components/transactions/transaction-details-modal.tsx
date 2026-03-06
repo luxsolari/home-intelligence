@@ -4,6 +4,7 @@ import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { normalizeDateOnly, parseDateOnlyToLocalDate } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
@@ -25,6 +26,18 @@ const DEFAULT_LARGE_AMOUNT_THRESHOLD = 100000
 
 export function TransactionDetailsModal({ transaction, open, onOpenChange, largeAmountThreshold = DEFAULT_LARGE_AMOUNT_THRESHOLD, monthlyBudget, currentMonthSpending }: TransactionDetailsModalProps) {
   if (!transaction) return null
+
+  const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
+  const transactionDateTime = transaction.transaction_occurred_at || normalizedTransactionDate
+  const transactionDateTimeParsed = new Date(transactionDateTime)
+  const transactionLocalDate = Number.isNaN(transactionDateTimeParsed.getTime())
+    ? parseDateOnlyToLocalDate(normalizedTransactionDate)
+    : transactionDateTimeParsed
+  const createdAtDate = new Date(transaction.created_at)
+  const isEarlyRegistration =
+    !!transactionLocalDate &&
+    !Number.isNaN(createdAtDate.getTime()) &&
+    createdAtDate.getTime() < transactionLocalDate.getTime() - 24 * 60 * 60 * 1000
 
   const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
     if (!value || value === 0) return "-"
@@ -79,7 +92,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Fecha de Transacción</p>
-              <p className="privacy-sensitive font-mono text-sm">{formatDateCompactAR(transaction.transaction_date, { includeTime: true })}</p>
+              <p className="privacy-sensitive font-mono text-sm">{formatDateCompactAR(transactionDateTime, { includeTime: true })}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Mes/Año Registrado</p>
@@ -169,7 +182,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             (transaction.transaction_type === "income" && transaction.is_gross_amount) ||
             Math.abs(transaction.amount_ars) > largeAmountThreshold ||
             (monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget) ||
-            (new Date(transaction.created_at).getTime() < new Date(transaction.transaction_date).getTime() - 24 * 60 * 60 * 1000)) && (
+            isEarlyRegistration) && (
             <div className="border-t pt-4">
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Detalles Transaccionales</p>
               <div className="flex flex-wrap gap-2">
@@ -213,7 +226,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                     ⚠️ Supera presupuesto
                   </Badge>
                 )}
-                {new Date(transaction.created_at).getTime() < new Date(transaction.transaction_date).getTime() - 24 * 60 * 60 * 1000 && (
+                {isEarlyRegistration && (
                   <Badge variant="outline" className="text-xs bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/30 dark:text-blue-200 dark:border-blue-700">
                     📅 Registrado anticipadamente
                   </Badge>

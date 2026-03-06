@@ -27,6 +27,22 @@ Run migrations in numerical order:
 14. **014_add_created_by.sql** - Add creator tracking
 15. **015_enable_rls.sql** - Row Level Security policies
 16. **016_fix_created_by_fk.sql** - Fix created_by foreign key constraints
+17. **017_cleanup_future_dated_rates.sql** - Remove invalid future-dated exchange rates
+18. **018_create_crypto_prices.sql** - Add crypto prices snapshot tables and indexes
+19. **019_drop_crypto_daily_unique_index.sql** - Allow multiple crypto snapshots per day
+20. **020_drop_exchange_rates_daily_unique.sql** - Allow multiple exchange-rate snapshots per day
+21. **021_add_sync_run_id_to_price_tables.sql** - Add sync grouping metadata for rates and crypto
+22. **022_split_transaction_date_and_occurrence_timestamp.sql** - Restore transaction date-only semantics and preserve legacy timestamps
+23. **023_enable_datetime_precision_for_subscriptions_assets.sql** - Add precise datetime support for subscriptions/assets and preserve date compatibility
+24. **024_normalize_midnight_for_veraz_and_subscriptions.sql** - Normalize Veraz and subscription timestamps to local midnight for date-driven UX
+
+## Date Handling Baseline
+
+- `transactions.transaction_date` is a **DATE-only** field.
+- Legacy timestamp data is preserved in `transactions.transaction_occurred_at`.
+- Subscription precision timestamps are stored in `subscriptions.renewal_at` and `subscriptions.trial_end_at`.
+- Asset precision timestamp is stored in `assets.last_updated` (TIMESTAMPTZ).
+- Use the date contract in [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer handling.
 
 ## Running Migrations
 

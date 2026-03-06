@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { getSettingsMap } from "@/lib/actions/settings"
+import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, normalizeDateOnly } from "@/lib/date-utils"
 
 export interface AppNotification {
   id: string
@@ -31,14 +32,18 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   // 1. Check Veraz
   if (verazEnabled) try {
-    const lastVeraz = settings.ultimo_veraz
-    if (lastVeraz) {
-      const lastDate = new Date(lastVeraz)
-      const nextDate = new Date(lastDate)
-      nextDate.setDate(nextDate.getDate() + verazInterval)
-      const daysUntil = Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    const lastVerazRaw = settings.ultimo_veraz
+    if (lastVerazRaw) {
+      const isDateTime = typeof lastVerazRaw === "string" && lastVerazRaw.includes("T")
+      const nextDateTime = isDateTime ? addDaysToDateTime(lastVerazRaw, verazInterval) : null
+      const nextDateOnly = !isDateTime ? addDaysToDateOnly(normalizeDateOnly(lastVerazRaw), verazInterval) : null
+      const daysUntil = nextDateTime
+        ? daysUntilDateTime(nextDateTime.toISOString(), now)
+        : nextDateOnly
+          ? daysUntilDateOnly(nextDateOnly, now)
+          : null
 
-      if (daysUntil <= 0) {
+      if (daysUntil !== null && daysUntil <= 0) {
         notifications.push({
           id: "veraz-overdue",
           type: "urgent",
@@ -47,7 +52,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
           href: "/",
           icon: "veraz",
         })
-      } else if (daysUntil <= 14) {
+      } else if (daysUntil !== null && daysUntil <= 14) {
         notifications.push({
           id: "veraz-soon",
           type: "warning",
@@ -66,16 +71,18 @@ export async function getNotifications(): Promise<AppNotification[]> {
   if (subsEnabled) try {
     const { data: subscriptions } = await supabase
       .from("subscriptions")
-      .select("id, service_name, renewal_date, is_trial, trial_end_date, is_active")
+      .select("id, service_name, renewal_date, renewal_at, is_trial, trial_end_date, trial_end_at, is_active")
       .eq("is_active", true)
 
     if (subscriptions) {
       for (const sub of subscriptions) {
         // Trial ending soon
-        if (sub.is_trial && sub.trial_end_date) {
-          const trialEnd = new Date(sub.trial_end_date)
-          const daysLeft = Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-          if (daysLeft <= 3 && daysLeft >= 0) {
+        const trialValue = sub.trial_end_at || sub.trial_end_date
+        if (sub.is_trial && trialValue) {
+          const daysLeft = trialValue.includes("T")
+            ? daysUntilDateTime(trialValue, now)
+            : daysUntilDateOnly(normalizeDateOnly(trialValue), now)
+          if (daysLeft !== null && daysLeft <= 3 && daysLeft >= 0) {
             notifications.push({
               id: `trial-${sub.id}`,
               type: "urgent",
@@ -88,10 +95,12 @@ export async function getNotifications(): Promise<AppNotification[]> {
         }
 
         // Renewal soon
-        if (sub.renewal_date) {
-          const renewal = new Date(sub.renewal_date)
-          const daysLeft = Math.ceil((renewal.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-          if (daysLeft <= subAlertDays && daysLeft >= 0) {
+        const renewalValue = sub.renewal_at || sub.renewal_date
+        if (renewalValue) {
+          const daysLeft = renewalValue.includes("T")
+            ? daysUntilDateTime(renewalValue, now)
+            : daysUntilDateOnly(normalizeDateOnly(renewalValue), now)
+          if (daysLeft !== null && daysLeft <= subAlertDays && daysLeft >= 0) {
             notifications.push({
               id: `renewal-${sub.id}`,
               type: "info",
