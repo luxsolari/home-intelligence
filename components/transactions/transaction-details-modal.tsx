@@ -4,6 +4,8 @@ import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 import { normalizeDateOnly, parseDateOnlyToLocalDate } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 
@@ -25,6 +27,7 @@ interface TransactionDetailsModalProps {
 const DEFAULT_LARGE_AMOUNT_THRESHOLD = 100000
 
 export function TransactionDetailsModal({ transaction, open, onOpenChange, largeAmountThreshold = DEFAULT_LARGE_AMOUNT_THRESHOLD, monthlyBudget, currentMonthSpending }: TransactionDetailsModalProps) {
+  const timezone = useTimezone()
   if (!transaction) return null
 
   const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
@@ -92,7 +95,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Fecha de Transacción</p>
-              <p className="privacy-sensitive font-mono text-sm">{formatDateCompactAR(transactionDateTime, { includeTime: true })}</p>
+              <p className="privacy-sensitive font-mono text-sm">{formatDateTimeInTZ(transactionDateTime, timezone)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Mes/Año Registrado</p>
@@ -250,7 +253,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               <div className="flex justify-between items-center">
                 <span>Creado:</span>
                 <div className="flex items-center gap-2">
-                  <span className="privacy-sensitive font-mono">{formatDateCompactAR(transaction.created_at, { includeTime: true })}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(transaction.created_at, timezone)}</span>
                   {transaction.creator && (
                     <Badge 
                       variant="outline" 
@@ -265,7 +268,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
               <div className="flex justify-between items-center">
                 <span>Última modificación:</span>
                 <div className="flex items-center gap-2">
-                  <span className="privacy-sensitive font-mono">{formatDateCompactAR(transaction.updated_at, { includeTime: true })}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(transaction.updated_at, timezone)}</span>
                   {transaction.updater && (
                     <Badge 
                       variant="outline" 

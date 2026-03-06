@@ -3,12 +3,15 @@
 import { Card } from "@/components/ui/card"
 import type { ExchangeRate } from "@/lib/types"
 import { formatDateCompactAR } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 
 interface ExchangeRateHistoryProps {
   history: ExchangeRate[]
 }
 
 export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
+  const timezone = useTimezone()
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -74,7 +77,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
 
             const snapshotDate = rates[0]?.created_at ? new Date(rates[0].created_at) : null
             const snapshotLabel = snapshotDate
-              ? formatDateCompactAR(snapshotDate, { includeTime: true })
+              ? formatDateTimeInTZ(snapshotDate, timezone)
               : formatDateCompactAR(rates[0]?.recorded_at || "")
 
             return (

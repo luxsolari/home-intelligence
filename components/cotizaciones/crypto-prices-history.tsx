@@ -3,12 +3,15 @@
 import { Card } from "@/components/ui/card"
 import type { CryptoPrice } from "@/lib/types"
 import { formatDateCompactAR } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 
 interface CryptoPricesHistoryProps {
   history: CryptoPrice[]
 }
 
 export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
+  const timezone = useTimezone()
   const formatUSD = (value: number) => {
     if (value >= 1) {
       return new Intl.NumberFormat("en-US", {
@@ -110,7 +113,7 @@ export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
 
             const snapshotDate = prices[0]?.created_at ? new Date(prices[0].created_at) : null
             const snapshotLabel = snapshotDate
-              ? formatDateCompactAR(snapshotDate, { includeTime: true })
+              ? formatDateTimeInTZ(snapshotDate, timezone)
               : formatDateCompactAR(prices[0]?.recorded_at || "")
 
             return (

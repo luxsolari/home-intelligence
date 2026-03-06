@@ -11,6 +11,8 @@ import { AssetForm } from "./asset-form"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateCompactAR, getCategoryBadgeStyle, cn } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +29,7 @@ interface AssetsListProps {
 }
 
 export function AssetsList({ assets }: AssetsListProps) {
+  const timezone = useTimezone()
   const router = useRouter()
   const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -110,7 +113,7 @@ export function AssetsList({ assets }: AssetsListProps) {
                 {asset.notes && <p className="privacy-sensitive text-sm text-muted-foreground">{asset.notes}</p>}
 
                 <p className="text-xs text-muted-foreground">
-                  Actualizado: {formatDateCompactAR(asset.last_updated, { includeTime: true })}
+                  Actualizado: {formatDateTimeInTZ(asset.last_updated, timezone)}
                 </p>
               </div>
 

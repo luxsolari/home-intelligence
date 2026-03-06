@@ -4,8 +4,10 @@ import {
   combineDateOnlyAndTimeToISOString,
   daysUntilDateOnly,
   formatDateOnlyCompactAR,
+  formatDateTimeInTZ,
   getLocalTimeFromDateTime,
   isDateOnlyString,
+  naiveLocalTimeToUTCISO,
   normalizeDateOnly,
   normalizeTimeHHmm,
   parseDateOnly,
@@ -75,5 +77,48 @@ describe("date-utils", () => {
     const parsed = new Date(combined!)
     expect(toDateOnlyStringFromDate(parsed)).toBe("2026-03-06")
     expect(toTimeHHmmFromDate(parsed)).toBe("14:45")
+  })
+
+  it("naiveLocalTimeToUTCISO converts ART naive time to correct UTC", () => {
+    // Buenos Aires is UTC-3. 11:30 ART should be stored as 14:30 UTC.
+    const result = naiveLocalTimeToUTCISO("2026-03-06", "11:30", "America/Argentina/Buenos_Aires")
+    expect(result).not.toBeNull()
+    const parsed = new Date(result!)
+    expect(parsed.toISOString()).toBe("2026-03-06T14:30:00.000Z")
+  })
+
+  it("naiveLocalTimeToUTCISO converts UTC naive time to correct UTC (no offset)", () => {
+    // UTC timezone: 10:00 UTC should be stored as 10:00 UTC.
+    const result = naiveLocalTimeToUTCISO("2026-03-06", "10:00", "UTC")
+    expect(result).not.toBeNull()
+    const parsed = new Date(result!)
+    expect(parsed.toISOString()).toBe("2026-03-06T10:00:00.000Z")
+  })
+
+  it("naiveLocalTimeToUTCISO returns null for invalid inputs", () => {
+    expect(naiveLocalTimeToUTCISO("not-a-date", "10:00", "America/Argentina/Buenos_Aires")).toBeNull()
+    expect(naiveLocalTimeToUTCISO("2026-03-06", "99:99", "America/Argentina/Buenos_Aires")).toBeNull()
+  })
+
+  it("combineDateOnlyAndTimeToISOString uses TZ offset when timezone provided", () => {
+    // Same assertion as naiveLocalTimeToUTCISO test above, via the updated wrapper
+    const result = combineDateOnlyAndTimeToISOString("2026-03-06", "11:30", "America/Argentina/Buenos_Aires")
+    expect(result).not.toBeNull()
+    expect(new Date(result!).toISOString()).toBe("2026-03-06T14:30:00.000Z")
+  })
+
+  it("formatDateTimeInTZ displays an ART timestamp in local time", () => {
+    // 2026-03-06T14:30:00Z = 11:30 in Buenos Aires (UTC-3)
+    const result = formatDateTimeInTZ("2026-03-06T14:30:00Z", "America/Argentina/Buenos_Aires")
+    expect(result).toBe("06 mar 2026 11:30")
+  })
+
+  it("formatDateTimeInTZ supports includeYear=false", () => {
+    const result = formatDateTimeInTZ("2026-03-06T14:30:00Z", "America/Argentina/Buenos_Aires", { includeYear: false })
+    expect(result).toBe("06 mar 11:30")
+  })
+
+  it("formatDateTimeInTZ returns '-' for invalid input", () => {
+    expect(formatDateTimeInTZ("not-a-date", "America/Argentina/Buenos_Aires")).toBe("-")
   })
 })
