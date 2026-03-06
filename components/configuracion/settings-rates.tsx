@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -92,10 +92,13 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   const [searchResults, setSearchResults] = useState<SearchCrypto[]>([])
   const [showSearchDropdown, setShowSearchDropdown] = useState(false)
 
-  const allCryptoOptions = [
-    ...CRYPTO_OPTIONS,
-    ...customCryptos.map((coin) => ({ id: coin.id, symbol: coin.symbol || coin.id.toUpperCase(), name: coin.name || coin.id })),
-  ]
+  const allCryptoOptions = useMemo(
+    () => [
+      ...CRYPTO_OPTIONS,
+      ...customCryptos.map((coin) => ({ id: coin.id, symbol: coin.symbol || coin.id.toUpperCase(), name: coin.name || coin.id })),
+    ],
+    [customCryptos],
+  )
 
   const [refreshInterval, setRefreshInterval] = useState(settings.rates_refresh_interval || DEFAULT_REFRESH_INTERVAL)
   const [trackedTypes, setTrackedTypes] = useState<string[]>(
@@ -144,7 +147,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [newCoinQuery])
+  }, [allCryptoOptions, newCoinQuery])
 
   const toggleType = (key: string) => {
     setTrackedTypes((prev) =>

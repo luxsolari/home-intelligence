@@ -8,6 +8,12 @@ import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { formatDateCompactAR } from "@/lib/utils"
+import {
+  addDaysToDateTime,
+  combineDateOnlyAndTimeToISOString,
+  daysUntilDateTime,
+  normalizeDateOnly,
+} from "@/lib/date-utils"
 import { Loader2, RotateCcw, Save, ShieldCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -23,25 +29,20 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
-  const [lastDate, setLastDate] = useState(settings.ultimo_veraz || DEFAULT_LAST_VERAZ)
+  const [lastDate, setLastDate] = useState(normalizeDateOnly(settings.ultimo_veraz || DEFAULT_LAST_VERAZ))
   const [interval, setInterval] = useState(settings.veraz_interval_days || DEFAULT_VERAZ_INTERVAL)
 
-  const nextCheck = lastDate
-    ? (() => {
-        const d = new Date(lastDate)
-        d.setDate(d.getDate() + parseInt(interval))
-        return d
-      })()
-    : null
-
-  const daysUntil = null
+  const lastCheckIso = combineDateOnlyAndTimeToISOString(lastDate, "00:00")
+  const nextCheckDate = lastCheckIso ? addDaysToDateTime(lastCheckIso, parseInt(interval, 10)) : null
+  const daysUntil = nextCheckDate ? daysUntilDateTime(nextCheckDate.toISOString()) : null
 
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
+    const lastCheckValue = combineDateOnlyAndTimeToISOString(lastDate, "00:00") || ""
     await upsertMultipleSettings([
-      { key: "ultimo_veraz", value: lastDate },
+      { key: "ultimo_veraz", value: lastCheckValue },
       { key: "veraz_interval_days", value: interval },
     ])
     setSaving(false)
@@ -100,13 +101,13 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
           <p className="text-xs text-muted-foreground">Frecuencia del recordatorio en la campana de notificaciones</p>
         </div>
 
-        {nextCheck && (
+        {nextCheckDate && (
           <Card className={`p-4 ${daysUntil !== null && daysUntil <= 0 ? "border-income bg-income/5" : daysUntil !== null && daysUntil <= 14 ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950" : ""}`}>
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-muted-foreground" />
               <div>
                 <p className="text-sm font-medium">
-                    Proximo chequeo: {formatDateCompactAR(nextCheck)}
+                  Proximo chequeo: {formatDateCompactAR(nextCheckDate)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {daysUntil !== null && daysUntil <= 0

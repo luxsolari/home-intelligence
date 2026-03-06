@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import type { TransactionType } from "@/lib/types"
 import { normalizeTransactionType, normalizeCategory } from "@/lib/csv-parser"
 import { toLocalDateString } from "@/lib/utils"
+import { normalizeDateOnly } from "@/lib/date-utils"
 
 export interface ImportRow {
   description: string
@@ -15,12 +16,6 @@ export interface ImportRow {
   transaction_date: string
   category_name: string
   notes?: string
-}
-
-function dateStringToTimestamp(dateStr: string): string {
-  // Convert a date string (YYYY-MM-DD) to a timestamp with midnight time (00:00:00)
-  const date = new Date(dateStr + "T00:00:00")
-  return date.toISOString()
 }
 
 export interface ImportResult {
@@ -84,6 +79,9 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
         if (ddmmyyyy) {
           dateObj = new Date(parseInt(ddmmyyyy[3]), parseInt(ddmmyyyy[2]) - 1, parseInt(ddmmyyyy[1]))
           dateStr = toLocalDateString(dateObj)
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          const [year, month, day] = dateStr.split("-").map((value) => parseInt(value, 10))
+          dateObj = new Date(year, month - 1, day)
         } else {
           // Try YYYY-MM-DD or other Date.parse formats
           dateObj = new Date(dateStr)
@@ -112,7 +110,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
               amount_usd_oficial: row.amount_usd_oficial || 0,
               amount_usd_crypto: row.amount_usd_crypto || 0,
               transaction_type: normalizedType,
-              transaction_date: dateStringToTimestamp(dateStr),
+              transaction_date: normalizeDateOnly(dateStr),
               month: dateObj.getMonth() + 1,
               year: dateObj.getFullYear(),
               notes: row.notes || null,
@@ -135,7 +133,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
             amount_usd_oficial: row.amount_usd_oficial || 0,
             amount_usd_crypto: row.amount_usd_crypto || 0,
             transaction_type: normalizedType,
-            transaction_date: dateStringToTimestamp(dateStr),
+            transaction_date: normalizeDateOnly(dateStr),
             month: dateObj.getMonth() + 1,
             year: dateObj.getFullYear(),
             notes: `Categoria no encontrada: ${row.category_name}`,
@@ -154,7 +152,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
           amount_usd_oficial: row.amount_usd_oficial || 0,
           amount_usd_crypto: row.amount_usd_crypto || 0,
           transaction_type: normalizedType,
-          transaction_date: dateStringToTimestamp(dateStr),
+          transaction_date: normalizeDateOnly(dateStr),
           month: dateObj.getMonth() + 1,
           year: dateObj.getFullYear(),
           notes: row.notes || null,

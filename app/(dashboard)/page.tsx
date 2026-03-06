@@ -23,6 +23,7 @@ import {
   resolveProjectionSensitivity,
 } from "@/lib/projections"
 import { formatDateCompactAR } from "@/lib/utils"
+import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
 const CRYPTO_COLORS: Record<string, string> = {
@@ -382,9 +383,6 @@ export default async function DashboardPage() {
   const savingsProjectionIncludesTransfers = savingsProjectionIncludeTransfersSetting === "true"
   const projectionSensitivity = resolveProjectionSensitivity(projectionSensitivitySetting, "normal")
 
-  const lastDeductingTransfers = lastMonthTotals?.transfer_deducting?.ars || 0
-  const lastBalanceExpenses = lastOperatingExpenses + lastDeductingTransfers
-
   // For projections: use non-savings transfers when transfer inclusion is enabled
   const currentNonSavingsDeductingTransfers = currentMonthTotals?.transfer_deducting_non_savings?.ars || 0
   const lastNonSavingsDeductingTransfers = lastMonthTotals?.transfer_deducting_non_savings?.ars || 0
@@ -475,7 +473,7 @@ export default async function DashboardPage() {
     category: t.category?.name || "Sin categoría",
     amount: t.amount_ars,
     type: t.transaction_type as "expense" | "income" | "transfer",
-    date: t.transaction_date,
+    date: t.transaction_occurred_at || t.transaction_date,
     creator: t.creator,
   }))
 
@@ -485,7 +483,7 @@ export default async function DashboardPage() {
     category: t.category?.name || "Sin categoría",
     amount: t.amount_ars,
     type: t.transaction_type as "expense" | "income" | "transfer",
-    date: t.transaction_date,
+    date: t.transaction_occurred_at || t.transaction_date,
     creator: t.creator,
   }))
 
@@ -522,11 +520,25 @@ export default async function DashboardPage() {
 
   // Calculate days until next Veraz check using configured interval
   let daysUntilNext = verazInterval
+  let formattedLastVerazCheck = lastVerazCheck || "No registrado"
   if (lastVerazCheck) {
-    const lastCheckDate = new Date(lastVerazCheck)
-    const nextCheckDate = new Date(lastCheckDate)
-    nextCheckDate.setDate(nextCheckDate.getDate() + verazInterval)
-    daysUntilNext = Math.ceil((nextCheckDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    const parsedLastCheck = parseFlexibleDateTime(lastVerazCheck)
+    if (parsedLastCheck) {
+      formattedLastVerazCheck = formatDateCompactAR(parsedLastCheck)
+    }
+
+    const isDateTime = lastVerazCheck.includes("T")
+    const nextCheckDateTime = isDateTime ? addDaysToDateTime(lastVerazCheck, verazInterval) : null
+    const normalizedLastCheck = normalizeDateOnly(lastVerazCheck)
+    const nextCheckDateOnly = !isDateTime ? addDaysToDateOnly(normalizedLastCheck, verazInterval) : null
+    const calculatedDays = nextCheckDateTime
+      ? daysUntilDateTime(nextCheckDateTime.toISOString(), now)
+      : nextCheckDateOnly
+        ? daysUntilDateOnly(nextCheckDateOnly, now)
+        : null
+    if (calculatedDays !== null) {
+      daysUntilNext = calculatedDays
+    }
   }
 
   const latestExchangeTimestamp = exchangeRates
@@ -603,7 +615,7 @@ export default async function DashboardPage() {
 
       <div className="space-y-6 p-6">
         {/* Veraz Alert */}
-        <VerazAlert lastCheck={lastVerazCheck || "No registrado"} daysUntilNext={daysUntilNext} />
+        <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
 
         {/* KPI Cards */}
         <KPICards data={kpiData} />

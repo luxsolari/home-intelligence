@@ -110,7 +110,7 @@ export function AssetsList({ assets }: AssetsListProps) {
                 {asset.notes && <p className="privacy-sensitive text-sm text-muted-foreground">{asset.notes}</p>}
 
                 <p className="text-xs text-muted-foreground">
-                  Actualizado: {formatDateCompactAR(asset.last_updated)}
+                  Actualizado: {formatDateCompactAR(asset.last_updated, { includeTime: true })}
                 </p>
               </div>
 

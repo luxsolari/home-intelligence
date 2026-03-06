@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { createSubscription, updateSubscription } from "@/lib/actions/subscriptions"
+import { normalizeDateOnly } from "@/lib/date-utils"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Subscription } from "@/lib/types"
 import { Plus, Loader2 } from "lucide-react"
@@ -26,6 +27,9 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
   const [loading, setLoading] = useState(false)
   const [isActive, setIsActive] = useState(subscription?.is_active ?? true)
   const [isTrial, setIsTrial] = useState(subscription?.is_trial ?? false)
+
+  const renewalDateDefault = normalizeDateOnly(subscription?.renewal_date || subscription?.renewal_at || "")
+  const trialDateDefault = normalizeDateOnly(subscription?.trial_end_date || subscription?.trial_end_at || "")
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -149,7 +153,7 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
                 id="renewal_date"
                 name="renewal_date"
                 type="date"
-                defaultValue={subscription?.renewal_date || ""}
+                defaultValue={renewalDateDefault}
               />
             </div>
 
@@ -175,15 +179,18 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
             </div>
 
             {isTrial && (
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="trial_end_date">Fin de Prueba</Label>
-                <Input
-                  id="trial_end_date"
-                  name="trial_end_date"
-                  type="date"
-                  defaultValue={subscription?.trial_end_date || ""}
-                />
-              </div>
+              <>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="trial_end_date">Fin de Prueba</Label>
+                  <Input
+                    id="trial_end_date"
+                    name="trial_end_date"
+                    type="date"
+                    defaultValue={trialDateDefault}
+                  />
+                </div>
+
+              </>
             )}
           </div>
 
