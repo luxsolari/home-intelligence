@@ -1,0 +1,205 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
+import { RoleBadge } from "@/components/ui/role-badge"
+import { updateUserRole, deleteUser, type Profile } from "@/lib/actions/profiles"
+import { useToast } from "@/hooks/use-toast"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Trash2, Loader2, Shield, Eye, Users } from "lucide-react"
+import { InviteDialog } from "./invite-dialog"
+import { formatDateCompactAR } from "@/lib/utils"
+import type { UserRole } from "@/lib/types"
+
+interface UsersManagementProps {
+  profiles: Profile[]
+  currentUserId: string
+}
+
+export function UsersManagement({ profiles, currentUserId }: UsersManagementProps) {
+  const router = useRouter()
+  const { toast } = useToast()
+  const [loading, setLoading] = useState<string | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [userToDelete, setUserToDelete] = useState<Profile | null>(null)
+
+  const handleRoleChange = async (userId: string, newRole: UserRole) => {
+    setLoading(userId)
+    const result = await updateUserRole(userId, newRole)
+    setLoading(null)
+    if (result.success) {
+      router.refresh()
+      toast({ title: "Rol actualizado", description: "El rol del usuario se actualizó correctamente" })
+    } else {
+      toast({ title: "Error al actualizar rol", description: result.error, variant: "destructive" })
+    }
+  }
+
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return
+    setLoading(userToDelete.id)
+    const result = await deleteUser(userToDelete.id)
+    setLoading(null)
+    setDeleteDialogOpen(false)
+    setUserToDelete(null)
+    if (result.success) {
+      router.refresh()
+      toast({ title: "Usuario eliminado", description: "El usuario y todos sus datos fueron eliminados" })
+    } else {
+      toast({ title: "Error al eliminar usuario", description: result.error, variant: "destructive" })
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header row */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-semibold">Miembros del equipo</h3>
+          <p className="text-sm text-muted-foreground">{profiles.length} usuario{profiles.length !== 1 ? "s" : ""} registrado{profiles.length !== 1 ? "s" : ""}</p>
+        </div>
+        <InviteDialog />
+      </div>
+
+      {/* Role legend */}
+      <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Permisos por rol</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="flex items-start gap-2">
+            <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-expense" />
+            <div>
+              <p className="text-xs font-semibold text-expense">Admin</p>
+              <p className="text-xs text-muted-foreground">Acceso completo; gestiona usuarios y toda la configuración</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-income" />
+            <div>
+              <p className="text-xs font-semibold text-income">Miembro</p>
+              <p className="text-xs text-muted-foreground">Crea y edita sus propios registros; eliminaciones requieren aprobación</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <div>
+              <p className="text-xs font-semibold">Espectador</p>
+              <p className="text-xs text-muted-foreground">Solo lectura; no puede crear ni modificar datos</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* User list */}
+      <div className="space-y-2">
+        {profiles.map((profile) => {
+          const isCurrentUser = profile.id === currentUserId
+          const isLoading = loading === profile.id
+
+          return (
+            <div
+              key={profile.id}
+              className="flex items-center justify-between rounded-lg border bg-card p-4"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <UserAvatarBadge
+                  name={profile.full_name}
+                  color={profile.avatar_color}
+                  avatarUrl={profile.avatar_url}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-medium">
+                    {profile.full_name}{" "}
+                    {isCurrentUser && <span className="text-muted-foreground font-normal">(Vos)</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Registrado el {formatDateCompactAR(profile.created_at)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0 ml-4">
+                {!isCurrentUser ? (
+                  <Select
+                    value={profile.role}
+                    onValueChange={(value) => handleRoleChange(profile.id, value as UserRole)}
+                    disabled={isLoading}
+                  >
+                    <SelectTrigger className="w-36">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="member">Miembro</SelectItem>
+                      <SelectItem value="viewer">Espectador</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <RoleBadge role={profile.role} size="md" showIcon />
+                )}
+
+                {!isCurrentUser && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setUserToDelete(profile)
+                      setDeleteDialogOpen(true)
+                    }}
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4 text-expense" />
+                    )}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar usuario?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción eliminará permanentemente a{" "}
+              <span className="font-semibold">{userToDelete?.full_name}</span> y todos sus datos.
+              No se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteUser}
+              className="bg-expense text-expense-foreground hover:bg-expense/90"
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

@@ -3,13 +3,14 @@
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import type { Subscription } from "@/lib/types"
-import { SubscriptionForm } from "./subscription-form"
+import type { Subscription, SubscriptionCategory } from "@/lib/types"
+import { SubscriptionForm, PERIOD_LABELS } from "./subscription-form"
 import { deleteSubscription, toggleSubscriptionActive } from "@/lib/actions/subscriptions"
 import { logClientError } from "@/lib/server-error-utils"
 import { Edit, Trash2, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { useToast } from "@/hooks/use-toast"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,22 +23,34 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Switch } from "@/components/ui/switch"
-import { getCategoryBadgeStyle, getAlertBadgeStyle, cn } from "@/lib/utils"
+import { getCategoryBadgeStyle, getAlertBadgeStyle, getUserBadgeStyle, cn } from "@/lib/utils"
 import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normalizeDateOnly } from "@/lib/date-utils"
+import { SubscriptionDetailsModal } from "./subscription-details-modal"
+import type { CSSProperties } from "react"
 
 interface SubscriptionsListProps {
   subscriptions: Subscription[]
+  categories: SubscriptionCategory[]
+  isAdmin?: boolean
 }
 
-export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
+export function SubscriptionsList({ subscriptions, categories, isAdmin = false }: SubscriptionsListProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [detailSubscription, setDetailSubscription] = useState<Subscription | null>(null)
 
   const handleDelete = async (id: string) => {
     setDeletingId(id)
     try {
-      await deleteSubscription(id)
-      router.refresh()
+      const result = await deleteSubscription(id)
+      if (result.success && !result.pending) {
+        router.refresh()
+      } else if (result.pending) {
+        toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
+      } else {
+        toast({ title: "Error al eliminar", description: result.error, variant: "destructive" })
+      }
     } catch (error) {
       logClientError("Error deleting subscription:", error)
     } finally {
@@ -101,20 +114,44 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
             const isTrialEnding = trialDaysRemaining !== null && trialDaysRemaining <= 3
 
             return (
-              <Card key={subscription.id} className="p-4">
+              <Card
+                key={subscription.id}
+                className="cursor-pointer p-4 transition-shadow hover:shadow-md"
+                onClick={() => setDetailSubscription(subscription)}
+              >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <h4 className="privacy-sensitive font-semibold">{subscription.service_name}</h4>
-                      {subscription.category && (
-                        <Badge variant="outline" className="mt-1 text-xs">
-                          {subscription.category}
-                        </Badge>
-                      )}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {subscription.category && (
+                          <Badge variant="outline" className="text-xs">
+                            {subscription.category}
+                          </Badge>
+                        )}
+                        {subscription.is_shared && (
+                          <Badge variant="outline" className="text-xs border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                            Compartida
+                          </Badge>
+                        )}
+                        {subscription.creator && (
+                          <Badge
+                            variant="outline"
+                            className="privacy-sensitive h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                            style={getUserBadgeStyle(subscription.creator.avatar_color) as CSSProperties}
+                          >
+                            {subscription.creator.full_name}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                     <Switch
                       checked={subscription.is_active}
-                      onCheckedChange={() => handleToggleActive(subscription.id, subscription.is_active)}
+                      onCheckedChange={(checked) => {
+                        // stop click from bubbling to card (opening modal)
+                        handleToggleActive(subscription.id, subscription.is_active)
+                      }}
+                      onClick={(e) => e.stopPropagation()}
                     />
                   </div>
 
@@ -143,7 +180,7 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Período:</span>
-                      <span className="capitalize">{subscription.period === "monthly" ? "Mensual" : "Anual"}</span>
+                      <span>{PERIOD_LABELS[subscription.period] ?? subscription.period}</span>
                     </div>
                     {subscription.payment_method && (
                       <div className="flex justify-between">
@@ -166,9 +203,11 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
                     <p className="privacy-sensitive text-xs text-muted-foreground">{subscription.description}</p>
                   )}
 
-                  <div className="flex gap-2 pt-2">
+                  <div className="flex gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
                     <SubscriptionForm
                       subscription={subscription}
+                      categories={categories}
+                      isAdmin={isAdmin}
                       trigger={
                         <Button variant="outline" size="sm" className="flex-1 bg-transparent">
                           <Edit className="mr-2 h-3 w-3" />
@@ -212,26 +251,49 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
           </h3>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {inactiveSubscriptions.map((subscription) => (
-              <Card key={subscription.id} className="p-4 opacity-60">
+              <Card
+                key={subscription.id}
+                className="cursor-pointer p-4 opacity-60 transition-shadow hover:shadow-md"
+                onClick={() => setDetailSubscription(subscription)}
+              >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <h4 className="privacy-sensitive font-semibold">{subscription.service_name}</h4>
-                      {subscription.category && (
-                        <Badge className={cn("mt-1 text-xs", getCategoryBadgeStyle())}>
-                          {subscription.category}
-                        </Badge>
-                      )}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {subscription.category && (
+                          <Badge className={cn("text-xs", getCategoryBadgeStyle())}>
+                            {subscription.category}
+                          </Badge>
+                        )}
+                        {subscription.is_shared && (
+                          <Badge variant="outline" className="text-xs border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                            Compartida
+                          </Badge>
+                        )}
+                        {subscription.creator && (
+                          <Badge
+                            variant="outline"
+                            className="privacy-sensitive h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                            style={getUserBadgeStyle(subscription.creator.avatar_color) as CSSProperties}
+                          >
+                            {subscription.creator.full_name}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                     <Switch
                       checked={subscription.is_active}
                       onCheckedChange={() => handleToggleActive(subscription.id, subscription.is_active)}
+                      onClick={(e) => e.stopPropagation()}
                     />
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <SubscriptionForm
                       subscription={subscription}
+                      categories={categories}
+                      isAdmin={isAdmin}
                       trigger={
                         <Button variant="outline" size="sm" className="flex-1 bg-transparent">
                           <Edit className="mr-2 h-3 w-3" />
@@ -275,6 +337,12 @@ export function SubscriptionsList({ subscriptions }: SubscriptionsListProps) {
           </div>
         </Card>
       )}
+
+      <SubscriptionDetailsModal
+        subscription={detailSubscription}
+        open={detailSubscription !== null}
+        onOpenChange={(open) => { if (!open) setDetailSubscription(null) }}
+      />
     </div>
   )
 }

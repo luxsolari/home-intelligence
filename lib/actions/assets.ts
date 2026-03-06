@@ -4,6 +4,9 @@ import { createClient } from "@/lib/supabase/server"
 import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
+import { getDataScope } from "@/lib/actions/data-scope"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { requestDeletion } from "@/lib/actions/pending-deletions"
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -16,8 +19,16 @@ function getErrorMessage(error: unknown, fallback: string) {
 export async function getAssets() {
   try {
     const supabase = await createClient()
+    const scope = await getDataScope()
 
-    const { data, error } = await supabase.from("assets").select("*").order("name", { ascending: true })
+    let query = supabase.from("assets").select("*").order("name", { ascending: true })
+
+    if (scope === "mine") {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) query = query.eq("created_by", user.id)
+    }
+
+    const { data, error } = await query
 
     if (error) {
       console.error("Error fetching assets:", error)
@@ -69,12 +80,27 @@ export async function updateAsset(id: string, asset: Partial<Asset>) {
   }
 }
 
-export async function deleteAsset(id: string) {
+export async function deleteAsset(id: string): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
   try {
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden eliminar datos" }
+    }
+
+    if (currentProfile.role === "member") {
+      const result = await requestDeletion("asset", id)
+      if (!result.success) return result
+      return { success: true, pending: true }
+    }
+
+    // Admin: delete directly
     const supabase = await createClient()
-
     const { error } = await supabase.from("assets").delete().eq("id", id)
-
     if (error) {
       console.error("Error deleting asset:", error)
       return { success: false, error: error.message }

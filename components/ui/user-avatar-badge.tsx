@@ -1,8 +1,10 @@
+import Image from "next/image"
 import { cn } from "@/lib/utils"
 
 interface UserAvatarBadgeProps {
   name: string
   color?: string
+  avatarUrl?: string | null
   size?: "sm" | "md" | "lg"
   className?: string
 }
@@ -37,7 +39,7 @@ function hashStringToColor(str: string): string {
   return colors[Math.abs(hash) % colors.length]
 }
 
-export function UserAvatarBadge({ name, color, size = "md", className }: UserAvatarBadgeProps) {
+export function UserAvatarBadge({ name, color, avatarUrl, size = "md", className }: UserAvatarBadgeProps) {
   const initials = getInitials(name)
   const bgColor = color || hashStringToColor(name)
 
@@ -45,6 +47,17 @@ export function UserAvatarBadge({ name, color, size = "md", className }: UserAva
     sm: "h-6 w-6 text-[10px]",
     md: "h-8 w-8 text-xs",
     lg: "h-10 w-10 text-sm",
+  }
+
+  if (avatarUrl) {
+    return (
+      <div
+        className={cn("relative overflow-hidden rounded-full", sizeClasses[size], className)}
+        title={name}
+      >
+        <Image src={avatarUrl} alt={name} fill className="object-cover" sizes="40px" />
+      </div>
+    )
   }
 
   return (

@@ -11,7 +11,6 @@ import { SettingsRates } from "@/components/configuracion/settings-rates"
 import { SettingsTheme } from "@/components/configuracion/settings-theme"
 import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
 import { SettingsData } from "@/components/configuracion/settings-data"
-import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import {
@@ -23,7 +22,6 @@ import {
   Palette,
   Bell,
   Database,
-  Users,
   Zap,
 } from "lucide-react"
 
@@ -36,7 +34,6 @@ const SECTIONS = [
   { key: "rates", label: "Cotizaciones", icon: TrendingUp },
   { key: "theme", label: "Tema", icon: Palette },
   { key: "notifications", label: "Notificaciones", icon: Bell },
-  { key: "usuarios", label: "Usuarios", icon: Users },
   { key: "data", label: "Datos", icon: Database },
 ] as const
 
@@ -119,7 +116,6 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
-        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} />}
         {active === "data" && <SettingsData stats={stats} />}
       </Card>
 
@@ -133,7 +129,6 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
-        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} />}
         {active === "data" && <SettingsData stats={stats} />}
       </div>
     </div>

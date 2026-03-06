@@ -11,6 +11,8 @@ import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyl
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { deleteTransaction } from "@/lib/actions/transactions"
+import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
 import { TransactionDetailsModal } from "./transaction-details-modal"
@@ -28,6 +30,8 @@ interface TransactionsTableProps {
 }
 
 export function TransactionsTable({ transactions, categories, largeAmountThreshold = 100000 }: TransactionsTableProps) {
+  const router = useRouter()
+  const { toast } = useToast()
   const timezone = useTimezone()
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
@@ -76,7 +80,15 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
 
   async function handleDelete(id: string) {
     if (confirm("¿Estás seguro de eliminar esta transacción?")) {
-      await deleteTransaction(id)
+      const result = await deleteTransaction(id)
+      if (result.success && !result.pending) {
+        router.refresh()
+        toast({ title: "Transacción eliminada", description: "La transacción se eliminó correctamente" })
+      } else if (result.pending) {
+        toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
+      } else {
+        toast({ title: "Error al eliminar", description: result.error, variant: "destructive" })
+      }
     }
   }
 

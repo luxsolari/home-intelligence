@@ -10,10 +10,15 @@ export function AutoSyncOnLoad({ enabled }: AutoSyncOnLoadProps) {
   useEffect(() => {
     if (!enabled) return
 
+    // AbortController lets React Strict Mode's cleanup cancel the first
+    // (simulated) mount's request so only the real second mount fires.
+    const controller = new AbortController()
+
     fetch("/api/sync/all-prices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ force: false }),
+      signal: controller.signal,
     })
       .then(async (res) => {
         const payload = await res.json().catch(() => null)
@@ -28,9 +33,13 @@ export function AutoSyncOnLoad({ enabled }: AutoSyncOnLoadProps) {
           console.error("[autosync] failed", payload)
         }
       })
-      .catch(() => {
-        // Non-blocking best-effort sync; endpoint handles schedule checks.
+      .catch((err) => {
+        if ((err as Error).name !== "AbortError") {
+          // Non-blocking best-effort sync; endpoint handles schedule checks.
+        }
       })
+
+    return () => controller.abort()
   }, [enabled])
 
   return null

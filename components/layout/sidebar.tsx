@@ -4,7 +4,9 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { SidebarUser } from "./sidebar-user"
+import { DataScopeToggle } from "./data-scope-toggle"
 import type { Profile } from "@/lib/actions/profiles"
+import type { DataScope } from "@/lib/types"
 import {
   LayoutDashboard,
   Receipt,
@@ -14,6 +16,9 @@ import {
   DollarSign,
   Wallet,
   Settings,
+  Shield,
+  Clock,
+  Users,
 } from "lucide-react"
 
 const navigation = [
@@ -30,9 +35,10 @@ const secondaryNavigation = [{ name: "Configuración", href: "/configuracion", i
 
 interface SidebarProps {
   profile: Profile
+  scope: DataScope
 }
 
-export function Sidebar({ profile }: SidebarProps) {
+export function Sidebar({ profile, scope }: SidebarProps) {
   const pathname = usePathname()
 
   return (
@@ -70,6 +76,42 @@ export function Sidebar({ profile }: SidebarProps) {
         })}
       </nav>
 
+      {/* Data scope toggle */}
+      <div className="border-t border-border">
+        <DataScopeToggle initialScope={scope} />
+      </div>
+
+      {/* Admin Navigation */}
+      {profile.role === "admin" && (
+        <div className="border-t border-border px-3 py-4">
+          <div className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Shield className="h-3 w-3" />
+            Administración
+          </div>
+          {[
+            { name: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
+            { name: "Usuarios", href: "/admin/usuarios", icon: Users },
+          ].map((item) => {
+            const isActive = pathname.startsWith(item.href)
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.name}
+              </Link>
+            )
+          })}
+        </div>
+      )}
+
       {/* Secondary Navigation */}
       <div className="border-t border-border px-3 py-4">
         {secondaryNavigation.map((item) => {
@@ -97,6 +139,7 @@ export function Sidebar({ profile }: SidebarProps) {
         name={profile.full_name}
         role={profile.role}
         avatarColor={profile.avatar_color}
+        avatarUrl={profile.avatar_url}
       />
     </aside>
   )

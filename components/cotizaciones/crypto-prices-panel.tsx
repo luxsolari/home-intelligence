@@ -317,6 +317,7 @@ export function CryptoPricesPanel({
                                   data={(showArs ? coin.sparkline_ars : coin.sparkline_usd)!.map((v, i) => ({ value: v, date: String(i) }))}
                                   color={isPositive ? "#10b981" : "#ef4444"}
                                   height={28}
+                                  emphasizeVariation
                                 />
                               ) : (
                                 <div className="flex h-7 items-center text-[10px] text-muted-foreground">-</div>

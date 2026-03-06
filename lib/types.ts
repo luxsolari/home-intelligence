@@ -2,8 +2,41 @@
 
 export type TransactionType = "expense" | "income" | "transfer"
 export type CurrencyType = "ARS" | "USD"
-export type SubscriptionPeriod = "monthly" | "annual"
+export type SubscriptionPeriod = "weekly" | "monthly" | "quarterly" | "biannual" | "annual" | (string & {})
+
+export interface SubscriptionCategory {
+  id: string
+  name: string
+  display_order: number
+  created_at: string
+}
 export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonus" | "other"
+
+// ─── Roles & Permissions ───────────────────────────────────────────────────
+// admin  – full access; manages users, settings, and all data
+// member – can create/edit their own records and request deletions
+// viewer – read-only access to all shared data
+export type UserRole = "admin" | "member" | "viewer"
+
+export interface PendingDeletion {
+  id: string
+  resource_type: "transaction" | "subscription" | "asset"
+  resource_id: string
+  requested_by: string
+  requested_at: string
+  status: "pending" | "approved" | "rejected"
+  resolved_by: string | null
+  resolved_at: string | null
+  notes: string | null
+}
+
+export interface PendingDeletionWithDetail extends PendingDeletion {
+  requester: { full_name: string; avatar_color: string } | null
+  resource_label: string // human-readable description of the target resource
+}
+
+// ─── Data scope ────────────────────────────────────────────────────────────
+export type DataScope = "all" | "mine"
 
 export interface Category {
   id: string
@@ -95,11 +128,15 @@ export interface Subscription {
   renewal_at?: string | null
   is_active: boolean
   is_trial: boolean
+  is_shared: boolean
   trial_end_date: string | null
   trial_end_at?: string | null
   created_by: string | null
+  updated_by?: string | null
   created_at: string
   updated_at: string
+  creator?: { full_name: string; avatar_color: string } | null
+  updater?: { full_name: string; avatar_color: string } | null
 }
 
 export interface Asset {

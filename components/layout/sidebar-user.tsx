@@ -10,17 +10,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { LogOut, Settings, MoreVertical } from "lucide-react"
+import { LogOut, UserCircle, MoreVertical } from "lucide-react"
 import { signOut } from "@/lib/actions/profiles"
 import Link from "next/link"
 
+import type { UserRole } from "@/lib/types"
+
 interface SidebarUserProps {
   name: string
-  role: "admin" | "member"
+  role: UserRole
   avatarColor: string
+  avatarUrl?: string | null
 }
 
-export function SidebarUser({ name, role, avatarColor }: SidebarUserProps) {
+export function SidebarUser({ name, role, avatarColor, avatarUrl }: SidebarUserProps) {
   const handleSignOut = async () => {
     await signOut()
     window.location.href = "/auth/login"
@@ -29,7 +32,7 @@ export function SidebarUser({ name, role, avatarColor }: SidebarUserProps) {
   return (
     <div className="border-t border-border px-3 py-4">
       <div className="flex items-center gap-3 rounded-md bg-muted/50 px-3 py-2">
-        <UserAvatarBadge name={name} color={avatarColor} size="md" />
+        <UserAvatarBadge name={name} color={avatarColor} avatarUrl={avatarUrl} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{name}</p>
           <RoleBadge role={role} size="sm" />
@@ -42,9 +45,9 @@ export function SidebarUser({ name, role, avatarColor }: SidebarUserProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <Link href="/configuracion" className="flex items-center gap-2">
-                <Settings className="h-4 w-4" />
-                Configuracion
+              <Link href="/perfil" className="flex items-center gap-2">
+                <UserCircle className="h-4 w-4" />
+                Mi perfil
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
