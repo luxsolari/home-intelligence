@@ -90,7 +90,101 @@ export function getLocalTimeFromDateTime(value: string | null | undefined): stri
   return toTimeHHmmFromDate(parsed)
 }
 
-export function combineDateOnlyAndTimeToISOString(dateOnly: string, timeHHmm: string): string | null {
+/**
+ * Convert a naive local time (user-entered date + time in a specific IANA timezone)
+ * to a correct UTC ISO string.
+ *
+ * Example: date="2026-03-06", time="11:30", tz="America/Argentina/Buenos_Aires"
+ * → "2026-03-06T14:30:00.000Z"  (ART is UTC-3, so 11:30 ART = 14:30 UTC)
+ *
+ * Uses Intl.DateTimeFormat offset inference — no external dependencies.
+ * Does one refinement pass to handle DST boundary edge cases.
+ */
+export function naiveLocalTimeToUTCISO(dateOnly: string, timeHHmm: string, ianaTimezone: string): string | null {
+  const parsedDate = parseDateOnly(dateOnly)
+  const normalizedTime = normalizeTimeHHmm(timeHHmm)
+  if (!parsedDate || !normalizedTime) return null
+
+  const [hours, minutes] = normalizedTime.split(":").map(Number)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const naiveISO = `${parsedDate.year}-${pad(parsedDate.month)}-${pad(parsedDate.day)}T${pad(hours)}:${pad(minutes)}:00`
+
+  // Treat the naive local time as UTC temporarily so we can measure what the
+  // target timezone would actually display at that same clock reading.
+  const naiveAsUTC = new Date(`${naiveISO}Z`)
+  if (Number.isNaN(naiveAsUTC.getTime())) return null
+
+  const getOffsetMs = (refUTC: Date): number => {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: ianaTimezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    })
+    const parts = fmt.formatToParts(refUTC)
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "0"
+    // Reconstruct an ISO string from the TZ-local parts and parse as UTC
+    const localISO = `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`
+    const formattedAsUTC = new Date(localISO)
+    return Number.isNaN(formattedAsUTC.getTime()) ? 0 : refUTC.getTime() - formattedAsUTC.getTime()
+  }
+
+  // First pass: approximate correct UTC
+  const approx = new Date(naiveAsUTC.getTime() + getOffsetMs(naiveAsUTC))
+  // Refinement pass: handles DST transitions where offset changes at the boundary
+  const result = new Date(naiveAsUTC.getTime() + getOffsetMs(approx))
+  return result.toISOString()
+}
+
+/**
+ * Format a datetime value in a specific IANA timezone using compact Spanish-AR notation.
+ * Always timezone-deterministic (works identically on server and client).
+ *
+ * Examples (timezone = "America/Argentina/Buenos_Aires"):
+ *   "2026-03-06T14:30:00Z" → "06 mar 2026 11:30"
+ *   "2026-03-06T14:30:00Z" (includeYear=false) → "06 mar 11:30"
+ */
+export function formatDateTimeInTZ(
+  input: Date | string | number,
+  ianaTimezone: string,
+  options: { includeYear?: boolean } = {},
+): string {
+  const { includeYear = true } = options
+  const date = toSafeDate(input)
+  if (Number.isNaN(date.getTime())) return "-"
+
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ianaTimezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+
+  const parts = fmt.formatToParts(date)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ""
+  const day = get("day")
+  const monthNum = Number(get("month"))
+  const monthStr = AR_SHORT_MONTHS[monthNum - 1] ?? ""
+  const year = get("year")
+  const hour = get("hour")
+  const minute = get("minute")
+
+  const base = includeYear ? `${day} ${monthStr} ${year}` : `${day} ${monthStr}`
+  return `${base} ${hour}:${minute}`
+}
+
+export function combineDateOnlyAndTimeToISOString(dateOnly: string, timeHHmm: string, ianaTimezone?: string): string | null {
+  if (ianaTimezone) {
+    return naiveLocalTimeToUTCISO(dateOnly, timeHHmm, ianaTimezone)
+  }
+
   const parsedDate = parseDateOnly(dateOnly)
   const normalizedTime = normalizeTimeHHmm(timeHHmm)
   if (!parsedDate || !normalizedTime) return null

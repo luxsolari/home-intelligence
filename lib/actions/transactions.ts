@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, normalizeTimeHHmm, toTimeHHmmFromDate } from "@/lib/date-utils"
+import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -167,6 +168,9 @@ export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
+  const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
+  const userTimezone = tzData?.value || DEFAULT_TIMEZONE
+
   const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
   if (!transactionDateStr) {
     return { success: false, error: "Fecha invalida" }
@@ -175,7 +179,7 @@ export async function createTransaction(formData: FormData) {
   const transactionTimeStr =
     normalizeTimeHHmm(formData.get("transaction_time") as string) ||
     toTimeHHmmFromDate(new Date())
-  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr)
+  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr, userTimezone)
   if (!transactionOccurredAt) {
     return { success: false, error: "Hora invalida" }
   }
@@ -244,6 +248,9 @@ export async function updateTransaction(id: string, formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
+  const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
+  const userTimezone = tzData?.value || DEFAULT_TIMEZONE
+
   const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
   if (!transactionDateStr) {
     return { success: false, error: "Fecha invalida" }
@@ -252,7 +259,7 @@ export async function updateTransaction(id: string, formData: FormData) {
   const transactionTimeStr =
     normalizeTimeHHmm(formData.get("transaction_time") as string) ||
     toTimeHHmmFromDate(new Date())
-  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr)
+  const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr, userTimezone)
   if (!transactionOccurredAt) {
     return { success: false, error: "Hora invalida" }
   }

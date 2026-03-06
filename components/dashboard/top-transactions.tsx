@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn, formatDateCompactAR, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 import { TransactionDetailsModal } from "@/components/transactions/transaction-details-modal"
 import type { Transaction as BaseTransaction } from "@/lib/types"
 
@@ -39,6 +41,7 @@ type TopTransactionsApiResponse = {
 }
 
 export function TopTransactions({ initialTransactions, initialScope = "month" }: TopTransactionsProps) {
+  const timezone = useTimezone()
   const [scope, setScope] = useState<"all" | "month">(initialScope)
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
@@ -179,7 +182,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
                         {getTypeLabel(transaction.type)}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
-                        {formatDateCompactAR(transaction.date, { includeYear: false, includeTime: true })}
+                        {formatDateTimeInTZ(transaction.date, timezone, { includeYear: false })}
                       </span>
                       {transaction.creator && (
                         <Badge

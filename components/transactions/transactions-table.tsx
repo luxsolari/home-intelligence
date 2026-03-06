@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
 import { deleteTransaction } from "@/lib/actions/transactions"
 import type { Transaction, Category } from "@/lib/types"
 import { TransactionForm } from "./transaction-form"
@@ -26,6 +28,7 @@ interface TransactionsTableProps {
 }
 
 export function TransactionsTable({ transactions, categories, largeAmountThreshold = 100000 }: TransactionsTableProps) {
+  const timezone = useTimezone()
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
 
@@ -105,7 +108,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
             ) : (
               transactions.map((transaction) => (
                 <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
-                  <TableCell className="font-mono text-sm">{formatDateCompactAR(transaction.transaction_occurred_at || transaction.transaction_date, { includeTime: true })}</TableCell>
+                  <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone)}</TableCell>
                   <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

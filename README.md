@@ -36,12 +36,25 @@ Aplicación web moderna de gestión financiera familiar diseñada para el mercad
 
 Documentación completa disponible en [`/docs`](./docs):
 
+### Para Desarrolladores
+
 - [Guía de Inicio Rápido](./docs/01-getting-started.md)
 - [Arquitectura del Sistema](./docs/02-architecture.md)
 - [Esquema de Base de Datos](./docs/03-database-schema.md)
 - [Guía de Desarrollo](./docs/04-development-guide.md)
 - [Migraciones de Base de Datos](./docs/05-database-migrations.md)
+- [Migración 006 - Savings Transfers](./docs/06-migration-006-savings-transfers.md)
+- [Contrato de Manejo de Fechas](./docs/14-date-handling-contract.md)
+- [Plan de Rework de Historial de Sync](./docs/13-sync-history-rework-plan.md)
+
+### Para Agentes de IA
+
 - [Instrucciones para IA](./docs/08-ai-instructions.md)
+- [Contexto del Proyecto](./docs/09-project-context.md)
+
+### Recursos Adicionales
+
+- [Notas de Versión](./docs/11-release-notes.md)
 - [Troubleshooting](./docs/10-troubleshooting.md)
 
 ## 🚀 Inicio Rápido

@@ -23,7 +23,8 @@ import {
   resolveProjectionSensitivity,
 } from "@/lib/projections"
 import { formatDateCompactAR } from "@/lib/utils"
-import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
+import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, formatDateTimeInTZ, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
+import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
 const CRYPTO_COLORS: Record<string, string> = {
@@ -308,6 +309,7 @@ export default async function DashboardPage() {
     refreshIntervalSetting,
     trackedCryptosSetting,
     customCryptosSetting,
+    userTimezoneSetting,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getTopTransactionsByAmount({
@@ -333,12 +335,14 @@ export default async function DashboardPage() {
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
+    getSetting("user_timezone"),
   ])
 
   const exchangeRatesResult = initialExchangeRatesResult
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
+  const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
   const trackedCoinIds = (trackedCryptosSetting || "")
     .split(",")
     .map((coin) => coin.trim())
@@ -545,7 +549,7 @@ export default async function DashboardPage() {
     .map((rate) => rate.created_at)
     .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
   const lastUpdated = latestExchangeTimestamp
-    ? formatDateCompactAR(latestExchangeTimestamp, { includeTime: true })
+    ? formatDateTimeInTZ(latestExchangeTimestamp, userTimezone)
     : "-"
 
   const latestCryptoSnapshot = getLatestCryptoSnapshot(cryptoHistory)
@@ -605,7 +609,7 @@ export default async function DashboardPage() {
   })
 
   const latestCryptoUpdated = latestCryptoSnapshot.latestTimestamp
-    ? formatDateCompactAR(latestCryptoSnapshot.latestTimestamp, { includeTime: true })
+    ? formatDateTimeInTZ(latestCryptoSnapshot.latestTimestamp, userTimezone)
     : null
 
   return (
