@@ -3,12 +3,14 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
+import type { UserRole } from "@/lib/types"
 
 export interface Profile {
   id: string
   full_name: string
-  role: "admin" | "member"
+  role: UserRole
   avatar_color: string
+  avatar_url: string | null
   created_at: string
   updated_at: string
 }
@@ -64,7 +66,7 @@ export async function getAllProfiles(): Promise<Profile[]> {
 
 export async function updateUserRole(
   userId: string,
-  role: "admin" | "member",
+  role: UserRole,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
@@ -84,6 +86,7 @@ export async function updateUserRole(
   }
 
   revalidatePath("/configuracion")
+  revalidatePath("/admin/usuarios")
   return { success: true }
 }
 
@@ -111,6 +114,7 @@ export async function deleteUser(userId: string): Promise<{ success: boolean; er
   }
 
   revalidatePath("/configuracion")
+  revalidatePath("/admin/usuarios")
   return { success: true }
 }
 
@@ -118,4 +122,53 @@ export async function signOut() {
   const supabase = await createClient()
   await supabase.auth.signOut()
   revalidatePath("/", "layout")
+}
+
+export async function updateOwnProfile(data: {
+  full_name: string
+  avatar_color?: string
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: data.full_name,
+        ...(data.avatar_color ? { avatar_color: data.avatar_color } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", currentProfile.id)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath("/", "layout")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in updateOwnProfile:", err)
+    return { success: false, error: "Error al actualizar perfil" }
+  }
+}
+
+export async function saveAvatarUrl(avatarUrl: string | null): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+      .eq("id", currentProfile.id)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath("/", "layout")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in saveAvatarUrl:", err)
+    return { success: false, error: "Error al guardar avatar" }
+  }
 }

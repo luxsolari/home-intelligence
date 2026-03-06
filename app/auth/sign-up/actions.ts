@@ -27,6 +27,8 @@ export async function signup(formData: FormData) {
   const email = formData.get("email") as string
   const password = formData.get("password") as string
   const fullName = formData.get("full_name") as string
+  const rawRole = formData.get("initial_role") as string | null
+  const initialRole = rawRole === "viewer" ? "viewer" : "member"
 
   // Check if this is the first user (will become admin)
   const onboardingComplete = await isOnboardingComplete()
@@ -44,6 +46,7 @@ export async function signup(formData: FormData) {
       email_confirm: true,
       user_metadata: {
         full_name: fullName,
+        initial_role: initialRole,
       },
     })
 
@@ -77,6 +80,7 @@ export async function signup(formData: FormData) {
       options: {
         data: {
           full_name: fullName,
+          initial_role: initialRole,
         },
         emailRedirectTo: `${getRedirectUrl()}/auth/callback`,
       },

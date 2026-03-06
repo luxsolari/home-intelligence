@@ -42,11 +42,16 @@ export function AssetsList({ assets }: AssetsListProps) {
     setDeleteDialogOpen(false)
     setAssetToDelete(null)
     
-    if (result.success) {
+    if (result.success && !result.pending) {
       router.refresh()
       toast({
         title: "Activo eliminado",
         description: "El activo se eliminó correctamente",
+      })
+    } else if (result.pending) {
+      toast({
+        title: "Solicitud enviada",
+        description: "Tu pedido de eliminación fue enviado al administrador",
       })
     } else {
       toast({

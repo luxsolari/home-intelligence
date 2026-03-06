@@ -51,6 +51,10 @@ type DolarApiHistoricalRate = {
   venta: number
 }
 
+type ArgentinaDatosRate = {
+  venta: number
+}
+
 type CoinMarketChartResponse = {
   prices: Array<[number, number]>
 }
@@ -99,6 +103,23 @@ async function fetchLiveCryptoFallbackByIds(coinIds: string[]): Promise<CryptoPr
   }
 }
 
+async function fetchArgentinaDatosSparkline(casa: string): Promise<number[]> {
+  try {
+    const res = await fetch(`https://api.argentinadatos.com/v1/cotizaciones/dolares/${casa}`, {
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) return []
+    const payload = (await res.json()) as ArgentinaDatosRate[]
+    if (!Array.isArray(payload)) return []
+    return payload
+      .slice(-30)
+      .map((row) => row.venta)
+      .filter((v): v is number => typeof v === "number")
+  } catch {
+    return []
+  }
+}
+
 async function fetchProviderExchangeSparklines() {
   const entries = await Promise.all(
     Object.entries(DOLAR_CASA_TO_RATE_TYPE).map(async ([casa, rateType]) => {
@@ -106,14 +127,23 @@ async function fetchProviderExchangeSparklines() {
         const res = await fetch(`https://dolarapi.com/v1/dolares/${casa}?days=30`, {
           next: { revalidate: 300 },
         })
-        if (!res.ok) return [rateType, [] as number[]] as const
-        const payload = (await res.json()) as DolarApiHistoricalRate[] | DolarApiHistoricalRate
-        if (!Array.isArray(payload)) return [rateType, [] as number[]] as const
-        const values = payload.map((point) => point.venta).filter((value) => typeof value === "number").slice(-30)
-        return [rateType, values] as const
+        if (res.ok) {
+          const payload = (await res.json()) as DolarApiHistoricalRate[] | DolarApiHistoricalRate
+          if (Array.isArray(payload)) {
+            const values = payload
+              .map((point) => point.venta)
+              .filter((value): value is number => typeof value === "number")
+              .slice(-30)
+            if (values.length > 1) return [rateType, values] as const
+          }
+        }
       } catch {
-        return [rateType, [] as number[]] as const
+        // fall through to argentinadatos
       }
+
+      // Fallback: argentinadatos.com has reliable 30-day daily history
+      const fallback = await fetchArgentinaDatosSparkline(casa)
+      return [rateType, fallback] as const
     }),
   )
 
@@ -121,28 +151,31 @@ async function fetchProviderExchangeSparklines() {
 }
 
 async function fetchProviderCryptoSparklines(snapshotPrices: CryptoPrice[]) {
-  const entries = await Promise.all(
-    snapshotPrices.map(async (price) => {
-      try {
-        const res = await fetch(
-          `https://api.coingecko.com/api/v3/coins/${price.coin_id}/market_chart?vs_currency=usd&days=30&interval=daily`,
-          {
-            next: { revalidate: 120 },
-            headers: { Accept: "application/json" },
-          },
-        )
-        if (!res.ok) return [price.coin_id, { usd: [] as number[], ars: [] as number[] }] as const
-
-        const chart = (await res.json()) as CoinMarketChartResponse
-        const usd = (chart.prices || []).map((point) => point[1]).slice(-30)
-        const ratio = price.price_usd > 0 ? price.price_ars / price.price_usd : 0
-        const ars = usd.map((value) => value * ratio)
-        return [price.coin_id, { usd, ars }] as const
-      } catch {
-        return [price.coin_id, { usd: [] as number[], ars: [] as number[] }] as const
+  // Run sequentially to avoid triggering CoinGecko rate limits on a cold cache.
+  // Next.js per-URL caching (revalidate: 120) means warm renders stay fast.
+  const entries: Array<[string, { usd: number[]; ars: number[] }]> = []
+  for (const price of snapshotPrices) {
+    try {
+      const res = await fetch(
+        `https://api.coingecko.com/api/v3/coins/${price.coin_id}/market_chart?vs_currency=usd&days=30&interval=daily`,
+        {
+          next: { revalidate: 120 },
+          headers: { Accept: "application/json" },
+        },
+      )
+      if (!res.ok) {
+        entries.push([price.coin_id, { usd: [], ars: [] }])
+        continue
       }
-    }),
-  )
+      const chart = (await res.json()) as CoinMarketChartResponse
+      const usd = (chart.prices || []).map((point) => point[1]).slice(-30)
+      const ratio = price.price_usd > 0 ? price.price_ars / price.price_usd : 0
+      const ars = usd.map((value) => value * ratio)
+      entries.push([price.coin_id, { usd, ars }])
+    } catch {
+      entries.push([price.coin_id, { usd: [], ars: [] }])
+    }
+  }
 
   return Object.fromEntries(entries) as Record<string, { usd: number[]; ars: number[] }>
 }

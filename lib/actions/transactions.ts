@@ -6,6 +6,9 @@ import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, normalizeTimeHHmm, toTimeHHmmFromDate } from "@/lib/date-utils"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
+import { getDataScope } from "@/lib/actions/data-scope"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { requestDeletion } from "@/lib/actions/pending-deletions"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -74,6 +77,7 @@ export async function getTransactions(params?: {
 }) {
   try {
     const supabase = await createClient()
+    const scope = await getDataScope()
 
     let query = supabase
       .from("transactions")
@@ -101,6 +105,11 @@ export async function getTransactions(params?: {
       query = query.limit(params.limit)
     }
 
+    if (scope === "mine") {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) query = query.eq("created_by", user.id)
+    }
+
     const { data, error } = await query
 
     if (error) {
@@ -122,6 +131,7 @@ export async function getTransactions(params?: {
 export async function getTopTransactionsByAmount(params?: { limit?: number; month?: number; year?: number }) {
   try {
     const supabase = await createClient()
+    const scope = await getDataScope()
 
     const limit = params?.limit ?? 5
 
@@ -145,6 +155,11 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
     }
 
     query = query.limit(limit)
+
+    if (scope === "mine") {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) query = query.eq("created_by", user.id)
+    }
 
     const { data, error } = await query
 
@@ -324,15 +339,27 @@ export async function updateTransaction(id: string, formData: FormData) {
   return { success: true }
 }
 
-export async function deleteTransaction(id: string) {
-  const supabase = await createClient()
-
-  const { error } = await supabase.from("transactions").delete().eq("id", id)
-
-  if (error) {
-    console.error("Error deleting transaction:", error)
-    return { success: false, error: error.message }
+export async function deleteTransaction(id: string): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
+  const currentProfile = await getCurrentProfile()
+  if (!currentProfile) return { success: false, error: "No autenticado" }
+  if (currentProfile.role === "viewer") {
+    return { success: false, error: "Los espectadores no pueden eliminar datos" }
   }
+
+  if (currentProfile.role === "member") {
+    const result = await requestDeletion("transaction", id)
+    if (!result.success) return result
+    return { success: true, pending: true }
+  }
+
+  // Admin: delete directly
+  const supabase = await createClient()
+  const { error } = await supabase.from("transactions").delete().eq("id", id)
+  if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
   revalidatePath("/transacciones")
@@ -341,8 +368,9 @@ export async function deleteTransaction(id: string) {
 
 export async function getMonthlyTotals(year: number, month: number) {
   const supabase = await createClient()
+  const scope = await getDataScope()
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("transactions")
     .select(`
       transaction_type,
@@ -354,6 +382,13 @@ export async function getMonthlyTotals(year: number, month: number) {
     `)
     .eq("year", year)
     .eq("month", month)
+
+  if (scope === "mine") {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) query = query.eq("created_by", user.id)
+  }
+
+  const { data, error } = await query
 
   if (error) {
     console.error("Error fetching monthly totals:", error)
@@ -368,6 +403,7 @@ export async function getMonthlyTotals(year: number, month: number) {
     is_balance_deducting?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
+
 
   // Transform data for aggregation with savings awareness
   const transformedData = typedData.map((t) => ({
@@ -384,8 +420,9 @@ export async function getMonthlyTotals(year: number, month: number) {
 
 export async function getYearlyTotals(year: number) {
   const supabase = await createClient()
+  const scope = await getDataScope()
 
-  const { data, error } = await supabase
+  let yearQuery = supabase
     .from("transactions")
     .select(`
       transaction_type,
@@ -396,6 +433,13 @@ export async function getYearlyTotals(year: number) {
       category:categories(is_savings_transfer)
     `)
     .eq("year", year)
+
+  if (scope === "mine") {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) yearQuery = yearQuery.eq("created_by", user.id)
+  }
+
+  const { data, error } = await yearQuery
 
   if (error) {
     console.error("Error fetching yearly totals:", error)
@@ -410,6 +454,7 @@ export async function getYearlyTotals(year: number) {
     is_balance_deducting?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
+
 
   // Transform data for aggregation with savings awareness
   const transformedData = typedData.map((t) => ({

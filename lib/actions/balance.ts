@@ -3,6 +3,7 @@
 import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
+import { getDataScope } from "@/lib/actions/data-scope"
 
 type BalanceTransactionRow = {
   category_id: string | null
@@ -73,17 +74,27 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
 }> {
   try {
     const supabase = await createServerClient()
+    const scope = await getDataScope()
+    let scopeUserId: string | null = null
+    if (scope === "mine") {
+      const { data: { user } } = await supabase.auth.getUser()
+      scopeUserId = user?.id ?? null
+    }
 
     // Get all transactions for the year
     const startDate = `${year}-01-01`
     const endDate = `${year}-12-31`
 
-    const { data: transactions, error: txError } = await supabase
+    let txQuery = supabase
       .from("transactions")
       .select("*, category:categories(*)")
       .gte("transaction_date", startDate)
       .lte("transaction_date", endDate)
       .order("transaction_date", { ascending: true })
+
+    if (scopeUserId) txQuery = txQuery.eq("created_by", scopeUserId)
+
+    const { data: transactions, error: txError } = await txQuery
 
     if (txError) throw txError
 
@@ -203,16 +214,26 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
     if (catError) throw catError
 
     const annualData: AnnualBalance[] = []
+    const scope = await getDataScope()
+    let scopeUserId: string | null = null
+    if (scope === "mine") {
+      const { data: { user } } = await supabase.auth.getUser()
+      scopeUserId = user?.id ?? null
+    }
 
     for (const year of years) {
       const startDate = `${year}-01-01`
       const endDate = `${year}-12-31`
 
-      const { data: transactions, error: txError } = await supabase
+      let annualTxQuery = supabase
         .from("transactions")
         .select("*, category:categories(*)")
         .gte("transaction_date", startDate)
         .lte("transaction_date", endDate)
+
+      if (scopeUserId) annualTxQuery = annualTxQuery.eq("created_by", scopeUserId)
+
+      const { data: transactions, error: txError } = await annualTxQuery
 
       if (txError) throw txError
 

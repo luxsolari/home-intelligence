@@ -6,7 +6,14 @@ import { Card } from "@/components/ui/card"
 import { DollarSign } from "lucide-react"
 import Link from "next/link"
 
-export default function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ initial_role?: string }>
+}) {
+  const params = await searchParams
+  const initialRole = params.initial_role === "viewer" ? "viewer" : "member"
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md space-y-8 p-8">
@@ -19,6 +26,8 @@ export default function SignUpPage() {
         </div>
 
         <form className="space-y-4">
+          <input type="hidden" name="initial_role" value={initialRole} />
+
           <div className="space-y-2">
             <Label htmlFor="full_name">Nombre completo</Label>
             <Input id="full_name" name="full_name" type="text" placeholder="Juan Perez" required />

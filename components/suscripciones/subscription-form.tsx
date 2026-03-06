@@ -7,26 +7,104 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
-import { createSubscription, updateSubscription } from "@/lib/actions/subscriptions"
+import { createSubscription, updateSubscription, addSubscriptionCategory, deleteSubscriptionCategory } from "@/lib/actions/subscriptions"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Subscription } from "@/lib/types"
-import { Plus, Loader2 } from "lucide-react"
+import type { Subscription, SubscriptionCategory } from "@/lib/types"
+import { Check, ChevronsUpDown, Plus, Loader2, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { cn } from "@/lib/utils"
+import { useToast } from "@/hooks/use-toast"
+
+export const PERIOD_LABELS: Record<string, string> = {
+  weekly:   "Semanal",
+  monthly:  "Mensual",
+  quarterly: "Trimestral",
+  biannual: "Semestral",
+  annual:   "Anual",
+}
 
 interface SubscriptionFormProps {
   subscription?: Subscription
   trigger?: React.ReactNode
+  categories: SubscriptionCategory[]
+  isAdmin?: boolean
 }
 
-export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProps) {
+export function SubscriptionForm({ subscription, trigger, categories, isAdmin = false }: SubscriptionFormProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [isActive, setIsActive] = useState(subscription?.is_active ?? true)
   const [isTrial, setIsTrial] = useState(subscription?.is_trial ?? false)
+  const [isShared, setIsShared] = useState(subscription?.is_shared ?? false)
+
+  // Period state (supports custom free-text)
+  const knownPeriods = Object.keys(PERIOD_LABELS)
+  const initialPeriod = subscription?.period ?? "monthly"
+  const [selectedPeriod, setSelectedPeriod] = useState(
+    knownPeriods.includes(initialPeriod) ? initialPeriod : "__custom__"
+  )
+  const [customPeriodText, setCustomPeriodText] = useState(
+    knownPeriods.includes(initialPeriod) ? "" : initialPeriod
+  )
+
+  // Category combobox state
+  const [categoryPopoverOpen, setCategoryPopoverOpen] = useState(false)
+  const [categorySearch, setCategorySearch] = useState("")
+  const [localCategories, setLocalCategories] = useState<SubscriptionCategory[]>(categories)
+  const [selectedCategory, setSelectedCategory] = useState(subscription?.category ?? "")
+  const [addingCategory, setAddingCategory] = useState(false)
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null)
+
+  const filteredCategories = localCategories.filter((c) =>
+    c.name.toLowerCase().includes(categorySearch.toLowerCase()),
+  )
+  const canAddNew =
+    categorySearch.trim().length > 0 &&
+    !localCategories.find((c) => c.name.toLowerCase() === categorySearch.trim().toLowerCase())
+
+  const handleAddCategory = async () => {
+    const name = categorySearch.trim()
+    if (!name) return
+    setAddingCategory(true)
+    try {
+      const result = await addSubscriptionCategory(name)
+      if (result.success && result.category) {
+        setLocalCategories((prev) =>
+          [...prev, result.category!].sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name)),
+        )
+        setSelectedCategory(result.category.name)
+        setCategorySearch("")
+        setCategoryPopoverOpen(false)
+      } else {
+        toast({ title: "Error al agregar categoría", description: result.error, variant: "destructive" })
+      }
+    } finally {
+      setAddingCategory(false)
+    }
+  }
+
+  const handleDeleteCategory = async (cat: SubscriptionCategory, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setDeletingCategoryId(cat.id)
+    try {
+      const result = await deleteSubscriptionCategory(cat.id)
+      if (result.success) {
+        setLocalCategories((prev) => prev.filter((c) => c.id !== cat.id))
+        if (selectedCategory === cat.name) setSelectedCategory("")
+      } else {
+        toast({ title: "Error al eliminar categoría", description: result.error, variant: "destructive" })
+      }
+    } finally {
+      setDeletingCategoryId(null)
+    }
+  }
 
   const renewalDateDefault = normalizeDateOnly(subscription?.renewal_date || subscription?.renewal_at || "")
   const trialDateDefault = normalizeDateOnly(subscription?.trial_end_date || subscription?.trial_end_at || "")
@@ -38,6 +116,8 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
     const formData = new FormData(e.currentTarget)
     formData.set("is_active", isActive.toString())
     formData.set("is_trial", isTrial.toString())
+    formData.set("is_shared", isShared.toString())
+    formData.set("category", selectedCategory)
 
     try {
       const result = subscription
@@ -83,34 +163,119 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
               />
             </div>
 
+            {/* Category combobox */}
             <div className="space-y-2">
-              <Label htmlFor="category">Categoría</Label>
-              <Select name="category" defaultValue={subscription?.category || ""}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="streaming">Streaming</SelectItem>
-                  <SelectItem value="storage">Storage / AI</SelectItem>
-                  <SelectItem value="programming">Programación</SelectItem>
-                  <SelectItem value="productivity">Productividad</SelectItem>
-                  <SelectItem value="photos">Fotos</SelectItem>
-                  <SelectItem value="other">Otro</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>Categoría</Label>
+              {/* Hidden input so FormData picks up the value */}
+              <input type="hidden" name="category" value={selectedCategory} />
+              <Popover open={categoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={categoryPopoverOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    <span className={cn(!selectedCategory && "text-muted-foreground")}>
+                      {selectedCategory || "Seleccionar categoría"}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                  <Command>
+                    <CommandInput
+                      placeholder="Buscar o escribir nueva..."
+                      value={categorySearch}
+                      onValueChange={setCategorySearch}
+                    />
+                    <CommandList>
+                      <CommandEmpty>
+                        {canAddNew ? (
+                          <span className="text-muted-foreground text-sm px-2">Sin resultados</span>
+                        ) : (
+                          <span className="text-muted-foreground text-sm px-2">Sin categorías</span>
+                        )}
+                      </CommandEmpty>
+                      <CommandGroup>
+                        {filteredCategories.map((cat) => (
+                          <CommandItem
+                            key={cat.id}
+                            value={cat.name}
+                            onSelect={() => {
+                              setSelectedCategory(cat.name)
+                              setCategorySearch("")
+                              setCategoryPopoverOpen(false)
+                            }}
+                            className="flex items-center justify-between pr-1"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Check className={cn("h-4 w-4", selectedCategory === cat.name ? "opacity-100" : "opacity-0")} />
+                              {cat.name}
+                            </div>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteCategory(cat, e)}
+                                disabled={deletingCategoryId === cat.id}
+                                className="ml-2 p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                              >
+                                {deletingCategoryId === cat.id
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <Trash2 className="h-3 w-3" />
+                                }
+                              </button>
+                            )}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                      {isAdmin && canAddNew && (
+                        <>
+                          <CommandSeparator />
+                          <CommandGroup>
+                            <CommandItem
+                              onSelect={handleAddCategory}
+                              disabled={addingCategory}
+                              className="text-primary"
+                            >
+                              {addingCategory
+                                ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                : <Plus className="mr-2 h-4 w-4" />
+                              }
+                              Agregar &ldquo;{categorySearch.trim()}&rdquo;
+                            </CommandItem>
+                          </CommandGroup>
+                        </>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="period">Periodicidad</Label>
-              <Select name="period" defaultValue={subscription?.period || "monthly"}>
+              <input type="hidden" name="period" value={selectedPeriod === "__custom__" ? customPeriodText : selectedPeriod} />
+              <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="monthly">Mensual</SelectItem>
-                  <SelectItem value="annual">Anual</SelectItem>
+                  {Object.entries(PERIOD_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                  <SelectItem value="__custom__">Personalizado...</SelectItem>
                 </SelectContent>
               </Select>
+              {selectedPeriod === "__custom__" && (
+                <Input
+                  placeholder="ej. bimestral, cada 45 días..."
+                  value={customPeriodText}
+                  onChange={(e) => setCustomPeriodText(e.target.value)}
+                  autoFocus
+                />
+              )}
             </div>
 
             <div className="space-y-2">
@@ -178,19 +343,24 @@ export function SubscriptionForm({ subscription, trigger }: SubscriptionFormProp
               <Switch id="is_trial" checked={isTrial} onCheckedChange={setIsTrial} />
             </div>
 
-            {isTrial && (
-              <>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="trial_end_date">Fin de Prueba</Label>
-                  <Input
-                    id="trial_end_date"
-                    name="trial_end_date"
-                    type="date"
-                    defaultValue={trialDateDefault}
-                  />
-                </div>
+            <div className="flex items-center justify-between space-x-2">
+              <div>
+                <Label htmlFor="is_shared">Compartida</Label>
+                <p className="text-xs text-muted-foreground">Visible para todos los miembros</p>
+              </div>
+              <Switch id="is_shared" checked={isShared} onCheckedChange={setIsShared} />
+            </div>
 
-              </>
+            {isTrial && (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="trial_end_date">Fin de Prueba</Label>
+                <Input
+                  id="trial_end_date"
+                  name="trial_end_date"
+                  type="date"
+                  defaultValue={trialDateDefault}
+                />
+              </div>
             )}
           </div>
 
