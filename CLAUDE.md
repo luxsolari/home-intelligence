@@ -1,0 +1,268 @@
+# CLAUDE.md - Home Intelligence
+
+Family finance management web app for the Argentine market with multi-currency support (ARS, USD Oficial, USD Crypto).
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router), React 19, TypeScript (strict)
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss` plugin), shadcn/ui ("new-york" style, copy-paste components)
+- **Backend**: Supabase (PostgreSQL + Auth + RLS)
+- **Data Fetching**: SWR for client-side caching
+- **Forms**: React Hook Form + Zod validation
+- **Charts**: Recharts
+- **Fonts**: Space Grotesk (sans-serif) + Space Mono (monospace) via Google Fonts
+- **Icons**: Lucide React
+- **Analytics**: Vercel Analytics
+- **Package Manager**: pnpm
+- **Testing**: Vitest (tests in `lib/**/*.test.ts`)
+- **Deployment**: Vercel
+
+## Commands
+
+```bash
+pnpm dev            # Start dev server (localhost:3000)
+pnpm build          # Production build (TS errors ignored in config)
+pnpm lint           # ESLint + date contract validation
+pnpm lint:dates     # Check for risky date patterns (bare new Date() on date-only fields)
+pnpm test           # Run vitest tests
+pnpm test:watch     # Watch mode tests
+```
+
+## Project Structure
+
+```
+app/                          # Next.js App Router
+  (dashboard)/                # Route group - all protected pages
+    layout.tsx                # Dashboard layout (sidebar, header, auth check)
+    page.tsx                  # Home dashboard (/)
+    activos/                  # Assets (/activos)
+    admin/                    # Admin section with own layout
+      solicitudes/            # Pending deletion requests (/admin/solicitudes)
+      usuarios/               # User management (/admin/usuarios)
+    balance-anual/            # Annual balance (/balance-anual)
+    balance-mensual/          # Monthly balance (/balance-mensual)
+    configuracion/            # Settings (/configuracion)
+    cotizaciones/             # Exchange rates (/cotizaciones)
+    perfil/                   # User profile (/perfil)
+    suscripciones/            # Subscriptions (/suscripciones)
+    transacciones/            # Transactions (/transacciones)
+  api/                        # API routes
+    cotizaciones/             # Exchange rate endpoints (+ crypto/ sub-routes)
+    dashboard/top-transactions/
+    export/                   # Data export (POST)
+    notifications/
+    sync/                     # Price sync endpoints (all-prices, crypto-prices, exchange-rates)
+    transactions/[id]/        # Single transaction CRUD
+  auth/                       # Auth pages (login, sign-up, callback, error)
+components/
+  ui/                         # ~58 shadcn/ui components
+  activos/                    # Asset components
+  admin/                      # Admin components
+  balance/                    # Balance tables/selectors
+  configuracion/              # Settings tabs
+  cotizaciones/               # Exchange rate components
+  dashboard/                  # Dashboard widgets
+  layout/                     # Sidebar, header, notifications
+  perfil/                     # Profile form, avatar cropper
+  providers/                  # TimezoneProvider context
+  suscripciones/              # Subscription components
+  sync/                       # Auto-sync on load
+  transactions/               # Transaction form, table, filters
+lib/
+  actions/                    # 15 Server Action modules (the main business logic layer)
+  supabase/                   # 4 Supabase clients: server.ts, client.ts, admin.ts, proxy.ts
+  types.ts                    # All TypeScript interfaces
+  date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
+  csv-parser.ts               # CSV import parsing
+  projections.ts              # Financial projection calculations
+  server-error-utils.ts       # Error logging utilities
+  utils.ts                    # cn() function + badge/color style utilities
+hooks/                        # use-mobile.ts, use-toast.ts
+scripts/                      # SQL migrations (001-029) + date contract validator
+docs/                         # Comprehensive documentation (see below)
+```
+
+## Architecture Patterns
+
+### Component Model
+- **Server Components by default** (no `"use client"` directive). Fetch data directly via Server Actions.
+- **Client Components** only when interactivity is needed (forms, state, event handlers). Mark with `"use client"`.
+- **Server Actions** (`"use server"`) are the primary data mutation layer. Located in `lib/actions/`.
+
+### Server Action Pattern
+Every server action follows this structure:
+1. Create Supabase client: `const supabase = await createClient()`
+2. Get authenticated user: `const { data: { user } } = await supabase.auth.getUser()`
+3. Validate input with Zod
+4. Check permissions (role-based via `getCurrentProfile()`)
+5. Execute database query
+6. Call `revalidatePath()` after mutations
+7. Return `{ success: boolean; error?: string; data?: T }`
+
+### Settings Pattern
+Key-value store in `settings` table. Access via `lib/actions/settings.ts`:
+- `getSetting(key)` / `getSettingsMap()` - Read settings
+- `upsertSetting(key, value)` - Create or update a setting
+- Known keys: `user_timezone`, `data_scope`, `privacy_mode`, projection configs
+
+### Supabase Clients
+- `lib/supabase/server.ts` - Server-side client (uses cookies, respects RLS). **Use this by default.**
+- `lib/supabase/client.ts` - Browser client (singleton). For client components only.
+- `lib/supabase/admin.ts` - Service role client (bypasses RLS). **Admin operations only. Never expose to client.**
+- `lib/supabase/proxy.ts` - Proxy variant.
+
+### State Management
+No Redux/Zustand. Use:
+- Server Components for initial data load
+- SWR for client-side caching/polling
+- URL params as source of truth for filters
+- React Context for cross-cutting concerns (timezone)
+
+### Auth Guards (No Middleware)
+There is **no `middleware.ts`** file. Auth is enforced at the layout level:
+- `app/(dashboard)/layout.tsx` - Calls `getCurrentProfile()`; redirects to `/auth/login` if null. Also loads timezone and data scope.
+- `app/(dashboard)/admin/layout.tsx` - Checks `profile.role !== "admin"`; redirects to `/` if not admin.
+
+### Data Scope
+A `DataScope` toggle (`"all"` | `"mine"`) stored in a cookie (1-year expiration) controls whether users see all household data or only their own records. Implemented via `getDataScope()` / `setDataScope()` in `lib/actions/data-scope.ts`.
+
+### Pending Deletions Flow
+Non-admin users cannot delete records directly. Instead:
+1. Member calls `requestDeletion(resourceType, resourceId)` which creates a `pending_deletions` row
+2. Admin reviews in `/admin/solicitudes` and calls `resolveDeletion(requestId, approve)`
+3. If approved, the resource is deleted and status updated. If rejected, only status updated.
+Supported resource types: `transaction`, `subscription`, `asset`.
+
+### Auto-Sync
+`components/sync/auto-sync-on-load.tsx` fires a non-blocking POST to `/api/sync/all-prices` on dashboard mount. Server-side frequency guards prevent excessive syncing.
+
+### Privacy Mode
+A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financial data in the UI. Controlled via `components/dashboard/privacy-toggle.tsx`.
+
+## Database
+
+### Core Tables (all have RLS enabled)
+- **profiles** - User profiles (auto-created on signup via trigger)
+- **transactions** - Financial records (expense/income/transfer) with multi-currency amounts
+- **categories** - Transaction categories (admin-managed)
+- **exchange_rates** - USD exchange rate history (oficial, crypto, tarjeta, mep)
+- **crypto_prices** - Cryptocurrency price tracking
+- **subscriptions** - Recurring service subscriptions
+- **assets** - Investment/savings tracking
+- **settings** - Key-value app settings
+- **pending_deletions** - Deletion request queue (member requests, admin approves)
+- **subscription_categories** - Subscription category taxonomy
+
+### RLS Policy Pattern
+All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE (own records), DELETE (admin only). Members can request deletions via `pending_deletions`.
+
+### Roles
+- **admin** - Full access; manages users, settings, all data
+- **member** - CRUD own records; requests deletions
+- **viewer** - Read-only access
+
+### Key Triggers
+- `handle_new_user` - Auto-creates profile row on auth.users insert
+- `set_first_user_admin` - Promotes first registered user to admin role
+
+### Migrations
+SQL migration files in `scripts/` numbered 001-029. Run manually in Supabase SQL editor.
+
+## Date Handling (Critical)
+
+This project has a strict date handling contract (see `docs/14-date-handling-contract.md`).
+
+### Rules
+- **NEVER** parse `YYYY-MM-DD` strings with `new Date()` - causes off-by-one timezone errors
+- **NEVER** use `new Date()` on `transaction_date` fields
+- **NEVER** store naive local times as UTC
+- **NEVER** use `.getHours()` in components - use `formatDateTimeInTZ()`
+
+### Two Field Types
+- **DateOnly** (`transaction_date`): `YYYY-MM-DD` string, no timezone conversion needed
+- **DateTime** (`transaction_occurred_at`, `created_at`, `renewal_at`, etc.): ISO timestamp with timezone
+
+### Key Helpers (lib/date-utils.ts)
+19 exported functions using pure Intl API (no external date library for timezone ops). Key ones:
+- `normalizeDateOnly(value)` - Validate/coerce YYYY-MM-DD
+- `normalizeTimeHHmm(value)` - Validate HH:mm
+- `combineDateOnlyAndTimeToISOString(date, time, timezone)` - Form input to ISO string
+- `naiveLocalTimeToUTCISO(date, time, timezone)` - Core TZ-aware converter (DST-safe, two-pass)
+- `formatDateTimeInTZ(input, timezone, options)` - Display dates in user's timezone
+- `formatDateOnlyCompactAR(value)` - Format date-only for display (no TZ needed)
+- `parseFlexibleDateTime(value)` - Accepts YYYY-MM-DD or ISO strings
+- `daysUntilDateTime(value)` / `daysUntilDateOnly(value)` - Duration calculations
+
+### Timezone Architecture
+- User timezone stored in `settings` table (key: `user_timezone`, default: `America/Argentina/Buenos_Aires`)
+- `TimezoneProvider` context in `components/providers/timezone-context.tsx`
+- Client components: `const timezone = useTimezone()`
+- Server actions: Read timezone from settings before date operations
+
+### Guardrail
+`pnpm lint:dates` runs `scripts/validate-date-contract.mjs` to catch violations.
+
+## Conventions
+
+### Naming
+- Components: `PascalCase` (TransactionForm)
+- Functions: `camelCase` (createTransaction)
+- Constants: `SCREAMING_SNAKE_CASE` (MAX_FILE_SIZE)
+- Files: `kebab-case` (transaction-form.tsx)
+- Types/Interfaces: `PascalCase`
+
+### Code Style
+- Comments in **Spanish** (team language)
+- Import order: React -> Next.js -> third-party -> components -> actions -> types
+- Use `[v0]` prefix for debug logs during development (remove before commit)
+- Use `logServerError()` / `logClientError()` for error logging
+- Use `toast()` (sonner) for user notifications, never `alert()`
+- Path alias: `@/*` maps to project root
+
+### Styling
+- Mobile-first responsive design
+- Use Tailwind utility classes
+- Semantic tokens: `bg-card`, `text-foreground`, `border-border`
+- Use `class-variance-authority` (cva) for component variants
+- shadcn/ui components are copy-pasted (not npm installed) in `components/ui/`
+- Privacy mode: `[data-privacy-mode="on"]` CSS attribute blurs sensitive values
+- Dark/light theme via `ThemeProvider` (localStorage-based, prevents FOUC with inline script)
+
+### Git Conventions
+- Commit style: `feat:` / `fix:` / `docs:` / `refactor:` / `chore:`
+- Branch from `main`
+- PRs require review
+
+## Security Checklist
+- Always validate inputs server-side with Zod
+- Always verify auth in Server Actions (`supabase.auth.getUser()`)
+- Always check user role before privileged operations
+- Never expose `SUPABASE_SERVICE_ROLE_KEY` to client
+- RLS must be active on all tables
+- Use `createClient()` (server) by default, `createAdminClient()` only for auth/admin ops
+
+## Environment Variables
+No `.env.example` file exists. Create `.env.local` manually with:
+```
+NEXT_PUBLIC_SUPABASE_URL      # Supabase project URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY # Supabase anon key (public, RLS-protected)
+SUPABASE_SERVICE_ROLE_KEY     # Service role key (server-only, bypasses RLS)
+```
+
+## Documentation
+Comprehensive docs in `docs/`:
+- `02-architecture.md` - System architecture
+- `03-database-schema.md` - Full DB schema reference
+- `04-development-guide.md` - Development conventions
+- `08-ai-instructions.md` - AI agent guidelines
+- `09-project-context.md` - Project history and decisions
+- `14-date-handling-contract.md` - Timezone/date contract (critical)
+
+## AI Agent Guidelines
+- **Read before write**: Explore context with glob/grep before making changes
+- **Minimal impact**: Edit only necessary files; surgical changes; reuse existing code
+- **Scope check**: If changes exceed 3 files or touch DB schema, pause and create a plan
+- **Keep docs in sync**: Update `docs/` for significant code changes
+- **No `any` types**: Use proper TypeScript types from `lib/types.ts`
+- **No debug logs in commits**: Remove `[v0]` console.logs before committing
+- **Test date handling**: Run `pnpm lint:dates` after touching any date-related code
