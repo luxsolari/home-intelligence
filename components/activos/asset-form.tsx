@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Plus, Loader2 } from "lucide-react"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
+import { logClientError } from "@/lib/server-error-utils"
 import type { Asset } from "@/lib/types"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
@@ -37,6 +38,7 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
       platform: formData.get("platform") as string,
       notes: formData.get("notes") as string,
       last_updated: new Date().toISOString(),
+      created_by: null,
     }
 
     try {

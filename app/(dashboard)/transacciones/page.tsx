@@ -5,6 +5,7 @@ import { TransactionsFilters } from "@/components/transactions/transactions-filt
 import { TransactionFormButton } from "@/components/transactions/transaction-form-button"
 import { getTransactions } from "@/lib/actions/transactions"
 import { getCategories } from "@/lib/actions/categories"
+import { getAllProfiles } from "@/lib/actions/profiles"
 import { getSetting } from "@/lib/actions/settings"
 import type { TransactionType } from "@/lib/types"
 
@@ -14,6 +15,10 @@ interface PageProps {
     month?: string
     type?: string
     category?: string
+    createdBy?: string
+    updatedBy?: string
+    dateFrom?: string
+    dateTo?: string
   }>
 }
 
@@ -25,10 +30,15 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const month = params.month ? Number.parseInt(params.month) : undefined
   const type = params.type as TransactionType | undefined
   const categoryId = params.category
+  const createdBy = params.createdBy
+  const updatedBy = params.updatedBy
+  const dateFrom = params.dateFrom
+  const dateTo = params.dateTo
 
-  const [transactions, categories, largeAmountThresholdSetting] = await Promise.all([
-    getTransactions({ year, month, type, categoryId }),
+  const [transactions, categories, profiles, largeAmountThresholdSetting] = await Promise.all([
+    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, dateFrom, dateTo }),
     getCategories(),
+    getAllProfiles(),
     getSetting("large_amount_threshold"),
   ])
 
@@ -43,8 +53,8 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
       <div className="space-y-6 p-6">
         {/* Actions Bar */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <Suspense fallback={<div className="h-9 w-[500px] animate-pulse rounded bg-muted" />}>
-            <TransactionsFilters categories={categories} />
+          <Suspense fallback={<div className="h-9 flex-1 animate-pulse rounded bg-muted" />}>
+            <TransactionsFilters categories={categories} profiles={profiles} />
           </Suspense>
           <TransactionFormButton categories={categories} />
         </div>

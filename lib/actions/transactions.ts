@@ -74,10 +74,16 @@ export async function getTransactions(params?: {
   type?: TransactionType
   categoryId?: string
   limit?: number
+  createdBy?: string
+  updatedBy?: string
+  dateFrom?: string // YYYY-MM-DD; cuando está presente, anula los filtros year/month
+  dateTo?: string   // YYYY-MM-DD; cuando está presente, anula los filtros year/month
 }) {
   try {
     const supabase = await createClient()
     const scope = await getDataScope()
+
+    const hasDateRange = params?.dateFrom || params?.dateTo
 
     let query = supabase
       .from("transactions")
@@ -88,18 +94,28 @@ export async function getTransactions(params?: {
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
       .order("transaction_date", { ascending: false })
+      .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
 
-    if (params?.month) {
-      query = query.eq("month", params.month)
+    if (hasDateRange) {
+      // El rango de fechas reemplaza los filtros de año/mes
+      if (params?.dateFrom) query = query.gte("transaction_date", params.dateFrom)
+      if (params?.dateTo) query = query.lte("transaction_date", params.dateTo)
+    } else {
+      if (params?.month) query = query.eq("month", params.month)
+      if (params?.year) query = query.eq("year", params.year)
     }
-    if (params?.year) {
-      query = query.eq("year", params.year)
-    }
+
     if (params?.type) {
       query = query.eq("transaction_type", params.type)
     }
     if (params?.categoryId) {
       query = query.eq("category_id", params.categoryId)
+    }
+    if (params?.createdBy) {
+      query = query.eq("created_by", params.createdBy)
+    }
+    if (params?.updatedBy) {
+      query = query.eq("updated_by", params.updatedBy)
     }
     if (params?.limit) {
       query = query.limit(params.limit)
@@ -395,7 +411,7 @@ export async function getMonthlyTotals(year: number, month: number) {
     return null
   }
 
-  const typedData = (data || []) as Array<{
+  const typedData = (data || []) as unknown as Array<{
     transaction_type: TransactionType
     amount_ars: number | null
     amount_usd_oficial: number | null
@@ -446,7 +462,7 @@ export async function getYearlyTotals(year: number) {
     return null
   }
 
-  const typedData = (data || []) as Array<{
+  const typedData = (data || []) as unknown as Array<{
     transaction_type: TransactionType
     amount_ars: number | null
     amount_usd_oficial: number | null

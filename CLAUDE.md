@@ -78,7 +78,7 @@ lib/
   server-error-utils.ts       # Error logging utilities
   utils.ts                    # cn() function + badge/color style utilities
 hooks/                        # use-mobile.ts, use-toast.ts
-scripts/                      # SQL migrations (001-029) + date contract validator
+scripts/                      # SQL migration files ONLY (001-029); do not place unrelated scripts here
 docs/                         # Comprehensive documentation (see below)
 ```
 
@@ -167,6 +167,7 @@ All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE 
 
 ### Migrations
 SQL migration files in `scripts/` numbered 001-029. Run manually in Supabase SQL editor.
+**`scripts/` is reserved exclusively for Supabase migration files.** Do not place utility scripts, validators, or other tooling there.
 
 ## Date Handling (Critical)
 
@@ -220,7 +221,7 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Path alias: `@/*` maps to project root
 
 ### Styling
-- Mobile-first responsive design
+- **Responsive-first**: Design adapts gracefully across the full screen-size spectrum — large desktop monitors, laptops, small notebooks, tablets, and mobile phones. No layout should be designed exclusively for one screen size.
 - Use Tailwind utility classes
 - Semantic tokens: `bg-card`, `text-foreground`, `border-border`
 - Use `class-variance-authority` (cva) for component variants
@@ -258,11 +259,17 @@ Comprehensive docs in `docs/`:
 - `09-project-context.md` - Project history and decisions
 - `14-date-handling-contract.md` - Timezone/date contract (critical)
 
+**Documentation rules:**
+- All docs live in `docs/`. The only exceptions are `README.md` and `CLAUDE.md` at the project root.
+- When working on a feature or refactor, update existing docs first before creating new ones. Only create a new doc file if no existing doc covers the topic.
+
 ## AI Agent Guidelines
 - **Read before write**: Explore context with glob/grep before making changes
 - **Minimal impact**: Edit only necessary files; surgical changes; reuse existing code
 - **Scope check**: If changes exceed 3 files or touch DB schema, pause and create a plan
-- **Keep docs in sync**: Update `docs/` for significant code changes
+- **Keep docs in sync**: After any feature or refactor, update affected docs in `docs/` before creating new doc files
+- **Ask questions**: When design choices are ambiguous or a task needs clarification, ask before proceeding — do not guess and implement
 - **No `any` types**: Use proper TypeScript types from `lib/types.ts`
 - **No debug logs in commits**: Remove `[v0]` console.logs before committing
 - **Test date handling**: Run `pnpm lint:dates` after touching any date-related code
+- **Responsive-first**: Never design for a single screen size; solutions must be validated across the full spectrum (large monitor → laptop → notebook → tablet → mobile)

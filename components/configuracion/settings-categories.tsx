@@ -428,20 +428,18 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
               </div>
             )}
 
-            {newType !== "transfer" && (
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="new-monthly-budget">Presupuesto mensual</Label>
-                <Input
-                  id="new-monthly-budget"
-                  type="number"
-                  value={newMonthlyBudget}
-                  onChange={(e) => setNewMonthlyBudget(e.target.value)}
-                  placeholder="Ej: 50000 (opcional)"
-                  min="0"
-                  step="1000"
-                />
-              </div>
-            )}
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="new-monthly-budget">Presupuesto mensual</Label>
+              <Input
+                id="new-monthly-budget"
+                type="number"
+                value={newMonthlyBudget}
+                onChange={(e) => setNewMonthlyBudget(e.target.value)}
+                placeholder="Ej: 50000 (opcional)"
+                min="0"
+                step="1000"
+              />
+            </div>
           </div>
         )}
 
