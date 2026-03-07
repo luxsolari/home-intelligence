@@ -143,7 +143,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
 
       if (result.success && result.rates) {
         const newRates = { ...rates }
-        result.rates.forEach((r) => {
+        result.rates.forEach((r: LiveRate) => {
           const config = RATE_CONFIG.find((c) => c.type === r.rate_type)
           if (config) {
             newRates[config.key] = { buy: r.buy_rate, sell: r.sell_rate }

@@ -141,14 +141,14 @@ export async function GET(request: Request) {
           symbol: row.coin_id
             .split("-")
             .filter(Boolean)
-            .map((part) => part.slice(0, 3))
+            .map((part: string) => part.slice(0, 3))
             .join("")
             .toUpperCase()
             .slice(0, 8),
           name: row.coin_id
             .split("-")
             .filter(Boolean)
-            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+            .map((part: string) => part.charAt(0).toUpperCase() + part.slice(1))
             .join(" "),
         }
         const meta = {
@@ -260,7 +260,7 @@ export async function GET(request: Request) {
         change_24h_usd: values.usd_24h_change,
         change_24h_ars: values.ars_24h_change,
         sparkline_usd: usdSparkline,
-        sparkline_ars: usdSparkline.map((v) => v * ratio),
+        sparkline_ars: usdSparkline.map((v: number) => v * ratio),
       }
     })
 

@@ -11,7 +11,8 @@ import { SettingsRates } from "@/components/configuracion/settings-rates"
 import { SettingsTheme } from "@/components/configuracion/settings-theme"
 import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
 import { SettingsData } from "@/components/configuracion/settings-data"
-import type { Category } from "@/lib/types"
+import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
+import type { Category, PendingDeletionWithDetail } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import {
   Settings,
@@ -23,6 +24,7 @@ import {
   Bell,
   Database,
   Zap,
+  Users,
 } from "lucide-react"
 
 const SECTIONS = [
@@ -35,6 +37,7 @@ const SECTIONS = [
   { key: "theme", label: "Tema", icon: Palette },
   { key: "notifications", label: "Notificaciones", icon: Bell },
   { key: "data", label: "Datos", icon: Database },
+  { key: "usuarios", label: "Usuarios", icon: Users },
 ] as const
 
 type SectionKey = (typeof SECTIONS)[number]["key"]
@@ -47,9 +50,10 @@ interface SettingsClientProps {
   profiles: Profile[]
   currentUserId: string
   isAdmin: boolean
+  pendingDeletions: PendingDeletionWithDetail[]
 }
 
-export function SettingsClient({ settings, categories, usageCounts, stats, profiles, currentUserId, isAdmin }: SettingsClientProps) {
+export function SettingsClient({ settings, categories, usageCounts, stats, profiles, currentUserId, isAdmin, pendingDeletions }: SettingsClientProps) {
   const [active, setActive] = useState<SectionKey>("general")
 
   return (
@@ -117,6 +121,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
         {active === "data" && <SettingsData stats={stats} />}
+        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} pendingDeletions={pendingDeletions} />}
       </Card>
 
       {/* Mobile content (no card wrapper) */}
@@ -130,6 +135,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
         {active === "data" && <SettingsData stats={stats} />}
+        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} pendingDeletions={pendingDeletions} />}
       </div>
     </div>
   )
