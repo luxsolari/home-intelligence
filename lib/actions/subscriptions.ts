@@ -1,6 +1,7 @@
 "use server"
 
 import { createServerClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { Subscription, SubscriptionCategory, SubscriptionStatus } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
@@ -234,9 +235,9 @@ export async function deleteSubscription(id: string): Promise<{
       // mode === "allow" → caer al delete directo
     }
 
-    // Admin o member con permiso allow: delete directly
-    const supabase = await createServerClient()
-    const { error } = await supabase.from("subscriptions").delete().eq("id", id)
+    // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("subscriptions").delete().eq("id", id)
     if (error) throw error
 
     revalidatePath("/suscripciones")
