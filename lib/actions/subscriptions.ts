@@ -1,12 +1,13 @@
 "use server"
 
 import { createServerClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
-import type { Subscription, SubscriptionCategory, SubscriptionStatus } from "@/lib/types"
+import type { Subscription, SubscriptionCategory, SubscriptionStatus, PermissionScope } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { advancePeriod } from "@/lib/subscription-utils"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
@@ -167,19 +168,24 @@ export async function updateSubscription(
     const updateData = buildSubscriptionUpdateData(formData, renewalDateOnly, trialDateOnly, renewalAt, trialEndAt)
 
     if (profile.role === "member") {
-      // Verificar propiedad
       const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
-      if (existing?.created_by !== user.id) {
-        return { success: false, error: "Solo puedes editar tus propias suscripciones" }
-      }
-
-      // Resolver modo de edición según permisos configurados
       const permissionsResult = await getMemberPermissions()
       const permissions = permissionsResult.data ?? []
-      const mode = resolveEditMode(user.id, "subscription", permissions)
+
+      const isOwn = existing?.created_by === user.id
+      let scope: PermissionScope = "own"
+      if (!isOwn) {
+        const ownerProfile = await getProfileById(existing?.created_by ?? "")
+        scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
+      }
+
+      const mode = resolveEditMode(user.id, "subscription", permissions, scope)
 
       if (mode === "block") {
-        return { success: false, error: "Las ediciones de suscripciones están bloqueadas para tu cuenta" }
+        return { success: false, error: isOwn
+          ? "Las ediciones de suscripciones están bloqueadas para tu cuenta"
+          : "No tienes permiso para editar este registro"
+        }
       }
 
       if (mode === "request") {
@@ -188,7 +194,18 @@ export async function updateSubscription(
         if (!result.success) return result
         return { success: true, pending: true }
       }
-      // mode === 'allow' → aplicar directamente
+
+      // mode === 'allow'
+      if (!isOwn) {
+        // Cross-user allow: RLS blocks user client — use admin client
+        const adminClient = createAdminClient()
+        const { error } = await adminClient.from("subscriptions").update(updateData).eq("id", id)
+        if (error) return { success: false, error: error.message }
+        revalidatePath("/suscripciones")
+        revalidatePath("/")
+        return { success: true }
+      }
+      // Own allow: fall through to user client below
     }
 
     const { error } = await supabase.from("subscriptions").update(updateData).eq("id", id)
@@ -219,14 +236,38 @@ export async function deleteSubscription(id: string): Promise<{
     }
 
     if (currentProfile.role === "member") {
-      const result = await requestDeletion("subscription", id)
-      if (!result.success) return result
-      return { success: true, pending: true }
+      const supabase = await createServerClient()
+      const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
+      const permissionsResult = await getMemberPermissions()
+      const permissions = permissionsResult.data ?? []
+
+      const isOwn = existing?.created_by === currentProfile.id
+      let scope: PermissionScope = "own"
+      if (!isOwn) {
+        const ownerProfile = await getProfileById(existing?.created_by ?? "")
+        scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
+      }
+
+      const mode = resolveEditMode(currentProfile.id, "subscription", permissions, scope)
+
+      if (mode === "block") {
+        return { success: false, error: isOwn
+          ? "Las eliminaciones de suscripciones están bloqueadas para tu cuenta"
+          : "No tienes permiso para eliminar este registro"
+        }
+      }
+
+      if (mode === "request") {
+        const result = await requestDeletion("subscription", id)
+        if (!result.success) return result
+        return { success: true, pending: true }
+      }
+      // mode === "allow" → caer al delete directo (admin client used below)
     }
 
-    // Admin: delete directly
-    const supabase = await createServerClient()
-    const { error } = await supabase.from("subscriptions").delete().eq("id", id)
+    // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("subscriptions").delete().eq("id", id)
     if (error) throw error
 
     revalidatePath("/suscripciones")
