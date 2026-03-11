@@ -114,7 +114,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <LoadingOverlay active={isLoading} />
+        <LoadingOverlay active={isLoading} label={isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
           <DialogTitle className="font-serif">{isEditing ? "Editar Transacción" : "Nueva Transacción"}</DialogTitle>
           <DialogDescription>

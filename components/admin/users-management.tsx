@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
 import { updateUserRole, deleteUser, type Profile } from "@/lib/actions/profiles"
@@ -24,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Trash2, Loader2, Shield, Eye, Users } from "lucide-react"
+import { Trash2, Loader2, Shield, Eye, Users, Search } from "lucide-react"
 import { InviteDialog } from "./invite-dialog"
 import { formatDateCompactAR } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
@@ -40,6 +41,16 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
   const [loading, setLoading] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState<Profile | null>(null)
+  const [search, setSearch] = useState("")
+  const [roleFilter, setRoleFilter] = useState<string>("all")
+
+  const filtered = useMemo(() => {
+    return profiles.filter((p) => {
+      const matchesSearch = p.full_name.toLowerCase().includes(search.toLowerCase())
+      const matchesRole = roleFilter === "all" || p.role === roleFilter
+      return matchesSearch && matchesRole
+    })
+  }, [profiles, search, roleFilter])
 
   const handleRoleChange = async (userId: string, newRole: UserRole) => {
     setLoading(userId)
@@ -107,76 +118,104 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
         </div>
       </div>
 
+      {/* Search + filter */}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Input
+            placeholder="Buscar usuario…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="w-full sm:w-40">
+            <SelectValue placeholder="Rol" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los roles</SelectItem>
+            <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="member">Miembro</SelectItem>
+            <SelectItem value="viewer">Espectador</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* User list */}
       <div className="space-y-2">
-        {profiles.map((profile) => {
-          const isCurrentUser = profile.id === currentUserId
-          const isLoading = loading === profile.id
+        {filtered.length === 0 ? (
+          <p className="text-center text-sm text-muted-foreground py-6">No hay usuarios que coincidan con la búsqueda.</p>
+        ) : (
+          filtered.map((profile) => {
+            const isCurrentUser = profile.id === currentUserId
+            const isLoading = loading === profile.id
 
-          return (
-            <div
-              key={profile.id}
-              className="flex items-center justify-between rounded-lg border bg-card p-4"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <UserAvatarBadge
-                  name={profile.full_name}
-                  color={profile.avatar_color}
-                  avatarUrl={profile.avatar_url}
-                  size="lg"
-                />
-                <div className="min-w-0">
-                  <p className="truncate font-medium">
-                    {profile.full_name}{" "}
-                    {isCurrentUser && <span className="text-muted-foreground font-normal">(Vos)</span>}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Registrado el {formatDateCompactAR(profile.created_at)}
-                  </p>
+            return (
+              <div
+                key={profile.id}
+                className="flex items-center justify-between rounded-lg border bg-card p-4"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserAvatarBadge
+                    name={profile.full_name}
+                    color={profile.avatar_color}
+                    avatarUrl={profile.avatar_url}
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">
+                      {profile.full_name}{" "}
+                      {isCurrentUser && <span className="text-muted-foreground font-normal">(Vos)</span>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Registrado el {formatDateCompactAR(profile.created_at)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0 ml-4">
+                  {!isCurrentUser ? (
+                    <Select
+                      value={profile.role}
+                      onValueChange={(value) => handleRoleChange(profile.id, value as UserRole)}
+                      disabled={isLoading}
+                    >
+                      <SelectTrigger className="w-36">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="member">Miembro</SelectItem>
+                        <SelectItem value="viewer">Espectador</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <RoleBadge role={profile.role} size="md" showIcon />
+                  )}
+
+                  {!isCurrentUser && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setUserToDelete(profile)
+                        setDeleteDialogOpen(true)
+                      }}
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4 text-expense" />
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 shrink-0 ml-4">
-                {!isCurrentUser ? (
-                  <Select
-                    value={profile.role}
-                    onValueChange={(value) => handleRoleChange(profile.id, value as UserRole)}
-                    disabled={isLoading}
-                  >
-                    <SelectTrigger className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="member">Miembro</SelectItem>
-                      <SelectItem value="viewer">Espectador</SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <RoleBadge role={profile.role} size="md" showIcon />
-                )}
-
-                {!isCurrentUser && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => {
-                      setUserToDelete(profile)
-                      setDeleteDialogOpen(true)
-                    }}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4 text-expense" />
-                    )}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )
-        })}
+            )
+          })
+        )}
       </div>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

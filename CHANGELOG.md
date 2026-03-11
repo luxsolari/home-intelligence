@@ -1,0 +1,143 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+> **Note:** This is the developer-facing changelog. The public-facing in-app version lives in
+> [`lib/changelog.ts`](lib/changelog.ts) and is displayed at `/about`.
+
+---
+
+## [Unreleased]
+
+## [0.5.1] - 2026-03-11
+
+### Changed
+- `LoadingOverlay` redesigned to cover the full viewport (`fixed inset-0 z-[9999]`) with a frosted-glass backdrop and a centered spinner pill. Accepts a contextual `label` prop ("Creando…" / "Guardando…").
+- `getUserBadgeStyle` (`lib/utils.ts`) rewritten with HSL color manipulation. Avatar color is now used only as a hue signal; saturation is forced to 70 % (light) / 75 % (dark) so badges are always vivid regardless of how desaturated the source photo was.
+- `extractDominantColor` (`components/perfil/profile-form.tsx`) replaced with a 36-bucket hue histogram that classifies skin-tone pixels (H 8–35°, S ≥ 12 %, L 20–85 %) and prefers the most dominant non-skin hue if it covers ≥ 8 % of pixels. Includes correct `hslToHex` conversion.
+
+### Fixed
+- `UserAvatarBadge` in `settings-usuarios.tsx` was missing the `avatarUrl` prop — profile photos were never rendered in Configuración → Usuarios.
+- `darkenHexColor` helper (naive RGB darkening) removed; it caused all badges to render as near-identical dark browns.
+
+### Removed
+- "Editor" column removed from the transactions table (`transactions-table.tsx`) to reduce row width; the editor filter in the filter bar is unaffected.
+
+### Added
+- Search box and role dropdown filter added to **Configuración → Usuarios** panel.
+- Search box and role dropdown filter added to **Admin → Usuarios** panel.
+
+---
+
+## [0.5.0] - 2026-03-11
+
+### Added
+- Cross-scope permission system: admins can configure what members can do with records belonging to other members and to admins, independently of their own records.
+
+### Changed
+- Member role can now be granted auditor-level edit access by setting cross-scope permissions to "Permitir".
+
+---
+
+## [0.4.3] - 2026-03-11
+
+### Fixed
+- Permission settings were ignored when members deleted transactions or subscriptions; the flow always sent an approval request regardless of the configured mode.
+
+---
+
+## [0.4.2] - 2026-03-11
+
+### Added
+- Transfer direction configurable per category (Entrada / Salida preset).
+
+### Fixed
+- Global permission rows were being inserted instead of updated, leaving the oldest value permanently active.
+- Category default values (Recurrente, Medio de pago, Deducible) were not applied to the transaction form on category selection.
+
+### Changed
+- Default permission mode changed from "Permitir" to "Solicitar aprobación".
+- Category form options now wrap into two rows (`flex-wrap`) to prevent overflow on small screens.
+
+---
+
+## [0.4.1] - 2026-03-10
+
+### Fixed
+- `tailwind-merge` was stripping the `fixed` class from modals because it was combined with `relative`. Removed unnecessary `relative` from transaction and subscription form wrappers.
+
+### Changed
+- `backdrop-blur-sm` added to all dialog overlays.
+
+---
+
+## [0.4.0] - 2026-03-10
+
+### Added
+- Member edit permission system (global + per-user exceptions): allow / request-approval / block modes.
+- Pending edit requests queue in `/admin/solicitudes` alongside existing deletion requests.
+- `/admin/permisos` panel for configuring global defaults and per-user exceptions.
+- Loading overlay (spinner) on all forms and settings panels during save operations.
+
+### Changed
+- Configuración → Usuarios is now read-only (no editing). Export and danger zone are admin-only.
+- Transaction table deletion now uses `AlertDialog` instead of `window.confirm()`.
+- Members receive a toast notification when their edit/delete request is queued for approval.
+
+---
+
+## [0.3.0] - 2026-03-05
+
+### Added
+- Six subscription statuses: Activo, Cancelado, Inactivo, En prueba, Gratis, Exploración.
+- Billing periods: Bimestral, Bi-Anual, Gratis.
+- Compact table view for subscriptions with toggle (preference saved in localStorage).
+- Normalized monthly cost (`~$/mo`) derived from billing period, shown in cards, table and detail modal.
+- Renewal alert banner (amber = upcoming, red = overdue) with session-level dismiss.
+- "Renovaciones pendientes" section with inline Renovar / Desactivar actions.
+
+### Changed
+- Subscription form uses a single status selector instead of two boolean toggles.
+- "Fin de prueba" field is only shown when status is "En prueba".
+- Monthly totals exclude Gratis, Exploración and Cancelado subscriptions.
+
+---
+
+## [0.2.0] - 2026-02-15
+
+### Added
+- Advanced transaction filters: date range, type, category, creator/editor, min/max amounts.
+- Secondary sort by `transaction_occurred_at` timestamp for same-date transactions.
+
+### Changed
+- Improved timezone handling for date-only fields to prevent off-by-one errors.
+
+### Fixed
+- Double-submit bug in transaction form when clicking the save button quickly.
+
+---
+
+## [0.1.0] - 2025-10-15
+
+### Added
+- Initial release: transactions (expense / income / transfer) in ARS, USD Oficial, USD Crypto.
+- Monthly and annual balance views with income vs. expense comparisons and category breakdowns.
+- Real-time exchange rates (oficial, tarjeta, MEP, crypto) with sync and history.
+- Subscription management with renewal tracking and alerts.
+- Asset and investment tracking with multi-currency valuation.
+- Multi-user roles (Admin, Miembro, Espectador) with family-sharing model.
+- Privacy mode (CSS blur on sensitive values) and dark/light theme support.
+
+[Unreleased]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.3...v0.5.0
+[0.4.3]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/luxsolari/v0-libro-gas-fin/releases/tag/v0.1.0
