@@ -588,6 +588,16 @@ Defaults recomendados para instalación nueva o reset:
 - [ ] Incluir clave en flujo de "Restaurar defaults".
 - [ ] Documentar cambio en notas de release.
 
+## Proceso de Release
+
+Al publicar una nueva versión, actualizar **únicamente** `lib/changelog.ts`:
+
+1. Incrementar `APP_VERSION` (semver)
+2. Agregar entrada al **inicio** del array `CHANGELOG` con la fecha real de publicación
+3. Documentar todos los cambios significativos con el tipo correcto (`new` / `improved` / `fixed` / `removed`)
+
+El sidebar y la página pública `/about` se actualizan automáticamente. Ver `docs/11-release-notes.md` para el proceso completo y checklist.
+
 ## Git Workflow
 
 ### Branch Strategy

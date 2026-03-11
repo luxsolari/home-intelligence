@@ -3,11 +3,12 @@
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { cn, getUserBadgeStyle } from "@/lib/utils"
+import { cn, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, normalizeDateOnly, daysUntilDateOnly, daysUntilDateTime } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import type { Subscription } from "@/lib/types"
-import { PERIOD_LABELS } from "./subscription-form"
+import { PERIOD_LABELS, STATUS_LABELS } from "./subscription-form"
+import { toMonthlyCost } from "@/lib/subscription-utils"
 
 interface SubscriptionDetailsModalProps {
   subscription: Subscription | null
@@ -41,6 +42,9 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
   const isTrialEnding = daysUntilTrial !== null && daysUntilTrial <= 3
 
   const periodLabel = PERIOD_LABELS[subscription.period] ?? subscription.period
+  const showMonthly = subscription.period !== "monthly" && subscription.period !== "free"
+  const monthlyCostUsd = subscription.cost_usd > 0 ? toMonthlyCost(subscription.cost_usd, subscription.period) : null
+  const monthlyCostArs = subscription.cost_ars > 0 ? toMonthlyCost(subscription.cost_ars, subscription.period) : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -52,26 +56,25 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
         <div className="space-y-5">
           {/* Status + Category */}
           <div className="flex flex-wrap gap-2">
-            <Badge variant={subscription.is_active ? "default" : "secondary"}>
-              {subscription.is_active ? "Activa" : "Inactiva"}
+            <Badge className={cn("text-xs", getSubscriptionStatusStyle(subscription.status))}>
+              {STATUS_LABELS[subscription.status] ?? subscription.status}
             </Badge>
-            {subscription.is_shared && (
-              <Badge variant="outline" className="border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
-                Compartida
-              </Badge>
-            )}
-            {subscription.is_trial && (
+            {subscription.status === "en_prueba" && daysUntilTrial !== null && (
               <Badge
                 variant="outline"
                 className={cn(
                   "text-xs",
                   isTrialEnding
                     ? "border-red-400 bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
-                    : "border-blue-400 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+                    : "border-blue-400 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
                 )}
               >
-                Prueba
-                {daysUntilTrial !== null && ` · ${daysUntilTrial}d`}
+                Prueba · {daysUntilTrial}d
+              </Badge>
+            )}
+            {subscription.is_shared && (
+              <Badge variant="outline" className="border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                Compartida
               </Badge>
             )}
             {subscription.category && (
@@ -90,6 +93,16 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
               </span>
               <span className="text-sm text-muted-foreground">{periodLabel}</span>
             </div>
+            {showMonthly && (
+              <div className="mt-1 text-xs text-muted-foreground font-mono privacy-sensitive">
+                {monthlyCostUsd !== null && monthlyCostUsd > 0 && (
+                  <span>~${monthlyCostUsd.toFixed(2)}/mo USD</span>
+                )}
+                {monthlyCostArs !== null && monthlyCostArs > 0 && (
+                  <span className="ml-2">~${monthlyCostArs.toFixed(2)}/mo ARS</span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Details grid */}
@@ -113,7 +126,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
                   </span>
                 </div>
               )}
-              {subscription.is_trial && trialValue && (
+              {subscription.status === "en_prueba" && trialValue && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Fin de prueba</span>
                   <span className={cn("privacy-sensitive", isTrialEnding && "font-semibold text-red-500")}>

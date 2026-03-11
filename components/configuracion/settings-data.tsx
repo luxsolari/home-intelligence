@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation"
 
 interface SettingsDataProps {
   stats: Record<string, number>
+  isAdmin?: boolean
 }
 
 const STAT_ITEMS = [
@@ -29,7 +30,7 @@ const STAT_ITEMS = [
   { key: "assets", label: "Activos", icon: Package },
 ]
 
-export function SettingsData({ stats }: SettingsDataProps) {
+export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
   const router = useRouter()
   const [clearing, setClearing] = useState(false)
   const [confirmText, setConfirmText] = useState("")
@@ -72,77 +73,81 @@ export function SettingsData({ stats }: SettingsDataProps) {
         })}
       </div>
 
-      {/* Export */}
-      <div className="space-y-3">
-        <h4 className="text-sm font-medium">Exportar datos</h4>
-        <div className="flex items-center justify-between rounded-lg border px-4 py-3">
-          <div>
-            <p className="text-sm font-medium">Descargar transacciones como CSV</p>
-            <p className="text-xs text-muted-foreground">Exporta todas las transacciones en formato compatible con el importador</p>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <a href="/api/export" download>
-              <Download className="mr-2 h-4 w-4" />
-              Exportar CSV
-            </a>
-          </Button>
-        </div>
-      </div>
-
-      {/* Danger zone */}
-      <div className="space-y-3">
-        <h4 className="text-sm font-medium text-destructive">Zona peligrosa</h4>
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-          <div className="flex items-center justify-between">
+      {/* Export — admin only */}
+      {isAdmin && (
+        <div className="space-y-3">
+          <h4 className="text-sm font-medium">Exportar datos</h4>
+          <div className="flex items-center justify-between rounded-lg border px-4 py-3">
             <div>
-              <p className="text-sm font-medium">Limpiar todos los datos</p>
-              <p className="text-xs text-muted-foreground">
-                Elimina todas las transacciones, cotizaciones, suscripciones y activos. Las categorias y configuraciones se mantienen.
-              </p>
+              <p className="text-sm font-medium">Descargar transacciones como CSV</p>
+              <p className="text-xs text-muted-foreground">Exporta todas las transacciones en formato compatible con el importador</p>
             </div>
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="destructive" size="sm">
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Limpiar datos
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Limpiar todos los datos</DialogTitle>
-                  <DialogDescription>
-                    Esta accion eliminara permanentemente todas las transacciones ({stats.transactions}), cotizaciones ({stats.exchange_rates}), suscripciones ({stats.subscriptions}) y activos ({stats.assets}). Las categorias y configuraciones se mantienen.
-                  </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Escribi CONFIRMAR para continuar:</p>
-                  <Input
-                    value={confirmText}
-                    onChange={(e) => setConfirmText(e.target.value)}
-                    placeholder="CONFIRMAR"
-                  />
-                  {error && <p className="text-sm text-destructive">{error}</p>}
-                </div>
-
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => { setDialogOpen(false); setConfirmText("") }}>
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={handleClear}
-                    disabled={confirmText !== "CONFIRMAR" || clearing}
-                  >
-                    {clearing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Eliminar todo
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <Button variant="outline" size="sm" asChild>
+              <a href="/api/export" download>
+                <Download className="mr-2 h-4 w-4" />
+                Exportar CSV
+              </a>
+            </Button>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Danger zone — admin only */}
+      {isAdmin && (
+        <div className="space-y-3">
+          <h4 className="text-sm font-medium text-destructive">Zona peligrosa</h4>
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Limpiar todos los datos</p>
+                <p className="text-xs text-muted-foreground">
+                  Elimina todas las transacciones, cotizaciones, suscripciones y activos. Las categorias y configuraciones se mantienen.
+                </p>
+              </div>
+              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="destructive" size="sm">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Limpiar datos
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Limpiar todos los datos</DialogTitle>
+                    <DialogDescription>
+                      Esta accion eliminara permanentemente todas las transacciones ({stats.transactions}), cotizaciones ({stats.exchange_rates}), suscripciones ({stats.subscriptions}) y activos ({stats.assets}). Las categorias y configuraciones se mantienen.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Escribi CONFIRMAR para continuar:</p>
+                    <Input
+                      value={confirmText}
+                      onChange={(e) => setConfirmText(e.target.value)}
+                      placeholder="CONFIRMAR"
+                    />
+                    {error && <p className="text-sm text-destructive">{error}</p>}
+                  </div>
+
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => { setDialogOpen(false); setConfirmText("") }}>
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={handleClear}
+                      disabled={confirmText !== "CONFIRMAR" || clearing}
+                    >
+                      {clearing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Eliminar todo
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,28 +1,19 @@
 import { Header } from "@/components/layout/header"
 import { getSubscriptions, getSubscriptionCategories } from "@/lib/actions/subscriptions"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { SubscriptionForm, PERIOD_LABELS } from "@/components/suscripciones/subscription-form"
+import { getSetting } from "@/lib/actions/settings"
+import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
-
-// Normalize any period to its monthly cost equivalent for summary cards
-const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
-  weekly:   52 / 12,  // ~4.33
-  monthly:  1,
-  quarterly: 1 / 3,
-  biannual: 1 / 6,
-  annual:   1 / 12,
-}
-function toMonthlyCost(cost: number, period: string): number {
-  return cost * (PERIOD_TO_MONTHLY_MULTIPLIER[period] ?? 1)
-}
+import { toMonthlyCost } from "@/lib/subscription-utils"
 
 export default async function SuscripcionesPage() {
-  const [result, categoriesResult, profile] = await Promise.all([
+  const [result, categoriesResult, profile, alertDaysSetting] = await Promise.all([
     getSubscriptions(),
     getSubscriptionCategories(),
     getCurrentProfile(),
+    getSetting("subscription_alert_days"),
   ])
 
   if (!result.success || !result.data) {
@@ -44,16 +35,16 @@ export default async function SuscripcionesPage() {
   const subscriptions = result.data
   const categories = categoriesResult.data ?? []
   const isAdmin = profile?.role === "admin"
+  const alertDays = alertDaysSetting ? parseInt(alertDaysSetting, 10) : 7
 
-  // Estimated monthly cost across all active subscriptions (normalized)
+  // Costo mensual estimado: solo activas y en_prueba (excluye free, gratis, inactivo, etc.)
   const estimatedMonthlyCost = subscriptions
-    .filter((s) => s.is_active)
+    .filter((s) => (s.status === "activo" || s.status === "en_prueba") && s.period !== "free")
     .reduce((sum, s) => sum + toMonthlyCost(s.cost_usd || s.cost_ars / 1000, s.period), 0)
 
-  // Estimated annual cost
   const estimatedAnnualCost = estimatedMonthlyCost * 12
 
-  const trialCount = subscriptions.filter((s) => s.is_active && s.is_trial).length
+  const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
   return (
     <div className="flex flex-1 flex-col">
@@ -90,7 +81,12 @@ export default async function SuscripcionesPage() {
           </Card>
         </div>
 
-        <SubscriptionsList subscriptions={subscriptions} categories={categories} isAdmin={isAdmin} />
+        <SubscriptionsList
+          subscriptions={subscriptions}
+          categories={categories}
+          isAdmin={isAdmin}
+          alertDays={alertDays}
+        />
       </div>
     </div>
   )

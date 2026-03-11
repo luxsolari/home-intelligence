@@ -16,6 +16,7 @@ import {
 } from "@/lib/date-utils"
 import { Loader2, RotateCcw, Save, ShieldCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 interface SettingsVerazProps {
   settings: Record<string, string>
@@ -68,7 +69,8 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Veraz</h3>
         <p className="text-sm text-muted-foreground">Configuracion del recordatorio de chequeo gratuito de Veraz</p>

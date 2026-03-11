@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 interface SettingsTransactionsProps {
   settings: Record<string, string>
@@ -41,7 +42,8 @@ export function SettingsTransactions({ settings }: SettingsTransactionsProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Transacciones</h3>
         <p className="text-sm text-muted-foreground">Configuración de transacciones y badges automáticos</p>

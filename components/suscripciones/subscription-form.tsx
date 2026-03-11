@@ -14,19 +14,38 @@ import { Switch } from "@/components/ui/switch"
 import { createSubscription, updateSubscription, addSubscriptionCategory, deleteSubscriptionCategory } from "@/lib/actions/subscriptions"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Subscription, SubscriptionCategory } from "@/lib/types"
+import type { Subscription, SubscriptionCategory, SubscriptionStatus } from "@/lib/types"
 import { Check, ChevronsUpDown, Plus, Loader2, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/hooks/use-toast"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 export const PERIOD_LABELS: Record<string, string> = {
-  weekly:   "Semanal",
-  monthly:  "Mensual",
+  monthly:   "Mensual",
+  bimestral: "Bimestral",
   quarterly: "Trimestral",
-  biannual: "Semestral",
-  annual:   "Anual",
+  biannual:  "Semestral",
+  annual:    "Anual",
+  bi_anual:  "Bi-Anual",
+  free:      "Gratis",
+  // weekly no se muestra en el select pero se mantiene para compatibilidad
+  weekly:    "Semanal",
 }
+
+// Períodos disponibles en el formulario (excluye weekly)
+const PERIOD_SELECT_OPTIONS = ["monthly", "bimestral", "quarterly", "biannual", "annual", "bi_anual", "free"] as const
+
+export const STATUS_LABELS: Record<string, string> = {
+  activo:           "Activo",
+  cancelado_pagado: "Cancelado, pagado",
+  inactivo:         "Inactivo",
+  en_prueba:        "En prueba",
+  gratis:           "Gratis",
+  exploracion:      "Exploración",
+}
+
+const STATUS_OPTIONS = ["activo", "cancelado_pagado", "inactivo", "en_prueba", "gratis", "exploracion"] as const
 
 interface SubscriptionFormProps {
   subscription?: Subscription
@@ -40,12 +59,11 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [isActive, setIsActive] = useState(subscription?.is_active ?? true)
-  const [isTrial, setIsTrial] = useState(subscription?.is_trial ?? false)
+  const [status, setStatus] = useState<SubscriptionStatus>(subscription?.status ?? "activo")
   const [isShared, setIsShared] = useState(subscription?.is_shared ?? false)
 
   // Period state (supports custom free-text)
-  const knownPeriods = Object.keys(PERIOD_LABELS)
+  const knownPeriods = PERIOD_SELECT_OPTIONS as unknown as string[]
   const initialPeriod = subscription?.period ?? "monthly"
   const [selectedPeriod, setSelectedPeriod] = useState(
     knownPeriods.includes(initialPeriod) ? initialPeriod : "__custom__"
@@ -114,8 +132,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
     setLoading(true)
 
     const formData = new FormData(e.currentTarget)
-    formData.set("is_active", isActive.toString())
-    formData.set("is_trial", isTrial.toString())
+    formData.set("status", status)
     formData.set("is_shared", isShared.toString())
     formData.set("category", selectedCategory)
 
@@ -124,9 +141,14 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
         ? await updateSubscription(subscription.id, formData)
         : await createSubscription(formData)
 
-      if (result.success) {
+      if (result.success && !result.pending) {
         setOpen(false)
         router.refresh()
+      } else if (result.pending) {
+        toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
+        setOpen(false)
+      } else {
+        toast({ title: "Error al guardar", description: result.error, variant: "destructive" })
       }
     } catch (error) {
       logClientError("Error submitting subscription:", error)
@@ -145,7 +167,8 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
+      <DialogContent className="relative max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
+        <LoadingOverlay active={loading} />
         <DialogHeader>
           <DialogTitle>{subscription ? "Editar Suscripción" : "Nueva Suscripción"}</DialogTitle>
         </DialogHeader>
@@ -262,8 +285,8 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(PERIOD_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  {PERIOD_SELECT_OPTIONS.map((value) => (
+                    <SelectItem key={value} value={value}>{PERIOD_LABELS[value]}</SelectItem>
                   ))}
                   <SelectItem value="__custom__">Personalizado...</SelectItem>
                 </SelectContent>
@@ -333,14 +356,18 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
               />
             </div>
 
-            <div className="flex items-center justify-between space-x-2">
-              <Label htmlFor="is_active">Activa</Label>
-              <Switch id="is_active" checked={isActive} onCheckedChange={setIsActive} />
-            </div>
-
-            <div className="flex items-center justify-between space-x-2">
-              <Label htmlFor="is_trial">En Prueba</Label>
-              <Switch id="is_trial" checked={isTrial} onCheckedChange={setIsTrial} />
+            <div className="space-y-2">
+              <Label htmlFor="status">Estado</Label>
+              <Select value={status} onValueChange={(v) => setStatus(v as SubscriptionStatus)}>
+                <SelectTrigger id="status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((value) => (
+                    <SelectItem key={value} value={value}>{STATUS_LABELS[value]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex items-center justify-between space-x-2">
@@ -351,7 +378,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
               <Switch id="is_shared" checked={isShared} onCheckedChange={setIsShared} />
             </div>
 
-            {isTrial && (
+            {status === "en_prueba" && (
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="trial_end_date">Fin de Prueba</Label>
                 <Input

@@ -8,6 +8,7 @@ import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 interface SettingsGeneralProps {
   settings: Record<string, string>
@@ -95,7 +96,8 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">General</h3>
         <p className="text-sm text-muted-foreground">Preferencias generales de la aplicacion</p>
