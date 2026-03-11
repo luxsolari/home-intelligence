@@ -34,6 +34,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [newType, setNewType] = useState<TransactionType>("expense")
   const [newTransferDeducting, setNewTransferDeducting] = useState(false)
   const [newSavingsTransfer, setNewSavingsTransfer] = useState(false)
+  const [newTransferDirection, setNewTransferDirection] = useState<"entrada" | "salida">("salida")
   const [newIsRecurring, setNewIsRecurring] = useState(false)
   const [newPaymentMethod, setNewPaymentMethod] = useState("")
   const [newIsTaxDeductible, setNewIsTaxDeductible] = useState(false)
@@ -71,12 +72,14 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       newType !== "transfer" ? newIsTaxDeductible : false,
       newType === "income" ? newIncomeSource || null : null,
       newMonthlyBudget ? Number.parseFloat(newMonthlyBudget) : null,
+      newType === "transfer" && (newTransferDeducting || newSavingsTransfer) ? newTransferDirection : null,
     )
     if (!result.success) setError(result.error || "Error al crear")
     else {
       setNewName("")
       setNewTransferDeducting(false)
       setNewSavingsTransfer(false)
+      setNewTransferDirection("salida")
       setNewIsRecurring(false)
       setNewPaymentMethod("")
       setNewIsTaxDeductible(false)
@@ -370,6 +373,23 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     <SelectContent>
                       <SelectItem value="no">No impacta</SelectItem>
                       <SelectItem value="yes">Impacta</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {(newSavingsTransfer || newTransferDeducting) && (
+                <div className="w-52 space-y-2">
+                  <Label>Dirección por defecto</Label>
+                  <Select
+                    value={newTransferDirection}
+                    onValueChange={(value) => setNewTransferDirection(value as "entrada" | "salida")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
