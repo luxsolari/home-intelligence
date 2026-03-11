@@ -219,12 +219,22 @@ export async function deleteSubscription(id: string): Promise<{
     }
 
     if (currentProfile.role === "member") {
-      const result = await requestDeletion("subscription", id)
-      if (!result.success) return result
-      return { success: true, pending: true }
+      const permissionsResult = await getMemberPermissions()
+      const mode = resolveEditMode(currentProfile.id, "subscription", permissionsResult.data ?? [])
+
+      if (mode === "block") {
+        return { success: false, error: "Las eliminaciones de suscripciones están bloqueadas para tu cuenta" }
+      }
+
+      if (mode === "request") {
+        const result = await requestDeletion("subscription", id)
+        if (!result.success) return result
+        return { success: true, pending: true }
+      }
+      // mode === "allow" → caer al delete directo
     }
 
-    // Admin: delete directly
+    // Admin o member con permiso allow: delete directly
     const supabase = await createServerClient()
     const { error } = await supabase.from("subscriptions").delete().eq("id", id)
     if (error) throw error

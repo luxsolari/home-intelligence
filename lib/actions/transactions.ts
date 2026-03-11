@@ -407,12 +407,22 @@ export async function deleteTransaction(id: string): Promise<{
   }
 
   if (currentProfile.role === "member") {
-    const result = await requestDeletion("transaction", id)
-    if (!result.success) return result
-    return { success: true, pending: true }
+    const permissionsResult = await getMemberPermissions()
+    const mode = resolveEditMode(currentProfile.id, "transaction", permissionsResult.data ?? [])
+
+    if (mode === "block") {
+      return { success: false, error: "Las eliminaciones de transacciones están bloqueadas para tu cuenta" }
+    }
+
+    if (mode === "request") {
+      const result = await requestDeletion("transaction", id)
+      if (!result.success) return result
+      return { success: true, pending: true }
+    }
+    // mode === "allow" → caer al delete directo
   }
 
-  // Admin: delete directly
+  // Admin o member con permiso allow: delete directly
   const supabase = await createClient()
   const { error } = await supabase.from("transactions").delete().eq("id", id)
   if (error) return { success: false, error: error.message }

@@ -12,10 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.4.2"
+export const APP_VERSION = "0.4.3"
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.4.3",
+    date: "2026-03-11",
+    title: "Parche de Permisos de Eliminación",
+    changes: [
+      {
+        type: "fixed",
+        title: "Permisos ignorados al eliminar transacciones y suscripciones",
+        description:
+          "El flujo de eliminación siempre enviaba una solicitud de aprobación para miembros, sin consultar los permisos configurados. Ahora se respeta el modo configurado: 'Permitir' elimina directamente, 'Solicitar aprobación' envía la solicitud al admin, y 'Bloquear' rechaza la acción.",
+      },
+    ],
+  },
   {
     version: "0.4.2",
     date: "2026-03-11",
