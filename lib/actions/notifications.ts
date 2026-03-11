@@ -10,7 +10,11 @@ export interface AppNotification {
   title: string
   description: string
   href?: string
-  icon: "veraz" | "subscription" | "exchange" | "balance" | "trial"
+  icon: "veraz" | "subscription" | "exchange" | "balance" | "trial" | "inbox"
+  persistentDismiss?: {
+    requestId: string
+    requestType: "deletion" | "edit"
+  }
 }
 
 export async function getNotifications(): Promise<AppNotification[]> {
