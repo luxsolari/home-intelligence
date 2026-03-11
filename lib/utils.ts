@@ -74,40 +74,62 @@ function normalizeHexColor(color: string): string | null {
   return null
 }
 
-function darkenHexColor(color: string, factor = 0.45): string {
+
+function hexToHsl(color: string): { h: number; s: number; l: number } {
   const normalized = normalizeHexColor(color)
-  if (!normalized) return "#334155"
+  if (!normalized) return { h: 215, s: 16, l: 47 } // slate-500 fallback
 
-  const red = Math.max(0, Math.floor(parseInt(normalized.slice(0, 2), 16) * factor))
-  const green = Math.max(0, Math.floor(parseInt(normalized.slice(2, 4), 16) * factor))
-  const blue = Math.max(0, Math.floor(parseInt(normalized.slice(4, 6), 16) * factor))
+  const r = parseInt(normalized.slice(0, 2), 16) / 255
+  const g = parseInt(normalized.slice(2, 4), 16) / 255
+  const b = parseInt(normalized.slice(4, 6), 16) / 255
 
-  return `#${red.toString(16).padStart(2, "0")}${green.toString(16).padStart(2, "0")}${blue.toString(16).padStart(2, "0")}`
-}
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const delta = max - min
 
-function hexToRgb(color: string) {
-  const normalized = normalizeHexColor(color)
-  if (!normalized) return { r: 100, g: 116, b: 139 }
-
-  return {
-    r: parseInt(normalized.slice(0, 2), 16),
-    g: parseInt(normalized.slice(2, 4), 16),
-    b: parseInt(normalized.slice(4, 6), 16),
+  let h = 0
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6
+    else if (max === g) h = (b - r) / delta + 2
+    else h = (r - g) / delta + 4
+    h = Math.round(h * 60)
+    if (h < 0) h += 360
   }
+
+  const l = (max + min) / 2
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1))
+
+  return { h, s: Math.round(s * 100), l: Math.round(l * 100) }
 }
 
 export function getUserBadgeStyle(color?: string) {
-  const baseColor = color || "#64748b"
-  const darkColor = darkenHexColor(baseColor, 0.45)
-  const { r, g, b } = hexToRgb(baseColor)
+  // Avatar colors are extracted from photos and can be very desaturated
+  // (e.g. warm-toned skin tones all cluster around hue 20-30°, s ~15%).
+  // We therefore USE the hue as a unique per-user identity signal but
+  // IGNORE the source saturation/lightness entirely, substituting fixed
+  // values that guarantee vibrant, readable, visually-distinct badges in
+  // both themes.
+  const { h } = hexToHsl(color || "#64748b")
+
+  // Light mode: rich, saturated pill with white text.
+  // Fixed 70% saturation ensures the hue is always vivid and identifiable.
+  const lightBg   = `hsl(${h}, 70%, 32%)`
+  const lightText = `#ffffff`
+
+  // Dark mode: bright coloured text on a very faint tinted background.
+  // We nudge saturation slightly higher than light mode so the text pops
+  // against the dark surface.  No opacity trick needed on the border.
+  const darkText   = `hsl(${h}, 75%, 72%)`
+  const darkBorder = `hsl(${h}, 60%, 50%)`
+  const darkBg     = `hsla(${h}, 65%, 40%, 0.15)`
 
   return {
-    "--user-badge-bg-light": darkColor,
-    "--user-badge-border-light": darkColor,
-    "--user-badge-text-light": "#ffffff",
-    "--user-badge-bg-dark": `rgba(${r}, ${g}, ${b}, 0.25)`,
-    "--user-badge-border-dark": `rgba(${r}, ${g}, ${b}, 0.45)`,
-    "--user-badge-text-dark": baseColor,
+    "--user-badge-bg-light":     lightBg,
+    "--user-badge-border-light": lightBg,
+    "--user-badge-text-light":   lightText,
+    "--user-badge-bg-dark":      darkBg,
+    "--user-badge-border-dark":  darkBorder,
+    "--user-badge-text-dark":    darkText,
   }
 }
 

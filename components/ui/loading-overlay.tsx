@@ -3,27 +3,32 @@ import { cn } from "@/lib/utils"
 
 interface LoadingOverlayProps {
   active: boolean
+  /** Short label shown next to the spinner. Defaults to "Guardando…" */
+  label?: string
   className?: string
 }
 
 /**
- * Covers its nearest `relative`-positioned ancestor with a frosted-glass
- * overlay and a centred spinner while `active` is true.
+ * Full-viewport loading overlay. Renders a fixed, full-screen frosted-glass
+ * backdrop with a centred floating pill containing a spinner and label.
  *
- * Usage: wrap your form/card in `<div className="relative">` and render
- * `<LoadingOverlay active={isLoading} />` as its first child.
+ * Usage: simply render `<LoadingOverlay active={isLoading} />` anywhere in
+ * your component tree — no `relative` wrapper required.
  */
-export function LoadingOverlay({ active, className }: LoadingOverlayProps) {
+export function LoadingOverlay({ active, label = "Guardando…", className }: LoadingOverlayProps) {
   if (!active) return null
   return (
     <div
       className={cn(
-        "absolute inset-0 z-50 flex items-center justify-center rounded-[inherit]",
-        "bg-background/60 backdrop-blur-[2px]",
+        "fixed inset-0 z-[9999] flex items-center justify-center",
+        "bg-background/50 backdrop-blur-sm",
         className,
       )}
     >
-      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="flex items-center gap-3 rounded-xl border border-border bg-background/90 px-5 py-3.5 shadow-lg">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <span className="text-sm font-medium text-foreground">{label}</span>
+      </div>
     </div>
   )
 }

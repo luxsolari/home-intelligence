@@ -8,7 +8,8 @@ Cada vez que se publica una nueva versión de Home Intelligence, hay que actuali
 
 | Archivo | Qué contiene |
 |---------|-------------|
-| `lib/changelog.ts` | Source of truth: versiones, fechas, cambios y `APP_VERSION` |
+| `CHANGELOG.md` | Changelog para desarrolladores, formato [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — historial técnico completo |
+| `lib/changelog.ts` | Source of truth público: versiones, fechas, cambios y `APP_VERSION` |
 | `components/layout/sidebar.tsx` | Muestra la versión actual en el nav secundario (se actualiza automáticamente via `APP_VERSION`) |
 | `app/about/page.tsx` | Página pública `/about` — consume `CHANGELOG` y `APP_VERSION` directamente, no requiere cambios manuales |
 
@@ -43,7 +44,31 @@ export const CHANGELOG: ChangelogVersion[] = [
 ]
 ```
 
-### 2. Verificar que el sidebar muestra la versión correcta
+### 2. Actualizar `CHANGELOG.md`
+
+Este archivo es el changelog **orientado a desarrolladores** — más detallado y técnico que el público. Sigue el estándar [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+Agregar una nueva entrada al inicio del archivo, justo debajo de `[Unreleased]`:
+
+```md
+## [0.5.1] - 2026-03-11
+
+### Added
+- Descripción de nuevas features.
+
+### Changed
+- Descripción de mejoras a features existentes.
+
+### Fixed
+- Descripción de bugs corregidos.
+
+### Removed
+- Descripción de features eliminadas.
+```
+
+> **Diferencia clave**: `lib/changelog.ts` es el changelog público (user-facing, en español, orientado al usuario final). `CHANGELOG.md` es el changelog privado (developer-facing, más técnico, en inglés o español).
+
+### 3. Verificar que el sidebar muestra la versión correcta
 
 El sidebar lee `APP_VERSION` directamente desde `lib/changelog.ts`:
 
@@ -108,9 +133,11 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 ## Checklist de release
 
 - [ ] `APP_VERSION` incrementado en `lib/changelog.ts`
-- [ ] Nueva entrada agregada al inicio de `CHANGELOG`
+- [ ] `version` en `package.json` sincronizado con `APP_VERSION`
+- [ ] Nueva entrada agregada al inicio de `CHANGELOG` en `lib/changelog.ts`
+- [ ] Nueva entrada agregada a `CHANGELOG.md` (formato Keep a Changelog)
 - [ ] `date` corresponde a la fecha real de publicación
-- [ ] Todos los cambios significativos documentados
+- [ ] Todos los cambios significativos documentados en ambos changelogs
 - [ ] `pnpm build` sin errores
 - [ ] Verificar `/about` en staging/producción
 

@@ -236,7 +236,9 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
   - `fix:` → **patch** bump (0.4.1 → 0.4.2)
   - `feat:` → **minor** bump (0.4.x → 0.5.0)
   - `feat!:` / `BREAKING CHANGE` → **major** bump (0.x.x → 1.0.0)
-- **Before every PR**: update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
+- **Before every PR**:
+  1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
+  2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading
 - Branch from `main`
 - PRs require review
 
@@ -263,7 +265,11 @@ Comprehensive docs in `docs/`:
 - `04-development-guide.md` - Development conventions
 - `08-ai-instructions.md` - AI agent guidelines
 - `09-project-context.md` - Project history and decisions
+- `11-release-notes.md` - Release process and in-app changelog conventions
 - `14-date-handling-contract.md` - Timezone/date contract (critical)
+
+Root-level files:
+- `CHANGELOG.md` - Developer-facing changelog (Keep a Changelog format); update alongside `lib/changelog.ts` on every PR
 
 **Documentation rules:**
 - All docs live in `docs/`. The only exceptions are `README.md` and `CLAUDE.md` at the project root.

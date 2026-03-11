@@ -129,7 +129,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
   }
 
   return (
-    <div className="relative space-y-6">
+    <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Proyecciones</h3>

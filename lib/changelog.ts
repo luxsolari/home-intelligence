@@ -12,10 +12,50 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.0"
+export const APP_VERSION = "0.5.1"
+
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.1",
+    date: "2026-03-11",
+    title: "Pulido Visual",
+    description:
+      "Rediseño del indicador de carga, colores de insignias de usuario más distinguibles, extracción de color inteligente en avatares y mejoras en los paneles de usuarios.",
+    changes: [
+      {
+        type: "improved",
+        title: "Indicador de carga a pantalla completa",
+        description:
+          "El overlay de carga ahora cubre toda la pantalla (incluyendo barra lateral y encabezado) con un fondo de vidrio esmerilado y una píldora central con spinner y etiqueta contextual ('Creando…' o 'Guardando…').",
+      },
+      {
+        type: "improved",
+        title: "Insignias de usuario con colores distintos por tema",
+        description:
+          "Las insignias de Creador/Editor ahora usan el tono del avatar como señal de identidad única, con saturación forzada al 70\u0025 para que sean vivamente coloreadas en modo claro y oscuro, independientemente de qué tan desaturada sea la foto de origen.",
+      },
+      {
+        type: "improved",
+        title: "Extracción de color de avatar con filtro de tono de piel",
+        description:
+          "Al subir una foto de perfil, el sistema ahora detecta el color más dominante que no sea tono de piel. Si un usuario lleva ropa roja y otro azul, obtendrán insignias de colores distintos aunque ambas fotos tengan tonos de piel similares.",
+      },
+      {
+        type: "improved",
+        title: "Panel de Usuarios: fotos y búsqueda",
+        description:
+          "Las fotos de perfil ahora se muestran correctamente en Configuración → Usuarios (estaban faltando por un prop no pasado). Ambos paneles — de configuración y de administración — incorporan un buscador y filtro por rol.",
+      },
+      {
+        type: "removed",
+        title: "Columna 'Editor' eliminada de la tabla de transacciones",
+        description:
+          "La columna Editor fue quitada de la lista de transacciones para reducir el ancho de la tabla y mejorar la legibilidad. El filtro por editor sigue disponible en la barra de filtros.",
+      },
+    ],
+  },
   {
     version: "0.5.0",
     date: "2026-03-11",

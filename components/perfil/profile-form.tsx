@@ -30,40 +30,140 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase()
 }
 
+
+/** Converts an RGB pixel to HSL. All outputs are 0-360/0-100 ranges. */
+function rgbToHsl(r: number, g: number, b: number) {
+  const rn = r / 255, gn = g / 255, bn = b / 255
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn)
+  const delta = max - min
+  const l = (max + min) / 2
+
+  if (delta === 0) return { h: 0, s: 0, l: Math.round(l * 100) }
+
+  const s = delta / (1 - Math.abs(2 * l - 1))
+
+  let h = 0
+  if (max === rn) h = ((gn - bn) / delta) % 6
+  else if (max === gn) h = (bn - rn) / delta + 2
+  else h = (rn - gn) / delta + 4
+  h = Math.round(h * 60)
+  if (h < 0) h += 360
+
+  return { h, s: Math.round(s * 100), l: Math.round(l * 100) }
+}
+
+/**
+ * Returns true for typical human skin-tone pixels.
+ * Hue range 8–35° captures warm skin without including pure reds (H≈0°)
+ * or orange-red clothing (H>35°). Lightness ceiling is 85% to catch
+ * bright/well-lit faces.
+ */
+function isSkinTone(h: number, s: number, l: number) {
+  return h >= 8 && h <= 35 && s >= 12 && l >= 20 && l <= 85
+}
+
+/**
+ * Extracts the most visually distinctive, non-skin-tone dominant color
+ * from an image file using a hue histogram.
+ *
+ * Strategy:
+ *  1. Downsample to 60×60 and build a 36-bucket hue histogram (10° each).
+ *  2. Track skin-tone pixels separately.
+ *  3. If any non-skin bucket holds ≥ NON_SKIN_THRESHOLD of total pixels,
+ *     return the representative hue of that bucket as a hex color.
+ *  4. Otherwise fall back to the overall dominant hue (skin included),
+ *     which is the best we can do for a plain portrait.
+ */
 function extractDominantColor(file: File): Promise<string | null> {
+  const BUCKETS = 36         // 10° per bucket
+  const NON_SKIN_THRESHOLD = 0.08  // 8 % of pixels must be a non-skin hue to win
+  const SIZE = 60
+
   return new Promise((resolve) => {
     const img = new window.Image()
     const url = URL.createObjectURL(file)
+
     img.onload = () => {
       const canvas = document.createElement("canvas")
-      canvas.width = 50
-      canvas.height = 50
+      canvas.width = SIZE
+      canvas.height = SIZE
       const ctx = canvas.getContext("2d")!
-      ctx.drawImage(img, 0, 0, 50, 50)
-      const data = ctx.getImageData(0, 0, 50, 50).data
+      ctx.drawImage(img, 0, 0, SIZE, SIZE)
+      const data = ctx.getImageData(0, 0, SIZE, SIZE).data
       URL.revokeObjectURL(url)
 
-      let r = 0, g = 0, b = 0, count = 0
+      const hueCounts   = new Array<number>(BUCKETS).fill(0)
+      const skinCounts  = new Array<number>(BUCKETS).fill(0)
+      let totalPixels = 0
+
       for (let i = 0; i < data.length; i += 4) {
+        const alpha = data[i + 3]
+        if (alpha < 128) continue  // skip transparent
+
         const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3
-        if (brightness > 30 && brightness < 230 && data[i + 3] > 128) {
-          r += data[i]; g += data[i + 1]; b += data[i + 2]; count++
+        if (brightness < 20 || brightness > 240) continue  // skip near-black/white
+
+        const { h, s, l } = rgbToHsl(data[i], data[i + 1], data[i + 2])
+        if (s < 8) continue  // skip near-grey pixels — they carry no hue signal
+
+        const bucket = Math.floor(h / 10) % BUCKETS
+        hueCounts[bucket]++
+        if (isSkinTone(h, s, l)) skinCounts[bucket]++
+        totalPixels++
+      }
+
+      if (totalPixels === 0) { resolve(null); return }
+
+      // Build a "non-skin score" per bucket: pixels that are in that hue
+      // but not classified as skin tone.
+      const nonSkinCounts = hueCounts.map((c, i) => c - skinCounts[i])
+
+      // Find the highest-scoring non-skin bucket.
+      let bestNonSkinBucket = -1
+      let bestNonSkinCount  = 0
+      for (let i = 0; i < BUCKETS; i++) {
+        if (nonSkinCounts[i] > bestNonSkinCount) {
+          bestNonSkinCount  = nonSkinCounts[i]
+          bestNonSkinBucket = i
         }
       }
 
-      if (count === 0) { resolve(null); return }
-      r = Math.round(r / count)
-      g = Math.round(g / count)
-      b = Math.round(b / count)
+      // Use the non-skin winner only if it's prominent enough.
+      let winnerHue: number
+      if (bestNonSkinBucket >= 0 && bestNonSkinCount / totalPixels >= NON_SKIN_THRESHOLD) {
+        winnerHue = bestNonSkinBucket * 10 + 5  // midpoint of the winning bucket
+      } else {
+        // Fall back to the overall dominant hue (skin included).
+        let bestBucket = 0
+        for (let i = 1; i < BUCKETS; i++) {
+          if (hueCounts[i] > hueCounts[bestBucket]) bestBucket = i
+        }
+        winnerHue = bestBucket * 10 + 5
+      }
 
-      // Return the raw average color — no palette snapping, full RGB spectrum supported.
-      const toHex = (v: number) => v.toString(16).padStart(2, "0")
-      resolve(`#${toHex(r)}${toHex(g)}${toHex(b)}`)
+      // Convert the winning hue back to a vivid hex color so it can be stored
+      // as avatar_color. Uses the standard CSS Color 4 HSL→RGB algorithm.
+      // s and l are passed as percentages (0-100); we normalize to 0-1 fractions.
+      const hslToHex = (h: number, sPct: number, lPct: number) => {
+        const s = sPct / 100
+        const l = lPct / 100
+        const a = s * Math.min(l, 1 - l)
+        const f = (n: number) => {
+          const k = (n + h / 30) % 12
+          const channel = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1)
+          return Math.round(255 * channel).toString(16).padStart(2, "0")
+        }
+        return `#${f(0)}${f(8)}${f(4)}`
+      }
+
+      resolve(hslToHex(winnerHue, 80, 50))
     }
+
     img.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
     img.src = url
   })
 }
+
 
 interface ProfileFormProps {
   profile: Profile
@@ -213,7 +313,7 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
           onConfirm={handleCropConfirm}
         />
       )}
-    <div className="relative space-y-6">
+    <div className="space-y-6">
       <LoadingOverlay active={isBusy} />
       {/* Avatar section */}
       <Card className="p-6">

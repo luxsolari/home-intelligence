@@ -112,22 +112,21 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[100px]">Fecha</TableHead>
+              <TableHead className="w-[90px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
               <TableHead>Categoría</TableHead>
-              <TableHead className="w-[80px]">Tipo</TableHead>
-              <TableHead className="text-right">ARS</TableHead>
-              <TableHead className="text-right">USD Oficial</TableHead>
-              <TableHead className="text-right">USD Crypto</TableHead>
-              <TableHead className="w-[120px]">Creador</TableHead>
-              <TableHead className="w-[120px]">Editor</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
+              <TableHead className="w-[70px]">Tipo</TableHead>
+              <TableHead className="w-[110px] text-right">ARS</TableHead>
+              <TableHead className="w-[110px] text-right">USD Oficial</TableHead>
+              <TableHead className="w-[110px] text-right">USD Crypto</TableHead>
+              <TableHead className="w-[110px]">Creador</TableHead>
+              <TableHead className="w-[44px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {transactions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                   No hay transacciones registradas
                 </TableCell>
               </TableRow>
@@ -191,19 +190,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                       <span className="text-xs text-muted-foreground">-</span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    {transaction.updater ? (
-                      <Badge 
-                        variant="outline" 
-                        className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
-                        style={getUserBadgeStyle(transaction.updater.avatar_color) as CSSProperties}
-                      >
-                        {transaction.updater.full_name}
-                      </Badge>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">-</span>
-                    )}
-                  </TableCell>
+
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
