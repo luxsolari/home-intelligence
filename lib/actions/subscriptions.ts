@@ -220,6 +220,13 @@ export async function deleteSubscription(id: string): Promise<{
     }
 
     if (currentProfile.role === "member") {
+      // Verificar propiedad — un miembro solo puede eliminar sus propias suscripciones
+      const supabase = await createServerClient()
+      const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
+      if (!existing || existing.created_by !== currentProfile.id) {
+        return { success: false, error: "Solo puedes eliminar tus propias suscripciones" }
+      }
+
       const permissionsResult = await getMemberPermissions()
       const mode = resolveEditMode(currentProfile.id, "subscription", permissionsResult.data ?? [])
 

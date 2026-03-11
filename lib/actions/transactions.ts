@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
@@ -407,6 +408,13 @@ export async function deleteTransaction(id: string): Promise<{
   }
 
   if (currentProfile.role === "member") {
+    // Verificar propiedad — un miembro solo puede eliminar sus propios registros
+    const supabase = await createClient()
+    const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
+    if (!existing || existing.created_by !== currentProfile.id) {
+      return { success: false, error: "Solo puedes eliminar tus propias transacciones" }
+    }
+
     const permissionsResult = await getMemberPermissions()
     const mode = resolveEditMode(currentProfile.id, "transaction", permissionsResult.data ?? [])
 
@@ -422,9 +430,9 @@ export async function deleteTransaction(id: string): Promise<{
     // mode === "allow" → caer al delete directo
   }
 
-  // Admin o member con permiso allow: delete directly
-  const supabase = await createClient()
-  const { error } = await supabase.from("transactions").delete().eq("id", id)
+  // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
+  const adminClient = createAdminClient()
+  const { error } = await adminClient.from("transactions").delete().eq("id", id)
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
