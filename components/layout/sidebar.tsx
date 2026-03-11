@@ -18,6 +18,7 @@ import {
   Settings,
   Shield,
   Info,
+  Inbox,
 } from "lucide-react"
 import { APP_VERSION } from "@/lib/changelog"
 
@@ -83,6 +84,24 @@ export function Sidebar({ profile, scope }: SidebarProps) {
       <div className="border-t border-border">
         <DataScopeToggle initialScope={scope} />
       </div>
+
+      {/* Mis Solicitudes — visible to member and admin, not viewer */}
+      {profile.role !== "viewer" && (
+        <div className="border-t border-border px-3 py-4">
+          <Link
+            href="/solicitudes"
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              pathname === "/solicitudes"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Inbox className="h-4 w-4" />
+            Mis Solicitudes
+          </Link>
+        </div>
+      )}
 
       {/* Admin Navigation */}
       {profile.role === "admin" && (
