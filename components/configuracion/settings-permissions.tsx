@@ -4,7 +4,6 @@ import { useState, useTransition } from "react"
 import { useToast } from "@/hooks/use-toast"
 import { upsertMemberPermission, deleteMemberPermission } from "@/lib/actions/member-permissions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Loader2 } from "lucide-react"
 import type { EditMode, MemberPermission } from "@/lib/types"
@@ -38,7 +37,7 @@ function GlobalPermissionRow({
   onSave: (mode: EditMode) => Promise<void>
 }) {
   const global = permissions.find((p) => p.user_id === null && p.resource_type === resourceType)
-  const [value, setValue] = useState<EditMode>(global?.edit_mode ?? "allow")
+  const [value, setValue] = useState<EditMode>(global?.edit_mode ?? "request")
   const [pending, startTransition] = useTransition()
 
   const handleChange = (next: EditMode) => {
@@ -81,7 +80,7 @@ function UserPermissionRow({
 }) {
   const perUser = permissions.find((p) => p.user_id === profile.id && p.resource_type === resourceType)
   const global = permissions.find((p) => p.user_id === null && p.resource_type === resourceType)
-  const effectiveDefault = global?.edit_mode ?? "allow"
+  const effectiveDefault = global?.edit_mode ?? "request"
 
   const [value, setValue] = useState<EditMode | "">(perUser?.edit_mode ?? "")
   const [pending, startTransition] = useTransition()

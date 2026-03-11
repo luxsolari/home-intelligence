@@ -91,6 +91,7 @@ export interface Category {
   type: TransactionType
   balance_deducting_default: boolean
   is_savings_transfer: boolean
+  default_transfer_direction: "entrada" | "salida" | null
   is_recurring: boolean
   default_payment_method: string | null
   is_tax_deductible: boolean

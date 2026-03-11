@@ -3,7 +3,7 @@ import type { EditMode, MemberPermission } from "@/lib/types"
 /**
  * Resolves the effective edit mode for a given user and resource type.
  * Per-user override takes precedence over global default.
- * Falls back to 'allow' if no row exists.
+ * Falls back to 'request' if no row exists.
  */
 export function resolveEditMode(
   userId: string,
@@ -18,5 +18,5 @@ export function resolveEditMode(
   const global = permissions.find(
     (p) => p.user_id === null && p.resource_type === resourceType,
   )
-  return global?.edit_mode ?? "allow"
+  return global?.edit_mode ?? "request"
 }

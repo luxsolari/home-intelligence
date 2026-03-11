@@ -12,7 +12,7 @@ export default async function PermisosAdminPage() {
   return (
     <div className="flex flex-1 flex-col">
       <Header title="Permisos" subtitle="Control de acceso para miembros y espectadores" />
-      <div className="flex-1 p-6 max-w-2xl">
+      <div className="flex-1 p-6">
         <SettingsPermissions
           permissions={permissionsResult.data ?? []}
           profiles={profiles}

@@ -161,11 +161,17 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
               value={selectedCategoryId || undefined}
               onValueChange={(value) => {
                 setSelectedCategoryId(value)
+                const selectedCat = categories.find((category) => category.id === value)
+                if (!selectedCat) return
                 if (selectedType === "transfer") {
-                  const defaultDeducting = categories.find(
-                    (category) => category.id === value && category.type === "transfer",
-                  )?.balance_deducting_default
-                  setIsBalanceDeducting(!!defaultDeducting)
+                  setIsBalanceDeducting(!!selectedCat.balance_deducting_default)
+                  if (!isEditing && selectedCat.default_transfer_direction) {
+                    setTransferDirection(selectedCat.default_transfer_direction)
+                  }
+                } else if (!isEditing) {
+                  setIsRecurring(!!selectedCat.is_recurring)
+                  setPaymentMethod(selectedCat.default_payment_method || "")
+                  setIsTaxDeductible(!!selectedCat.is_tax_deductible)
                 }
               }}
             >

@@ -10,7 +10,7 @@ import type { Asset } from "@/lib/types"
 import { AssetForm } from "./asset-form"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { formatDateCompactAR, getCategoryBadgeStyle, cn } from "@/lib/utils"
+import { getCategoryBadgeStyle, cn } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import {

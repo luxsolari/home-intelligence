@@ -34,6 +34,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [newType, setNewType] = useState<TransactionType>("expense")
   const [newTransferDeducting, setNewTransferDeducting] = useState(false)
   const [newSavingsTransfer, setNewSavingsTransfer] = useState(false)
+  const [newTransferDirection, setNewTransferDirection] = useState<"entrada" | "salida">("salida")
   const [newIsRecurring, setNewIsRecurring] = useState(false)
   const [newPaymentMethod, setNewPaymentMethod] = useState("")
   const [newIsTaxDeductible, setNewIsTaxDeductible] = useState(false)
@@ -48,6 +49,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [editIsTaxDeductible, setEditIsTaxDeductible] = useState(false)
   const [editIncomeSource, setEditIncomeSource] = useState("")
   const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
+  const [editTransferDirection, setEditTransferDirection] = useState<"entrada" | "salida" | "">("")
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -70,12 +72,14 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       newType !== "transfer" ? newIsTaxDeductible : false,
       newType === "income" ? newIncomeSource || null : null,
       newMonthlyBudget ? Number.parseFloat(newMonthlyBudget) : null,
+      newType === "transfer" && (newTransferDeducting || newSavingsTransfer) ? newTransferDirection : null,
     )
     if (!result.success) setError(result.error || "Error al crear")
     else {
       setNewName("")
       setNewTransferDeducting(false)
       setNewSavingsTransfer(false)
+      setNewTransferDirection("salida")
       setNewIsRecurring(false)
       setNewPaymentMethod("")
       setNewIsTaxDeductible(false)
@@ -101,6 +105,9 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       categoryToUpdate?.type !== "transfer" ? editIsTaxDeductible : undefined,
       categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
       editMonthlyBudget ? Number.parseFloat(editMonthlyBudget) : null,
+      categoryToUpdate?.type === "transfer"
+        ? (editTransferDirection as "entrada" | "salida" | null) || null
+        : undefined,
     )
     if (!result.success) setError(result.error || "Error al actualizar")
     else {
@@ -199,7 +206,9 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                           </Badge>
                         ) : (
                           <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
-                            {cat.balance_deducting_default ? "Impacta balance" : "No impacta"}
+                            {cat.balance_deducting_default
+                              ? `Impacta balance · ${cat.default_transfer_direction === "entrada" ? "Entrada" : "Salida"}`
+                              : "No impacta"}
                           </Badge>
                         )}
                       </>
@@ -239,6 +248,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                         setEditIsTaxDeductible(!!cat.is_tax_deductible)
                         setEditIncomeSource(cat.income_source_type || "")
                         setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
+                        setEditTransferDirection(cat.default_transfer_direction || "")
                       }}
                       title="Editar valores por defecto"
                     >
@@ -301,7 +311,8 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       </div>
 
       {/* Create new */}
-      <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
+      <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
+        {/* Row 1: name + type */}
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-2">
             <Label htmlFor="new-cat-name">Nueva categoria</Label>
@@ -335,41 +346,61 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
               </SelectContent>
             </Select>
           </div>
-          {newType === "transfer" && (
-            <>
-              <div className="w-48 space-y-2">
-                <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
-                <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
-                  <Switch
-                    id="new-savings-toggle"
-                    checked={newSavingsTransfer}
-                    onCheckedChange={setNewSavingsTransfer}
-                  />
-                  <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal text-sm">
-                    {newSavingsTransfer ? "Sí" : "No"}
-                  </Label>
-                </div>
-              </div>
-              {!newSavingsTransfer && (
-                <div className="w-52 space-y-2">
-                  <Label>Impacto en balance</Label>
-                  <Select
-                    value={newTransferDeducting ? "yes" : "no"}
-                    onValueChange={(value) => setNewTransferDeducting(value === "yes")}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="no">No impacta</SelectItem>
-                      <SelectItem value="yes">Impacta</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </>
-          )}
         </div>
+
+        {/* Row 2: transfer-specific options */}
+        {newType === "transfer" && (
+          <div className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
+            <div className="w-48 space-y-2">
+              <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
+              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
+                <Switch
+                  id="new-savings-toggle"
+                  checked={newSavingsTransfer}
+                  onCheckedChange={setNewSavingsTransfer}
+                />
+                <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal text-sm">
+                  {newSavingsTransfer ? "Sí" : "No"}
+                </Label>
+              </div>
+            </div>
+            {!newSavingsTransfer && (
+              <div className="w-48 space-y-2">
+                <Label>Impacto en balance</Label>
+                <Select
+                  value={newTransferDeducting ? "yes" : "no"}
+                  onValueChange={(value) => setNewTransferDeducting(value === "yes")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="no">No impacta</SelectItem>
+                    <SelectItem value="yes">Impacta</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {(newSavingsTransfer || newTransferDeducting) && (
+              <div className="w-48 space-y-2">
+                <Label>Dirección por defecto</Label>
+                <Select
+                  value={newTransferDirection}
+                  onValueChange={(value) => setNewTransferDirection(value as "entrada" | "salida")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                    <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+        )}
+
 
         {/* Default values for expense/income */}
         {newType !== "transfer" && (
@@ -524,6 +555,26 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                       <SelectItem value="investment">Inversión</SelectItem>
                       <SelectItem value="gift">Regalo</SelectItem>
                       <SelectItem value="other">Otro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Transfer direction default */}
+              {categories.find((c) => c.id === defaultsEditId)?.type === "transfer" &&
+                categories.find((c) => c.id === defaultsEditId)?.balance_deducting_default && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-transfer-dir-${defaultsEditId}`}>Dirección por defecto</Label>
+                  <Select
+                    value={editTransferDirection || "salida"}
+                    onValueChange={(val) => setEditTransferDirection(val as "entrada" | "salida")}
+                  >
+                    <SelectTrigger id={`defaults-transfer-dir-${defaultsEditId}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

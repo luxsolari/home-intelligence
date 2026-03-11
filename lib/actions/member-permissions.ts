@@ -17,6 +17,7 @@ export async function getMemberPermissions(): Promise<{
       .from("member_permissions")
       .select("*")
       .order("user_id", { ascending: true, nullsFirst: true })
+      .order("updated_at", { ascending: false })
     if (error) throw error
     return { success: true, data: (data ?? []) as MemberPermission[] }
   } catch (error) {
@@ -38,13 +39,38 @@ export async function upsertMemberPermission(
     }
 
     const supabase = await createServerClient()
-    const { error } = await supabase
-      .from("member_permissions")
-      .upsert(
-        { user_id: userId, resource_type: resourceType, edit_mode: editMode, updated_at: new Date().toISOString() },
-        { onConflict: "user_id,resource_type" },
-      )
-    if (error) throw error
+
+    if (userId === null) {
+      // PostgreSQL UNIQUE doesn't treat NULL === NULL, so standard upsert always INSERTs.
+      // Manual update-or-insert to keep exactly one global row per resource_type.
+      const { data: existing } = await supabase
+        .from("member_permissions")
+        .select("id")
+        .is("user_id", null)
+        .eq("resource_type", resourceType)
+        .maybeSingle()
+
+      if (existing) {
+        const { error } = await supabase
+          .from("member_permissions")
+          .update({ edit_mode: editMode, updated_at: new Date().toISOString() })
+          .eq("id", existing.id)
+        if (error) throw error
+      } else {
+        const { error } = await supabase
+          .from("member_permissions")
+          .insert({ user_id: null, resource_type: resourceType, edit_mode: editMode, updated_at: new Date().toISOString() })
+        if (error) throw error
+      }
+    } else {
+      const { error } = await supabase
+        .from("member_permissions")
+        .upsert(
+          { user_id: userId, resource_type: resourceType, edit_mode: editMode, updated_at: new Date().toISOString() },
+          { onConflict: "user_id,resource_type" },
+        )
+      if (error) throw error
+    }
 
     revalidatePath("/configuracion")
     return { success: true }
