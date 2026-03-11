@@ -230,7 +230,13 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Dark/light theme via `ThemeProvider` (localStorage-based, prevents FOUC with inline script)
 
 ### Git Conventions
-- Commit style: `feat:` / `fix:` / `docs:` / `refactor:` / `chore:`
+- **Conventional Commits**: `feat:` / `fix:` / `docs:` / `refactor:` / `chore:` / `test:` / `perf:`
+  - Breaking changes: append `!` after type (e.g. `feat!:`) or add `BREAKING CHANGE:` footer
+- **SemVer rules** (bump `APP_VERSION` in `lib/changelog.ts` AND `version` in `package.json`):
+  - `fix:` → **patch** bump (0.4.1 → 0.4.2)
+  - `feat:` → **minor** bump (0.4.x → 0.5.0)
+  - `feat!:` / `BREAKING CHANGE` → **major** bump (0.x.x → 1.0.0)
+- **Before every PR**: update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
 - Branch from `main`
 - PRs require review
 
