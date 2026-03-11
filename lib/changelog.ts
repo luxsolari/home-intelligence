@@ -12,10 +12,49 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.4.1"
+export const APP_VERSION = "0.4.2"
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.4.2",
+    date: "2026-03-11",
+    title: "Permisos, Categorías y Correcciones",
+    description:
+      "Corrección crítica del sistema de permisos globales, dirección de transferencia configurable por categoría y mejoras de UX en el formulario de categorías.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Permisos globales nunca se actualizaban",
+        description:
+          "Un bug de PostgreSQL hacía que cada cambio al permiso global insertara una fila nueva en vez de actualizar la existente, dejando siempre activo el valor más antiguo. Corregido con índices únicos parciales y lógica de upsert manual.",
+      },
+      {
+        type: "fixed",
+        title: "Valores por defecto de categoría ignorados al crear transacciones",
+        description:
+          "Al seleccionar una categoría en el formulario de transacción, los valores por defecto configurados (Recurrente, Medio de pago, Deducible) no se aplicaban al formulario.",
+      },
+      {
+        type: "new",
+        title: "Dirección de transferencia configurable por categoría",
+        description:
+          "Los administradores pueden definir si una categoría de transferencia (que impacta balance) pre-selecciona 'Entrada' o 'Salida' al crear una transacción. Se configura desde el ícono ⚙️ en Ajustes → Categorías.",
+      },
+      {
+        type: "improved",
+        title: "Valor global de permisos por defecto cambiado a 'Solicitar aprobación'",
+        description:
+          "El modo por defecto para miembros sin excepción configurada ahora es 'Solicitar aprobación' en lugar de 'Permitir', alineándose con la intención de control de la feature.",
+      },
+      {
+        type: "improved",
+        title: "Formulario de nueva categoría responsive",
+        description:
+          "Los campos de opciones de transferencia ya no desbordan el contenedor: se reorganizaron en dos filas con flex-wrap.",
+      },
+    ],
+  },
   {
     version: "0.4.1",
     date: "2026-03-10",
