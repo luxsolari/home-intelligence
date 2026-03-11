@@ -6,7 +6,7 @@ import { upsertMemberPermission, deleteMemberPermission } from "@/lib/actions/me
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Loader2 } from "lucide-react"
-import type { EditMode, MemberPermission } from "@/lib/types"
+import type { EditMode, MemberPermission, OthersAdminEditMode } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 
 const EDIT_MODE_LABELS: Record<EditMode, string> = {
@@ -22,10 +22,70 @@ const RESOURCE_LABELS: Record<string, string> = {
 
 interface SettingsPermissionsProps {
   permissions: MemberPermission[]
-  profiles: Profile[]  // perfiles no-admin
+  profiles: Profile[]
 }
 
 type ResourceType = "transaction" | "subscription"
+type PermField = "own" | "others_member" | "others_admin"
+
+// ── Reusable mode selector ────────────────────────────────────────────────────
+
+function ModeSelect({
+  value,
+  onChange,
+  pending,
+  adminOnly = false,
+  placeholder,
+}: {
+  value: EditMode | ""
+  onChange: (mode: EditMode | "reset") => void
+  pending: boolean
+  adminOnly?: boolean
+  placeholder?: string
+}) {
+  const modes: EditMode[] = adminOnly ? ["request", "block"] : ["allow", "request", "block"]
+
+  return (
+    <div className="flex items-center gap-1">
+      {pending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
+      <Select
+        value={value || "__default__"}
+        onValueChange={(v) => onChange(v === "__default__" ? "reset" : v as EditMode)}
+      >
+        <SelectTrigger className="w-44 h-7 text-xs">
+          <SelectValue placeholder={placeholder ?? "Usar global"} />
+        </SelectTrigger>
+        <SelectContent>
+          {placeholder === undefined && (
+            <SelectItem value="__default__" className="text-xs text-muted-foreground">
+              Usar global
+            </SelectItem>
+          )}
+          {modes.map((mode) => (
+            <SelectItem key={mode} value={mode} className="text-xs">
+              {EDIT_MODE_LABELS[mode]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+// ── Column header row ─────────────────────────────────────────────────────────
+
+function PermissionGridHeader() {
+  return (
+    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-2 border-b bg-muted/40">
+      <span className="text-xs font-medium text-muted-foreground" />
+      <span className="w-44 text-xs font-medium text-muted-foreground text-center">Registros propios</span>
+      <span className="w-44 text-xs font-medium text-muted-foreground text-center">De miembros</span>
+      <span className="w-44 text-xs font-medium text-muted-foreground text-center">De administradores</span>
+    </div>
+  )
+}
+
+// ── Global permission row (one per resource type) ─────────────────────────────
 
 function GlobalPermissionRow({
   resourceType,
@@ -34,36 +94,33 @@ function GlobalPermissionRow({
 }: {
   resourceType: ResourceType
   permissions: MemberPermission[]
-  onSave: (mode: EditMode) => Promise<void>
+  onSave: (field: PermField, mode: EditMode) => Promise<void>
 }) {
-  const global = permissions.find((p) => p.user_id === null && p.resource_type === resourceType)
-  const [value, setValue] = useState<EditMode>(global?.edit_mode ?? "request")
-  const [pending, startTransition] = useTransition()
+  const row = permissions.find((p) => p.user_id === null && p.resource_type === resourceType)
 
-  const handleChange = (next: EditMode) => {
-    setValue(next)
-    startTransition(async () => { await onSave(next) })
-  }
+  const [ownMode,    setOwnMode]    = useState<EditMode>(row?.edit_mode               ?? "request")
+  const [memberMode, setMemberMode] = useState<EditMode>(row?.others_member_edit_mode ?? "request")
+  const [adminMode,  setAdminMode]  = useState<EditMode>(row?.others_admin_edit_mode  ?? "block")
+
+  const [pendingOwn,    startOwn]    = useTransition()
+  const [pendingMember, startMember] = useTransition()
+  const [pendingAdmin,  startAdmin]  = useTransition()
+
+  const handleOwn    = (m: EditMode | "reset") => { if (m === "reset") return; setOwnMode(m);    startOwn(async ()    => onSave("own",           m)) }
+  const handleMember = (m: EditMode | "reset") => { if (m === "reset") return; setMemberMode(m); startMember(async () => onSave("others_member", m)) }
+  const handleAdmin  = (m: EditMode | "reset") => { if (m === "reset") return; setAdminMode(m);  startAdmin(async ()  => onSave("others_admin",  m)) }
 
   return (
-    <div className="flex items-center justify-between py-3">
+    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-3">
       <span className="text-sm font-medium">{RESOURCE_LABELS[resourceType]}</span>
-      <div className="flex items-center gap-2">
-        {pending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-        <Select value={value} onValueChange={(v) => handleChange(v as EditMode)}>
-          <SelectTrigger className="w-48 h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.entries(EDIT_MODE_LABELS) as [EditMode, string][]).map(([mode, label]) => (
-              <SelectItem key={mode} value={mode} className="text-xs">{label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <ModeSelect value={ownMode}    onChange={handleOwn}    pending={pendingOwn}    placeholder="Seleccionar" />
+      <ModeSelect value={memberMode} onChange={handleMember} pending={pendingMember} placeholder="Seleccionar" />
+      <ModeSelect value={adminMode}  onChange={handleAdmin}  pending={pendingAdmin}  placeholder="Seleccionar" adminOnly />
     </div>
   )
 }
+
+// ── Per-user permission row (one per resource type per user) ──────────────────
 
 function UserPermissionRow({
   profile,
@@ -75,77 +132,70 @@ function UserPermissionRow({
   profile: Profile
   resourceType: ResourceType
   permissions: MemberPermission[]
-  onSave: (mode: EditMode) => Promise<void>
-  onReset: () => Promise<void>
+  onSave: (field: PermField, mode: EditMode) => Promise<void>
+  onReset: (field: PermField) => Promise<void>
 }) {
   const perUser = permissions.find((p) => p.user_id === profile.id && p.resource_type === resourceType)
-  const global = permissions.find((p) => p.user_id === null && p.resource_type === resourceType)
-  const effectiveDefault = global?.edit_mode ?? "request"
+  const global  = permissions.find((p) => p.user_id === null       && p.resource_type === resourceType)
 
-  const [value, setValue] = useState<EditMode | "">(perUser?.edit_mode ?? "")
-  const [pending, startTransition] = useTransition()
+  const [ownMode,    setOwnMode]    = useState<EditMode | "">(perUser?.edit_mode               ?? "")
+  const [memberMode, setMemberMode] = useState<EditMode | "">(perUser?.others_member_edit_mode ?? "")
+  const [adminMode,  setAdminMode]  = useState<EditMode | "">(perUser?.others_admin_edit_mode  ?? "")
 
-  const handleChange = (next: EditMode | "reset") => {
-    if (next === "reset") {
-      setValue("")
-      startTransition(async () => { await onReset() })
-    } else {
-      setValue(next)
-      startTransition(async () => { await onSave(next) })
-    }
+  const [pendingOwn,    startOwn]    = useTransition()
+  const [pendingMember, startMember] = useTransition()
+  const [pendingAdmin,  startAdmin]  = useTransition()
+
+  const handle = (
+    field: PermField,
+    setter: (v: EditMode | "") => void,
+    starter: (fn: () => Promise<void>) => void,
+  ) => (m: EditMode | "reset") => {
+    if (m === "reset") { setter(""); starter(async () => onReset(field)) }
+    else               { setter(m);  starter(async () => onSave(field, m)) }
   }
 
+  const globalOwn    = global?.edit_mode               ?? "request"
+  const globalMember = global?.others_member_edit_mode ?? "request"
+  const globalAdmin  = global?.others_admin_edit_mode  ?? "block"
+
   return (
-    <div className="flex items-center justify-between py-1.5">
+    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-2">
       <span className="text-xs text-muted-foreground">{RESOURCE_LABELS[resourceType]}</span>
-      <div className="flex items-center gap-2">
-        {pending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-        {!perUser && (
-          <span className="text-xs text-muted-foreground italic">
-            (global: {EDIT_MODE_LABELS[effectiveDefault]})
-          </span>
-        )}
-        <Select
-          value={value || "__default__"}
-          onValueChange={(v) => handleChange(v === "__default__" ? "reset" : v as EditMode)}
-        >
-          <SelectTrigger className="w-48 h-7 text-xs">
-            <SelectValue placeholder="Usar global" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__default__" className="text-xs text-muted-foreground">Usar global</SelectItem>
-            {(Object.entries(EDIT_MODE_LABELS) as [EditMode, string][]).map(([mode, label]) => (
-              <SelectItem key={mode} value={mode} className="text-xs">{label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex flex-col items-end gap-0.5">
+        {!perUser && <span className="text-[10px] text-muted-foreground italic">(global: {EDIT_MODE_LABELS[globalOwn]})</span>}
+        <ModeSelect value={ownMode}    onChange={handle("own",           setOwnMode,    startOwn)}    pending={pendingOwn} />
+      </div>
+      <div className="flex flex-col items-end gap-0.5">
+        {!perUser && <span className="text-[10px] text-muted-foreground italic">(global: {EDIT_MODE_LABELS[globalMember]})</span>}
+        <ModeSelect value={memberMode} onChange={handle("others_member", setMemberMode, startMember)} pending={pendingMember} />
+      </div>
+      <div className="flex flex-col items-end gap-0.5">
+        {!perUser && <span className="text-[10px] text-muted-foreground italic">(global: {EDIT_MODE_LABELS[globalAdmin as OthersAdminEditMode]})</span>}
+        <ModeSelect value={adminMode}  onChange={handle("others_admin",  setAdminMode,  startAdmin)}  pending={pendingAdmin} adminOnly />
       </div>
     </div>
   )
 }
 
+// ── Main component ────────────────────────────────────────────────────────────
+
 export function SettingsPermissions({ permissions, profiles }: SettingsPermissionsProps) {
   const { toast } = useToast()
 
-  const saveGlobal = async (resourceType: ResourceType, mode: EditMode) => {
-    const result = await upsertMemberPermission(null, resourceType, mode)
-    if (!result.success) {
-      toast({ title: "Error", description: result.error, variant: "destructive" })
-    }
+  const saveGlobal = async (resourceType: ResourceType, field: PermField, mode: EditMode) => {
+    const result = await upsertMemberPermission(null, resourceType, field, mode)
+    if (!result.success) toast({ title: "Error", description: result.error, variant: "destructive" })
   }
 
-  const savePerUser = async (userId: string, resourceType: ResourceType, mode: EditMode) => {
-    const result = await upsertMemberPermission(userId, resourceType, mode)
-    if (!result.success) {
-      toast({ title: "Error", description: result.error, variant: "destructive" })
-    }
+  const savePerUser = async (userId: string, resourceType: ResourceType, field: PermField, mode: EditMode) => {
+    const result = await upsertMemberPermission(userId, resourceType, field, mode)
+    if (!result.success) toast({ title: "Error", description: result.error, variant: "destructive" })
   }
 
   const resetPerUser = async (userId: string, resourceType: ResourceType) => {
     const result = await deleteMemberPermission(userId, resourceType)
-    if (!result.success) {
-      toast({ title: "Error", description: result.error, variant: "destructive" })
-    }
+    if (!result.success) toast({ title: "Error", description: result.error, variant: "destructive" })
   }
 
   const nonAdminProfiles = profiles.filter((p) => p.role !== "admin")
@@ -156,18 +206,20 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
       <div>
         <h3 className="text-sm font-semibold mb-1">Valores globales</h3>
         <p className="text-xs text-muted-foreground mb-3">
-          Define el comportamiento predeterminado para todos los miembros que no tienen una excepción configurada.
+          Define el comportamiento predeterminado para todos los miembros sin excepción configurada.
         </p>
-        <div className="rounded-lg border divide-y">
-          {(["transaction", "subscription"] as ResourceType[]).map((type) => (
-            <div key={type} className="px-4">
+        <div className="rounded-lg border overflow-x-auto">
+          <PermissionGridHeader />
+          <div className="divide-y">
+            {(["transaction", "subscription"] as ResourceType[]).map((type) => (
               <GlobalPermissionRow
+                key={type}
                 resourceType={type}
                 permissions={permissions}
-                onSave={(mode) => saveGlobal(type, mode)}
+                onSave={(field, mode) => saveGlobal(type, field, mode)}
               />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -175,17 +227,18 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
       <div>
         <h3 className="text-sm font-semibold mb-1">Excepciones por usuario</h3>
         <p className="text-xs text-muted-foreground mb-3">
-          Configura un comportamiento distinto al global para usuarios específicos. &quot;Usar global&quot; elimina la excepción.
+          Configura un comportamiento distinto al global para usuarios específicos.
+          &quot;Usar global&quot; elimina la excepción del usuario.
         </p>
         {nonAdminProfiles.length === 0 ? (
           <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
             No hay miembros para configurar excepciones.
           </div>
         ) : (
-          <div className="rounded-lg border divide-y">
-            {nonAdminProfiles.map((profile) => (
-              <div key={profile.id} className="px-4 py-3">
-                <div className="flex items-center gap-2 mb-1">
+          <div className="rounded-lg border overflow-x-auto">
+            {nonAdminProfiles.map((profile, idx) => (
+              <div key={profile.id} className={idx > 0 ? "border-t" : ""}>
+                <div className="flex items-center gap-2 px-4 pt-3 pb-1">
                   <div
                     className="h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0"
                     style={{ backgroundColor: profile.avatar_color || "#6b7280" }}
@@ -195,14 +248,15 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
                   <span className="text-sm font-medium">{profile.full_name}</span>
                   <Badge variant="outline" className="text-[10px] h-4">{profile.role}</Badge>
                 </div>
-                <div className="ml-7 space-y-0.5">
+                <PermissionGridHeader />
+                <div className="divide-y">
                   {(["transaction", "subscription"] as ResourceType[]).map((type) => (
                     <UserPermissionRow
                       key={type}
                       profile={profile}
                       resourceType={type}
                       permissions={permissions}
-                      onSave={(mode) => savePerUser(profile.id, type, mode)}
+                      onSave={(field, mode) => savePerUser(profile.id, type, field, mode)}
                       onReset={() => resetPerUser(profile.id, type)}
                     />
                   ))}
