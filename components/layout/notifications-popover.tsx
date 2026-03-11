@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useTransition } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -11,10 +11,12 @@ import {
   TrendingDown,
   FlaskConical,
   ShieldCheck,
+  Inbox,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { AppNotification } from "@/lib/actions/notifications"
+import { dismissRequestNotification } from "@/lib/actions/notifications"
 import Link from "next/link"
 
 interface NotificationsPopoverProps {
@@ -27,6 +29,7 @@ const iconMap = {
   exchange: DollarSign,
   balance: TrendingDown,
   trial: FlaskConical,
+  inbox: Inbox,
 }
 
 const typeStyles = {
@@ -53,22 +56,32 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
     }
   })
   const [notifications] = useState(initialNotifications)
+  const [, startTransition] = useTransition()
 
   const visibleNotifications = notifications.filter((n) => !dismissed.has(n.id))
   const count = visibleNotifications.length
 
+  const persistDismiss = useCallback((notification: AppNotification) => {
+    if (!notification.persistentDismiss) return
+    const { requestId, requestType } = notification.persistentDismiss
+    startTransition(async () => {
+      await dismissRequestNotification(requestId, requestType)
+    })
+  }, [])
+
   const handleDismiss = useCallback(
-    (id: string) => {
+    (notification: AppNotification) => {
       const newDismissed = new Set(dismissed)
-      newDismissed.add(id)
+      newDismissed.add(notification.id)
       setDismissed(newDismissed)
       try {
         sessionStorage.setItem("home_intelligence_dismissed_notifs", JSON.stringify([...newDismissed]))
       } catch {
         // sessionStorage not available
       }
+      persistDismiss(notification)
     },
-    [dismissed],
+    [dismissed, persistDismiss],
   )
 
   const handleDismissAll = useCallback(() => {
@@ -79,7 +92,26 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
     } catch {
       // sessionStorage not available
     }
-  }, [notifications])
+    // Only fire server action for notifications that need persistent dismiss
+    for (const n of notifications) {
+      if (n.persistentDismiss) persistDismiss(n)
+    }
+  }, [notifications, persistDismiss])
+
+  const handleLinkClick = useCallback(
+    (notification: AppNotification) => {
+      setOpen(false)
+      // Also dismiss persistently on click-through
+      const newDismissed = new Set(dismissed)
+      newDismissed.add(notification.id)
+      setDismissed(newDismissed)
+      try {
+        sessionStorage.setItem("home_intelligence_dismissed_notifs", JSON.stringify([...newDismissed]))
+      } catch {}
+      persistDismiss(notification)
+    },
+    [dismissed, persistDismiss],
+  )
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -120,7 +152,14 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
               <p className="text-xs text-muted-foreground/70">Todo en orden por ahora</p>
             </div>
           ) : (
-            visibleNotifications.map((notification) => {
+            <>
+              {/* Group label for request notifications */}
+              {visibleNotifications.some((n) => n.persistentDismiss) && (
+                <div className="border-b px-4 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Solicitudes
+                </div>
+              )}
+            {visibleNotifications.map((notification) => {
               const Icon = iconMap[notification.icon] || AlertTriangle
               return (
                 <div
@@ -144,7 +183,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                       {notification.href ? (
                         <Link
                           href={notification.href}
-                          onClick={() => setOpen(false)}
+                          onClick={() => handleLinkClick(notification)}
                           className="block hover:underline"
                         >
                           <p className="text-sm font-medium leading-tight">{notification.title}</p>
@@ -158,7 +197,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleDismiss(notification.id)}
+                      onClick={() => handleDismiss(notification)}
                       className="mt-0.5 flex-shrink-0 rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -167,7 +206,8 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                   </div>
                 </div>
               )
-            })
+            })}
+            </>
           )}
         </div>
       </PopoverContent>
