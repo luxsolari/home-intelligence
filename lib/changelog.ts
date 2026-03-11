@@ -12,10 +12,28 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.4.0"
+export const APP_VERSION = "0.4.1"
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.4.1",
+    date: "2026-03-10",
+    title: "Parche de Modales",
+    changes: [
+      {
+        type: "fixed",
+        title: "Posicionamiento de modales roto",
+        description:
+          "tailwind-merge eliminaba la clase `fixed` al combinarla con `relative`, dejando los modales sin posicionamiento de viewport. Se removió `relative` innecesario de los formularios de transacciones y suscripciones.",
+      },
+      {
+        type: "improved",
+        title: "Efecto blur en el fondo de modales",
+        description: "Se agregó backdrop-blur-sm al overlay de todos los diálogos para difuminar el contenido detrás del modal.",
+      },
+    ],
+  },
   {
     version: "0.4.0",
     date: "2026-03-10",
