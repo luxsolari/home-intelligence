@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, Save, ShieldCheck, CreditCard, TrendingDown, RefreshCw, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 interface SettingsNotificationsProps {
   settings: Record<string, string>
@@ -100,7 +101,8 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Notificaciones</h3>
         <p className="text-sm text-muted-foreground">Configura que alertas recibir en la campana de notificaciones</p>

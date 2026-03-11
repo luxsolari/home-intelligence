@@ -9,6 +9,9 @@ import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
+import { requestEdit } from "@/lib/actions/pending-edits"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -275,80 +278,117 @@ export async function createTransaction(formData: FormData) {
   return { success: true }
 }
 
-export async function updateTransaction(id: string, formData: FormData) {
+/** Extrae y procesa todos los campos del formulario en un objeto listo para almacenar. */
+async function buildTransactionUpdateData(id: string, formData: FormData, userId: string) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
   const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
   const userTimezone = tzData?.value || DEFAULT_TIMEZONE
 
   const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
-  if (!transactionDateStr) {
-    return { success: false, error: "Fecha invalida" }
-  }
+  if (!transactionDateStr) return { error: "Fecha invalida" as const }
 
   const transactionTimeStr =
-    normalizeTimeHHmm(formData.get("transaction_time") as string) ||
-    toTimeHHmmFromDate(new Date())
+    normalizeTimeHHmm(formData.get("transaction_time") as string) || toTimeHHmmFromDate(new Date())
   const transactionOccurredAt = combineDateOnlyAndTimeToISOString(transactionDateStr, transactionTimeStr, userTimezone)
-  if (!transactionOccurredAt) {
-    return { success: false, error: "Hora invalida" }
-  }
+  if (!transactionOccurredAt) return { error: "Hora invalida" as const }
 
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
-  const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
+  const transferDirection = isBalanceDeducting
+    ? (formData.get("transfer_direction") as "entrada" | "salida" | null)
+    : null
 
-  // Get raw amounts from form
   let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
   let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
   let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
 
-  // Adjust amounts based on direction:
-  // "entrada" (money entering): store as negative (subtracting negative = adding to balance)
-  // "salida" (money leaving): store as positive (subtracting = removing from balance)
   if (transferDirection === "entrada") {
     amountArs = -Math.abs(amountArs)
     amountUsdOficial = -Math.abs(amountUsdOficial)
     amountUsdCrypto = -Math.abs(amountUsdCrypto)
   } else if (transferDirection === "salida") {
-    // Ensure amounts are positive for deduction
     amountArs = Math.abs(amountArs)
     amountUsdOficial = Math.abs(amountUsdOficial)
     amountUsdCrypto = Math.abs(amountUsdCrypto)
   }
 
-  const data = {
-    category_id: (formData.get("category_id") as string) || null,
-    description: formData.get("description") as string,
-    amount_ars: amountArs,
-    amount_usd_oficial: amountUsdOficial,
-    amount_usd_crypto: amountUsdCrypto,
-    transaction_type: transactionType,
-    is_balance_deducting: isBalanceDeducting,
-    transfer_direction: transferDirection,
-    is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
-    payment_method: (formData.get("payment_method") as string) || null,
-    is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
-    debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
-    is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
-    transaction_date: transactionDateStr,
-    transaction_occurred_at: transactionOccurredAt,
-    month,
-    year,
-    notes: (formData.get("notes") as string) || null,
-    updated_by: user?.id || null,
-    updated_at: new Date().toISOString(),
+  return {
+    data: {
+      category_id: (formData.get("category_id") as string) || null,
+      description: formData.get("description") as string,
+      amount_ars: amountArs,
+      amount_usd_oficial: amountUsdOficial,
+      amount_usd_crypto: amountUsdCrypto,
+      transaction_type: transactionType,
+      is_balance_deducting: isBalanceDeducting,
+      transfer_direction: transferDirection,
+      is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
+      payment_method: (formData.get("payment_method") as string) || null,
+      is_tax_deductible:
+        transactionType === "transfer"
+          ? null
+          : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
+      debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
+      is_gross_amount:
+        transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
+      transaction_date: transactionDateStr,
+      transaction_occurred_at: transactionOccurredAt,
+      month,
+      year,
+      notes: (formData.get("notes") as string) || null,
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    },
+  }
+}
+
+export async function updateTransaction(id: string, formData: FormData): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const profile = await getCurrentProfile()
+  if (!profile) return { success: false, error: "No autenticado" }
+  if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden editar transacciones" }
+
+  // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
+  const built = await buildTransactionUpdateData(id, formData, user.id)
+  if ("error" in built) return { success: false, error: built.error }
+  const updateData = built.data
+
+  if (profile.role === "member") {
+    // Verificar propiedad
+    const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
+    if (existing?.created_by !== user.id) {
+      return { success: false, error: "Solo puedes editar tus propias transacciones" }
+    }
+
+    // Resolver modo de edición según permisos configurados
+    const permissionsResult = await getMemberPermissions()
+    const permissions = permissionsResult.data ?? []
+    const mode = resolveEditMode(user.id, "transaction", permissions)
+
+    if (mode === "block") {
+      return { success: false, error: "Las ediciones de transacciones están bloqueadas para tu cuenta" }
+    }
+
+    if (mode === "request") {
+      const { data: original } = await supabase.from("transactions").select("*").eq("id", id).single()
+      const result = await requestEdit("transaction", id, updateData as Record<string, unknown>, original ?? {})
+      if (!result.success) return result
+      return { success: true, pending: true }
+    }
+    // mode === 'allow' → aplicar directamente
   }
 
-  const { error } = await supabase.from("transactions").update(data).eq("id", id)
-
-  if (error) {
-    console.error("Error updating transaction:", error)
-    return { success: false, error: error.message }
-  }
+  const { error } = await supabase.from("transactions").update(updateData).eq("id", id)
+  if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
   revalidatePath("/transacciones")

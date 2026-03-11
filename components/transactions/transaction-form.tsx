@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
+import { useToast } from "@/hooks/use-toast"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { getLocalTimeFromDateTime, normalizeDateOnly, toDateOnlyStringFromDate, toTimeHHmmFromDate } from "@/lib/date-utils"
 import type { Category, Transaction, TransactionType } from "@/lib/types"
 
@@ -26,6 +28,7 @@ interface TransactionFormProps {
 }
 
 export function TransactionForm({ open, onOpenChange, categories, transaction }: TransactionFormProps) {
+  const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
@@ -76,10 +79,13 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
       const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
 
-      if (result.success) {
+      if (result.success && !result.pending) {
+        onOpenChange(false)
+      } else if (result.pending) {
+        toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
         onOpenChange(false)
       } else {
-        console.error("Error:", result.error)
+        toast({ title: "Error al guardar", description: result.error, variant: "destructive" })
       }
     } finally {
       setIsLoading(false)
@@ -107,7 +113,8 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="relative max-w-lg">
+        <LoadingOverlay active={isLoading} />
         <DialogHeader>
           <DialogTitle className="font-serif">{isEditing ? "Editar Transacción" : "Nueva Transacción"}</DialogTitle>
           <DialogDescription>

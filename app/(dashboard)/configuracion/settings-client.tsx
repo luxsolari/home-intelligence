@@ -12,7 +12,7 @@ import { SettingsTheme } from "@/components/configuracion/settings-theme"
 import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
 import { SettingsData } from "@/components/configuracion/settings-data"
 import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
-import type { Category, PendingDeletionWithDetail } from "@/lib/types"
+import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import {
   Settings,
@@ -50,10 +50,9 @@ interface SettingsClientProps {
   profiles: Profile[]
   currentUserId: string
   isAdmin: boolean
-  pendingDeletions: PendingDeletionWithDetail[]
 }
 
-export function SettingsClient({ settings, categories, usageCounts, stats, profiles, currentUserId, isAdmin, pendingDeletions }: SettingsClientProps) {
+export function SettingsClient({ settings, categories, usageCounts, stats, profiles, currentUserId, isAdmin }: SettingsClientProps) {
   const [active, setActive] = useState<SectionKey>("general")
 
   return (
@@ -120,8 +119,8 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
-        {active === "data" && <SettingsData stats={stats} />}
-        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} pendingDeletions={pendingDeletions} />}
+        {active === "data" && <SettingsData stats={stats} isAdmin={isAdmin} />}
+        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} />}
       </Card>
 
       {/* Mobile content (no card wrapper) */}
@@ -134,8 +133,8 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
-        {active === "data" && <SettingsData stats={stats} />}
-        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} isAdmin={isAdmin} pendingDeletions={pendingDeletions} />}
+        {active === "data" && <SettingsData stats={stats} isAdmin={isAdmin} />}
+        {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} />}
       </div>
     </div>
   )

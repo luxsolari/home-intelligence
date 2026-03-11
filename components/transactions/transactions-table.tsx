@@ -5,7 +5,17 @@ import type { CSSProperties } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
@@ -35,6 +45,8 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
   const timezone = useTimezone()
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
+  const [deletingTransaction, setDeletingTransaction] = useState<TransactionWithCategory | null>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
 
   // Helper function to calculate category spending for current month
   const getCategoryMonthSpending = (categoryId: string | null) => {
@@ -78,17 +90,19 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
     }
   }
 
-  async function handleDelete(id: string) {
-    if (confirm("¿Estás seguro de eliminar esta transacción?")) {
-      const result = await deleteTransaction(id)
-      if (result.success && !result.pending) {
-        router.refresh()
-        toast({ title: "Transacción eliminada", description: "La transacción se eliminó correctamente" })
-      } else if (result.pending) {
-        toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
-      } else {
-        toast({ title: "Error al eliminar", description: result.error, variant: "destructive" })
-      }
+  async function handleDeleteConfirm() {
+    if (!deletingTransaction) return
+    setDeleteLoading(true)
+    const result = await deleteTransaction(deletingTransaction.id)
+    setDeleteLoading(false)
+    setDeletingTransaction(null)
+    if (result.success && !result.pending) {
+      router.refresh()
+      toast({ title: "Transacción eliminada", description: "La transacción se eliminó correctamente" })
+    } else if (result.pending) {
+      toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
+    } else {
+      toast({ title: "Error al eliminar", description: result.error, variant: "destructive" })
     }
   }
 
@@ -203,7 +217,11 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                           <Pencil className="mr-2 h-4 w-4" />
                           Editar
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleDelete(transaction.id) }} className="text-destructive">
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={(e) => { e.stopPropagation(); setDeletingTransaction(transaction) }}
+                        >
                           <Trash2 className="mr-2 h-4 w-4" />
                           Eliminar
                         </DropdownMenuItem>
@@ -216,6 +234,26 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
           </TableBody>
         </Table>
       </div>
+
+      <AlertDialog open={!!deletingTransaction} onOpenChange={(open) => { if (!open) setDeletingTransaction(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar transacción?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Se eliminará permanentemente la transacción
+              {deletingTransaction?.description && (
+                <> &ldquo;<strong>{deletingTransaction.description}</strong>&rdquo;</>
+              )}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteLoading}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} disabled={deleteLoading}>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {editingTransaction && (
         <TransactionForm

@@ -180,6 +180,28 @@ export function getMetricBadgeStyle() {
 }
 
 /**
+ * Returns theme-aware badge classes for subscription status badges
+ */
+export function getSubscriptionStatusStyle(status: string) {
+  switch (status) {
+    case "activo":
+      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+    case "cancelado_pagado":
+      return "bg-amber-600 text-white border-amber-600 dark:bg-amber-500/25 dark:text-amber-400 dark:border-amber-500/45"
+    case "inactivo":
+      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+    case "en_prueba":
+      return "bg-orange-700 text-white border-orange-700 dark:bg-orange-600/25 dark:text-orange-400 dark:border-orange-600/45"
+    case "gratis":
+      return "bg-teal-600 text-white border-teal-600 dark:bg-teal-500/25 dark:text-teal-400 dark:border-teal-500/45"
+    case "exploracion":
+      return "bg-slate-500 text-white border-slate-500 dark:bg-slate-400/25 dark:text-slate-300 dark:border-slate-400/45"
+    default:
+      return "bg-slate-600 text-white border-slate-600 dark:bg-slate-500/25 dark:text-slate-300 dark:border-slate-500/45"
+  }
+}
+
+/**
  * Returns theme-aware badge classes for alert badges (trials, renewals, etc.)
  * Light mode: colored background + dark text
  * Dark mode: dark background + light colored text

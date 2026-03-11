@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 interface SettingsProjectionsProps {
   settings: Record<string, string>
@@ -128,7 +129,8 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Proyecciones</h3>
         <p className="text-sm text-muted-foreground">Configura por separado qué modelo usa cada KPI proyectado del dashboard</p>

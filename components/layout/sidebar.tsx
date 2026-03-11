@@ -19,7 +19,10 @@ import {
   Shield,
   Clock,
   Users,
+  Lock,
+  Info,
 } from "lucide-react"
+import { APP_VERSION } from "@/lib/changelog"
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -31,7 +34,10 @@ const navigation = [
   { name: "Activos", href: "/activos", icon: Wallet },
 ]
 
-const secondaryNavigation = [{ name: "Configuración", href: "/configuracion", icon: Settings }]
+const secondaryNavigation = [
+  { name: "Configuración", href: "/configuracion", icon: Settings },
+  { name: `Acerca de · v${APP_VERSION}`, href: "/about", icon: Info },
+]
 
 interface SidebarProps {
   profile: Profile
@@ -91,6 +97,7 @@ export function Sidebar({ profile, scope }: SidebarProps) {
           {[
             { name: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
             { name: "Usuarios", href: "/admin/usuarios", icon: Users },
+            { name: "Permisos", href: "/admin/permisos", icon: Lock },
           ].map((item) => {
             const isActive = pathname.startsWith(item.href)
             return (

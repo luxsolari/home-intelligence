@@ -2,7 +2,24 @@
 
 export type TransactionType = "expense" | "income" | "transfer"
 export type CurrencyType = "ARS" | "USD"
-export type SubscriptionPeriod = "weekly" | "monthly" | "quarterly" | "biannual" | "annual" | (string & {})
+export type SubscriptionStatus =
+  | "activo"
+  | "cancelado_pagado"
+  | "inactivo"
+  | "en_prueba"
+  | "gratis"
+  | "exploracion"
+
+export type SubscriptionPeriod =
+  | "weekly"
+  | "monthly"
+  | "bimestral"
+  | "quarterly"
+  | "biannual"
+  | "annual"
+  | "bi_anual"
+  | "free"
+  | (string & {})
 
 export interface SubscriptionCategory {
   id: string
@@ -33,6 +50,36 @@ export interface PendingDeletion {
 export interface PendingDeletionWithDetail extends PendingDeletion {
   requester: { full_name: string; avatar_color: string } | null
   resource_label: string // human-readable description of the target resource
+}
+
+export type EditMode = "allow" | "request" | "block"
+
+export interface PendingEdit {
+  id: string
+  resource_type: "transaction" | "subscription"
+  resource_id: string
+  requested_by: string | null
+  requested_at: string
+  status: "pending" | "approved" | "rejected"
+  resolved_by: string | null
+  resolved_at: string | null
+  notes: string | null
+  proposed_data: Record<string, unknown>
+  original_data: Record<string, unknown> | null
+}
+
+export interface PendingEditWithDetail extends PendingEdit {
+  requester: { full_name: string; avatar_color: string } | null
+  resource_label: string
+}
+
+export interface MemberPermission {
+  id: string
+  user_id: string | null   // null = global default
+  resource_type: "transaction" | "subscription"
+  edit_mode: EditMode
+  created_at: string
+  updated_at: string
 }
 
 // ─── Data scope ────────────────────────────────────────────────────────────
@@ -126,6 +173,7 @@ export interface Subscription {
   payment_method: string | null
   renewal_date: string | null
   renewal_at?: string | null
+  status: SubscriptionStatus
   is_active: boolean
   is_trial: boolean
   is_shared: boolean

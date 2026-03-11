@@ -2,12 +2,24 @@
 
 import { createServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import type { Subscription, SubscriptionCategory } from "@/lib/types"
+import type { Subscription, SubscriptionCategory, SubscriptionStatus } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
+import { advancePeriod } from "@/lib/subscription-utils"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
+import { requestEdit } from "@/lib/actions/pending-edits"
+
+/** Deriva los flags de compatibilidad desde el nuevo campo status */
+function statusToFlags(status: SubscriptionStatus) {
+  return {
+    is_active: status !== "inactivo",
+    is_trial:  status === "en_prueba",
+  }
+}
 
 export async function getSubscriptions(): Promise<{
   success: boolean
@@ -63,6 +75,9 @@ export async function createSubscription(formData: FormData): Promise<{
       ? combineDateOnlyAndTimeToISOString(trialDateOnly, "00:00")
       : null
 
+    const status = (formData.get("status") as SubscriptionStatus) || "activo"
+    const { is_active, is_trial } = statusToFlags(status)
+
     const subscription = {
       service_name: formData.get("service_name") as string,
       category: formData.get("category") as string,
@@ -73,8 +88,9 @@ export async function createSubscription(formData: FormData): Promise<{
       payment_method: formData.get("payment_method") as string,
       renewal_date: renewalDateOnly || null,
       renewal_at: renewalAt,
-      is_active: formData.get("is_active") === "true",
-      is_trial: formData.get("is_trial") === "true",
+      status,
+      is_active,
+      is_trial,
       is_shared: formData.get("is_shared") === "true",
       trial_end_date: trialDateOnly || null,
       trial_end_at: trialEndAt,
@@ -98,50 +114,88 @@ export async function createSubscription(formData: FormData): Promise<{
   }
 }
 
+function buildSubscriptionUpdateData(
+  formData: FormData,
+  renewalDateOnly: string | null,
+  trialDateOnly: string | null,
+  renewalAt: string | null,
+  trialEndAt: string | null,
+) {
+  const status = (formData.get("status") as SubscriptionStatus) || "activo"
+  const { is_active, is_trial } = statusToFlags(status)
+  return {
+    service_name: formData.get("service_name") as string,
+    category: formData.get("category") as string,
+    description: formData.get("description") as string,
+    cost_usd: Number.parseFloat(formData.get("cost_usd") as string) || 0,
+    cost_ars: Number.parseFloat(formData.get("cost_ars") as string) || 0,
+    period: formData.get("period") as string,
+    payment_method: formData.get("payment_method") as string,
+    renewal_date: renewalDateOnly || null,
+    renewal_at: renewalAt,
+    status,
+    is_active,
+    is_trial,
+    is_shared: formData.get("is_shared") === "true",
+    trial_end_date: trialDateOnly || null,
+    trial_end_at: trialEndAt,
+  }
+}
+
 export async function updateSubscription(
   id: string,
   formData: FormData,
 ): Promise<{
   success: boolean
+  pending?: boolean
   error?: string
 }> {
   try {
     const supabase = await createServerClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden editar suscripciones" }
 
     const renewalDateOnly = normalizeDateOnly(formData.get("renewal_date") as string)
     const trialDateOnly = normalizeDateOnly(formData.get("trial_end_date") as string)
+    const renewalAt = renewalDateOnly ? combineDateOnlyAndTimeToISOString(renewalDateOnly, "00:00") : null
+    const trialEndAt = trialDateOnly ? combineDateOnlyAndTimeToISOString(trialDateOnly, "00:00") : null
 
-    const renewalAt = renewalDateOnly
-      ? combineDateOnlyAndTimeToISOString(renewalDateOnly, "00:00")
-      : null
-    const trialEndAt = trialDateOnly
-      ? combineDateOnlyAndTimeToISOString(trialDateOnly, "00:00")
-      : null
+    const updateData = buildSubscriptionUpdateData(formData, renewalDateOnly, trialDateOnly, renewalAt, trialEndAt)
 
-    const subscription = {
-      service_name: formData.get("service_name") as string,
-      category: formData.get("category") as string,
-      description: formData.get("description") as string,
-      cost_usd: Number.parseFloat(formData.get("cost_usd") as string) || 0,
-      cost_ars: Number.parseFloat(formData.get("cost_ars") as string) || 0,
-      period: formData.get("period") as string,
-      payment_method: formData.get("payment_method") as string,
-      renewal_date: renewalDateOnly || null,
-      renewal_at: renewalAt,
-      is_active: formData.get("is_active") === "true",
-      is_trial: formData.get("is_trial") === "true",
-      is_shared: formData.get("is_shared") === "true",
-      trial_end_date: trialDateOnly || null,
-      trial_end_at: trialEndAt,
+    if (profile.role === "member") {
+      // Verificar propiedad
+      const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
+      if (existing?.created_by !== user.id) {
+        return { success: false, error: "Solo puedes editar tus propias suscripciones" }
+      }
+
+      // Resolver modo de edición según permisos configurados
+      const permissionsResult = await getMemberPermissions()
+      const permissions = permissionsResult.data ?? []
+      const mode = resolveEditMode(user.id, "subscription", permissions)
+
+      if (mode === "block") {
+        return { success: false, error: "Las ediciones de suscripciones están bloqueadas para tu cuenta" }
+      }
+
+      if (mode === "request") {
+        const { data: original } = await supabase.from("subscriptions").select("*").eq("id", id).single()
+        const result = await requestEdit("subscription", id, updateData as Record<string, unknown>, original ?? {})
+        if (!result.success) return result
+        return { success: true, pending: true }
+      }
+      // mode === 'allow' → aplicar directamente
     }
 
-    const { error } = await supabase.from("subscriptions").update(subscription).eq("id", id)
-
+    const { error } = await supabase.from("subscriptions").update(updateData).eq("id", id)
     if (error) throw error
 
     revalidatePath("/suscripciones")
     revalidatePath("/")
-
     return { success: true }
   } catch (error) {
     logServerError("Error updating subscription:", error)
@@ -197,7 +251,12 @@ export async function toggleSubscriptionActive(
   try {
     const supabase = await createServerClient()
 
-    const { error } = await supabase.from("subscriptions").update({ is_active: isActive }).eq("id", id)
+    // Sincroniza status junto con is_active para mantener consistencia
+    const newStatus: SubscriptionStatus = isActive ? "activo" : "inactivo"
+    const { error } = await supabase
+      .from("subscriptions")
+      .update({ is_active: isActive, status: newStatus })
+      .eq("id", id)
 
     if (error) throw error
 
@@ -207,6 +266,79 @@ export async function toggleSubscriptionActive(
     return { success: true }
   } catch (error) {
     logServerError("Error toggling subscription:", error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Error desconocido",
+    }
+  }
+}
+
+export async function updateSubscriptionStatus(
+  id: string,
+  status: SubscriptionStatus,
+): Promise<{
+  success: boolean
+  error?: string
+}> {
+  try {
+    const supabase = await createServerClient()
+    const { is_active, is_trial } = statusToFlags(status)
+
+    const { error } = await supabase
+      .from("subscriptions")
+      .update({ status, is_active, is_trial })
+      .eq("id", id)
+
+    if (error) throw error
+
+    revalidatePath("/suscripciones")
+    revalidatePath("/")
+
+    return { success: true }
+  } catch (error) {
+    logServerError("Error updating subscription status:", error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Error desconocido",
+    }
+  }
+}
+
+export async function renewSubscription(id: string): Promise<{
+  success: boolean
+  error?: string
+}> {
+  try {
+    const supabase = await createServerClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const { data, error: fetchError } = await supabase
+      .from("subscriptions")
+      .select("id, period, renewal_at, status")
+      .eq("id", id)
+      .single()
+
+    if (fetchError) throw fetchError
+    if (!data.renewal_at) return { success: false, error: "La suscripción no tiene fecha de renovación registrada" }
+    if (data.status !== "activo") return { success: false, error: "Solo se pueden renovar suscripciones activas" }
+
+    const nextRenewalAt = advancePeriod(data.renewal_at, data.period)
+    const nextRenewalDateOnly = nextRenewalAt.split("T")[0]
+
+    const { error: updateError } = await supabase
+      .from("subscriptions")
+      .update({ renewal_at: nextRenewalAt, renewal_date: nextRenewalDateOnly })
+      .eq("id", id)
+
+    if (updateError) throw updateError
+
+    revalidatePath("/suscripciones")
+    revalidatePath("/")
+
+    return { success: true }
+  } catch (error) {
+    logServerError("Error renewing subscription:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",

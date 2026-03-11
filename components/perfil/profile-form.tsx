@@ -12,6 +12,7 @@ import { updateOwnProfile, saveAvatarUrl } from "@/lib/actions/profiles"
 import { createClient } from "@/lib/supabase/client"
 import { RoleBadge } from "@/components/ui/role-badge"
 import { AvatarCropDialog } from "@/components/perfil/avatar-crop-dialog"
+import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { Camera, Loader2, Palette, Save, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Profile } from "@/lib/actions/profiles"
@@ -212,7 +213,8 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
           onConfirm={handleCropConfirm}
         />
       )}
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <LoadingOverlay active={isBusy} />
       {/* Avatar section */}
       <Card className="p-6">
         <h3 className="mb-4 font-semibold">Foto de perfil</h3>

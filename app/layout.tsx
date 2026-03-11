@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/toaster"
 import { Space_Grotesk, Space_Mono } from "next/font/google"
 import "./globals.css"
 
@@ -58,6 +59,7 @@ export default function RootLayout({
       <body className={`${spaceGrotesk.variable} ${spaceMono.variable} font-mono antialiased`}>
         <ThemeProvider>
           {children}
+          <Toaster />
           <Analytics />
         </ThemeProvider>
       </body>

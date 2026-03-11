@@ -1,0 +1,211 @@
+export interface ChangelogChange {
+  type: "new" | "improved" | "fixed" | "removed"
+  title: string
+  description: string
+}
+
+export interface ChangelogVersion {
+  version: string
+  date: string
+  title: string
+  description?: string
+  changes: ChangelogChange[]
+}
+
+export const APP_VERSION = "0.4.0"
+export const APP_NAME = "Home Intelligence"
+
+export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.4.0",
+    date: "2026-03-10",
+    title: "El Gran Permiso",
+    description:
+      "Sistema de permisos de edición para miembros, reorganización del panel de administración y mejoras de UX en toda la app.",
+    changes: [
+      {
+        type: "new",
+        title: "Sistema de permisos de edición",
+        description:
+          "Los administradores ahora pueden configurar si los miembros pueden editar directamente, solicitar aprobación o tener bloqueadas sus ediciones — tanto de forma global como por usuario individual.",
+      },
+      {
+        type: "new",
+        title: "Solicitudes de edición pendientes",
+        description:
+          "Cuando el modo es 'Solicitar aprobación', las ediciones de transacciones y suscripciones se envían al administrador para revisión. El panel de Solicitudes ahora muestra ediciones y eliminaciones pendientes por separado.",
+      },
+      {
+        type: "new",
+        title: "Panel de Permisos en Administración",
+        description:
+          "Nueva sección '/admin/permisos' con configuración de valores globales y excepciones por usuario para transacciones y suscripciones.",
+      },
+      {
+        type: "new",
+        title: "Indicador de carga en formularios y configuraciones",
+        description:
+          "Todos los formularios y paneles de configuración ahora muestran una capa translúcida con spinner mientras se guarda, bloqueando la interacción accidental.",
+      },
+      {
+        type: "improved",
+        title: "Reorganización del panel de Configuración",
+        description:
+          "La pestaña 'Usuarios' es ahora solo un directorio de consulta (sin edición). 'Exportar datos' y 'Zona peligrosa' solo son visibles para administradores. Los permisos se gestionan desde Administración.",
+      },
+      {
+        type: "improved",
+        title: "Confirmación de eliminaciones con AlertDialog",
+        description:
+          "Reemplazado el browser confirm() en la tabla de transacciones por un AlertDialog del sistema de diseño, consistente con el resto de la app.",
+      },
+      {
+        type: "improved",
+        title: "Feedback en acciones de miembro",
+        description:
+          "Cuando un miembro solicita una eliminación o edición que requiere aprobación, recibe un toast informativo indicando que la solicitud fue enviada.",
+      },
+    ],
+  },
+  {
+    version: "0.3.0",
+    date: "2026-03-05",
+    title: "Suscripciones Mejoradas",
+    description:
+      "Modelo de datos de suscripciones completamente rediseñado con 6 estados, vista compacta, costo mensual normalizado, alertas de renovación y flujo de decisión.",
+    changes: [
+      {
+        type: "new",
+        title: "Modelo de estados ampliado",
+        description:
+          "Las suscripciones ahora tienen 6 estados: Activo, Cancelado (pagado), Inactivo, En prueba, Gratis y Exploración — reemplazando los dos flags booleanos anteriores.",
+      },
+      {
+        type: "new",
+        title: "Períodos de facturación adicionales",
+        description:
+          "Nuevos períodos disponibles: Bimestral, Bi-Anual y Gratis, además de los ya existentes.",
+      },
+      {
+        type: "new",
+        title: "Vista compacta (tabla) con toggle",
+        description:
+          "Nueva vista en tabla densa para suscripciones, con toggle entre tabla y tarjetas. La preferencia se guarda en el navegador.",
+      },
+      {
+        type: "new",
+        title: "Costo mensual normalizado",
+        description:
+          "Cada suscripción muestra su equivalente mensual (~$/mo) calculado según su período. Visible en tarjetas, tabla y modal de detalle.",
+      },
+      {
+        type: "new",
+        title: "Banner de alertas de renovación",
+        description:
+          "Banner contextual al tope de la página de suscripciones que agrupa las próximas a vencer (ámbar) y las vencidas (rojo), con descarte por sesión.",
+      },
+      {
+        type: "new",
+        title: "Sección 'Renovaciones pendientes'",
+        description:
+          "Las suscripciones activas con fecha de renovación vencida se muestran en una sección dedicada con acciones directas: 'Renovar' (avanza al siguiente período) o 'Desactivar'.",
+      },
+      {
+        type: "improved",
+        title: "Formulario de suscripción rediseñado",
+        description:
+          "El formulario ahora usa un selector de estado único en lugar de dos switches, e incluye los nuevos períodos. El campo 'Fin de prueba' aparece solo cuando el estado es 'En prueba'.",
+      },
+      {
+        type: "improved",
+        title: "Costos totales más precisos",
+        description:
+          "Los totales de costo mensual en las tarjetas resumen solo incluyen suscripciones Activas y En prueba, excluyendo las gratuitas, exploración y canceladas.",
+      },
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-02-15",
+    title: "Transacciones Avanzadas",
+    description:
+      "Filtros avanzados en la tabla de transacciones, ordenamiento por timestamp y mejoras en la experiencia de carga de datos.",
+    changes: [
+      {
+        type: "new",
+        title: "Filtros avanzados de transacciones",
+        description:
+          "La tabla de transacciones incluye filtros por rango de fechas, tipo, categoría, creador/editor y montos mínimos/máximos.",
+      },
+      {
+        type: "new",
+        title: "Ordenamiento por timestamp",
+        description:
+          "Las transacciones con la misma fecha ahora se ordenan por hora exacta de ocurrencia, garantizando un orden consistente y preciso.",
+      },
+      {
+        type: "improved",
+        title: "Manejo de zona horaria en fechas",
+        description:
+          "Mejoras en el contrato de fechas para evitar desfases por zona horaria al crear y editar transacciones.",
+      },
+      {
+        type: "fixed",
+        title: "Doble carga en formulario de transacción",
+        description:
+          "Corregido un problema donde el formulario podía enviarse dos veces si el usuario hacía clic rápido en el botón de guardar.",
+      },
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2025-10-15",
+    title: "Lanzamiento Inicial",
+    description:
+      "Primera versión funcional de Home Intelligence. Registro de gastos, ingresos y transferencias con soporte multi-moneda para el mercado argentino.",
+    changes: [
+      {
+        type: "new",
+        title: "Registro de transacciones",
+        description:
+          "Sistema completo de transacciones con soporte para gastos, ingresos y transferencias en ARS, USD Oficial y USD Crypto.",
+      },
+      {
+        type: "new",
+        title: "Balance mensual y anual",
+        description:
+          "Vistas de balance con comparativas de ingresos vs. gastos, proyecciones y gráficos por categoría.",
+      },
+      {
+        type: "new",
+        title: "Cotizaciones en tiempo real",
+        description:
+          "Seguimiento de tipos de cambio ARS/USD (oficial, tarjeta, MEP y crypto) con historial y sincronización automática.",
+      },
+      {
+        type: "new",
+        title: "Suscripciones",
+        description:
+          "Gestión de suscripciones recurrentes con costos en USD/ARS, fechas de renovación y alertas.",
+      },
+      {
+        type: "new",
+        title: "Activos e inversiones",
+        description:
+          "Seguimiento de activos financieros y de inversión con valorización en múltiples monedas.",
+      },
+      {
+        type: "new",
+        title: "Roles y multiusuario",
+        description:
+          "Sistema de roles (Admin, Miembro, Espectador) para gestión familiar compartida con permisos diferenciados.",
+      },
+      {
+        type: "new",
+        title: "Privacidad y modo oscuro",
+        description:
+          "Toggle de privacidad que oculta montos sensibles y soporte completo de tema claro/oscuro.",
+      },
+    ],
+  },
+]
