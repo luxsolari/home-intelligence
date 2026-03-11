@@ -3,12 +3,12 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
-import type { Transaction, TransactionType } from "@/lib/types"
+import type { Transaction, TransactionType, PermissionScope } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, normalizeTimeHHmm, toTimeHHmmFromDate } from "@/lib/date-utils"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
@@ -364,19 +364,24 @@ export async function updateTransaction(id: string, formData: FormData): Promise
   const updateData = built.data
 
   if (profile.role === "member") {
-    // Verificar propiedad
     const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
-    if (existing?.created_by !== user.id) {
-      return { success: false, error: "Solo puedes editar tus propias transacciones" }
-    }
-
-    // Resolver modo de edición según permisos configurados
     const permissionsResult = await getMemberPermissions()
     const permissions = permissionsResult.data ?? []
-    const mode = resolveEditMode(user.id, "transaction", permissions)
+
+    const isOwn = existing?.created_by === user.id
+    let scope: PermissionScope = "own"
+    if (!isOwn) {
+      const ownerProfile = await getProfileById(existing?.created_by ?? "")
+      scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
+    }
+
+    const mode = resolveEditMode(user.id, "transaction", permissions, scope)
 
     if (mode === "block") {
-      return { success: false, error: "Las ediciones de transacciones están bloqueadas para tu cuenta" }
+      return { success: false, error: isOwn
+        ? "Las ediciones de transacciones están bloqueadas para tu cuenta"
+        : "No tienes permiso para editar este registro"
+      }
     }
 
     if (mode === "request") {
@@ -385,7 +390,18 @@ export async function updateTransaction(id: string, formData: FormData): Promise
       if (!result.success) return result
       return { success: true, pending: true }
     }
-    // mode === 'allow' → aplicar directamente
+
+    // mode === 'allow'
+    if (!isOwn) {
+      // Cross-user allow: RLS blocks user client — use admin client
+      const adminClient = createAdminClient()
+      const { error } = await adminClient.from("transactions").update(updateData).eq("id", id)
+      if (error) return { success: false, error: error.message }
+      revalidatePath("/")
+      revalidatePath("/transacciones")
+      return { success: true }
+    }
+    // Own allow: fall through to user client below
   }
 
   const { error } = await supabase.from("transactions").update(updateData).eq("id", id)
@@ -408,18 +424,25 @@ export async function deleteTransaction(id: string): Promise<{
   }
 
   if (currentProfile.role === "member") {
-    // Verificar propiedad — un miembro solo puede eliminar sus propios registros
     const supabase = await createClient()
     const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
-    if (!existing || existing.created_by !== currentProfile.id) {
-      return { success: false, error: "Solo puedes eliminar tus propias transacciones" }
+    const permissionsResult = await getMemberPermissions()
+    const permissions = permissionsResult.data ?? []
+
+    const isOwn = existing?.created_by === currentProfile.id
+    let scope: PermissionScope = "own"
+    if (!isOwn) {
+      const ownerProfile = await getProfileById(existing?.created_by ?? "")
+      scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
     }
 
-    const permissionsResult = await getMemberPermissions()
-    const mode = resolveEditMode(currentProfile.id, "transaction", permissionsResult.data ?? [])
+    const mode = resolveEditMode(currentProfile.id, "transaction", permissions, scope)
 
     if (mode === "block") {
-      return { success: false, error: "Las eliminaciones de transacciones están bloqueadas para tu cuenta" }
+      return { success: false, error: isOwn
+        ? "Las eliminaciones de transacciones están bloqueadas para tu cuenta"
+        : "No tienes permiso para eliminar este registro"
+      }
     }
 
     if (mode === "request") {
@@ -427,7 +450,7 @@ export async function deleteTransaction(id: string): Promise<{
       if (!result.success) return result
       return { success: true, pending: true }
     }
-    // mode === "allow" → caer al delete directo
+    // mode === "allow" → caer al delete directo (admin client used below)
   }
 
   // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
