@@ -1,17 +1,27 @@
 import type React from "react"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { redirect } from "next/navigation"
+import { Header } from "@/components/layout/header"
 import { AdminNav } from "@/components/admin/admin-nav"
+import { Card } from "@/components/ui/card"
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const profile = await getCurrentProfile()
   if (!profile || profile.role !== "admin") {
     redirect("/")
   }
+
   return (
-    <>
-      <AdminNav />
-      {children}
-    </>
+    <div className="flex flex-col">
+      <Header title="Administración" subtitle="Panel de control para administradores" />
+      <div className="p-6">
+        <div className="flex flex-col gap-6 md:flex-row">
+          <AdminNav />
+          <Card className="flex-1 p-6">
+            {children}
+          </Card>
+        </div>
+      </div>
+    </div>
   )
 }

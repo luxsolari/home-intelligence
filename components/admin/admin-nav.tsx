@@ -16,28 +16,56 @@ export function AdminNav() {
   const pathname = usePathname()
 
   return (
-    <nav className="border-b border-border px-6">
-      <div className="flex gap-1 overflow-x-auto">
-        {ADMIN_TABS.map((tab) => {
-          const isActive = pathname.startsWith(tab.href)
-          const Icon = tab.icon
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              className={cn(
-                "flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm transition-colors",
-                isActive
-                  ? "border-foreground font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {tab.label}
-            </Link>
-          )
-        })}
+    <>
+      {/* Desktop: vertical sticky nav */}
+      <nav className="hidden w-48 shrink-0 md:block">
+        <div className="sticky top-6 space-y-1">
+          {ADMIN_TABS.map((tab) => {
+            const Icon = tab.icon
+            const isActive = pathname.startsWith(tab.href)
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                  isActive
+                    ? "bg-foreground/5 font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile: horizontal scrollable tabs */}
+      <div className="-mx-6 overflow-x-auto border-b px-6 md:hidden">
+        <div className="flex gap-1">
+          {ADMIN_TABS.map((tab) => {
+            const Icon = tab.icon
+            const isActive = pathname.startsWith(tab.href)
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors",
+                  isActive
+                    ? "border-foreground font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </Link>
+            )
+          })}
+        </div>
       </div>
-    </nav>
+    </>
   )
 }
