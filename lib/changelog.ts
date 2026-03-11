@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.2"
+export const APP_VERSION = "0.5.3"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.3",
+    date: "2026-03-11",
+    title: "El Mensajero",
+    description:
+      "Los miembros ahora reciben notificaciones cuando sus solicitudes son aprobadas o rechazadas, y pueden consultar su historial completo.",
+    changes: [
+      {
+        type: "new",
+        title: "Notificaciones de solicitudes resueltas",
+        description:
+          "El campanita muestra una notificación persistente cuando un administrador aprueba o rechaza una solicitud de edición o eliminación. Al hacer clic se navega al recurso y la notificación se descarta definitivamente.",
+      },
+      {
+        type: "new",
+        title: "Historial de solicitudes",
+        description:
+          "Nueva sección 'Mis Solicitudes' en la barra lateral. Muestra el historial completo de solicitudes del usuario con estado (pendiente, aprobado, rechazado) y quién las resolvió.",
+      },
+    ],
+  },
   {
     version: "0.5.2",
     date: "2026-03-11",
