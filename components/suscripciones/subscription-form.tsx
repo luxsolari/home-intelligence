@@ -167,7 +167,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="relative max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
         <LoadingOverlay active={loading} />
         <DialogHeader>
           <DialogTitle>{subscription ? "Editar Suscripción" : "Nueva Suscripción"}</DialogTitle>
