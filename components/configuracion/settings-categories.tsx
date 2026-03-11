@@ -48,6 +48,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
   const [editIsTaxDeductible, setEditIsTaxDeductible] = useState(false)
   const [editIncomeSource, setEditIncomeSource] = useState("")
   const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
+  const [editTransferDirection, setEditTransferDirection] = useState<"entrada" | "salida" | "">("")
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -101,6 +102,9 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       categoryToUpdate?.type !== "transfer" ? editIsTaxDeductible : undefined,
       categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
       editMonthlyBudget ? Number.parseFloat(editMonthlyBudget) : null,
+      categoryToUpdate?.type === "transfer"
+        ? (editTransferDirection as "entrada" | "salida" | null) || null
+        : undefined,
     )
     if (!result.success) setError(result.error || "Error al actualizar")
     else {
@@ -199,7 +203,9 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                           </Badge>
                         ) : (
                           <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
-                            {cat.balance_deducting_default ? "Impacta balance" : "No impacta"}
+                            {cat.balance_deducting_default
+                              ? `Impacta balance · ${cat.default_transfer_direction === "entrada" ? "Entrada" : "Salida"}`
+                              : "No impacta"}
                           </Badge>
                         )}
                       </>
@@ -239,6 +245,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                         setEditIsTaxDeductible(!!cat.is_tax_deductible)
                         setEditIncomeSource(cat.income_source_type || "")
                         setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
+                        setEditTransferDirection(cat.default_transfer_direction || "")
                       }}
                       title="Editar valores por defecto"
                     >
@@ -524,6 +531,26 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                       <SelectItem value="investment">Inversión</SelectItem>
                       <SelectItem value="gift">Regalo</SelectItem>
                       <SelectItem value="other">Otro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Transfer direction default */}
+              {categories.find((c) => c.id === defaultsEditId)?.type === "transfer" &&
+                categories.find((c) => c.id === defaultsEditId)?.balance_deducting_default && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-transfer-dir-${defaultsEditId}`}>Dirección por defecto</Label>
+                  <Select
+                    value={editTransferDirection || "salida"}
+                    onValueChange={(val) => setEditTransferDirection(val as "entrada" | "salida")}
+                  >
+                    <SelectTrigger id={`defaults-transfer-dir-${defaultsEditId}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

@@ -45,6 +45,7 @@ export async function createCategory(
   isTaxDeductible = false,
   incomeSourceType: string | null = null,
   monthlyBudget: number | null = null,
+  defaultTransferDirection: "entrada" | "salida" | null = null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
@@ -66,6 +67,7 @@ export async function createCategory(
     type,
     balance_deducting_default: isBalanceDeducting,
     is_savings_transfer: type === "transfer" ? isSavingsTransfer : false,
+    default_transfer_direction: type === "transfer" && isBalanceDeducting ? defaultTransferDirection : null,
     is_recurring: isRecurring,
     default_payment_method: type !== "transfer" ? defaultPaymentMethod : null,
     is_tax_deductible: type !== "transfer" ? isTaxDeductible : false,
@@ -94,6 +96,7 @@ export async function updateCategory(
   isTaxDeductible?: boolean,
   incomeSourceType?: string | null,
   monthlyBudget?: number | null,
+  defaultTransferDirection?: "entrada" | "salida" | null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   
@@ -106,6 +109,7 @@ export async function updateCategory(
     updated_at: string
     balance_deducting_default?: boolean
     is_savings_transfer?: boolean
+    default_transfer_direction?: "entrada" | "salida" | null
     is_recurring?: boolean
     default_payment_method?: string | null
     is_tax_deductible?: boolean
@@ -130,6 +134,7 @@ export async function updateCategory(
   }
 
   // Type-specific defaults
+  if (defaultTransferDirection !== undefined) updateData.default_transfer_direction = defaultTransferDirection
   if (isRecurring !== undefined) updateData.is_recurring = isRecurring
   if (categoryType !== "transfer" && defaultPaymentMethod !== undefined) updateData.default_payment_method = defaultPaymentMethod
   if (categoryType !== "transfer" && isTaxDeductible !== undefined) updateData.is_tax_deductible = isTaxDeductible
