@@ -87,10 +87,6 @@ export function Sidebar({ profile, scope }: SidebarProps) {
       {/* Admin Navigation */}
       {profile.role === "admin" && (
         <div className="border-t border-border px-3 py-4">
-          <div className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <Shield className="h-3 w-3" />
-            Administración
-          </div>
           <Link
             href="/admin/solicitudes"
             className={cn(
