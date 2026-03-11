@@ -311,7 +311,8 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
       </div>
 
       {/* Create new */}
-      <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
+      <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
+        {/* Row 1: name + type */}
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-2">
             <Label htmlFor="new-cat-name">Nueva categoria</Label>
@@ -345,58 +346,61 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
               </SelectContent>
             </Select>
           </div>
-          {newType === "transfer" && (
-            <>
-              <div className="w-48 space-y-2">
-                <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
-                <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
-                  <Switch
-                    id="new-savings-toggle"
-                    checked={newSavingsTransfer}
-                    onCheckedChange={setNewSavingsTransfer}
-                  />
-                  <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal text-sm">
-                    {newSavingsTransfer ? "Sí" : "No"}
-                  </Label>
-                </div>
-              </div>
-              {!newSavingsTransfer && (
-                <div className="w-52 space-y-2">
-                  <Label>Impacto en balance</Label>
-                  <Select
-                    value={newTransferDeducting ? "yes" : "no"}
-                    onValueChange={(value) => setNewTransferDeducting(value === "yes")}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="no">No impacta</SelectItem>
-                      <SelectItem value="yes">Impacta</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              {(newSavingsTransfer || newTransferDeducting) && (
-                <div className="w-52 space-y-2">
-                  <Label>Dirección por defecto</Label>
-                  <Select
-                    value={newTransferDirection}
-                    onValueChange={(value) => setNewTransferDirection(value as "entrada" | "salida")}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
-                      <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </>
-          )}
         </div>
+
+        {/* Row 2: transfer-specific options */}
+        {newType === "transfer" && (
+          <div className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
+            <div className="w-48 space-y-2">
+              <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
+              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
+                <Switch
+                  id="new-savings-toggle"
+                  checked={newSavingsTransfer}
+                  onCheckedChange={setNewSavingsTransfer}
+                />
+                <Label htmlFor="new-savings-toggle" className="cursor-pointer font-normal text-sm">
+                  {newSavingsTransfer ? "Sí" : "No"}
+                </Label>
+              </div>
+            </div>
+            {!newSavingsTransfer && (
+              <div className="w-48 space-y-2">
+                <Label>Impacto en balance</Label>
+                <Select
+                  value={newTransferDeducting ? "yes" : "no"}
+                  onValueChange={(value) => setNewTransferDeducting(value === "yes")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="no">No impacta</SelectItem>
+                    <SelectItem value="yes">Impacta</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {(newSavingsTransfer || newTransferDeducting) && (
+              <div className="w-48 space-y-2">
+                <Label>Dirección por defecto</Label>
+                <Select
+                  value={newTransferDirection}
+                  onValueChange={(value) => setNewTransferDirection(value as "entrada" | "salida")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="salida">Salida (dinero saliente)</SelectItem>
+                    <SelectItem value="entrada">Entrada (dinero entrante)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+        )}
+
 
         {/* Default values for expense/income */}
         {newType !== "transfer" && (
