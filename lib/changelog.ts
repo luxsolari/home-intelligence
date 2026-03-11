@@ -12,11 +12,59 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.1"
+export const APP_VERSION = "0.5.3"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.3",
+    date: "2026-03-11",
+    title: "El Mensajero",
+    description:
+      "Los miembros ahora reciben notificaciones cuando sus solicitudes son aprobadas o rechazadas, y pueden consultar su historial completo.",
+    changes: [
+      {
+        type: "new",
+        title: "Notificaciones de solicitudes resueltas",
+        description:
+          "El campanita muestra una notificación persistente cuando un administrador aprueba o rechaza una solicitud de edición o eliminación. Al hacer clic se navega al recurso y la notificación se descarta definitivamente.",
+      },
+      {
+        type: "new",
+        title: "Historial de solicitudes",
+        description:
+          "Nueva sección 'Mis Solicitudes' en la barra lateral. Muestra el historial completo de solicitudes del usuario con estado (pendiente, aprobado, rechazado) y quién las resolvió.",
+      },
+    ],
+  },
+  {
+    version: "0.5.2",
+    date: "2026-03-11",
+    title: "Auto-Refresco y Hub de Administración",
+    description:
+      "Las páginas del dashboard se actualizan automáticamente en segundo plano. La sección de administración se reorganiza como un hub con navegación por pestañas.",
+    changes: [
+      {
+        type: "new",
+        title: "Auto-refresco configurable",
+        description:
+          "Las páginas de transacciones, suscripciones y el dashboard principal se refrescan automáticamente en un intervalo configurable (por defecto 30 segundos). El refresco se pausa cuando la pestaña está en segundo plano para no generar solicitudes innecesarias.",
+      },
+      {
+        type: "new",
+        title: "Hub de administración con pestañas",
+        description:
+          "Las tres secciones de administración (Solicitudes, Usuarios, Permisos) se reorganizan bajo un único acceso 'Administración' en la barra lateral, con navegación por pestañas. Se agrega una cuarta pestaña 'Sistema' para configurar el intervalo de refresco.",
+      },
+      {
+        type: "improved",
+        title: "Barra lateral simplificada",
+        description:
+          "Los tres enlaces separados de administración se consolidan en un único enlace 'Administración' que permanece activo en cualquier ruta /admin/*.",
+      },
+    ],
+  },
   {
     version: "0.5.1",
     date: "2026-03-11",

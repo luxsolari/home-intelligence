@@ -17,10 +17,8 @@ import {
   Wallet,
   Settings,
   Shield,
-  Clock,
-  Users,
-  Lock,
   Info,
+  Inbox,
 } from "lucide-react"
 import { APP_VERSION } from "@/lib/changelog"
 
@@ -87,35 +85,39 @@ export function Sidebar({ profile, scope }: SidebarProps) {
         <DataScopeToggle initialScope={scope} />
       </div>
 
+      {/* Mis Solicitudes — visible to member and admin, not viewer */}
+      {profile.role !== "viewer" && (
+        <div className="border-t border-border px-3 py-4">
+          <Link
+            href="/solicitudes"
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              pathname === "/solicitudes"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Inbox className="h-4 w-4" />
+            Mis Solicitudes
+          </Link>
+        </div>
+      )}
+
       {/* Admin Navigation */}
       {profile.role === "admin" && (
         <div className="border-t border-border px-3 py-4">
-          <div className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <Shield className="h-3 w-3" />
+          <Link
+            href="/admin/solicitudes"
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              pathname.startsWith("/admin")
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Shield className="h-4 w-4" />
             Administración
-          </div>
-          {[
-            { name: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
-            { name: "Usuarios", href: "/admin/usuarios", icon: Users },
-            { name: "Permisos", href: "/admin/permisos", icon: Lock },
-          ].map((item) => {
-            const isActive = pathname.startsWith(item.href)
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.name}
-              </Link>
-            )
-          })}
+          </Link>
         </div>
       )}
 

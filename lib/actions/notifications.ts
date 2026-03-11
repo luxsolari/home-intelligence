@@ -10,12 +10,91 @@ export interface AppNotification {
   title: string
   description: string
   href?: string
-  icon: "veraz" | "subscription" | "exchange" | "balance" | "trial"
+  icon: "veraz" | "subscription" | "exchange" | "balance" | "trial" | "inbox"
+  persistentDismiss?: {
+    requestId: string
+    requestType: "deletion" | "edit"
+  }
 }
 
 export async function getNotifications(): Promise<AppNotification[]> {
   const supabase = await createClient()
   const notifications: AppNotification[] = []
+
+  // 0. Resolved pending requests for current user
+  try {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      // Fetch resource labels helper
+      async function getResourceLabel(
+        resourceType: "transaction" | "subscription" | "asset",
+        resourceId: string,
+      ): Promise<string> {
+        if (resourceType === "transaction") {
+          const { data } = await supabase.from("transactions").select("description").eq("id", resourceId).single()
+          return data?.description || "una transacción"
+        }
+        if (resourceType === "subscription") {
+          const { data } = await supabase.from("subscriptions").select("service_name").eq("id", resourceId).single()
+          return data?.service_name || "una suscripción"
+        }
+        const { data } = await supabase.from("assets").select("name").eq("id", resourceId).single()
+        return data?.name || "un activo"
+      }
+
+      const RESOURCE_ROUTE: Record<string, string> = {
+        transaction: "/transacciones",
+        subscription: "/suscripciones",
+        asset: "/activos",
+      }
+
+      const [{ data: unresolvedDeletions }, { data: unresolvedEdits }] = await Promise.all([
+        supabase
+          .from("pending_deletions")
+          .select("id, resource_type, resource_id, status, resolved_at")
+          .eq("requested_by", user.id)
+          .in("status", ["approved", "rejected"])
+          .is("member_notified_at", null),
+        supabase
+          .from("pending_edits")
+          .select("id, resource_type, resource_id, status, resolved_at")
+          .eq("requested_by", user.id)
+          .in("status", ["approved", "rejected"])
+          .is("member_notified_at", null),
+      ])
+
+      for (const row of (unresolvedDeletions || [])) {
+        const label = await getResourceLabel(row.resource_type, row.resource_id)
+        const approved = row.status === "approved"
+        notifications.push({
+          id: `deletion-resolved-${row.id}`,
+          type: approved ? "info" : "warning",
+          title: approved ? "Solicitud aprobada" : "Solicitud rechazada",
+          description: `Tu solicitud de eliminación de "${label}" fue ${approved ? "aprobada" : "rechazada"}.`,
+          href: RESOURCE_ROUTE[row.resource_type],
+          icon: "inbox",
+          persistentDismiss: { requestId: row.id, requestType: "deletion" },
+        })
+      }
+
+      for (const row of (unresolvedEdits || [])) {
+        const label = await getResourceLabel(row.resource_type, row.resource_id)
+        const approved = row.status === "approved"
+        notifications.push({
+          id: `edit-resolved-${row.id}`,
+          type: approved ? "info" : "warning",
+          title: approved ? "Edición aprobada" : "Edición rechazada",
+          description: `Tu solicitud de edición de "${label}" fue ${approved ? "aprobada" : "rechazada"}.`,
+          href: RESOURCE_ROUTE[row.resource_type],
+          icon: "inbox",
+          persistentDismiss: { requestId: row.id, requestType: "edit" },
+        })
+      }
+    }
+  } catch {
+    // Table may not have column yet
+  }
+
   const now = new Date()
 
   // Load all settings at once for efficiency
@@ -189,4 +268,27 @@ export async function getNotifications(): Promise<AppNotification[]> {
   }
 
   return notifications
+}
+
+export async function dismissRequestNotification(
+  requestId: string,
+  requestType: "deletion" | "edit",
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const table = requestType === "deletion" ? "pending_deletions" : "pending_edits"
+    const { error } = await supabase
+      .from(table)
+      .update({ member_notified_at: new Date().toISOString() })
+      .eq("id", requestId)
+      .eq("requested_by", user.id) // members can only dismiss their own
+
+    if (error) throw error
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Error desconocido" }
+  }
 }

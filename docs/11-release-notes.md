@@ -15,20 +15,35 @@ Cada vez que se publica una nueva versión de Home Intelligence, hay que actuali
 
 ---
 
+## Esquema de versiones
+
+El proyecto usa una extensión de 4 partes: **`MAJOR.MINOR.PATCH-HOTFIX`**
+
+| Segmento | Cuándo incrementar |
+|----------|--------------------|
+| `MAJOR`  | Cambios incompatibles hacia atrás |
+| `MINOR`  | Features nuevas (`feat:`) |
+| `PATCH`  | Correcciones de bugs (`fix:`) |
+| `HOTFIX` | Parche urgente sobre un PATCH ya publicado en producción (ej: `0.5.3-1`) |
+
+El segmento `-HOTFIX` se **omite** cuando es cero — una release normal es `0.5.3`, no `0.5.3-0`.
+
+---
+
 ## Pasos al publicar una nueva versión
 
 ### 1. Actualizar `lib/changelog.ts`
 
-Incrementar `APP_VERSION` y agregar una nueva entrada al **inicio** del array `CHANGELOG`:
+Incrementar `APP_VERSION` con el esquema de 4 partes y agregar una nueva entrada al **inicio** del array `CHANGELOG`:
 
 ```ts
-export const APP_VERSION = "0.5.0"   // ← incrementar
+export const APP_VERSION = "0.5.0"   // ← incrementar (4-part: MAJOR.MINOR.PATCH o MAJOR.MINOR.PATCH-HOTFIX)
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.5.0",
     date: "2026-04-01",              // ← fecha real de publicación (YYYY-MM-DD)
-    title: "Nombre del Release",     // ← título corto evocador
+    title: "Nombre del Release",     // ← ver guía de títulos abajo
     description:                     // ← resumen de 1-2 oraciones (opcional)
       "Descripción breve de los cambios más importantes.",
     changes: [
@@ -51,7 +66,8 @@ Este archivo es el changelog **orientado a desarrolladores** — más detallado 
 Agregar una nueva entrada al inicio del archivo, justo debajo de `[Unreleased]`:
 
 ```md
-## [0.5.1] - 2026-03-11
+## [0.5.3] - 2026-03-11        ← normal release
+## [0.5.3-1] - 2026-03-12      ← hotfix on top of 0.5.3
 
 ### Added
 - Descripción de nuevas features.
@@ -132,7 +148,7 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 
 ## Checklist de release
 
-- [ ] `APP_VERSION` incrementado en `lib/changelog.ts`
+- [ ] `APP_VERSION` incrementado en `lib/changelog.ts` (esquema `MAJOR.MINOR.PATCH` o `MAJOR.MINOR.PATCH-HOTFIX`)
 - [ ] `version` en `package.json` sincronizado con `APP_VERSION`
 - [ ] Nueva entrada agregada al inicio de `CHANGELOG` en `lib/changelog.ts`
 - [ ] Nueva entrada agregada a `CHANGELOG.md` (formato Keep a Changelog)
@@ -140,6 +156,43 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 - [ ] Todos los cambios significativos documentados en ambos changelogs
 - [ ] `pnpm build` sin errores
 - [ ] Verificar `/about` en staging/producción
+
+---
+
+## Guía de títulos de release
+
+El título (`title`) de cada versión es el nombre público del release. Debe ser **profesional pero con personalidad** — evocador, no literal. Piensa en un buen nombre de álbum o película, no en el asunto de un ticket de Jira.
+
+### Criterios
+
+- **Corto**: 2–4 palabras. Si necesita más, está describiendo, no titulando.
+- **Evocador**: captura el *espíritu* del release, no el inventario de cambios.
+- **En español**: idioma principal del proyecto.
+- **Sin jerga técnica**: el usuario final lo lee en `/about`.
+
+### Fórmulas que funcionan bien
+
+| Patrón | Ejemplo |
+|--------|---------|
+| Adjetivo + sustantivo | "Pulido Visual", "Control Total" |
+| Sustantivo metafórico | "Sala de Máquinas", "Puertas Abiertas" |
+| Verbo + sustantivo | "Vista Clara", "Orden Doméstico" |
+| Nombre propio / referencia | "Modo Auditor", "El Centinela" |
+
+### Ejemplos de la historia del proyecto
+
+| Versión | Título actual | Alternativa con más personalidad |
+|---------|--------------|----------------------------------|
+| 0.5.2 | Auto-Refresco y Hub de Administración | "Sala de Máquinas" |
+| 0.5.1 | Pulido Visual | ✓ ya es bueno |
+| 0.5.0 | Permisos de Alcance Cruzado | "El Auditor" |
+| 0.4.3 | Parche de Permisos de Eliminación | "Guardián" |
+
+### Lo que hay que evitar
+
+- Listas de features: *"Permisos, Categorías y Correcciones"* → demasiado literal
+- Tecnicismos: *"Refactor de Server Actions"* → nadie sabe qué es eso
+- Genérico: *"Mejoras y fixes"* → no dice nada
 
 ---
 
