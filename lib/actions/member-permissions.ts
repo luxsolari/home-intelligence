@@ -27,10 +27,17 @@ export async function getMemberPermissions(): Promise<{
 }
 
 
+const FIELD_TO_COLUMN = {
+  own:           "edit_mode",
+  others_member: "others_member_edit_mode",
+  others_admin:  "others_admin_edit_mode",
+} as const
+
 export async function upsertMemberPermission(
   userId: string | null,
   resourceType: "transaction" | "subscription",
-  editMode: EditMode,
+  field: "own" | "others_member" | "others_admin",
+  mode: EditMode,
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const profile = await getCurrentProfile()
@@ -39,36 +46,38 @@ export async function upsertMemberPermission(
     }
 
     const supabase = await createServerClient()
+    const column = FIELD_TO_COLUMN[field]
 
-    if (userId === null) {
-      // PostgreSQL UNIQUE doesn't treat NULL === NULL, so standard upsert always INSERTs.
-      // Manual update-or-insert to keep exactly one global row per resource_type.
-      const { data: existing } = await supabase
-        .from("member_permissions")
-        .select("id")
-        .is("user_id", null)
-        .eq("resource_type", resourceType)
-        .maybeSingle()
+    // Find existing row (handles null user_id correctly)
+    let existingQuery = supabase
+      .from("member_permissions")
+      .select("id")
+      .eq("resource_type", resourceType)
+    existingQuery = userId === null
+      ? existingQuery.is("user_id", null)
+      : existingQuery.eq("user_id", userId)
+    const { data: existing } = await existingQuery.maybeSingle()
 
-      if (existing) {
-        const { error } = await supabase
-          .from("member_permissions")
-          .update({ edit_mode: editMode, updated_at: new Date().toISOString() })
-          .eq("id", existing.id)
-        if (error) throw error
-      } else {
-        const { error } = await supabase
-          .from("member_permissions")
-          .insert({ user_id: null, resource_type: resourceType, edit_mode: editMode, updated_at: new Date().toISOString() })
-        if (error) throw error
-      }
-    } else {
+    if (existing) {
+      // Update only the column being changed
       const { error } = await supabase
         .from("member_permissions")
-        .upsert(
-          { user_id: userId, resource_type: resourceType, edit_mode: editMode, updated_at: new Date().toISOString() },
-          { onConflict: "user_id,resource_type" },
-        )
+        .update({ [column]: mode, updated_at: new Date().toISOString() })
+        .eq("id", existing.id)
+      if (error) throw error
+    } else {
+      // Insert new row with safe defaults for all columns
+      const { error } = await supabase
+        .from("member_permissions")
+        .insert({
+          user_id: userId,
+          resource_type: resourceType,
+          edit_mode: "request",
+          others_member_edit_mode: "request",
+          others_admin_edit_mode: "block",
+          [column]: mode,  // override the column being set
+          updated_at: new Date().toISOString(),
+        })
       if (error) throw error
     }
 
