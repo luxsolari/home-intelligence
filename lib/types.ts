@@ -53,6 +53,8 @@ export interface PendingDeletionWithDetail extends PendingDeletion {
 }
 
 export type EditMode = "allow" | "request" | "block"
+export type OthersAdminEditMode = "request" | "block"
+export type PermissionScope = "own" | "others_member" | "others_admin"
 
 export interface PendingEdit {
   id: string
@@ -77,7 +79,9 @@ export interface MemberPermission {
   id: string
   user_id: string | null   // null = global default
   resource_type: "transaction" | "subscription"
-  edit_mode: EditMode
+  edit_mode: EditMode                          // own records
+  others_member_edit_mode: EditMode            // other members' records
+  others_admin_edit_mode: OthersAdminEditMode  // admin-owned records (capped, no 'allow')
   created_at: string
   updated_at: string
 }
