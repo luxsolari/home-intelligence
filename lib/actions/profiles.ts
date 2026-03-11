@@ -64,6 +64,21 @@ export async function getAllProfiles(): Promise<Profile[]> {
   return data as Profile[]
 }
 
+export async function getProfileById(id: string): Promise<Pick<Profile, "role"> | null> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", id)
+      .single()
+    if (error) return null
+    return data as Pick<Profile, "role">
+  } catch {
+    return null
+  }
+}
+
 export async function updateUserRole(
   userId: string,
   role: UserRole,
