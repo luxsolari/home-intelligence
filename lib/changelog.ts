@@ -12,10 +12,31 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.4.3"
+export const APP_VERSION = "0.5.0"
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.0",
+    date: "2026-03-11",
+    title: "Permisos de Alcance Cruzado",
+    description:
+      "Los administradores ahora pueden configurar qué pueden hacer los miembros con registros de otros usuarios — separando permisos para registros de miembros y de administradores.",
+    changes: [
+      {
+        type: "new",
+        title: "Permisos por alcance: propios, de miembros y de administradores",
+        description:
+          "El sistema de permisos ahora tiene tres columnas configurables por tipo de registro: qué puede hacer un miembro con sus propios registros, con registros de otros miembros, y con registros de administradores. Los registros de administradores están limitados a 'Bloquear' o 'Solicitar aprobación' como máximo.",
+      },
+      {
+        type: "improved",
+        title: "Miembros con rol de auditor",
+        description:
+          "Configurando 'Permitir' en las columnas de alcance cruzado, un miembro puede editar o eliminar registros de otros usuarios directamente, sin requerir aprobación del admin. Esto permite delegar control a usuarios de confianza.",
+      },
+    ],
+  },
   {
     version: "0.4.3",
     date: "2026-03-11",
