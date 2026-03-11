@@ -25,7 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Switch } from "@/components/ui/switch"
-import { cn, getCategoryBadgeStyle, getAlertBadgeStyle, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
+import { cn, getAlertBadgeStyle, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normalizeDateOnly } from "@/lib/date-utils"
 import { toMonthlyCost } from "@/lib/subscription-utils"
 import { SubscriptionDetailsModal } from "./subscription-details-modal"

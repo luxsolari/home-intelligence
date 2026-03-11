@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { cn, formatDateCompactAR, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { deleteTransaction } from "@/lib/actions/transactions"

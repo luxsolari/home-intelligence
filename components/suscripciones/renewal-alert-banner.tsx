@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { X, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normalizeDateOnly } from "@/lib/date-utils"
+import { daysUntilDateOnly, daysUntilDateTime, normalizeDateOnly } from "@/lib/date-utils"
 import type { Subscription } from "@/lib/types"
 
 const SESSION_KEY = "renewal_banner_dismissed"
@@ -21,14 +21,17 @@ interface AlertEntry {
 }
 
 export function RenewalAlertBanner({ subscriptions, alertDays }: RenewalAlertBannerProps) {
-  const [dismissed, setDismissed] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  // null = not yet mounted (SSR guard); false/true = actual dismissed state
+  const [dismissed, setDismissed] = useState<boolean | null>(null)
 
   useEffect(() => {
-    setMounted(true)
-    if (typeof sessionStorage !== "undefined") {
-      setDismissed(sessionStorage.getItem(SESSION_KEY) === "1")
-    }
+    // Initializing from sessionStorage (external store) — legitimate setState in effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDismissed(
+      typeof sessionStorage !== "undefined"
+        ? sessionStorage.getItem(SESSION_KEY) === "1"
+        : false,
+    )
   }, [])
 
   const handleDismiss = () => {
@@ -36,7 +39,7 @@ export function RenewalAlertBanner({ subscriptions, alertDays }: RenewalAlertBan
     setDismissed(true)
   }
 
-  if (!mounted || dismissed) return null
+  if (dismissed === null || dismissed) return null
 
   // Solo considera suscripciones activas o en prueba
   const alertable = subscriptions.filter(
