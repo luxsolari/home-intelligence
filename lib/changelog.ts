@@ -12,11 +12,37 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.7"
+export const APP_VERSION = "0.5.8"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.8",
+    date: "2026-03-12",
+    title: "Parche Silencioso",
+    description: "Tres correcciones de bugs detectados durante pruebas locales: cambio de rol, filtro de top transacciones y flujo de confirmación de email.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Cambio de rol no se aplicaba",
+        description:
+          "Al cambiar el rol de un usuario desde Admin → Usuarios, la acción reportaba éxito pero el cambio no tenía efecto. La consulta de actualización era bloqueada silenciosamente por las políticas de RLS. Corregido usando el cliente de administración, que bypass RLS igual que lo hace la eliminación de usuarios.",
+      },
+      {
+        type: "fixed",
+        title: "Top 5 Transacciones ignoraba el filtro 'Mis datos'",
+        description:
+          "Con la vista 'Mis datos' activada, el widget mostraba transacciones de otros usuarios. El bug era un conflicto en el query builder de PostgREST: dos llamadas `.or()` a nivel raíz se unen con OR en vez de AND, devolviendo todos los registros que cumplen cualquiera de las condiciones. Corregido reemplazando el segundo `.or()` por `.in()` en la rama admin+huérfanos.",
+      },
+      {
+        type: "fixed",
+        title: "Email de confirmación no llegaba en entorno local",
+        description:
+          "Con `enable_confirmations = false` en la configuración local, GoTrue confirmaba las cuentas automáticamente sin enviar email, dejando el flujo de confirmación inaccesible. Se habilitaron las confirmaciones para que los emails lleguen correctamente a Mailpit.",
+      },
+    ],
+  },
   {
     version: "0.5.7",
     date: "2026-03-12",
