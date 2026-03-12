@@ -9,22 +9,22 @@ alter table public.assets drop constraint if exists assets_updated_by_fkey;
 alter table public.exchange_rates drop constraint if exists exchange_rates_updated_by_fkey;
 
 -- Add new foreign keys pointing to profiles (matching created_by pattern)
-alter table public.transactions 
-  add constraint transactions_updated_by_fkey 
+alter table public.transactions
+  add constraint transactions_updated_by_fkey
   foreign key (updated_by) references public.profiles(id) on delete set null;
 
-alter table public.categories 
-  add constraint categories_updated_by_fkey 
+alter table public.categories
+  add constraint categories_updated_by_fkey
   foreign key (updated_by) references public.profiles(id) on delete set null;
 
-alter table public.subscriptions 
-  add constraint subscriptions_updated_by_fkey 
+alter table public.subscriptions
+  add constraint subscriptions_updated_by_fkey
   foreign key (updated_by) references public.profiles(id) on delete set null;
 
-alter table public.assets 
-  add constraint assets_updated_by_fkey 
+alter table public.assets
+  add constraint assets_updated_by_fkey
   foreign key (updated_by) references public.profiles(id) on delete set null;
 
-alter table public.exchange_rates 
-  add constraint exchange_rates_updated_by_fkey 
+alter table public.exchange_rates
+  add constraint exchange_rates_updated_by_fkey
   foreign key (updated_by) references public.profiles(id) on delete set null;

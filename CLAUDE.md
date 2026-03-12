@@ -78,7 +78,10 @@ lib/
   server-error-utils.ts       # Error logging utilities
   utils.ts                    # cn() function + badge/color style utilities
 hooks/                        # use-mobile.ts, use-toast.ts
-scripts/                      # SQL migration files ONLY (001-029); do not place unrelated scripts here
+scripts/                      # Dev tooling scripts (e.g. validate-date-contract.mjs)
+supabase/                     # Supabase CLI config and migrations
+  config.toml                 # Local stack configuration
+  migrations/                 # SQL migration files (Supabase CLI format, timestamp-named)
 docs/                         # Comprehensive documentation (see below)
 ```
 
@@ -166,8 +169,10 @@ All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE 
 - `set_first_user_admin` - Promotes first registered user to admin role
 
 ### Migrations
-SQL migration files in `scripts/` numbered 001-029. Run manually in Supabase SQL editor.
-**`scripts/` is reserved exclusively for Supabase migration files.** Do not place utility scripts, validators, or other tooling there.
+SQL migration files live in `supabase/migrations/` using Supabase CLI timestamp naming (`YYYYMMDDHHMMSS_description.sql`). Currently at migration 037.
+- Run `supabase db reset` to apply all migrations to the local DB from scratch.
+- Run `supabase db push` to push new migrations to a remote project.
+- See `docs/05-database-migrations.md` for the full migration list and workflow.
 
 ## Date Handling (Critical)
 
@@ -251,12 +256,55 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Use `createClient()` (server) by default, `createAdminClient()` only for auth/admin ops
 
 ## Environment Variables
-No `.env.example` file exists. Create `.env.local` manually with:
+No `.env.example` file exists. `.env.local` is gitignored and must be created manually on each machine.
+
+**For local development** — get values from `supabase status` after starting the local stack:
+```
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<Publishable key from supabase status>
+SUPABASE_SERVICE_ROLE_KEY=<Secret key from supabase status>
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+**For production/preview** — managed via the Vercel–Supabase integration (auto-injected per environment):
 ```
 NEXT_PUBLIC_SUPABASE_URL      # Supabase project URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY # Supabase anon key (public, RLS-protected)
 SUPABASE_SERVICE_ROLE_KEY     # Service role key (server-only, bypasses RLS)
 ```
+
+## Local Development Setup
+The project uses the Supabase CLI with a local Docker-based stack.
+
+**macOS with Colima** — requires `DOCKER_HOST` prefix:
+```bash
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase start
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
+```
+
+**Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
+```bash
+supabase start
+supabase db reset
+supabase status
+supabase stop
+```
+
+> Windows users: run these commands inside WSL2 with Docker Desktop's WSL integration enabled.
+
+**Migration files** live in `supabase/migrations/` (timestamp-named, Supabase CLI format). The legacy `scripts/` folder no longer exists — `supabase/migrations/` is the single source of truth.
+
+**Environment detection** — `lib/env.ts` exports `getAppEnvironment()` which reads `VERCEL_ENV`:
+- `"production"` — production Vercel deployment
+- `"preview"` — PR/branch Vercel deployment
+- `"development"` — local (`VERCEL_ENV` is undefined)
+
+**Environment constraints (Supabase hobby plan):**
+- Production → production Supabase project (managed via Vercel integration)
+- Preview → also uses production Supabase (no second free project available)
+- Development → local Supabase CLI stack (fully isolated)
 
 ## Documentation
 Comprehensive docs in `docs/`:

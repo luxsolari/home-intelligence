@@ -6,7 +6,7 @@
 ALTER TABLE transactions ADD COLUMN transaction_date_tz TIMESTAMPTZ;
 
 -- Copy data from DATE to TIMESTAMPTZ (set time to 00:00:00)
-UPDATE transactions 
+UPDATE transactions
 SET transaction_date_tz = transaction_date::TIMESTAMPTZ AT TIME ZONE 'UTC';
 
 -- Drop the old DATE column

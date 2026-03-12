@@ -9,7 +9,13 @@ Antes de comenzar, asegúrate de tener instalado:
 - **Node.js** 18.x o superior
 - **pnpm** (recomendado) o npm
 - **Git**
-- Cuenta en **Supabase** (para desarrollo local)
+- **Docker**
+  - macOS: [Colima](https://github.com/abiosoft/colima) (recomendado) o Docker Desktop
+  - Windows: [Docker Desktop](https://www.docker.com/products/docker-desktop/) con backend WSL2
+  - Linux: Docker Engine
+- **Supabase CLI**
+  - macOS: `brew install supabase/tap/supabase`
+  - Windows / Linux: ver [Supabase CLI install docs](https://supabase.com/docs/guides/local-development/cli/getting-started)
 - Cuenta en **Vercel** (opcional, para deployment)
 
 ## Instalación
@@ -29,55 +35,57 @@ pnpm install
 npm install
 ```
 
-### 3. Configurar Variables de Entorno
+### 3. Iniciar la Base de Datos Local
 
-Crea un archivo `.env.local` en la raíz del proyecto:
+El proyecto usa el Supabase CLI con un stack local (Docker).
+
+#### macOS con Colima
+
+```bash
+# 1. Asegúrate de que Colima esté corriendo
+colima start
+
+# 2. Inicia el stack local de Supabase
+DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase start
+
+# 3. Aplica todas las migraciones (crea el esquema completo)
+DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase db reset
+
+# 4. Muestra las credenciales locales
+DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase status
+```
+
+#### Windows y macOS con Docker Desktop
+
+Docker Desktop expone el socket automáticamente — no se necesita el prefijo `DOCKER_HOST`:
+
+```bash
+# 1. Abre Docker Desktop y espera a que esté corriendo
+
+# 2. Inicia el stack local de Supabase
+supabase start
+
+# 3. Aplica todas las migraciones
+supabase db reset
+
+# 4. Muestra las credenciales locales
+supabase status
+```
+
+> **Windows — recomendación**: usá WSL2 con la integración de Docker Desktop habilitada. Instalá el Supabase CLI dentro de WSL2 y corré todos los comandos desde ahí. Los comandos son idénticos a Linux.
+
+### 4. Configurar Variables de Entorno
+
+Crea `.env.local` en la raíz del proyecto con los valores que muestra `supabase status`:
 
 ```env
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=tu_supabase_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=tu_supabase_service_role_key
-
-# Opcional: URL del sitio para redirects
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<Publishable key de supabase status>
+SUPABASE_SERVICE_ROLE_KEY=<Secret key de supabase status>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-**¿Dónde encontrar estas credenciales?**
-
-1. Ve a tu [Dashboard de Supabase](https://supabase.com/dashboard)
-2. Selecciona tu proyecto
-3. Ve a Settings > API
-4. Copia `Project URL` y `anon public` key
-5. La `service_role` key está en la misma sección (¡mantenla segura!)
-
-### 4. Configurar la Base de Datos
-
-#### Opción A: Usar Supabase (Recomendado)
-
-1. Crea un nuevo proyecto en Supabase
-2. Ejecuta los scripts SQL en orden desde la carpeta `scripts/`:
-   - `013_create_profiles.sql` - User profiles table
-   - `014_add_created_by.sql` - Add creator tracking
-   - `015_enable_rls.sql` - Row Level Security policies
-   - `016_fix_created_by_fk.sql` - Fix created_by foreign keys
-
-**Para ejecutar los scripts:**
-
-Ve a tu proyecto de Supabase > SQL Editor y ejecuta cada script en orden.
-
-#### Opción B: Desarrollo Local con Supabase CLI
-
-```bash
-# Instalar Supabase CLI
-npm install -g supabase
-
-# Iniciar Supabase local
-supabase start
-
-# Aplicar migraciones
-supabase db push
-```
+> `.env.local` está en el `.gitignore` — nunca se commitea. Cada máquina lo crea manualmente.
 
 ### 5. Iniciar el Servidor de Desarrollo
 
@@ -116,14 +124,14 @@ Una vez autenticado, tendrás acceso a:
 # Desarrollo
 pnpm dev           # Inicia el servidor de desarrollo
 pnpm build         # Compila para producción
-pnpm start         # Inicia el servidor de producción
-pnpm lint          # Ejecuta el linter
+pnpm lint          # ESLint + validación de contrato de fechas
+pnpm test          # Ejecuta tests
 
-# Base de datos (con Supabase CLI)
-supabase start     # Inicia Supabase local
-supabase stop      # Detiene Supabase local
-supabase db reset  # Resetea la base de datos
-supabase gen types typescript --local > lib/database.types.ts  # Genera tipos
+# Base de datos local (Supabase CLI — prefija con DOCKER_HOST si usas Colima)
+supabase start     # Inicia el stack local de Supabase
+supabase stop      # Detiene el stack local
+supabase db reset  # Resetea y re-aplica todas las migraciones desde cero
+supabase status    # Muestra URLs y credenciales locales
 ```
 
 ## Estructura de Carpetas
@@ -145,7 +153,9 @@ v0-libro-gas-fin/
 │   ├── types.ts          # Definiciones de tipos
 │   └── utils.ts          # Utilidades
 ├── hooks/                 # Custom React hooks
-├── scripts/              # Scripts SQL de migración
+├── supabase/             # Supabase CLI config y migraciones
+│   ├── config.toml      # Configuración del stack local
+│   └── migrations/      # Archivos de migración (formato Supabase CLI)
 ├── public/               # Archivos estáticos
 └── docs/                 # Documentación
 
@@ -169,7 +179,7 @@ Verifica que el servicio de autenticación está habilitado en Supabase Dashboar
 
 ### Tablas no encontradas
 
-Ejecuta los scripts SQL en orden desde la carpeta `scripts/`.
+Ejecuta `supabase db reset` para aplicar todas las migraciones desde cero.
 
 ### Puerto 3000 ya en uso
 

@@ -3,7 +3,7 @@
 -- Description: Add support for recurring, payment method, tax deductible, and other detail badges
 
 -- Categories table: Add default values
-ALTER TABLE categories 
+ALTER TABLE categories
   ADD COLUMN is_recurring BOOLEAN DEFAULT false,
   ADD COLUMN default_payment_method VARCHAR(100),
   ADD COLUMN is_tax_deductible BOOLEAN DEFAULT false,

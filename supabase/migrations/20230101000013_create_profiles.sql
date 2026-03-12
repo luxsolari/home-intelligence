@@ -81,10 +81,10 @@ declare
 begin
   -- Get name from metadata
   user_name := coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1));
-  
+
   -- Check if this is the first user (make them admin)
   select not exists (select 1 from public.profiles limit 1) into is_first_user;
-  
+
   insert into public.profiles (id, full_name, role, avatar_color)
   values (
     new.id,
