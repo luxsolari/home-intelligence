@@ -8,7 +8,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, normalizeTimeHHmm, toTimeHHmmFromDate } from "@/lib/date-utils"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
+import { getCurrentProfile, getProfileById, DELETED_USER_PLACEHOLDER_ID } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
@@ -126,8 +126,14 @@ export async function getTransactions(params?: {
     }
 
     if (scope === "mine") {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) query = query.eq("created_by", user.id)
+      const currentProfile = await getCurrentProfile()
+      if (currentProfile) {
+        if (currentProfile.role === "admin") {
+          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+        } else {
+          query = query.eq("created_by", currentProfile.id)
+        }
+      }
     }
 
     const { data, error } = await query
@@ -177,8 +183,14 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
     query = query.limit(limit)
 
     if (scope === "mine") {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) query = query.eq("created_by", user.id)
+      const currentProfile = await getCurrentProfile()
+      if (currentProfile) {
+        if (currentProfile.role === "admin") {
+          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+        } else {
+          query = query.eq("created_by", currentProfile.id)
+        }
+      }
     }
 
     const { data, error } = await query
@@ -481,8 +493,14 @@ export async function getMonthlyTotals(year: number, month: number) {
     .eq("month", month)
 
   if (scope === "mine") {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) query = query.eq("created_by", user.id)
+    const currentProfile = await getCurrentProfile()
+    if (currentProfile) {
+      if (currentProfile.role === "admin") {
+        query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+      } else {
+        query = query.eq("created_by", currentProfile.id)
+      }
+    }
   }
 
   const { data, error } = await query
@@ -532,8 +550,14 @@ export async function getYearlyTotals(year: number) {
     .eq("year", year)
 
   if (scope === "mine") {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) yearQuery = yearQuery.eq("created_by", user.id)
+    const currentProfile = await getCurrentProfile()
+    if (currentProfile) {
+      if (currentProfile.role === "admin") {
+        yearQuery = yearQuery.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+      } else {
+        yearQuery = yearQuery.eq("created_by", currentProfile.id)
+      }
+    }
   }
 
   const { data, error } = await yearQuery

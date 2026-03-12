@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.5"
+export const APP_VERSION = "0.5.6"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.6",
+    date: "2026-03-12",
+    title: "Sin Rastro",
+    description:
+      "Los registros de usuarios eliminados ya no desaparecen del presupuesto. Un perfil especial absorbe su historial y los administradores pueden seguir viéndolos y gestionándolos.",
+    changes: [
+      {
+        type: "new",
+        title: "Perfil 'Usuario Eliminado' como comodín",
+        description:
+          "Al eliminar un usuario, sus transacciones, suscripciones y activos se reasignan automáticamente a un perfil especial del sistema. Los registros permanecen en el historial con el creador indicado como 'Usuario Eliminado', sin afectar los totales del presupuesto.",
+      },
+      {
+        type: "improved",
+        title: "Administradores ven registros huérfanos en modo 'Solo míos'",
+        description:
+          "En el modo de alcance 'Solo míos', los administradores ahora también ven los registros sin dueño, pudiendo identificarlos por el badge 'Usuario Eliminado' y editarlos si es necesario.",
+      },
+    ],
+  },
   {
     version: "0.5.5",
     date: "2026-03-12",

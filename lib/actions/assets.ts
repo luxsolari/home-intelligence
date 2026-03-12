@@ -5,7 +5,7 @@ import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, DELETED_USER_PLACEHOLDER_ID } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -24,8 +24,14 @@ export async function getAssets() {
     let query = supabase.from("assets").select("*").order("name", { ascending: true })
 
     if (scope === "mine") {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) query = query.eq("created_by", user.id)
+      const currentProfile = await getCurrentProfile()
+      if (currentProfile) {
+        if (currentProfile.role === "admin") {
+          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+        } else {
+          query = query.eq("created_by", currentProfile.id)
+        }
+      }
     }
 
     const { data, error } = await query
