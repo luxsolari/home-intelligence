@@ -274,21 +274,25 @@ SUPABASE_SERVICE_ROLE_KEY     # Service role key (server-only, bypasses RLS)
 ```
 
 ## Local Development Setup
-The project uses the Supabase CLI with a local Docker-based stack (via Colima on macOS).
+The project uses the Supabase CLI with a local Docker-based stack.
 
+**macOS with Colima** — requires `DOCKER_HOST` prefix:
 ```bash
-# Start local Supabase (requires Colima running)
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase start
-
-# Apply all migrations to the local DB (run after first start or to reset)
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset
-
-# Stop local Supabase
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
-
-# View local credentials (use these in .env.local)
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
 ```
+
+**Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
+```bash
+supabase start
+supabase db reset
+supabase status
+supabase stop
+```
+
+> Windows users: run these commands inside WSL2 with Docker Desktop's WSL integration enabled.
 
 **Migration files** live in `supabase/migrations/` (timestamp-named, Supabase CLI format). The legacy `scripts/` folder no longer exists — `supabase/migrations/` is the single source of truth.
 

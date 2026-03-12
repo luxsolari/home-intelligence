@@ -9,8 +9,13 @@ Antes de comenzar, asegúrate de tener instalado:
 - **Node.js** 18.x o superior
 - **pnpm** (recomendado) o npm
 - **Git**
-- **Docker** (vía [Colima](https://github.com/abiosoft/colima) en macOS, o Docker Desktop)
-- **Supabase CLI** (`brew install supabase/tap/supabase`)
+- **Docker**
+  - macOS: [Colima](https://github.com/abiosoft/colima) (recomendado) o Docker Desktop
+  - Windows: [Docker Desktop](https://www.docker.com/products/docker-desktop/) con backend WSL2
+  - Linux: Docker Engine
+- **Supabase CLI**
+  - macOS: `brew install supabase/tap/supabase`
+  - Windows / Linux: ver [Supabase CLI install docs](https://supabase.com/docs/guides/local-development/cli/getting-started)
 - Cuenta en **Vercel** (opcional, para deployment)
 
 ## Instalación
@@ -32,7 +37,9 @@ npm install
 
 ### 3. Iniciar la Base de Datos Local
 
-El proyecto usa el Supabase CLI con un stack local (Docker). En macOS con Colima:
+El proyecto usa el Supabase CLI con un stack local (Docker).
+
+#### macOS con Colima
 
 ```bash
 # 1. Asegúrate de que Colima esté corriendo
@@ -48,7 +55,24 @@ DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase db
 DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase status
 ```
 
-> **Nota**: Si usas Docker Desktop en lugar de Colima, omite el prefijo `DOCKER_HOST`.
+#### Windows y macOS con Docker Desktop
+
+Docker Desktop expone el socket automáticamente — no se necesita el prefijo `DOCKER_HOST`:
+
+```bash
+# 1. Abre Docker Desktop y espera a que esté corriendo
+
+# 2. Inicia el stack local de Supabase
+supabase start
+
+# 3. Aplica todas las migraciones
+supabase db reset
+
+# 4. Muestra las credenciales locales
+supabase status
+```
+
+> **Windows — recomendación**: usá WSL2 con la integración de Docker Desktop habilitada. Instalá el Supabase CLI dentro de WSL2 y corré todos los comandos desde ahí. Los comandos son idénticos a Linux.
 
 ### 4. Configurar Variables de Entorno
 
