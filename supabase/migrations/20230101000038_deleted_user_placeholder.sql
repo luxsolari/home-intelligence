@@ -96,8 +96,8 @@ values (
   'authenticated',
   'authenticated',
   'deleted-user@system.internal',
-  -- Random bcrypt hash — effectively impossible to log in with
-  crypt(gen_random_uuid()::text, gen_salt('bf')),
+  -- Static invalid bcrypt hash — effectively impossible to log in with
+  '$2b$10$placeholder.for.deleted.user.account.do.not.use.XXXXXX',
   now(),
   '{"provider": "email", "providers": ["email"]}',
   '{"full_name": "Usuario Eliminado", "is_system": true}',
