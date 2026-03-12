@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-03-12
+
+### Fixed
+- `updateUserRole()` server action used `createClient()` (RLS-bound); updating another user's profile was silently blocked by the `profiles` RLS policy. Switched to `createAdminClient()` (same pattern as `deleteUser()`).
+- `getTopTransactionsByAmount()` ignored the `data_scope = "mine"` filter when the admin had `show_orphaned_records = true`. Two top-level `.or()` calls on the same PostgREST query builder are combined with OR at the URL level, not AND, causing the type filter and the created_by filter to be OR'd — returning all non-transfer records from all users. Fixed by replacing the second `.or()` with `.in("created_by", [...])`.
+- Local dev email confirmation flow broken: `enable_confirmations = false` in `config.toml` caused GoTrue to auto-confirm users without sending any email, making the confirmation page a dead end. Set to `true` so confirmation emails flow correctly to Mailpit.
+
+### Added
+- Mailpit notice on the sign-up confirmation page, visible only in `development` environment, with a direct link to `http://localhost:54324`.
+
 ## [0.5.7] - 2026-03-12
 
 ### Added

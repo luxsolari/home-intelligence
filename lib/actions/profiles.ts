@@ -90,15 +90,14 @@ export async function updateUserRole(
   userId: string,
   role: UserRole,
 ): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient()
-
   // Check if current user is admin
   const currentProfile = await getCurrentProfile()
   if (!currentProfile || currentProfile.role !== "admin") {
     return { success: false, error: "Solo los administradores pueden cambiar roles" }
   }
 
-  const { error } = await supabase
+  const adminClient = createAdminClient()
+  const { error } = await adminClient
     .from("profiles")
     .update({ role, updated_at: new Date().toISOString() })
     .eq("id", userId)

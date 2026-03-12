@@ -188,7 +188,9 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
         if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+          // Usar .in() en vez de .or() para evitar conflicto con el or= del filtro de tipo:
+          // PostgREST trata múltiples parámetros or= como OR a nivel raíz, no como AND.
+          query = query.in("created_by", [currentProfile.id, DELETED_USER_PLACEHOLDER_ID])
         } else {
           query = query.eq("created_by", currentProfile.id)
         }
