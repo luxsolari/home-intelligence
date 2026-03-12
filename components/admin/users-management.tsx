@@ -67,15 +67,22 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
   const handleDeleteUser = async () => {
     if (!userToDelete) return
     setLoading(userToDelete.id)
-    const result = await deleteUser(userToDelete.id)
-    setLoading(null)
-    setDeleteDialogOpen(false)
-    setUserToDelete(null)
-    if (result.success) {
-      router.refresh()
-      toast({ title: "Usuario eliminado", description: "El usuario y todos sus datos fueron eliminados" })
-    } else {
-      toast({ title: "Error al eliminar usuario", description: result.error, variant: "destructive" })
+    try {
+      const result = await deleteUser(userToDelete.id)
+      setDeleteDialogOpen(false)
+      setUserToDelete(null)
+      if (result.success) {
+        router.refresh()
+        toast({ title: "Usuario eliminado", description: "El usuario y todos sus datos fueron eliminados" })
+      } else {
+        toast({ title: "Error al eliminar usuario", description: result.error, variant: "destructive" })
+      }
+    } catch {
+      setDeleteDialogOpen(false)
+      setUserToDelete(null)
+      toast({ title: "Error al eliminar usuario", description: "Error inesperado. Intentá de nuevo.", variant: "destructive" })
+    } finally {
+      setLoading(null)
     }
   }
 

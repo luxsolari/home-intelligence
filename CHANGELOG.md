@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-03-12
+
+### Fixed
+- User deletion in Admin → Usuarios failed silently with no feedback. The server action lacked a `try-catch`, so exceptions (e.g. missing `SUPABASE_SERVICE_ROLE_KEY`) propagated to the client as unhandled promise rejections. In React 19, these are swallowed with no visible error. Fixed by wrapping the server action in `try-catch` with `logServerError` logging, and adding `try-catch/finally` to the client handler so the user always receives a toast (success or error).
+
+---
+
 ## [0.5.1] - 2026-03-11
 
 ### Changed

@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
@@ -106,31 +107,35 @@ export async function updateUserRole(
 }
 
 export async function deleteUser(userId: string): Promise<{ success: boolean; error?: string }> {
-  // Check if current user is admin
-  const currentProfile = await getCurrentProfile()
-  if (!currentProfile || currentProfile.role !== "admin") {
-    return { success: false, error: "Solo los administradores pueden eliminar usuarios" }
+  try {
+    // Check if current user is admin
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile || currentProfile.role !== "admin") {
+      return { success: false, error: "Solo los administradores pueden eliminar usuarios" }
+    }
+
+    // Cannot delete yourself
+    if (currentProfile.id === userId) {
+      return { success: false, error: "No podes eliminarte a vos mismo" }
+    }
+
+    // Use admin client to delete user from auth
+    // This will cascade delete from profiles table due to FK constraint
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.auth.admin.deleteUser(userId)
+
+    if (error) {
+      logServerError("Error deleting user from Supabase auth:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/configuracion")
+    revalidatePath("/admin/usuarios")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in deleteUser:", err)
+    return { success: false, error: "Error inesperado al eliminar el usuario" }
   }
-
-  // Cannot delete yourself
-  if (currentProfile.id === userId) {
-    return { success: false, error: "No podes eliminarte a vos mismo" }
-  }
-
-  // Use admin client to delete user from auth
-  const { createAdminClient } = await import("@/lib/supabase/admin")
-  const adminClient = createAdminClient()
-  
-  // This will cascade delete from profiles table due to FK constraint
-  const { error } = await adminClient.auth.admin.deleteUser(userId)
-
-  if (error) {
-    return { success: false, error: error.message }
-  }
-
-  revalidatePath("/configuracion")
-  revalidatePath("/admin/usuarios")
-  return { success: true }
 }
 
 export async function signOut() {
