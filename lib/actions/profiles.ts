@@ -6,9 +6,7 @@ import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
 
-// Fixed UUID for the system placeholder that absorbs records from deleted users.
-// Exported so action files can include it in admin "mine" scope filters.
-export const DELETED_USER_PLACEHOLDER_ID = "00000000-0000-0000-0000-000000000001"
+import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 
 export interface Profile {
   id: string

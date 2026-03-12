@@ -5,7 +5,8 @@ import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile, DELETED_USER_PLACEHOLDER_ID } from "@/lib/actions/profiles"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 
 function getErrorMessage(error: unknown, fallback: string) {
