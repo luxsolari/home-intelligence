@@ -10,6 +10,7 @@ import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
+import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
@@ -129,7 +130,7 @@ export async function getTransactions(params?: {
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin") {
+        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
           query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
         } else {
           query = query.eq("created_by", currentProfile.id)
@@ -186,7 +187,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin") {
+        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
           query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
         } else {
           query = query.eq("created_by", currentProfile.id)
@@ -496,7 +497,7 @@ export async function getMonthlyTotals(year: number, month: number) {
   if (scope === "mine") {
     const currentProfile = await getCurrentProfile()
     if (currentProfile) {
-      if (currentProfile.role === "admin") {
+      if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
         query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
       } else {
         query = query.eq("created_by", currentProfile.id)
@@ -553,7 +554,7 @@ export async function getYearlyTotals(year: number) {
   if (scope === "mine") {
     const currentProfile = await getCurrentProfile()
     if (currentProfile) {
-      if (currentProfile.role === "admin") {
+      if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
         yearQuery = yearQuery.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
       } else {
         yearQuery = yearQuery.eq("created_by", currentProfile.id)
