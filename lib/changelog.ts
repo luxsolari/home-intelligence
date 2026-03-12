@@ -12,11 +12,25 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.4"
+export const APP_VERSION = "0.5.5"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.5",
+    date: "2026-03-12",
+    title: "La Poda",
+    description: "La eliminación de usuarios desde el panel de administración ahora funciona correctamente y siempre muestra el resultado de la operación.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Eliminación de usuarios fallaba sin mostrar error",
+        description:
+          "Al intentar eliminar un usuario desde Admin → Usuarios, la acción fallaba silenciosamente sin mostrar ningún mensaje de error ni confirmación. El problema era la falta de manejo de excepciones en la acción del servidor y en el handler del cliente.",
+      },
+    ],
+  },
   {
     version: "0.5.4",
     date: "2026-03-11",
