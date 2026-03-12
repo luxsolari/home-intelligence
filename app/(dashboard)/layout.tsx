@@ -6,6 +6,7 @@ import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { TimezoneProvider, DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { redirect } from "next/navigation"
+import { getAppEnvironment } from "@/lib/env"
 
 const DEFAULT_REFRESH_INTERVAL = 30_000
 
@@ -29,10 +30,12 @@ export default async function DashboardLayout({
     ? Number.parseInt(refreshIntervalRaw, 10)
     : DEFAULT_REFRESH_INTERVAL
 
+  const env = getAppEnvironment()
+
   return (
     <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
       <div className="flex h-screen overflow-hidden">
-        <Sidebar profile={profile} scope={scope} />
+        <Sidebar profile={profile} scope={scope} env={env} />
         <main className="app-privacy-scope flex-1 overflow-y-auto bg-background">
           {children}
         </main>
