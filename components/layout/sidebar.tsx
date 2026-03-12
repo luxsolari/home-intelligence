@@ -21,6 +21,8 @@ import {
   Inbox,
 } from "lucide-react"
 import { APP_VERSION } from "@/lib/changelog"
+import type { AppEnvironment } from "@/lib/env"
+import { Badge } from "@/components/ui/badge"
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -40,21 +42,34 @@ const secondaryNavigation = [
 interface SidebarProps {
   profile: Profile
   scope: DataScope
+  env: AppEnvironment
 }
 
-export function Sidebar({ profile, scope }: SidebarProps) {
+export function Sidebar({ profile, scope, env }: SidebarProps) {
   const pathname = usePathname()
 
   return (
     <aside className="flex h-screen w-64 flex-col border-r border-border bg-card">
       {/* Logo */}
-      <div className="flex h-16 items-center border-b border-border px-6">
+      <div className="flex h-16 items-center justify-between border-b border-border px-6">
         <Link href="/" className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded bg-primary">
             <span className="font-serif text-sm font-bold text-primary-foreground">H</span>
           </div>
           <span className="font-serif text-lg font-bold tracking-tight">Home Intelligence</span>
         </Link>
+        <Badge
+          variant="outline"
+          className={
+            env === "production"
+              ? "border-green-500/40 bg-green-500/10 px-1.5 py-0 text-[10px] font-medium text-green-600 dark:text-green-400"
+              : env === "preview"
+                ? "border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                : "border-blue-500/40 bg-blue-500/10 px-1.5 py-0 text-[10px] font-medium text-blue-600 dark:text-blue-400"
+          }
+        >
+          {env === "production" ? "Live" : env === "preview" ? "Preview" : "Dev"}
+        </Badge>
       </div>
 
       {/* Main Navigation */}

@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.3"
+export const APP_VERSION = "0.5.4"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.4",
+    date: "2026-03-11",
+    title: "Indicador de Entorno",
+    description:
+      "La barra lateral ahora muestra en qué entorno se está ejecutando la aplicación.",
+    changes: [
+      {
+        type: "new",
+        title: "Badge de entorno en el sidebar",
+        description:
+          "Un pequeño indicador en el área del logo muestra si estás en desarrollo local (Dev), una preview de Vercel (Preview) o producción (Live). Útil para administradores y desarrolladores que acceden a múltiples entornos.",
+      },
+    ],
+  },
   {
     version: "0.5.3",
     date: "2026-03-11",
