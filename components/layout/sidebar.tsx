@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { SidebarUser } from "./sidebar-user"
 import { DataScopeToggle } from "./data-scope-toggle"
+import { OrphanedScopeToggle } from "./orphaned-scope-toggle"
 import type { Profile } from "@/lib/actions/profiles"
 import type { DataScope } from "@/lib/types"
 import {
@@ -43,9 +44,10 @@ interface SidebarProps {
   profile: Profile
   scope: DataScope
   env: AppEnvironment
+  showOrphaned: boolean
 }
 
-export function Sidebar({ profile, scope, env }: SidebarProps) {
+export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
   const pathname = usePathname()
 
   return (
@@ -98,6 +100,12 @@ export function Sidebar({ profile, scope, env }: SidebarProps) {
       {/* Data scope toggle */}
       <div className="border-t border-border">
         <DataScopeToggle initialScope={scope} />
+        {/* Orphaned records sub-toggle — admin only, only relevant in "mine" scope */}
+        {profile.role === "admin" && scope === "mine" && (
+          <div className="px-3 pb-3">
+            <OrphanedScopeToggle initialShow={showOrphaned} />
+          </div>
+        )}
       </div>
 
       {/* Mis Solicitudes — visible to member and admin, not viewer */}

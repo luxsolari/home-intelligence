@@ -9,6 +9,7 @@ import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
+import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { advancePeriod } from "@/lib/subscription-utils"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
@@ -44,7 +45,7 @@ export async function getSubscriptions(): Promise<{
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin") {
+        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
           query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true,created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
         } else {
           query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true`)
