@@ -6,10 +6,10 @@
 -- Author: Home Intelligence Team
 -- Date: March 2026
 -- Dependencies: Requires 005_balance_deducting_transfers.sql
--- 
+--
 -- IMPORTANT: This migration only adds the column with default false.
 --            Existing categories will NOT be automatically marked as savings.
---            Use the UI or run manual UPDATE queries to mark specific 
+--            Use the UI or run manual UPDATE queries to mark specific
 --            categories as savings transfers.
 -- ============================================================================
 
@@ -22,15 +22,15 @@ alter table public.categories
   add column if not exists is_savings_transfer boolean not null default false;
 
 -- Add a helpful comment on the column
-comment on column public.categories.is_savings_transfer is 
+comment on column public.categories.is_savings_transfer is
   'Indicates if this transfer category represents savings (excluded from projections)';
 
 -- Verify the migration
 do $$
 begin
   if exists (
-    select 1 
-    from information_schema.columns 
+    select 1
+    from information_schema.columns
     where table_schema = 'public'
       and table_name = 'categories'
       and column_name = 'is_savings_transfer'
@@ -45,10 +45,10 @@ end $$;
 -- Post-Migration Steps (Manual)
 -- ============================================================================
 -- After running this migration:
--- 
+--
 -- 1. Review existing transfer categories and identify which are savings-related
 -- 2. Mark savings categories using the UI or with SQL like:
---    
+--
 --    UPDATE public.categories
 --    SET is_savings_transfer = true,
 --        balance_deducting_default = true
