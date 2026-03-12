@@ -107,6 +107,73 @@ JOIN information_schema.constraint_column_usage AS ccu
 WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name='transactions';
 ```
 
+## Problemas del Entorno Local (Supabase CLI)
+
+### Error: "invalid JWT: signing method HS256 is invalid" al registrar el primer usuario
+
+**Síntomas:**
+```
+Signup error: invalid JWT: unable to parse or verify signature,
+token signature is invalid: signing method HS256 is invalid
+```
+
+**Causa:** Las versiones recientes del Supabase CLI auto-generan un par de claves EC P-256 y configuran GoTrue con `GOTRUE_JWT_KEYS`. Una vez que JWKS está activo, GoTrue rechaza los JWTs HS256 del output estándar de `supabase status`. Tanto los JWTs HS256 como las claves opacas `sb_publishable_`/`sb_secret_` son inválidos para uso directo con `supabase-js`.
+
+**Solución:** Generar JWTs firmados con ES256 usando la clave EC privada del contenedor GoTrue.
+
+```bash
+# 1. Obtener la clave EC actual del contenedor
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" \
+  docker exec supabase_auth_v0-libro-gas-fin env | grep GOTRUE_JWT_KEYS
+```
+
+El output será algo como:
+```
+GOTRUE_JWT_KEYS=[{"kty":"EC","kid":"<kid>","alg":"ES256","d":"<private>","crv":"P-256","x":"<x>","y":"<y>",...}]
+```
+
+```bash
+# 2. Si los valores d/x/y/kid cambiaron, actualizarlos en scripts/gen-local-jwt.mjs
+
+# 3. Generar los JWTs
+node scripts/gen-local-jwt.mjs
+
+# 4. Pegar el output en .env.local y reiniciar el dev server
+```
+
+> **Para AI agents:** Los valores del JWK en `scripts/gen-local-jwt.mjs` son específicos de cada instancia del stack. Si `supabase db reset` fue ejecutado y la clave cambió, el agente debe leer el JWK del contenedor con el comando del paso 1, actualizar el script, y regenerar los tokens.
+
+---
+
+### Los datos locales se borran al aplicar migraciones
+
+**Síntomas:** Después de correr un comando de Supabase, todos los datos (usuarios, transacciones, etc.) desaparecen.
+
+**Causa:** `supabase db reset` borra la base de datos entera y re-aplica todas las migraciones desde cero. Es el comportamiento esperado.
+
+**Solución:** Para aplicar migraciones nuevas **sin borrar datos**, usar:
+```bash
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase migration up
+```
+
+Reservar `supabase db reset` solo para cuando se necesita un estado completamente limpio (e.g., para testear el proceso de setup desde cero).
+
+---
+
+### Error: "first user not promoted to admin" / primer usuario no recibe rol admin
+
+**Síntomas:** El primer usuario registrado termina con rol `member` en lugar de `admin`.
+
+**Causa:** La función `is_onboarding_complete()` encontró el perfil del sistema ("Usuario Eliminado", `is_system = true`) y creyó que ya había usuarios reales, por lo que no activó el flujo de primer usuario.
+
+**Solución:** Verificar que la migración 039 fue aplicada:
+```bash
+DOCKER_HOST="..." supabase migration up
+```
+La migración 039 corrige `is_onboarding_complete()` para excluir perfiles con `is_system = true`.
+
+---
+
 ## Problemas de Autenticación
 
 ### Error: "User not authenticated"

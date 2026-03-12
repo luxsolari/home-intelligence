@@ -8,6 +8,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
+import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { advancePeriod } from "@/lib/subscription-utils"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
@@ -41,8 +42,14 @@ export async function getSubscriptions(): Promise<{
       .order("service_name", { ascending: true })
 
     if (scope === "mine") {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) query = query.or(`created_by.eq.${user.id},is_shared.eq.true`)
+      const currentProfile = await getCurrentProfile()
+      if (currentProfile) {
+        if (currentProfile.role === "admin") {
+          query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true,created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+        } else {
+          query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true`)
+        }
+      }
     }
 
     const { data, error } = await query

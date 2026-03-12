@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-03-12
+
+### Added
+- System placeholder profile (`id = 00000000-0000-0000-0000-000000000001`, `is_system = true`, name "Usuario Eliminado") seeded via migration 038. Satisfies the `profiles.id → auth.users CASCADE` FK constraint while keeping the profile row permanently alive.
+- `is_system` column on `profiles` table (default `false`). Used to exclude the placeholder from `getAllProfiles()` and all user-facing lists/pickers without any UUID hardcoding at the query layer.
+- `DELETED_USER_PLACEHOLDER_ID` constant exported from `lib/actions/profiles.ts` — single source of truth for the placeholder UUID across action files.
+- `docs/TECHNICAL_DEBT.md` — tracks the preferred long-term soft-delete approach (TD-001) and the conditions under which it should replace the current placeholder strategy.
+
+### Changed
+- `deleteUser()` server action now reassigns all `created_by` and `updated_by` fields on `transactions`, `subscriptions`, and `assets` to the placeholder before calling `auth.admin.deleteUser()`. This prevents the FK `ON DELETE SET NULL` cascade from nullifying those fields, keeping records attributed to "Usuario Eliminado" instead of anonymous.
+- `getAllProfiles()` now filters `is_system = false` so the placeholder never appears in user management, invitations, permission selectors, or creator/editor filter dropdowns.
+- `getTransactions()`, `getTopTransactionsByAmount()`, `getMonthlyTotals()`, `getYearlyTotals()`, `getSubscriptions()`, and `getAssets()` — when `data_scope = "mine"`, admin users now also receive records owned by the placeholder (`created_by = DELETED_USER_PLACEHOLDER_ID`). Non-admin "mine" scope is unchanged.
+- `profiles_delete_admin` RLS policy updated to block deletion of rows where `is_system = true`, preventing accidental removal of the placeholder via the client.
+- `handle_new_user` trigger updated to exclude `is_system = true` rows from the first-user admin-promotion check, ensuring the placeholder never steals admin status from the first real sign-up.
+
+---
+
 ## [0.5.5] - 2026-03-12
 
 ### Fixed

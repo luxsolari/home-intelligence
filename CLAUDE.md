@@ -169,8 +169,9 @@ All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE 
 - `set_first_user_admin` - Promotes first registered user to admin role
 
 ### Migrations
-SQL migration files live in `supabase/migrations/` using Supabase CLI timestamp naming (`YYYYMMDDHHMMSS_description.sql`). Currently at migration 037.
-- Run `supabase db reset` to apply all migrations to the local DB from scratch.
+SQL migration files live in `supabase/migrations/` using Supabase CLI timestamp naming (`YYYYMMDDHHMMSS_description.sql`). Currently at migration 039.
+- Run `supabase migration up` to apply **only new/pending migrations** without wiping existing data. Use this for incremental updates.
+- Run `supabase db reset` to wipe the DB and replay **all** migrations from scratch. Use this only when you need a completely clean slate (schema changes, testing seed state, etc.). **This destroys all local data.**
 - Run `supabase db push` to push new migrations to a remote project.
 - See `docs/05-database-migrations.md` for the full migration list and workflow.
 
@@ -258,13 +259,15 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 ## Environment Variables
 No `.env.example` file exists. `.env.local` is gitignored and must be created manually on each machine.
 
-**For local development** — get values from `supabase status` after starting the local stack:
+**For local development** — get values from `supabase status --output env` after starting the local stack:
 ```
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<Publishable key from supabase status>
-SUPABASE_SERVICE_ROLE_KEY=<Secret key from supabase status>
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY from supabase status --output env>
+SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
+
+> **Important — ES256 JWT keys required:** Newer Supabase CLI versions auto-generate an EC P-256 key (`GOTRUE_JWT_KEYS`) that makes GoTrue reject HS256 JWTs. Both `supabase status --output env` JWT values and the opaque `sb_publishable_`/`sb_secret_` keys will fail. Use `scripts/gen-local-jwt.mjs` to generate valid ES256-signed JWTs. See `docs/10-troubleshooting.md` → "Error: invalid JWT: signing method HS256 is invalid" for the full procedure.
 
 **For production/preview** — managed via the Vercel–Supabase integration (auto-injected per environment):
 ```
@@ -279,7 +282,8 @@ The project uses the Supabase CLI with a local Docker-based stack.
 **macOS with Colima** — requires `DOCKER_HOST` prefix:
 ```bash
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase start
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase migration up   # apply new migrations (preserves data)
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset       # wipe + replay all migrations (destroys data)
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
 ```
@@ -287,7 +291,8 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
 **Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
 ```bash
 supabase start
-supabase db reset
+supabase migration up   # apply new migrations (preserves data)
+supabase db reset       # wipe + replay all migrations (destroys data)
 supabase status
 supabase stop
 ```

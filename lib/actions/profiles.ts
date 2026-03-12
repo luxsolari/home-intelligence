@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
 
+import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
+
 export interface Profile {
   id: string
   full_name: string
@@ -55,7 +57,11 @@ export async function getCurrentProfile(): Promise<Profile | null> {
 
 export async function getAllProfiles(): Promise<Profile[]> {
   const supabase = await createClient()
-  const { data, error } = await supabase.from("profiles").select("*").order("created_at")
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("is_system", false)
+    .order("created_at")
 
   if (error) {
     console.error("Error fetching profiles:", error)
@@ -119,9 +125,34 @@ export async function deleteUser(userId: string): Promise<{ success: boolean; er
       return { success: false, error: "No podes eliminarte a vos mismo" }
     }
 
-    // Use admin client to delete user from auth
-    // This will cascade delete from profiles table due to FK constraint
     const adminClient = createAdminClient()
+
+    // Reassign all records owned by this user to the system placeholder
+    // before deleting, so they remain visible in "all" scope and budget
+    // totals stay accurate. Both created_by and updated_by are handled
+    // here so the FK SET NULL cascade has nothing left to nullify.
+    const tables = ["transactions", "subscriptions", "assets"] as const
+    for (const table of tables) {
+      const { error: createdByErr } = await adminClient
+        .from(table)
+        .update({ created_by: DELETED_USER_PLACEHOLDER_ID })
+        .eq("created_by", userId)
+      if (createdByErr) {
+        logServerError(`Error reassigning created_by in ${table}:`, createdByErr)
+        return { success: false, error: `Error al reasignar registros en ${table}` }
+      }
+
+      const { error: updatedByErr } = await adminClient
+        .from(table)
+        .update({ updated_by: DELETED_USER_PLACEHOLDER_ID })
+        .eq("updated_by", userId)
+      if (updatedByErr) {
+        logServerError(`Error reassigning updated_by in ${table}:`, updatedByErr)
+        return { success: false, error: `Error al reasignar registros en ${table}` }
+      }
+    }
+
+    // Delete user from auth — cascades to their profiles row
     const { error } = await adminClient.auth.admin.deleteUser(userId)
 
     if (error) {
