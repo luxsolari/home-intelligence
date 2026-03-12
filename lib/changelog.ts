@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.6"
+export const APP_VERSION = "0.5.7"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.7",
+    date: "2026-03-12",
+    title: "Sin Fantasmas",
+    description:
+      "El presupuesto personal del administrador ya no se ve afectado por los registros de usuarios eliminados. Un nuevo toggle en la barra lateral permite controlar si esos registros aparecen o no en la vista 'Mis datos'.",
+    changes: [
+      {
+        type: "new",
+        title: "Toggle para registros de usuarios eliminados",
+        description:
+          "En modo 'Mis datos', los administradores ven un nuevo control 'Excl. / Incl. usuarios eliminados' justo debajo del selector de alcance. Por defecto está desactivado, manteniendo el presupuesto personal limpio. Al activarlo, los registros del perfil 'Usuario Eliminado' vuelven a incluirse para su gestión.",
+      },
+      {
+        type: "improved",
+        title: "Presupuesto personal de administrador más preciso",
+        description:
+          "Las transacciones, suscripciones y activos del perfil 'Usuario Eliminado' ya no se suman automáticamente al presupuesto personal del administrador en vista 'Mis datos'. Los datos huérfanos siguen accesibles en modo 'General' y mediante el toggle.",
+      },
+    ],
+  },
   {
     version: "0.5.6",
     date: "2026-03-12",

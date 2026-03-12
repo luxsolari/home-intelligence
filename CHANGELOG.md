@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-03-12
+
+### Added
+- Orphaned records toggle in sidebar for admins in "mine" scope (`show_orphaned_records` cookie, default: `false`). Controls whether records owned by `DELETED_USER_PLACEHOLDER_ID` are included in personal budget queries across transactions, subscriptions, and assets.
+- `lib/actions/orphaned-scope.ts` — `getShowOrphanedRecords()` / `setShowOrphanedRecords()` cookie actions, mirroring the `data-scope` pattern.
+- `components/layout/orphaned-scope-toggle.tsx` — sidebar toggle component, visible only to admins in "mine" scope.
+
+### Changed
+- Admins in "Mis datos" scope now see **only their own records by default**. Deleted users' records no longer inflate personal budget and balance numbers. The toggle must be explicitly enabled to include orphaned records.
+- 6 query sites across `getTransactions()`, `getTopTransactionsByAmount()`, `getMonthlyTotals()`, `getYearlyTotals()`, `getSubscriptions()`, and `getAssets()` now gate the orphaned branch on `getShowOrphanedRecords()`.
+
+---
+
 ## [0.5.6] - 2026-03-12
 
 ### Added
