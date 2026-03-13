@@ -12,11 +12,25 @@ export interface ChangelogVersion {
   changes: ChangelogChange[]
 }
 
-export const APP_VERSION = "0.5.8"
+export const APP_VERSION = "0.5.9"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.9",
+    date: "2026-03-12",
+    title: "Ventanas Sin Fronteras",
+    description: "Los diálogos modales ahora se adaptan al tamaño del viewport y son scrolleables en pantallas compactas.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Diálogos desbordaban el viewport en pantallas pequeñas",
+        description:
+          "En resoluciones de 1440×900 o menores, algunos diálogos eran más altos que el viewport y no tenían scroll, haciendo imposible interactuar con el contenido inferior. Se agregó altura máxima dinámica (100dvh) y scroll vertical automático a la base de DialogContent y AlertDialogContent.",
+      },
+    ],
+  },
   {
     version: "0.5.8",
     date: "2026-03-12",
