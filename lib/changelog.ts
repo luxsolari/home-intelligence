@@ -1,26 +1,42 @@
 export interface ChangelogChange {
-  type: "new" | "improved" | "fixed" | "removed"
-  title: string
-  description: string
+  type: "new" | "improved" | "fixed" | "removed";
+  title: string;
+  description: string;
 }
 
 export interface ChangelogVersion {
-  version: string
-  date: string
-  title: string
-  description?: string
-  changes: ChangelogChange[]
+  version: string;
+  date: string;
+  title: string;
+  description?: string;
+  changes: ChangelogChange[];
 }
-export const APP_VERSION = "0.5.10"
 
-export const APP_NAME = "Home Intelligence"
+export const APP_VERSION = "0.5.11";
+
+export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.11",
+    date: "2026-03-26",
+    title: "Siempre al Día",
+    description: "Notificación en tiempo real cuando hay una nueva versión de la aplicación disponible.",
+    changes: [
+      {
+        type: "new",
+        title: "Aviso de actualización automática",
+        description:
+          "La aplicación ahora revisa silenciosamente cada 5 minutos si se ha publicado una nueva versión. Cuando detecta un cambio, muestra un aviso pidiendo refrescar la página, asegurando que siempre interactúes con el código más reciente.",
+      },
+    ],
+  },
   {
     version: "0.5.10",
     date: "2026-03-26",
     title: "Sidebar Responsivo",
-    description: "Corrección visual en pantallas compactas para el menú lateral.",
+    description:
+      "Corrección visual en pantallas compactas para el menú lateral.",
     changes: [
       {
         type: "fixed",
@@ -34,7 +50,8 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: "0.5.9",
     date: "2026-03-12",
     title: "Ventanas Sin Fronteras",
-    description: "Los diálogos modales ahora se adaptan al tamaño del viewport y son scrolleables en pantallas compactas.",
+    description:
+      "Los diálogos modales ahora se adaptan al tamaño del viewport y son scrolleables en pantallas compactas.",
     changes: [
       {
         type: "fixed",
@@ -48,7 +65,8 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: "0.5.8",
     date: "2026-03-12",
     title: "Parche Silencioso",
-    description: "Tres correcciones de bugs detectados durante pruebas locales: cambio de rol, filtro de top transacciones y flujo de confirmación de email.",
+    description:
+      "Tres correcciones de bugs detectados durante pruebas locales: cambio de rol, filtro de top transacciones y flujo de confirmación de email.",
     changes: [
       {
         type: "fixed",
@@ -116,7 +134,8 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: "0.5.5",
     date: "2026-03-12",
     title: "La Poda",
-    description: "La eliminación de usuarios desde el panel de administración ahora funciona correctamente y siempre muestra el resultado de la operación.",
+    description:
+      "La eliminación de usuarios desde el panel de administración ahora funciona correctamente y siempre muestra el resultado de la operación.",
     changes: [
       {
         type: "fixed",
@@ -237,7 +256,8 @@ export const CHANGELOG: ChangelogVersion[] = [
     changes: [
       {
         type: "new",
-        title: "Permisos por alcance: propios, de miembros y de administradores",
+        title:
+          "Permisos por alcance: propios, de miembros y de administradores",
         description:
           "El sistema de permisos ahora tiene tres columnas configurables por tipo de registro: qué puede hacer un miembro con sus propios registros, con registros de otros miembros, y con registros de administradores. Los registros de administradores están limitados a 'Bloquear' o 'Solicitar aprobación' como máximo.",
       },
@@ -277,7 +297,8 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "fixed",
-        title: "Valores por defecto de categoría ignorados al crear transacciones",
+        title:
+          "Valores por defecto de categoría ignorados al crear transacciones",
         description:
           "Al seleccionar una categoría en el formulario de transacción, los valores por defecto configurados (Recurrente, Medio de pago, Deducible) no se aplicaban al formulario.",
       },
@@ -289,7 +310,8 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "improved",
-        title: "Valor global de permisos por defecto cambiado a 'Solicitar aprobación'",
+        title:
+          "Valor global de permisos por defecto cambiado a 'Solicitar aprobación'",
         description:
           "El modo por defecto para miembros sin excepción configurada ahora es 'Solicitar aprobación' en lugar de 'Permitir', alineándose con la intención de control de la feature.",
       },
@@ -315,7 +337,8 @@ export const CHANGELOG: ChangelogVersion[] = [
       {
         type: "improved",
         title: "Efecto blur en el fondo de modales",
-        description: "Se agregó backdrop-blur-sm al overlay de todos los diálogos para difuminar el contenido detrás del modal.",
+        description:
+          "Se agregó backdrop-blur-sm al overlay de todos los diálogos para difuminar el contenido detrás del modal.",
       },
     ],
   },
@@ -511,4 +534,4 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
     ],
   },
-]
+];

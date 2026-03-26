@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.11] - 2026-03-26
+
+### Added
+- Real-time client-side version notifier. A global `<VersionChecker />` polls `getAppVersion()` server action every 5 minutes and displays a Sonner toast with a reload action if a new version is deployed. Added `<SonnerToaster />` to root layout as it was previously missing.
+
 ## [0.5.10] - 2026-03-26
 
 ### Fixed
