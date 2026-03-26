@@ -4,7 +4,10 @@ import type { Metadata } from "next"
 import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
+import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { Space_Grotesk, Space_Mono } from "next/font/google"
+import { VersionChecker } from "@/components/layout/version-checker"
+import { APP_VERSION } from "@/lib/changelog"
 import "./globals.css"
 
 const spaceGrotesk = Space_Grotesk({
@@ -60,7 +63,9 @@ export default function RootLayout({
         <ThemeProvider>
           {children}
           <Toaster />
+          <SonnerToaster />
           <Analytics />
+          <VersionChecker initialVersion={APP_VERSION} />
         </ThemeProvider>
       </body>
     </html>
