@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-03-26
+
+### Fixed
+- Sidebar navigation did not fit on smaller vertical screens (e.g. 1440x900) and lacked a scrollbar. Added `overflow-y-auto` to a new middle wrapper container and reduced vertical padding of inner sections (`py-4` -> `py-3`) to make the UI more compact.
+
 ## [0.5.8] - 2026-03-12
 
 ### Fixed

@@ -74,8 +74,10 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
         </Badge>
       </div>
 
-      {/* Main Navigation */}
-      <nav className="flex-1 space-y-1 px-3 py-4">
+      {/* Scrollable Navigation Area */}
+      <div className="flex-1 flex-col overflow-y-auto overflow-x-hidden">
+        {/* Main Navigation */}
+        <nav className="space-y-1 px-3 py-3">
         <div className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Principal</div>
         {navigation.map((item) => {
           const isActive = pathname === item.href
@@ -110,7 +112,7 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
 
       {/* Mis Solicitudes — visible to member and admin, not viewer */}
       {profile.role !== "viewer" && (
-        <div className="border-t border-border px-3 py-4">
+        <div className="border-t border-border px-3 py-3">
           <Link
             href="/solicitudes"
             className={cn(
@@ -128,7 +130,7 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
 
       {/* Admin Navigation */}
       {profile.role === "admin" && (
-        <div className="border-t border-border px-3 py-4">
+        <div className="border-t border-border px-3 py-3">
           <Link
             href="/admin/solicitudes"
             className={cn(
@@ -145,7 +147,7 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
       )}
 
       {/* Secondary Navigation */}
-      <div className="border-t border-border px-3 py-4">
+      <div className="border-t border-border px-3 py-3">
         {secondaryNavigation.map((item) => {
           const isActive = pathname === item.href
           return (
@@ -164,6 +166,7 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
             </Link>
           )
         })}
+      </div>
       </div>
 
       {/* User Footer */}

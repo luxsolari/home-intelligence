@@ -11,12 +11,25 @@ export interface ChangelogVersion {
   description?: string
   changes: ChangelogChange[]
 }
-
-export const APP_VERSION = "0.5.9"
+export const APP_VERSION = "0.5.10"
 
 export const APP_NAME = "Home Intelligence"
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.10",
+    date: "2026-03-26",
+    title: "Sidebar Responsivo",
+    description: "Corrección visual en pantallas compactas para el menú lateral.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Menú lateral sin scroll",
+        description:
+          "En pantallas con altura inferior a 900px, el menú lateral desbordaba el espacio visible y no permitía desplazarse, bloqueando el acceso a las últimas opciones. Se integró un contenedor con scroll vertical y se redujeron los espaciados internos.",
+      },
+    ],
+  },
   {
     version: "0.5.9",
     date: "2026-03-12",
