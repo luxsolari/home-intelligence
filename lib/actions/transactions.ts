@@ -593,3 +593,57 @@ export async function getYearlyTotals(year: number) {
 
   return aggregateTotals(transformedData)
 }
+
+export async function deleteMultipleTransactions(ids: string[]): Promise<{
+  successCount: number
+  pendingCount: number
+  errorCount: number
+  errors: string[]
+}> {
+  let successCount = 0
+  let pendingCount = 0
+  let errorCount = 0
+  const errors: string[] = []
+
+  // Ensure user is authenticated before looping
+  const currentProfile = await getCurrentProfile()
+  if (!currentProfile || currentProfile.role === "viewer") {
+    return {
+      successCount: 0,
+      pendingCount: 0,
+      errorCount: ids.length,
+      errors: ["No tienes permisos para eliminar transacciones"],
+    }
+  }
+
+  // Iterate over transactions sequentially to respect individual permissions
+  for (const id of ids) {
+    try {
+      const res = await deleteTransaction(id)
+      if (res.success && !res.pending) {
+        successCount++
+      } else if (res.success && res.pending) {
+        pendingCount++
+      } else {
+        errorCount++
+        if (res.error && !errors.includes(res.error)) {
+          errors.push(res.error)
+        }
+      }
+    } catch (err: unknown) {
+      errorCount++
+      const message = err instanceof Error ? err.message : "Error desconocido"
+      if (!errors.includes(message)) {
+        errors.push(message)
+      }
+    }
+  }
+
+  // Only revalidate if we actually deleted or queued something
+  if (successCount > 0 || pendingCount > 0) {
+    revalidatePath("/")
+    revalidatePath("/transacciones")
+  }
+
+  return { successCount, pendingCount, errorCount, errors }
+}
