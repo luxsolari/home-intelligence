@@ -21,6 +21,7 @@ import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
@@ -44,6 +45,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
   const router = useRouter()
   const { toast } = useToast()
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
   const [deletingTransaction, setDeletingTransaction] = useState<TransactionWithCategory | null>(null)
@@ -202,7 +204,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
-                  <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone)}</TableCell>
+                  <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat })}</TableCell>
                   <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] - 2026-03-26
+
+### Added
+- Added custom generic `<AmountInput>` handling `,` replacement aggressively.
+- Created `user_settings` isolated configurations fallback architecture.
+- Forced `formatDateTimeInTZ` strict sync around `time_format`.
+
 ## [0.5.12] - 2026-03-26
 
 ### Added

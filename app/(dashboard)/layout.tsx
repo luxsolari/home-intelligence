@@ -6,6 +6,7 @@ import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 import { TimezoneProvider, DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
+import { TimeFormatProvider, DEFAULT_TIME_FORMAT } from "@/components/providers/time-format-context"
 import { redirect } from "next/navigation"
 import { getAppEnvironment } from "@/lib/env"
 
@@ -16,9 +17,10 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [profile, userTimezone, scope, refreshIntervalRaw, showOrphaned] = await Promise.all([
+  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned] = await Promise.all([
     getCurrentProfile(),
     getSetting("user_timezone"),
+    getSetting("time_format"),
     getDataScope(),
     getSetting("auto_refresh_interval"),
     getShowOrphanedRecords(),
@@ -35,14 +37,16 @@ export default async function DashboardLayout({
   const env = getAppEnvironment()
 
   return (
-    <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
-        <main className="app-privacy-scope flex-1 overflow-y-auto bg-background">
-          {children}
-        </main>
-        <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
-      </div>
-    </TimezoneProvider>
+    <TimeFormatProvider timeFormat={userTimeFormat || DEFAULT_TIME_FORMAT}>
+      <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
+        <div className="flex h-screen overflow-hidden">
+          <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
+          <main className="app-privacy-scope flex-1 overflow-y-auto bg-background">
+            {children}
+          </main>
+          <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
+        </div>
+      </TimezoneProvider>
+    </TimeFormatProvider>
   )
 }

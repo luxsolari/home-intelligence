@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { upsertMultipleSettings } from "@/lib/actions/settings"
+import { upsertMultipleSettings, deleteMultipleSettings } from "@/lib/actions/settings"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -80,14 +80,15 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     setTimeFormat(DEFAULT_TIME_FORMAT)
     setFiscalYearStart(DEFAULT_FISCAL_YEAR_START)
     setTimezone(DEFAULT_TIMEZONE)
-    await upsertMultipleSettings([
-      { key: "default_currency", value: DEFAULT_CURRENCY },
-      { key: "language", value: DEFAULT_LANGUAGE },
-      { key: "date_format", value: DEFAULT_DATE_FORMAT },
-      { key: "week_start", value: DEFAULT_WEEK_START },
-      { key: "time_format", value: DEFAULT_TIME_FORMAT },
-      { key: "fiscal_year_start", value: DEFAULT_FISCAL_YEAR_START },
-      { key: "user_timezone", value: DEFAULT_TIMEZONE },
+    // This deletes the user's specific overrides, falling back dynamically to the system globals
+    await deleteMultipleSettings([
+      "default_currency",
+      "language",
+      "date_format",
+      "week_start",
+      "time_format",
+      "fiscal_year_start",
+      "user_timezone",
     ])
     setSaving(false)
     setResetDone(true)

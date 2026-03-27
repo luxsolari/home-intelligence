@@ -10,6 +10,7 @@ import Link from "next/link"
 import { cn, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 import { TransactionDetailsModal } from "@/components/transactions/transaction-details-modal"
 import type { Transaction as BaseTransaction } from "@/lib/types"
 
@@ -35,6 +36,7 @@ interface RecentTransactionsProps {
 
 export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
 
   const formatCurrency = (value: number) => {
@@ -119,7 +121,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                       <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>
                         {transaction.category}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false })}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
                       {transaction.creator && (
                         <Badge 
                           variant="outline" 

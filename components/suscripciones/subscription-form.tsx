@@ -4,6 +4,7 @@ import type React from "react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AmountInput } from "@/components/ui/amount-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -141,10 +142,10 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
         ? await updateSubscription(subscription.id, formData)
         : await createSubscription(formData)
 
-      if (result.success && !result.pending) {
+      if (result.success && !("pending" in result && result.pending)) {
         setOpen(false)
         router.refresh()
-      } else if (result.pending) {
+      } else if ("pending" in result && result.pending) {
         toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
         setOpen(false)
       } else {
@@ -303,11 +304,9 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
 
             <div className="space-y-2">
               <Label htmlFor="cost_usd">Costo USD</Label>
-              <Input
+              <AmountInput
                 id="cost_usd"
                 name="cost_usd"
-                type="number"
-                step="0.01"
                 defaultValue={subscription?.cost_usd}
                 placeholder="0.00"
               />
@@ -315,11 +314,9 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
 
             <div className="space-y-2">
               <Label htmlFor="cost_ars">Costo ARS</Label>
-              <Input
+              <AmountInput
                 id="cost_ars"
                 name="cost_ars"
-                type="number"
-                step="0.01"
                 defaultValue={subscription?.cost_ars}
                 placeholder="0.00"
               />

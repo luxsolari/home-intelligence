@@ -17,7 +17,9 @@ import {
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
 import { useToast } from "@/hooks/use-toast"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
-import { getLocalTimeFromDateTime, normalizeDateOnly, toDateOnlyStringFromDate, toTimeHHmmFromDate } from "@/lib/date-utils"
+import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
+import { AmountInput } from "@/components/ui/amount-input"
 import type { Category, Transaction, TransactionType } from "@/lib/types"
 
 interface TransactionFormProps {
@@ -79,9 +81,9 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
       const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
 
-      if (result.success && !result.pending) {
+      if (result.success && !("pending" in result && result.pending)) {
         onOpenChange(false)
-      } else if (result.pending) {
+      } else if ("pending" in result && result.pending) {
         toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
         onOpenChange(false)
       } else {
@@ -92,7 +94,8 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
     }
   }
 
-  const today = toDateOnlyStringFromDate(new Date())
+  const timezone = useTimezone()
+  const today = getDateOnlyInTZ(new Date(), timezone)
 
   const transactionDateDefault = (() => {
     if (!transaction?.transaction_date) return today
@@ -101,14 +104,16 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
 
   const transactionTimeDefault = (() => {
     if (transaction?.transaction_occurred_at) {
-      const fromOccurredAt = getLocalTimeFromDateTime(transaction.transaction_occurred_at)
-      if (fromOccurredAt) return fromOccurredAt
+      if (!Number.isNaN(new Date(transaction.transaction_occurred_at).getTime())) {
+        return getTimeHHmmInTZ(new Date(transaction.transaction_occurred_at), timezone)
+      }
     }
 
-    const fallback = getLocalTimeFromDateTime(transaction?.transaction_date)
-    if (fallback) return fallback
+    if (transaction?.transaction_date && !Number.isNaN(new Date(transaction.transaction_date).getTime())) {
+      return getTimeHHmmInTZ(new Date(transaction.transaction_date), timezone)
+    }
 
-    return toTimeHHmmFromDate(new Date())
+    return getTimeHHmmInTZ(new Date(), timezone)
   })()
 
   return (
@@ -271,34 +276,28 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="amount_ars">Monto ARS</Label>
-              <Input
+              <AmountInput
                 id="amount_ars"
                 name="amount_ars"
-                type="number"
-                step="0.01"
-                defaultValue={transaction?.amount_ars || ""}
+                defaultValue={transaction?.amount_ars ?? ""}
                 placeholder="0.00"
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="amount_usd_oficial">USD Oficial</Label>
-              <Input
+              <AmountInput
                 id="amount_usd_oficial"
                 name="amount_usd_oficial"
-                type="number"
-                step="0.01"
-                defaultValue={transaction?.amount_usd_oficial || ""}
+                defaultValue={transaction?.amount_usd_oficial ?? ""}
                 placeholder="0.00"
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="amount_usd_crypto">USD Crypto</Label>
-              <Input
+              <AmountInput
                 id="amount_usd_crypto"
                 name="amount_usd_crypto"
-                type="number"
-                step="0.01"
-                defaultValue={transaction?.amount_usd_crypto || ""}
+                defaultValue={transaction?.amount_usd_crypto ?? ""}
                 placeholder="0.00"
               />
             </div>

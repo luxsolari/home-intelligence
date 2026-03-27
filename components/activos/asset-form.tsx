@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AmountInput } from "@/components/ui/amount-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -93,22 +94,18 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="amount_usd">Monto USD</Label>
-              <Input
+              <AmountInput
                 id="amount_usd"
                 name="amount_usd"
-                type="number"
-                step="0.01"
                 defaultValue={asset?.amount_usd}
                 placeholder="0.00"
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="amount_ars">Monto ARS</Label>
-              <Input
+              <AmountInput
                 id="amount_ars"
                 name="amount_ars"
-                type="number"
-                step="0.01"
                 defaultValue={asset?.amount_ars}
                 placeholder="0.00"
               />

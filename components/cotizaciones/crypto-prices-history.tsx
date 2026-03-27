@@ -2,9 +2,9 @@
 
 import { Card } from "@/components/ui/card"
 import type { CryptoPrice } from "@/lib/types"
-import { formatDateCompactAR } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 
 interface CryptoPricesHistoryProps {
   history: CryptoPrice[]
@@ -12,6 +12,7 @@ interface CryptoPricesHistoryProps {
 
 export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   const formatUSD = (value: number) => {
     if (value >= 1) {
       return new Intl.NumberFormat("en-US", {
@@ -112,14 +113,14 @@ export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
             )
 
             const snapshotDate = prices[0]?.created_at ? new Date(prices[0].created_at) : null
-            const snapshotLabel = snapshotDate
-              ? formatDateTimeInTZ(snapshotDate, timezone)
-              : formatDateCompactAR(prices[0]?.recorded_at || "")
+            const label = snapshotDate
+              ? formatDateTimeInTZ(snapshotDate, timezone, { timeFormat })
+              : "Desconocido"
 
             return (
               <div key={snapshot} className="border-b border-border pb-4 last:border-0">
                 <div className="mb-2 text-sm font-medium text-muted-foreground">
-                  {snapshotLabel}
+                  {label}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {sortedPrices.map((price) => (

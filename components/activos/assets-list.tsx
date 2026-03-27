@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast"
 import { getCategoryBadgeStyle, cn } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,7 @@ interface AssetsListProps {
 
 export function AssetsList({ assets }: AssetsListProps) {
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   const router = useRouter()
   const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -117,9 +119,9 @@ export function AssetsList({ assets }: AssetsListProps) {
 
                 {asset.notes && <p className="privacy-sensitive text-sm text-muted-foreground">{asset.notes}</p>}
 
-                <p className="text-xs text-muted-foreground">
-                  Actualizado: {formatDateTimeInTZ(asset.last_updated, timezone)}
-                </p>
+                <div className="text-xs text-muted-foreground mt-2">
+                  Actualizado: {formatDateTimeInTZ(asset.last_updated, timezone, { timeFormat })}
+                </div>
               </div>
 
               <div className="flex items-center gap-2">
