@@ -5,6 +5,7 @@ import type { CSSProperties } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
@@ -20,7 +21,7 @@ import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
-import { deleteTransaction } from "@/lib/actions/transactions"
+import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import type { Transaction, Category } from "@/lib/types"
@@ -47,6 +48,23 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
   const [deletingTransaction, setDeletingTransaction] = useState<TransactionWithCategory | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
+
+  const toggleAll = () => {
+    if (selectedIds.size === transactions.length && transactions.length > 0) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(transactions.map(t => t.id)))
+    }
+  }
+
+  const toggleOne = (id: string) => {
+    const newSet = new Set(selectedIds)
+    if (newSet.has(id)) newSet.delete(id)
+    else newSet.add(id)
+    setSelectedIds(newSet)
+  }
 
   // Helper function to calculate category spending for current month
   const getCategoryMonthSpending = (categoryId: string | null) => {
@@ -106,12 +124,56 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
     }
   }
 
+  async function handleBulkDeleteConfirm() {
+    setDeleteLoading(true)
+    const result = await deleteMultipleTransactions(Array.from(selectedIds))
+    setDeleteLoading(false)
+    setShowBulkDeleteDialog(false)
+    
+    if (result.successCount > 0 || result.pendingCount > 0) {
+      setSelectedIds(new Set())
+      const parts = []
+      if (result.successCount > 0) parts.push(`${result.successCount} eliminadas directamente`)
+      if (result.pendingCount > 0) parts.push(`${result.pendingCount} enviadas a aprobación`)
+      
+      toast({
+        title: "Acción masiva completada",
+        description: parts.join(" y ") + ".",
+      })
+    }
+    
+    if (result.errorCount > 0) {
+      toast({
+        title: "Hubo errores",
+        description: `Falló la eliminación de ${result.errorCount} transacciones. ${result.errors.join(". ")}`,
+        variant: "destructive"
+      })
+    }
+    
+    router.refresh()
+  }
+
   return (
     <>
+      {selectedIds.size > 0 && (
+        <div className="bg-muted p-3 mb-4 rounded-md flex items-center justify-between border animate-in slide-in-from-top-2">
+          <span className="text-sm font-medium">{selectedIds.size} transacciones seleccionadas</span>
+          <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteDialog(true)}>
+            <Trash2 className="mr-2 h-4 w-4" /> Eliminar selección
+          </Button>
+        </div>
+      )}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-[40px] px-4 text-center">
+                <Checkbox 
+                  checked={transactions.length > 0 && selectedIds.size === transactions.length} 
+                  onCheckedChange={toggleAll}
+                  aria-label="Seleccionar todas"
+                />
+              </TableHead>
               <TableHead className="w-[90px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
               <TableHead>Categoría</TableHead>
@@ -126,13 +188,20 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
           <TableBody>
             {transactions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
                   No hay transacciones registradas
                 </TableCell>
               </TableRow>
             ) : (
               transactions.map((transaction) => (
                 <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
+                  <TableCell className="px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox 
+                      checked={selectedIds.has(transaction.id)} 
+                      onCheckedChange={() => toggleOne(transaction.id)}
+                      aria-label="Seleccionar transacción"
+                    />
+                  </TableCell>
                   <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone)}</TableCell>
                   <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
                   <TableCell>
@@ -236,6 +305,24 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteLoading}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteConfirm} disabled={deleteLoading}>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar {selectedIds.size} transacciones?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción eliminará todas las transacciones seleccionadas. Dependiendo de tus permisos, 
+              algunas podrían requerir la aprobación de un administrador.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteLoading}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkDeleteConfirm} disabled={deleteLoading}>
               Eliminar
             </AlertDialogAction>
           </AlertDialogFooter>

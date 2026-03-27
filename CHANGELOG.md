@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.12] - 2026-03-26
+
+### Added
+- Added multi-selection Checkboxes to `transactions-table.tsx` to process bulk deletions. Added floating action bar and reused existing permission-aware deletion server action inside `deleteMultipleTransactions`.
+
 ## [0.5.11] - 2026-03-26
 
 ### Added

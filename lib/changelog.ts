@@ -12,11 +12,25 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.5.11";
+export const APP_VERSION = "0.5.12";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.12",
+    date: "2026-03-26",
+    title: "Limpieza Profunda",
+    description: "Eliminación masiva de transacciones con un par de clics.",
+    changes: [
+      {
+        type: "new",
+        title: "Botón de acción masiva",
+        description:
+          "Ahora podés seleccionar múltiples transacciones desde las casillas de verificación en la tabla y eliminarlas todas juntas. El sistema recicla inteligentemente los permisos existentes, por lo que aquellas transacciones que requieran aprobación del administrador se encolarán de la misma forma que si las hubieras borrado individualmente.",
+      },
+    ],
+  },
   {
     version: "0.5.11",
     date: "2026-03-26",
