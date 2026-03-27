@@ -12,11 +12,34 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.5.12";
+export const APP_VERSION = "0.5.13";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.5.13",
+    date: new Date().toISOString().split("T")[0],
+    title: "Formatos y Preferencias Personales",
+    description: "Soporte para perfiles aislados según usuario y mejoras de UI en números y horas.",
+    changes: [
+      {
+        type: "new",
+        title: "Perfiles de Configuración aislados",
+        description: "Nueva tabla `user_settings` con RLS para que ajustes globales (como Huso Horario o modelo de proyecciones) funcionen independientemente por usuario.",
+      },
+      {
+        type: "improved",
+        title: "Limpieza de Entradas Decimales",
+        description: "Nuevos componentes AmountInput interceptan tanto comas como puntos transparentemente.",
+      },
+      {
+        type: "fixed",
+        title: "Formatos de Hora Relativos",
+        description: "Se fuerza el sincronismo en toda la UI según la preferencia de hora (12h/24h) y huso horario de la app, sin importar de dónde se visualice.",
+      },
+    ],
+  },
   {
     version: "0.5.12",
     date: "2026-03-26",

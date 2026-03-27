@@ -7,6 +7,23 @@ import type { Setting } from "@/lib/types"
 export async function getSetting(key: string): Promise<string | null> {
   const supabase = await createClient()
 
+  const { data: { user } } = await supabase.auth.getUser()
+
+  // First try to fetch from user overrides
+  if (user) {
+    const { data: userData, error: userError } = await supabase
+      .from("user_settings")
+      .select("value")
+      .eq("key", key)
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (!userError && userData) {
+      return userData.value || null
+    }
+  }
+
+  // Fallback to global settings
   const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
 
   if (error) {
@@ -20,14 +37,27 @@ export async function getSetting(key: string): Promise<string | null> {
 export async function getAllSettings(): Promise<Setting[]> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase.from("settings").select("*")
+  const { data: globalData } = await supabase.from("settings").select("*")
+  const globals = globalData || []
 
-  if (error) {
-    console.error("Error fetching settings:", error)
-    return []
+  const { data: { user } } = await supabase.auth.getUser()
+  if (user) {
+    const { data: userData } = await supabase
+      .from("user_settings")
+      .select("*")
+      .eq("user_id", user.id)
+
+    if (userData && userData.length > 0) {
+      // Merge: override globals with user-specific keys
+      const map = new Map(globals.map((s) => [s.key, s]))
+      for (const u of userData) {
+        map.set(u.key, { ...u, id: `user-${u.user_id}-${u.key}` } as Setting)
+      }
+      return Array.from(map.values()) as Setting[]
+    }
   }
 
-  return data as Setting[]
+  return globals as Setting[]
 }
 
 export async function getSettingsMap(): Promise<Record<string, string>> {
@@ -41,20 +71,20 @@ export async function getSettingsMap(): Promise<Record<string, string>> {
 
 export async function upsertSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  // Check if setting exists
-  const { data: existing } = await supabase.from("settings").select("id").eq("key", key).maybeSingle()
+  if (!user) return { success: false, error: "Usuario no autenticado" }
 
-  if (existing) {
-    const { error } = await supabase
-      .from("settings")
-      .update({ value, updated_at: new Date().toISOString() })
-      .eq("key", key)
-    if (error) return { success: false, error: error.message }
-  } else {
-    const { error } = await supabase.from("settings").insert({ key, value })
-    if (error) return { success: false, error: error.message }
+  const row = {
+    user_id: user.id,
+    key,
+    value,
+    updated_at: new Date().toISOString(),
   }
+
+  const { error } = await supabase.from("user_settings").upsert(row, { onConflict: "user_id, key" })
+
+  if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
   revalidatePath("/configuracion")
@@ -64,17 +94,53 @@ export async function upsertSetting(key: string, value: string): Promise<{ succe
 export async function upsertMultipleSettings(
   entries: { key: string; value: string }[],
 ): Promise<{ success: boolean; error?: string }> {
-  for (const entry of entries) {
-    const result = await upsertSetting(entry.key, entry.value)
-    if (!result.success) return result
-  }
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) return { success: false, error: "Usuario no autenticado" }
+
+  const rows = entries.map((entry) => ({
+    user_id: user.id,
+    key: entry.key,
+    value: entry.value,
+    updated_at: new Date().toISOString(),
+  }))
+
+  const { error } = await supabase.from("user_settings").upsert(rows, { onConflict: "user_id, key" })
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/")
+  revalidatePath("/configuracion")
   return { success: true }
 }
 
 export async function deleteSetting(key: string): Promise<{ success: boolean; error?: string }> {
+  // Now deletes the user override, falling back to global default
   const supabase = await createClient()
-  const { error } = await supabase.from("settings").delete().eq("key", key)
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) return { success: false, error: "Usuario no autenticado" }
+
+  const { error } = await supabase.from("user_settings").delete().eq("key", key).eq("user_id", user.id)
+  
   if (error) return { success: false, error: error.message }
+  
+  revalidatePath("/configuracion")
+  return { success: true }
+}
+
+export async function deleteMultipleSettings(keys: string[]): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) return { success: false, error: "Usuario no autenticado" }
+
+  const { error } = await supabase.from("user_settings").delete().in("key", keys).eq("user_id", user.id)
+  
+  if (error) return { success: false, error: error.message }
+  
+  revalidatePath("/")
   revalidatePath("/configuracion")
   return { success: true }
 }

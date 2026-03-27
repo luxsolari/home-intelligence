@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge"
 import { cn, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, normalizeDateOnly, daysUntilDateOnly, daysUntilDateTime } from "@/lib/date-utils"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 import { useTimezone } from "@/components/providers/timezone-context"
 import type { Subscription } from "@/lib/types"
 import { PERIOD_LABELS, STATUS_LABELS } from "./subscription-form"
@@ -18,6 +19,7 @@ interface SubscriptionDetailsModalProps {
 
 export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: SubscriptionDetailsModalProps) {
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   if (!subscription) return null
 
   const formatCurrency = (usd: number, ars: number) => {
@@ -119,7 +121,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Renovación</span>
                   <span className={cn("privacy-sensitive", isRenewalSoon && "font-semibold text-amber-500")}>
-                    {formatDateTimeInTZ(renewalValue, timezone)}
+                    {formatDateTimeInTZ(renewalValue, timezone, { timeFormat })}
                     {daysUntilRenewal !== null && (
                       <span className="ml-1 text-xs text-muted-foreground">({daysUntilRenewal}d)</span>
                     )}
@@ -130,7 +132,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Fin de prueba</span>
                   <span className={cn("privacy-sensitive", isTrialEnding && "font-semibold text-red-500")}>
-                    {formatDateTimeInTZ(trialValue, timezone)}
+                    {formatDateTimeInTZ(trialValue, timezone, { timeFormat })}
                     {daysUntilTrial !== null && (
                       <span className="ml-1 text-xs text-muted-foreground">({daysUntilTrial}d)</span>
                     )}
@@ -155,7 +157,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
               <div className="flex items-center justify-between">
                 <span>Creado:</span>
                 <div className="flex items-center gap-2">
-                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(subscription.created_at, timezone)}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(subscription.created_at, timezone, { timeFormat })}</span>
                   {subscription.creator && (
                     <Badge
                       variant="outline"
@@ -170,7 +172,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
               <div className="flex items-center justify-between">
                 <span>Última modificación:</span>
                 <div className="flex items-center gap-2">
-                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(subscription.updated_at, timezone)}</span>
+                  <span className="privacy-sensitive font-mono">{formatDateTimeInTZ(subscription.updated_at, timezone, { timeFormat })}</span>
                   {subscription.updater && (
                     <Badge
                       variant="outline"

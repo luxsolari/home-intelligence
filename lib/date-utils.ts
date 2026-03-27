@@ -151,20 +151,22 @@ export function naiveLocalTimeToUTCISO(dateOnly: string, timeHHmm: string, ianaT
 export function formatDateTimeInTZ(
   input: Date | string | number,
   ianaTimezone: string,
-  options: { includeYear?: boolean } = {},
+  options: { includeYear?: boolean; timeFormat?: string } = {},
 ): string {
-  const { includeYear = true } = options
+  const { includeYear = true, timeFormat = "24h" } = options
   const date = toSafeDate(input)
   if (Number.isNaN(date.getTime())) return "-"
 
-  const fmt = new Intl.DateTimeFormat("en-CA", {
+  const use12h = timeFormat === "12h"
+
+  const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone: ianaTimezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hour12: use12h,
   })
 
   const parts = fmt.formatToParts(date)
@@ -173,11 +175,47 @@ export function formatDateTimeInTZ(
   const monthNum = Number(get("month"))
   const monthStr = AR_SHORT_MONTHS[monthNum - 1] ?? ""
   const year = get("year")
-  const hour = get("hour")
+  let hour = get("hour")
   const minute = get("minute")
+  const dayPeriod = get("dayPeriod")
+
+  // Cleanup 24h bugs in some Intl implementations
+  if (!use12h && hour === "24") hour = "00"
 
   const base = includeYear ? `${day} ${monthStr} ${year}` : `${day} ${monthStr}`
+  
+  if (use12h && dayPeriod) {
+    return `${base} ${hour}:${minute} ${dayPeriod.toLowerCase()}`
+  }
+  
   return `${base} ${hour}:${minute}`
+}
+
+export function getDateOnlyInTZ(date: Date, ianaTimezone: string): string {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: ianaTimezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+  const parts = fmt.formatToParts(date)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ""
+  return `${get("year")}-${get("month")}-${get("day")}`
+}
+
+export function getTimeHHmmInTZ(date: Date, ianaTimezone: string): string {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: ianaTimezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+  const parts = fmt.formatToParts(date)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ""
+  let hour = get("hour")
+  if (hour === "24") hour = "00"
+  
+  return `${hour.padStart(2, "0")}:${get("minute").padStart(2, "0")}`
 }
 
 export function combineDateOnlyAndTimeToISOString(dateOnly: string, timeHHmm: string, ianaTimezone?: string): string | null {

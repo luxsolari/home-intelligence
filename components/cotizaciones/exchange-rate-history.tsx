@@ -2,16 +2,18 @@
 
 import { Card } from "@/components/ui/card"
 import type { ExchangeRate } from "@/lib/types"
-import { formatDateCompactAR } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
 
 interface ExchangeRateHistoryProps {
   history: ExchangeRate[]
+  className?: string
 }
 
-export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
+export function ExchangeRateHistory({ history, className }: ExchangeRateHistoryProps) {
   const timezone = useTimezone()
+  const timeFormat = useTimeFormat()
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -76,14 +78,14 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
             )
 
             const snapshotDate = rates[0]?.created_at ? new Date(rates[0].created_at) : null
-            const snapshotLabel = snapshotDate
-              ? formatDateTimeInTZ(snapshotDate, timezone)
-              : formatDateCompactAR(rates[0]?.recorded_at || "")
+            const label = snapshotDate
+              ? formatDateTimeInTZ(snapshotDate, timezone, { timeFormat })
+              : "Desconocido"
 
             return (
               <div key={snapshot} className="border-b border-border pb-4 last:border-0">
                 <div className="mb-2 text-sm font-medium text-muted-foreground">
-                  {snapshotLabel}
+                  {label}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {sortedRates.map((rate) => (
