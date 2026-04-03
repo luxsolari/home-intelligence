@@ -12,14 +12,27 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.5.13";
+export const APP_VERSION = "0.5.14";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
-    version: "0.5.13",
+    version: "0.5.14",
     date: new Date().toISOString().split("T")[0],
+    title: "Conciliación Mensual",
+    description: "Visualización del saldo final dinámico del mes en la vista de balance.",
+    changes: [
+      {
+        type: "new",
+        title: "Fila de Balance del Mes",
+        description: "En la tabla principal de balance mensual se sumó una línea dedicada que refleja automáticamente (Ingresos - Gastos - Transferencias que impactan balance) con colores dinámicos según haya superávit o déficit.",
+      },
+    ],
+  },
+  {
+    version: "0.5.13",
+    date: "2026-03-26",
     title: "Formatos y Preferencias Personales",
     description: "Soporte para perfiles aislados según usuario y mejoras de UI en números y horas.",
     changes: [
