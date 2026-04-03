@@ -85,6 +85,50 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
             </thead>
 
             <tbody>
+              {/* BALANCE DEL MES */}
+              <tr className="border-b-4 border-border bg-muted/50 font-bold">
+                <td className="sticky left-0 z-10 bg-muted/50 px-4 py-3 font-serif uppercase">
+                  Balance del Mes
+                </td>
+                {months.map((month) => {
+                  const balance =
+                    month.totals.income[currency] -
+                    month.totals.expenses[currency] -
+                    month.totals.deductingTransfers[currency]
+                  
+                  const isPositive = balance > 0
+                  const isNegative = balance < 0
+                  const colorClass = isPositive ? "text-income" : isNegative ? "text-expense" : ""
+
+                  return (
+                    <td key={month.month} className={`privacy-sensitive px-4 py-3 text-right tabular-nums ${colorClass}`}>
+                      {formatCurrency(balance, currency)}
+                    </td>
+                  )
+                })}
+                <td className="privacy-sensitive px-4 py-3 text-right tabular-nums">
+                  {(() => {
+                    const totalBalance = months.reduce(
+                      (sum, month) =>
+                        sum +
+                        month.totals.income[currency] -
+                        month.totals.expenses[currency] -
+                        month.totals.deductingTransfers[currency],
+                      0,
+                    )
+                    const isPositive = totalBalance > 0
+                    const isNegative = totalBalance < 0
+                    const colorClass = isPositive ? "text-income" : isNegative ? "text-expense" : ""
+                    
+                    return (
+                      <span className={colorClass}>
+                        {formatCurrency(totalBalance, currency)}
+                      </span>
+                    )
+                  })()}
+                </td>
+              </tr>
+
               {/* GASTOS */}
               <tr className="border-b border-border bg-muted/30">
                 <td colSpan={14} className="px-4 py-2 font-serif font-bold uppercase tracking-wide">
