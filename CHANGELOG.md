@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.14] - 2026-04-03
+
+### Added
+- Agregada fila de "Balance del Mes" en la tabla de balance mensual sobre la sección de Gastos para visualizar de manera rápida el saldo dinámico del mes (Ingresos - Gastos - Transferencias que impactan balance) y facilitar la conciliación de cuentas.
+
 ## [0.5.13] - 2026-03-26
 
 ### Added
