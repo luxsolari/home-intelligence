@@ -109,10 +109,10 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               </tr>
 
               {/* INGRESOS Section */}
-              <tr className="border-b border-border bg-green-50 dark:bg-green-950/30">
+              <tr className="border-b border-border bg-muted/30">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-green-800 dark:text-green-200"
+                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-foreground"
                 >
                   Ingresos
                 </td>
@@ -130,12 +130,12 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   })}
                 </tr>
               ))}
-              <tr className="border-b-2 border-border bg-green-100/50 font-bold dark:bg-green-950/50">
-                <td className="sticky left-0 z-10 bg-green-100/50 px-6 py-3 dark:bg-green-950/50">TOTAL INGRESOS</td>
+              <tr className="border-b-2 border-border bg-muted/40 font-bold">
+                <td className="sticky left-0 z-10 bg-muted/40 px-6 py-3">TOTAL INGRESOS</td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-green-600 dark:text-green-400"
+                    className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-foreground"
                   >
                     {formatCurrency(yearData.totals.income[currency], currency)}
                   </td>
@@ -143,10 +143,10 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               </tr>
 
               {/* TRANSFERENCIAS Section */}
-              <tr className="border-b border-border bg-blue-50 dark:bg-blue-950/30">
+              <tr className="border-b border-border bg-muted/20">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-blue-800 dark:text-blue-200"
+                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-foreground"
                 >
                   Transferencias
                 </td>
@@ -164,27 +164,27 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   })}
                 </tr>
               ))}
-              <tr className="border-b-2 border-border bg-blue-100/50 font-bold dark:bg-blue-950/50">
-                <td className="sticky left-0 z-10 bg-blue-100/50 px-6 py-3 dark:bg-blue-950/50">
+              <tr className="border-b-2 border-border bg-muted/30 font-bold">
+                <td className="sticky left-0 z-10 bg-muted/30 px-6 py-3">
                   TOTAL TRANSFERENCIAS
                 </td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400"
+                    className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-foreground"
                   >
                     {formatCurrency(yearData.totals.transfers[currency], currency)}
                   </td>
                 ))}
               </tr>
-              <tr className="border-b border-border bg-blue-50/60 dark:bg-blue-950/30">
-                <td className="sticky left-0 z-10 bg-blue-50/60 px-6 py-3 font-medium dark:bg-blue-950/30">
+              <tr className="border-b border-border bg-muted/15">
+                <td className="sticky left-0 z-10 bg-muted/15 px-6 py-3 font-medium">
                   TRANSF. QUE IMPACTAN BALANCE
                 </td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                    className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300"
+                    className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-muted-foreground"
                   >
                     {formatCurrency(yearData.totals.deductingTransfers[currency], currency)}
                   </td>
@@ -195,8 +195,8 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               <tr className="bg-muted/50">
                 <td colSpan={sortedYears.length + 1} className="h-4" />
               </tr>
-              <tr className="border-y-2 border-border bg-amber-100/70 font-bold dark:bg-amber-950/50">
-                <td className="sticky left-0 z-10 bg-amber-100/70 px-6 py-4 font-serif text-base dark:bg-amber-950/50">
+              <tr className="border-y-2 border-border bg-muted/50 font-bold">
+                <td className="sticky left-0 z-10 bg-muted/50 px-6 py-4 font-serif text-base">
                   BALANCE ANUAL
                 </td>
                 {sortedYears.map((yearData) => {
@@ -207,7 +207,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                       key={yearData.year}
                       className={cn(
                         "privacy-sensitive px-6 py-4 text-right font-mono text-base tabular-nums",
-                        isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+                        isPositive ? "text-foreground" : "text-destructive",
                       )}
                     >
                       {formatCurrency(balanceValue, currency)}
@@ -245,7 +245,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                       key={yearData.year}
                       className={cn(
                         "privacy-sensitive px-6 py-3 text-right font-mono tabular-nums",
-                        percent < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400",
+                        percent < 0 ? "text-destructive" : "text-foreground",
                       )}
                     >
                       {percent.toFixed(2)}%

@@ -216,7 +216,7 @@ export function CryptoPricesPanel({
 
         {/* Content */}
         {warning && !error && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+          <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs text-foreground">
             {warning}
           </div>
         )}

@@ -83,13 +83,13 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
 
         {/* Aviso de entorno local — solo visible en desarrollo */}
         {isLocalDev && (
-          <div className="flex items-start gap-3 rounded-md border border-blue-500/40 bg-blue-500/10 p-3 text-left">
-            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <div className="flex items-start gap-3 rounded-md border border-border bg-muted/30 p-3 text-left">
+            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="space-y-1">
-              <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
+              <p className="text-xs font-medium text-foreground">
                 Entorno local — emails en Mailpit
               </p>
-              <p className="text-xs text-blue-600 dark:text-blue-400">
+              <p className="text-xs text-muted-foreground">
                 Los emails no se envían a tu casilla real. Encuéntralos en el servidor local de
                 prueba:
               </p>
@@ -97,7 +97,7 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
                 href="http://localhost:54324"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block text-xs font-mono font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100"
+                className="inline-block text-xs font-mono font-medium text-foreground underline underline-offset-2 hover:text-primary"
               >
                 http://localhost:54324
               </a>

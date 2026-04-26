@@ -33,8 +33,8 @@ export function OrphanedScopeToggle({ initialShow }: OrphanedScopeToggleProps) {
       className={cn(
         "flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors",
         show
-          ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-primary/10 text-primary"
+          : "text-muted-foreground hover:text-foreground",
         isPending && "opacity-60",
       )}
     >

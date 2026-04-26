@@ -57,8 +57,8 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
   }
 
   return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
-      <p className="mb-3 text-sm font-semibold text-amber-900 dark:text-amber-100">
+    <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+      <p className="mb-3 text-sm font-semibold text-foreground">
         Renovaciones pendientes ({overdueSubscriptions.length})
       </p>
       <div className="space-y-2">
@@ -79,7 +79,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
           return (
             <div
               key={s.id}
-              className="flex flex-col gap-2 rounded-md border border-amber-200/60 bg-white p-3 dark:border-amber-800/40 dark:bg-amber-950/10 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-md border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-1 flex-wrap items-center gap-2">
                 <span className="privacy-sensitive text-sm font-medium">{s.service_name}</span>
@@ -87,7 +87,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
                   {PERIOD_LABELS[s.period] ?? s.period}
                 </Badge>
                 {daysOverdue > 0 && (
-                  <span className="text-xs text-amber-700 dark:text-amber-400">
+                  <span className="text-xs text-primary">
                     Vence hace {daysOverdue}d
                   </span>
                 )}

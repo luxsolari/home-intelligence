@@ -11,26 +11,26 @@ const TYPE_CONFIG: Record<
   new: {
     label: "Nuevo",
     icon: Sparkles,
-    className: "text-emerald-700 dark:text-emerald-400",
-    dotClass: "bg-emerald-500",
+    className: "font-bold text-foreground",
+    dotClass: "bg-foreground",
   },
   improved: {
     label: "Mejora",
     icon: Zap,
-    className: "text-blue-700 dark:text-blue-400",
-    dotClass: "bg-blue-500",
+    className: "text-foreground",
+    dotClass: "bg-foreground/70",
   },
   fixed: {
     label: "Corrección",
     icon: Bug,
-    className: "text-amber-700 dark:text-amber-400",
-    dotClass: "bg-amber-500",
+    className: "text-muted-foreground",
+    dotClass: "bg-muted-foreground/40",
   },
   removed: {
     label: "Eliminado",
     icon: Trash2,
-    className: "text-red-700 dark:text-red-400",
-    dotClass: "bg-red-500",
+    className: "text-primary",
+    dotClass: "bg-primary",
   },
 }
 

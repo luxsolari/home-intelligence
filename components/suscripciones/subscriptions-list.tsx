@@ -138,7 +138,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
         return (
           <Card
             key={subscription.id}
-            className={cn("cursor-pointer p-4 transition-shadow hover:shadow-md", inactive && "opacity-60")}
+            className={cn("cursor-pointer p-4 transition-colors", inactive && "opacity-60")}
             onClick={() => setDetailSubscription(subscription)}
           >
             <div className="space-y-3">
@@ -155,7 +155,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
                       </Badge>
                     )}
                     {subscription.is_shared && (
-                      <Badge variant="outline" className="text-xs border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                      <Badge variant="outline" className="text-xs">
                         Compartida
                       </Badge>
                     )}
@@ -221,7 +221,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
                 {renewalValue && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Renueva:</span>
-                    <span className={isRenewalSoon ? "font-medium text-amber-600" : ""}>
+                    <span className={isRenewalSoon ? "font-medium text-primary" : ""}>
                       {formatDateOnlyCompactAR(normalizeDateOnly(renewalValue))}
                       {daysUntilRenewal !== null && ` (${daysUntilRenewal}d)`}
                     </span>

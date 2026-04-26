@@ -25,7 +25,7 @@ export function LoadingOverlay({ active, label = "Guardando…", className }: Lo
         className,
       )}
     >
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-background/90 px-5 py-3.5 shadow-lg">
+      <div className="flex items-center gap-3 border border-border bg-background/90 px-5 py-3.5">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         <span className="text-sm font-medium text-foreground">{label}</span>
       </div>

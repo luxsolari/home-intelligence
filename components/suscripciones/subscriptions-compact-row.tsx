@@ -109,7 +109,7 @@ export function SubscriptionsCompactRow({
                 </Badge>
               )}
               {s.is_shared && (
-                <Badge variant="outline" className="text-[10px] px-1 py-0 border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                <Badge variant="outline" className="text-[10px] px-1 py-0">
                   Compartida
                 </Badge>
               )}
@@ -157,7 +157,7 @@ export function SubscriptionsCompactRow({
         {/* Renewal date */}
         <TableCell className="hidden sm:table-cell">
           {renewalValue ? (
-            <span className={cn("text-sm", isRenewalSoon && "font-medium text-amber-600")}>
+            <span className={cn("text-sm", isRenewalSoon && "font-medium text-primary")}>
               {formatDateOnlyCompactAR(normalizeDateOnly(renewalValue))}
               {days !== null && (
                 <span className="ml-1 text-xs text-muted-foreground">({days}d)</span>

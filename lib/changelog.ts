@@ -12,11 +12,39 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.5.14";
+export const APP_VERSION = "0.6.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.6.0",
+    date: "2026-04-25",
+    title: "Sistema de Diseño Duotone Swiss",
+    description: "Rediseño visual completo basado en la paleta duotono ink/cream con acento rojo sangre. Tipografía monoespacio uniforme, bordes estructurales visibles y jerarquía por peso tipográfico en lugar de colores múltiples.",
+    changes: [
+      {
+        type: "improved",
+        title: "Paleta de colores duotono",
+        description: "Fondo crema cálido (#f5efe0) con texto tinta (#0a0a0a) y acento rojo sangre (#8b2e2e) en modo claro; negro puro con crema y rojo elevado en modo oscuro. Se eliminó el sistema de sombras — la profundidad se logra por diferencia de color de fondo y bordes visibles.",
+      },
+      {
+        type: "improved",
+        title: "Botones y badges monoespacio",
+        description: "Todos los botones y badges ahora usan Space Mono en mayúsculas con tracking amplio (0.2em). El estado activo de navegación usa peso tipográfico bold en lugar de fondo coloreado.",
+      },
+      {
+        type: "improved",
+        title: "Alertas y estados unificados",
+        description: "Las alertas de warning (renovaciones, Veraz, cotizaciones) ahora usan el acento primario rojo en lugar de ámbar. Los estados de información usan muted neutral. Se eliminaron los colores azul, violeta y verde de los badges de metadata.",
+      },
+      {
+        type: "improved",
+        title: "Tabla de balance anual",
+        description: "Las secciones de Ingresos, Transferencias y Balance reemplazaron sus fondos verde/azul/ámbar por tonos neutros de muted. Los valores de balance positivo usan text-foreground (tinta) y los negativos usan el acento rojo.",
+      },
+    ],
+  },
   {
     version: "0.5.14",
     date: new Date().toISOString().split("T")[0],

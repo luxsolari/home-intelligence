@@ -5,7 +5,7 @@ import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { Clock, CheckCircle2, XCircle, FileEdit, Trash2 } from "lucide-react"
 
 const STATUS_CONFIG = {
-  pending:  { label: "Pendiente", icon: Clock,         className: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+  pending:  { label: "Pendiente", icon: Clock,         className: "bg-muted text-muted-foreground" },
   approved: { label: "Aprobado",  icon: CheckCircle2,  className: "bg-income/10 text-income" },
   rejected: { label: "Rechazado", icon: XCircle,       className: "bg-expense/10 text-expense" },
 } as const

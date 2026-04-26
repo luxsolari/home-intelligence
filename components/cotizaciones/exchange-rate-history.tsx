@@ -94,7 +94,7 @@ export function ExchangeRateHistory({ history, className }: ExchangeRateHistoryP
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium">{getRateLabel(rate.rate_type)}</span>
                           {rate.source === "api" && (
-                            <span className="rounded bg-blue-100 px-1 py-0.5 text-[9px] font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                            <span className="border border-dashed border-foreground/50 px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-foreground/80">
                               API
                             </span>
                           )}

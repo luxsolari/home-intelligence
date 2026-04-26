@@ -34,14 +34,14 @@ const iconMap = {
 
 const typeStyles = {
   urgent: "border-l-expense bg-expense/5",
-  warning: "border-l-amber-500 bg-amber-500/5",
-  info: "border-l-blue-500 bg-blue-500/5",
+  warning: "border-l-primary bg-primary/5",
+  info: "border-l-border bg-muted/10",
 }
 
 const dotStyles = {
   urgent: "bg-expense",
-  warning: "bg-amber-500",
-  info: "bg-blue-500",
+  warning: "bg-primary",
+  info: "bg-muted-foreground",
 }
 
 export function NotificationsPopover({ initialNotifications }: NotificationsPopoverProps) {
@@ -174,8 +174,8 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                       <div className={cn("flex h-7 w-7 items-center justify-center rounded-full", dotStyles[notification.type] + "/15")}>
                         <Icon className={cn("h-3.5 w-3.5", {
                           "text-expense": notification.type === "urgent",
-                          "text-amber-600": notification.type === "warning",
-                          "text-blue-600": notification.type === "info",
+                          "text-primary": notification.type === "warning",
+                          "text-muted-foreground": notification.type === "info",
                         })} />
                       </div>
                     </div>
