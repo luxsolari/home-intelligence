@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.6.0",
     date: "2026-04-25",
-    title: "Sistema de Diseño Duotone Swiss",
+    title: "Duotone Swiss Style",
     description: "Rediseño visual completo basado en la paleta duotono ink/cream con acento rojo sangre. Tipografía monoespacio uniforme, bordes estructurales visibles y jerarquía por peso tipográfico en lugar de colores múltiples.",
     changes: [
       {
