@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-04-25
+
+### Changed
+
+- **Paleta Duotone Swiss**: reemplaza la paleta gris neutral por crema cálida (`#f5efe0`) con bordes tinta plena (`#0a0a0a`) y acento rojo sangre (`#8b2e2e`). Modo oscuro: negro puro + crema + rojo elevado (`#c04545`). Eliminado el sistema de sombras; la profundidad se comunica por color de superficie y borde.
+- **Botones y badges**: base `font-mono uppercase tracking-[0.2em]`. Variant `default` pasa a relleno tinta (`bg-foreground`); `outline` rellena al hover; `ghost` solo cambia color de texto. Badges adoptan el patrón "signal pill" (relleno tinta) u "outlined dashed pill" del sistema de diseño.
+- **Tarjetas**: eliminado `shadow-sm` y reducido radio de `rounded-xl` a `rounded`. La profundidad la da el borde y la diferencia `--background` vs `--card`.
+- **Sidebar**: estado activo de navegación pasa a `font-bold text-foreground` (sin relleno de color). Badge de entorno (Live/Preview/Dev) reemplazado por pill monoespacio dashed monochrome.
+- **Alertas y warnings**: ámbar → acento primario rojo; azul info → muted neutral. Eliminados violet/blue en badges de metadata de suscripciones y transacciones.
+- **Tabla de balance anual**: fondos de sección verde/azul/ámbar → tonos `muted`; valores positivos → `text-foreground`, negativos → `text-destructive`.
+- **Changelog (`/about`)**: íconos y colores de tipo de cambio (new/improved/fixed/removed) alineados con paleta duotono: foreground bold, foreground, muted-foreground, primary.
+
 ## [0.5.14] - 2026-04-03
 
 ### Added

@@ -104,7 +104,7 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
         </div>
 
         {nextCheckDate && (
-          <Card className={`p-4 ${daysUntil !== null && daysUntil <= 0 ? "border-income bg-income/5" : daysUntil !== null && daysUntil <= 14 ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950" : ""}`}>
+          <Card className={`p-4 ${daysUntil !== null && daysUntil <= 0 ? "border-expense bg-expense/5" : daysUntil !== null && daysUntil <= 14 ? "border-primary/40 bg-primary/5" : ""}`}>
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-muted-foreground" />
               <div>

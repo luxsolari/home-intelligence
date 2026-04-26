@@ -54,12 +54,12 @@ export default async function CotizacionesPage() {
 
       <div className="space-y-6 p-6">
         {hasNoRates && (
-          <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950">
+          <Card className="border-border bg-muted/30">
             <div className="flex items-center gap-3 p-4">
-              <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <AlertCircle className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Sin cotizaciones registradas</p>
-                <p className="text-sm text-amber-700 dark:text-amber-300">
+                <p className="text-sm font-medium text-foreground">Sin cotizaciones registradas</p>
+                <p className="text-sm text-muted-foreground">
                   Usa el boton &quot;Sincronizar y guardar&quot; para obtener las cotizaciones actuales automaticamente desde dolarapi.com.
                 </p>
               </div>

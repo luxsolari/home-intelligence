@@ -227,13 +227,13 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                   </Badge>
                 )}
                 {monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget && (
-                  <Badge variant="outline" className="text-xs bg-yellow-100 text-yellow-900 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-200 dark:border-yellow-700">
-                    ⚠️ Supera presupuesto
+                  <Badge variant="outline" className="text-xs">
+                    Supera presupuesto
                   </Badge>
                 )}
                 {isEarlyRegistration && (
-                  <Badge variant="outline" className="text-xs bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/30 dark:text-blue-200 dark:border-blue-700">
-                    📅 Registrado anticipadamente
+                  <Badge variant="outline" className="text-xs">
+                    Registrado anticipadamente
                   </Badge>
                 )}
               </div>

@@ -16,7 +16,7 @@ export function VerazAlert({ lastCheck, daysUntilNext }: VerazAlertProps) {
       className={cn(
         "border",
         isUrgent && "border-expense bg-expense/5",
-        isWarning && "border-yellow-500 bg-yellow-500/5",
+        isWarning && "border-primary/40 bg-primary/5",
         !isUrgent && !isWarning && "border-border",
       )}
     >
@@ -25,7 +25,7 @@ export function VerazAlert({ lastCheck, daysUntilNext }: VerazAlertProps) {
           {isUrgent ? (
             <AlertTriangle className="h-5 w-5 text-expense" />
           ) : (
-            <CheckCircle className="h-5 w-5 text-income" />
+            <CheckCircle className="h-5 w-5 text-muted-foreground" />
           )}
           <div>
             <p className="text-sm font-medium">Próximo Veraz Gratuito</p>
@@ -34,7 +34,7 @@ export function VerazAlert({ lastCheck, daysUntilNext }: VerazAlertProps) {
         </div>
         <div className="text-right">
           <p
-            className={cn("font-serif text-2xl font-bold", isUrgent && "text-expense", isWarning && "text-yellow-600")}
+            className={cn("font-serif text-2xl font-bold", isUrgent && "text-expense", isWarning && "text-primary")}
           >
             {daysUntilNext}
           </p>

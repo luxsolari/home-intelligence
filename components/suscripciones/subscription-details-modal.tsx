@@ -68,14 +68,14 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
                   "text-xs",
                   isTrialEnding
                     ? "border-red-400 bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
-                    : "border-blue-400 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
+                    : "",
                 )}
               >
                 Prueba · {daysUntilTrial}d
               </Badge>
             )}
             {subscription.is_shared && (
-              <Badge variant="outline" className="border-violet-400 bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+              <Badge variant="outline">
                 Compartida
               </Badge>
             )}
@@ -120,7 +120,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
               {renewalValue && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Renovación</span>
-                  <span className={cn("privacy-sensitive", isRenewalSoon && "font-semibold text-amber-500")}>
+                  <span className={cn("privacy-sensitive", isRenewalSoon && "font-semibold text-primary")}>
                     {formatDateTimeInTZ(renewalValue, timezone, { timeFormat })}
                     {daysUntilRenewal !== null && (
                       <span className="ml-1 text-xs text-muted-foreground">({daysUntilRenewal}d)</span>

@@ -169,21 +169,21 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[40px] px-4 text-center">
+              <TableHead className="w-[36px] px-2 text-center">
                 <Checkbox 
                   checked={transactions.length > 0 && selectedIds.size === transactions.length} 
                   onCheckedChange={toggleAll}
                   aria-label="Seleccionar todas"
                 />
               </TableHead>
-              <TableHead className="w-[90px]">Fecha</TableHead>
+              <TableHead className="w-[140px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
               <TableHead>Categoría</TableHead>
-              <TableHead className="w-[70px]">Tipo</TableHead>
-              <TableHead className="w-[110px] text-right">ARS</TableHead>
-              <TableHead className="w-[110px] text-right">USD Oficial</TableHead>
-              <TableHead className="w-[110px] text-right">USD Crypto</TableHead>
-              <TableHead className="w-[110px]">Creador</TableHead>
+              <TableHead className="w-[65px]">Tipo</TableHead>
+              <TableHead className="w-[96px] text-right">ARS</TableHead>
+              <TableHead className="w-[88px] text-right">USD Ofic.</TableHead>
+              <TableHead className="w-[88px] text-right">USD Crip.</TableHead>
+              <TableHead className="w-[80px]">Creador</TableHead>
               <TableHead className="w-[44px]"></TableHead>
             </TableRow>
           </TableHeader>
@@ -197,7 +197,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
             ) : (
               transactions.map((transaction) => (
                 <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
-                  <TableCell className="px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
                       checked={selectedIds.has(transaction.id)} 
                       onCheckedChange={() => toggleOne(transaction.id)}

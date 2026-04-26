@@ -84,7 +84,7 @@ export function SettingsTransactions({ settings }: SettingsTransactionsProps) {
         <Button variant="outline" onClick={handleReset}>
           Restaurar Valores Predeterminados
         </Button>
-        {saved && <p className="text-sm text-green-600 flex items-center">✓ Guardado</p>}
+        {saved && <p className="text-sm font-bold text-foreground flex items-center">✓ Guardado</p>}
       </div>
     </div>
   )

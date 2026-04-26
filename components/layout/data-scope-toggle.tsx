@@ -43,7 +43,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
           className={cn(
             "flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors",
             scope === "all"
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-background text-foreground border border-border"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -57,7 +57,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
           className={cn(
             "flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors",
             scope === "mine"
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-background text-foreground border border-border"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
