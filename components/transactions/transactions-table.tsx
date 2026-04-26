@@ -176,7 +176,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   aria-label="Seleccionar todas"
                 />
               </TableHead>
-              <TableHead className="w-[85px]">Fecha</TableHead>
+              <TableHead className="w-[140px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
               <TableHead>Categoría</TableHead>
               <TableHead className="w-[65px]">Tipo</TableHead>

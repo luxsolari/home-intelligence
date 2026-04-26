@@ -54,8 +54,9 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
         </Tabs>
       </div>
 
-      <Card className="overflow-x-auto">
-        <div className="min-w-max">
+      <Card className="p-0">
+        <div className="overflow-x-auto">
+          <div className="min-w-max">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
@@ -255,6 +256,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
       </Card>
     </div>
