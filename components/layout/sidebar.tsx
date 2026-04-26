@@ -23,7 +23,6 @@ import {
 } from "lucide-react"
 import { APP_VERSION } from "@/lib/changelog"
 import type { AppEnvironment } from "@/lib/env"
-import { Badge } from "@/components/ui/badge"
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -60,25 +59,16 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
           </div>
           <span className="font-serif text-lg font-bold tracking-tight">Home Intelligence</span>
         </Link>
-        <Badge
-          variant="outline"
-          className={
-            env === "production"
-              ? "border-green-500/40 bg-green-500/10 px-1.5 py-0 text-[10px] font-medium text-green-600 dark:text-green-400"
-              : env === "preview"
-                ? "border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-                : "border-blue-500/40 bg-blue-500/10 px-1.5 py-0 text-[10px] font-medium text-blue-600 dark:text-blue-400"
-          }
-        >
+        <span className="border border-dashed border-foreground/50 px-2 py-0.5 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-foreground/80">
           {env === "production" ? "Live" : env === "preview" ? "Preview" : "Dev"}
-        </Badge>
+        </span>
       </div>
 
       {/* Scrollable Navigation Area */}
       <div className="flex-1 flex-col overflow-y-auto overflow-x-hidden">
         {/* Main Navigation */}
         <nav className="space-y-1 px-3 py-3">
-        <div className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Principal</div>
+        <div className="mb-2 px-3 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Principal</div>
         {navigation.map((item) => {
           const isActive = pathname === item.href
           return (
@@ -86,10 +76,10 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
               key={item.name}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "font-bold text-foreground"
+                  : "font-medium text-muted-foreground hover:text-foreground",
               )}
             >
               <item.icon className="h-4 w-4" />
@@ -116,10 +106,10 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
           <Link
             href="/solicitudes"
             className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
               pathname === "/solicitudes"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "font-bold text-foreground"
+                : "font-medium text-muted-foreground hover:text-foreground",
             )}
           >
             <Inbox className="h-4 w-4" />
@@ -134,10 +124,10 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
           <Link
             href="/admin/solicitudes"
             className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
               pathname.startsWith("/admin")
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "font-bold text-foreground"
+                : "font-medium text-muted-foreground hover:text-foreground",
             )}
           >
             <Shield className="h-4 w-4" />
@@ -155,10 +145,10 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
               key={item.name}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "font-bold text-foreground"
+                  : "font-medium text-muted-foreground hover:text-foreground",
               )}
             >
               <item.icon className="h-4 w-4" />
