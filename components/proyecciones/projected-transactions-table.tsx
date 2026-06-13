@@ -92,9 +92,9 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
               const isIncome = transaction.transaction_type === "income"
               const isExpense = transaction.transaction_type === "expense"
               const amountColor = isIncome
-                ? "text-green-600 dark:text-green-400"
+                ? "text-income"
                 : isExpense
-                  ? "text-red-500 dark:text-red-400"
+                  ? "text-expense"
                   : "text-foreground"
 
               return (
@@ -131,17 +131,17 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                   </TableCell>
 
                   {/* ARS */}
-                  <TableCell className={cn("text-right font-mono text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
                     $ {formatAmount(transaction.amount_ars)}
                   </TableCell>
 
                   {/* USD Oficial */}
-                  <TableCell className={cn("text-right font-mono text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
                     U$D {formatAmount(transaction.amount_usd_oficial)}
                   </TableCell>
 
                   {/* USD Cripto */}
-                  <TableCell className={cn("text-right font-mono text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
                     U$D {formatAmount(transaction.amount_usd_crypto)}
                   </TableCell>
 
