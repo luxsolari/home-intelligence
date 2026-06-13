@@ -19,6 +19,7 @@ interface PageProps {
     updatedBy?: string
     dateFrom?: string
     dateTo?: string
+    showProjected?: string
   }>
 }
 
@@ -34,9 +35,10 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const updatedBy = params.updatedBy
   const dateFrom = params.dateFrom
   const dateTo = params.dateTo
+  const showProjected = params.showProjected === "true"
 
   const [transactions, categories, profiles, largeAmountThresholdSetting] = await Promise.all([
-    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, dateFrom, dateTo }),
+    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, dateFrom, dateTo, includeProjected: showProjected }),
     getCategories(),
     getAllProfiles(),
     getSetting("large_amount_threshold"),
@@ -54,7 +56,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
         {/* Actions Bar */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Suspense fallback={<div className="h-9 flex-1 animate-pulse rounded bg-muted" />}>
-            <TransactionsFilters categories={categories} profiles={profiles} />
+            <TransactionsFilters categories={categories} profiles={profiles} showProjected={showProjected} />
           </Suspense>
           <TransactionFormButton categories={categories} />
         </div>
