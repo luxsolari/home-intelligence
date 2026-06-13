@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0-HOTFIX-1] - 2026-06-13
+
+### Fixed
+- Projected transactions no longer affect balance totals, dashboard KPIs, annual balance, or the negative-balance notification until confirmed. Added `is_projected = false` guard to `getMonthlyBalanceByYear`, `getAnnualBalanceComparison`, `getMonthlyTotals`, `getYearlyTotals`, `getTopTransactionsByAmount`, and the notifications balance check.
+
 ## [0.7.0] - 2026-06-13
 
 ### Added

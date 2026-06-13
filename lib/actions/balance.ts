@@ -88,6 +88,7 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
     let txQuery = supabase
       .from("transactions")
       .select("*, category:categories(*)")
+      .eq("is_projected", false)
       .gte("transaction_date", startDate)
       .lte("transaction_date", endDate)
       .order("transaction_date", { ascending: true })
@@ -228,6 +229,7 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
       let annualTxQuery = supabase
         .from("transactions")
         .select("*, category:categories(*)")
+        .eq("is_projected", false)
         .gte("transaction_date", startDate)
         .lte("transaction_date", endDate)
 

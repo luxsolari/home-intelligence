@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.7.0";
+export const APP_VERSION = "0.7.0-HOTFIX-1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.7.0-HOTFIX-1",
+    date: "2026-06-13",
+    title: "Cristal Pulido",
+    description: "Parche urgente: las proyecciones ya no afectan el balance, los totales del dashboard ni las notificaciones hasta ser confirmadas.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Proyecciones no afectan el balance",
+        description: "Las transacciones proyectadas no confirmadas ya no se contabilizan en el balance mensual, anual, totales del dashboard ni en la alerta de balance negativo. Solo impactan al confirmarlas.",
+      },
+    ],
+  },
   {
     version: "0.7.0",
     date: "2026-06-13",

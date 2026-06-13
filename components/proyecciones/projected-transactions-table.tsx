@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Pencil, Trash2 } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { deleteProjectedTransaction, updateProjectedTransaction } from "@/lib/actions/projected-transactions"
+import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
 import type { Transaction, Category } from "@/lib/types"
-import { TransactionForm } from "@/components/transactions/transaction-form"
 import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
 
 type ProjectedTransactionWithRelations = Transaction & {
@@ -46,7 +45,6 @@ function formatAmount(amount: number): string {
 
 export function ProjectedTransactionsTable({ transactions, categories }: ProjectedTransactionsTableProps) {
   const { toast } = useToast()
-  const [editingTransaction, setEditingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
@@ -74,17 +72,17 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
   return (
     <>
       <div className="overflow-x-auto rounded-lg border border-border">
-        <Table>
+        <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow className="bg-muted/40">
-              <TableHead className="whitespace-nowrap">Fecha proy.</TableHead>
+              <TableHead className="w-[72px] whitespace-nowrap">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead className="text-right whitespace-nowrap">ARS</TableHead>
-              <TableHead className="text-right whitespace-nowrap">USD Oficial</TableHead>
-              <TableHead className="text-right whitespace-nowrap">USD Cripto</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+              <TableHead className="w-[110px]">Categoría</TableHead>
+              <TableHead className="w-[60px]">Tipo</TableHead>
+              <TableHead className="w-[90px] text-right">ARS</TableHead>
+              <TableHead className="hidden xl:table-cell w-[80px] text-right whitespace-nowrap">USD Of.</TableHead>
+              <TableHead className="hidden xl:table-cell w-[80px] text-right whitespace-nowrap">USD Cr.</TableHead>
+              <TableHead className="w-[100px] text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -100,23 +98,23 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
               return (
                 <TableRow key={transaction.id} className="group">
                   {/* Fecha */}
-                  <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                    {formatDateOnlyCompactAR(transaction.transaction_date)}
+                  <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                    {formatDateOnlyCompactAR(transaction.transaction_date, { includeYear: false })}
                   </TableCell>
 
                   {/* Descripción */}
-                  <TableCell className="max-w-[200px] truncate text-sm">
+                  <TableCell className="max-w-[180px] truncate text-sm">
                     {transaction.description ?? <span className="text-muted-foreground/60 italic">Sin descripción</span>}
                   </TableCell>
 
                   {/* Categoría */}
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="text-xs border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border">
+                      <Badge variant="outline" className="max-w-[100px] truncate text-xs border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border">
                         {transaction.category.name}
                       </Badge>
                     ) : (
-                      <span className="text-xs text-muted-foreground/60 italic">Sin categoría</span>
+                      <span className="text-xs text-muted-foreground/60 italic">—</span>
                     )}
                   </TableCell>
 
@@ -131,17 +129,17 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                   </TableCell>
 
                   {/* ARS */}
-                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("text-right font-mono tabular-nums text-xs privacy-sensitive", amountColor)}>
                     $ {formatAmount(transaction.amount_ars)}
                   </TableCell>
 
                   {/* USD Oficial */}
-                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("hidden xl:table-cell text-right font-mono tabular-nums text-xs privacy-sensitive", amountColor)}>
                     U$D {formatAmount(transaction.amount_usd_oficial)}
                   </TableCell>
 
                   {/* USD Cripto */}
-                  <TableCell className={cn("text-right font-mono tabular-nums text-sm privacy-sensitive", amountColor)}>
+                  <TableCell className={cn("hidden xl:table-cell text-right font-mono tabular-nums text-xs privacy-sensitive", amountColor)}>
                     U$D {formatAmount(transaction.amount_usd_crypto)}
                   </TableCell>
 
@@ -150,18 +148,6 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                     <div className="flex items-center justify-end gap-1">
                       {/* Confirmar */}
                       <ConfirmTransactionModal transaction={transaction} categories={categories} />
-
-                      {/* Editar */}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 opacity-60 hover:opacity-100"
-                        title="Editar proyección"
-                        onClick={() => setEditingTransaction(transaction)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span className="sr-only">Editar</span>
-                      </Button>
 
                       {/* Eliminar */}
                       <Button
@@ -182,22 +168,6 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
           </TableBody>
         </Table>
       </div>
-
-      {/* Modal de edición */}
-      {editingTransaction && (
-        <TransactionForm
-          open={true}
-          onOpenChange={(open) => { if (!open) setEditingTransaction(null) }}
-          categories={categories}
-          transaction={editingTransaction}
-          customAction={async (id, formData) => {
-            if (!id) return { success: false, error: "ID inválido" }
-            const result = await updateProjectedTransaction(id, formData)
-            if (result.success) setEditingTransaction(null)
-            return result
-          }}
-        />
-      )}
 
       {/* Diálogo de confirmación de eliminación */}
       <AlertDialog open={!!deletingTransaction} onOpenChange={(open) => { if (!open) setDeletingTransaction(null) }}>
