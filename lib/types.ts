@@ -205,6 +205,8 @@ export interface Asset {
   created_by: string | null
   created_at: string
   updated_at: string
+  creator?: { full_name: string; avatar_color: string | null } | null
+  updater?: { full_name: string; avatar_color: string | null } | null
 }
 
 export interface Setting {
