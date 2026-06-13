@@ -96,11 +96,23 @@ import { APP_VERSION } from "@/lib/changelog"
 
 No requiere edición manual — con paso 1 alcanza.
 
-### 3. Build y deploy
+### 4. Aplicar migraciones a producción (si el release incluye migraciones)
+
+> ⚠️ **Crítico**: si el release agrega columnas o tablas que el código nuevo filtra o referencia, la migración **debe aplicarse antes o al mismo tiempo que el deploy**. Si el código llega a producción primero y la columna no existe, las queries fallan silenciosamente y los datos desaparecen de la UI.
+
+```bash
+supabase db push
+```
+
+Esto empuja solo las migraciones pendientes (las que aún no están registradas en el proyecto remoto). Es seguro correrlo aunque no haya migraciones nuevas — simplemente confirma que todo está en sync.
+
+**Cómo verificar si el release tiene migraciones:** revisar si el PR incluye archivos nuevos en `supabase/migrations/`. Si los tiene, este paso es obligatorio.
+
+### 5. Build y deploy
 
 ```bash
 pnpm build   # verificar sin errores
-# luego deploy normal
+# luego deploy normal (Vercel)
 ```
 
 ---
@@ -148,13 +160,14 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 
 ## Checklist de release
 
-- [ ] `APP_VERSION` incrementado en `lib/changelog.ts` (esquema `MAJOR.MINOR.PATCH` o `MAJOR.MINOR.PATCH-HOTFIX`)
+- [ ] `APP_VERSION` incrementado en `lib/changelog.ts` (esquema `MAJOR.MINOR.PATCH` o `MAJOR.MINOR.PATCH-HOTFIX-N`)
 - [ ] `version` en `package.json` sincronizado con `APP_VERSION`
 - [ ] Nueva entrada agregada al inicio de `CHANGELOG` en `lib/changelog.ts`
 - [ ] Nueva entrada agregada a `CHANGELOG.md` (formato Keep a Changelog)
 - [ ] `date` corresponde a la fecha real de publicación
 - [ ] Todos los cambios significativos documentados en ambos changelogs
 - [ ] `pnpm build` sin errores
+- [ ] **Si el PR incluye archivos en `supabase/migrations/`**: correr `supabase db push` **antes o inmediatamente después del deploy** — nunca dejar migraciones pendientes con código ya en producción
 - [ ] Verificar `/about` en staging/producción
 
 ---
@@ -196,4 +209,4 @@ El título (`title`) de cada versión es el nombre público del release. Debe se
 
 ---
 
-**Última actualización**: Marzo 2026
+**Última actualización**: Junio 2026
