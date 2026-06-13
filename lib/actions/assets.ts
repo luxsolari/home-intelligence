@@ -57,7 +57,7 @@ export async function getAssets() {
   }
 }
 
-export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at" | "created_by">) {
+export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at" | "created_by" | "updated_by">) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
