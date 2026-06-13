@@ -27,9 +27,10 @@ interface TransactionFormProps {
   onOpenChange: (open: boolean) => void
   categories: Category[]
   transaction?: Transaction & { category: { id: string; name: string } | null }
+  customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
 }
 
-export function TransactionForm({ open, onOpenChange, categories, transaction }: TransactionFormProps) {
+export function TransactionForm({ open, onOpenChange, categories, transaction, customAction }: TransactionFormProps) {
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
@@ -79,7 +80,14 @@ export function TransactionForm({ open, onOpenChange, categories, transaction }:
         formData.append("is_balance_deducting", isBalanceDeducting ? "true" : "false")
       }
 
-      const result = isEditing ? await updateTransaction(transaction.id, formData) : await createTransaction(formData)
+      let result: { success: boolean; error?: string; pending?: boolean }
+      if (customAction) {
+        result = await customAction(transaction?.id ?? null, formData)
+      } else if (isEditing && transaction?.id) {
+        result = await updateTransaction(transaction.id, formData)
+      } else {
+        result = await createTransaction(formData)
+      }
 
       if (result.success && !("pending" in result && result.pending)) {
         onOpenChange(false)
