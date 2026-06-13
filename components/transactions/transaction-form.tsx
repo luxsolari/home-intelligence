@@ -20,6 +20,7 @@ import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { AmountInput } from "@/components/ui/amount-input"
+import { AlertTriangle, CalendarClock } from "lucide-react"
 import type { Category, Transaction, TransactionType } from "@/lib/types"
 
 interface TransactionFormProps {
@@ -28,9 +29,11 @@ interface TransactionFormProps {
   categories: Category[]
   transaction?: Transaction & { category: { id: string; name: string } | null }
   customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
+  mode?: "confirm-projection"
 }
 
-export function TransactionForm({ open, onOpenChange, categories, transaction, customAction }: TransactionFormProps) {
+export function TransactionForm({ open, onOpenChange, categories, transaction, customAction, mode }: TransactionFormProps) {
+  const isConfirmProjection = mode === "confirm-projection"
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
@@ -127,13 +130,28 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <LoadingOverlay active={isLoading} label={isEditing ? "Guardando…" : "Creando…"} />
+        <LoadingOverlay active={isLoading} label={isConfirmProjection ? "Confirmando…" : isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
-          <DialogTitle className="font-serif">{isEditing ? "Editar Transacción" : "Nueva Transacción"}</DialogTitle>
+          <DialogTitle className="font-serif">
+            {isConfirmProjection ? "Confirmar Proyección" : isEditing ? "Editar Transacción" : "Nueva Transacción"}
+          </DialogTitle>
           <DialogDescription>
-            {isEditing ? "Modificá los datos de la transacción" : "Ingresá los datos de la nueva transacción"}
+            {isConfirmProjection
+              ? "Revisá los montos y ajustalos si es necesario antes de confirmar."
+              : isEditing
+                ? "Modificá los datos de la transacción"
+                : "Ingresá los datos de la nueva transacción"}
           </DialogDescription>
         </DialogHeader>
+
+        {isConfirmProjection && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3.5 py-3">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+            <p className="text-xs text-violet-600 dark:text-violet-400">
+              Estás convirtiendo una proyección en una transacción real. Esta operación afectará el balance y no se puede deshacer. Si necesitás corregirla, deberás eliminar la transacción y volver a crearla como proyección.
+            </p>
+          </div>
+        )}
 
         <form action={handleSubmit} className="space-y-4">
           {/* Transaction Type */}
@@ -424,8 +442,14 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Guardando..." : isEditing ? "Guardar cambios" : "Crear"}
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className={isConfirmProjection ? "bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-600 dark:hover:bg-violet-500" : undefined}
+            >
+              {isLoading
+                ? isConfirmProjection ? "Confirmando..." : "Guardando..."
+                : isConfirmProjection ? "Impactar transacción" : isEditing ? "Guardar cambios" : "Crear"}
             </Button>
           </DialogFooter>
         </form>
