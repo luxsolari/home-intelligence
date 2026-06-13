@@ -1,0 +1,60 @@
+import { Suspense } from "react"
+import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
+import { getCategories } from "@/lib/actions/categories"
+import { ProjectedMonthSelector } from "@/components/proyecciones/projected-month-selector"
+import { ProjectedKpiCards } from "@/components/proyecciones/projected-kpi-cards"
+import { ProjectedTransactionsTable } from "@/components/proyecciones/projected-transactions-table"
+import { ProjectedTransactionFormButton } from "@/components/proyecciones/projected-transaction-form-button"
+
+interface PageProps {
+  searchParams: Promise<{ month?: string; year?: string }>
+}
+
+export default async function ProyeccionesPage({ searchParams }: PageProps) {
+  const params = await searchParams
+  const now = new Date()
+
+  // Por defecto: el mes siguiente al actual
+  const defaultMonth = now.getMonth() === 11 ? 1 : now.getMonth() + 2
+  const defaultYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()
+
+  const month = params.month ? Number.parseInt(params.month, 10) : defaultMonth
+  const year = params.year ? Number.parseInt(params.year, 10) : defaultYear
+
+  const [transactions, categories] = await Promise.all([
+    getProjectedTransactions(month, year),
+    getCategories(),
+  ])
+
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Proyecciones</h1>
+        <p className="text-sm text-muted-foreground">Planificá tus transacciones futuras</p>
+      </div>
+
+      <Suspense fallback={null}>
+        <ProjectedMonthSelector
+          month={month}
+          year={year}
+          unconfirmedCount={transactions.length}
+        />
+      </Suspense>
+
+      <ProjectedKpiCards transactions={transactions} />
+
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
+        </p>
+        <ProjectedTransactionFormButton
+          categories={categories}
+          defaultMonth={month}
+          defaultYear={year}
+        />
+      </div>
+
+      <ProjectedTransactionsTable transactions={transactions} categories={categories} />
+    </div>
+  )
+}
