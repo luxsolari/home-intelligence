@@ -177,6 +177,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
+      .eq("is_projected", false)
       .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
@@ -499,6 +500,7 @@ export async function getMonthlyTotals(year: number, month: number) {
       is_balance_deducting,
       category:categories(is_savings_transfer)
     `)
+    .eq("is_projected", false)
     .eq("year", year)
     .eq("month", month)
 
@@ -557,6 +559,7 @@ export async function getYearlyTotals(year: number) {
       is_balance_deducting,
       category:categories(is_savings_transfer)
     `)
+    .eq("is_projected", false)
     .eq("year", year)
 
   if (scope === "mine") {
