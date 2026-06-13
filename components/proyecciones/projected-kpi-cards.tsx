@@ -25,7 +25,7 @@ export function ProjectedKpiCards({ transactions }: ProjectedKpiCardsProps) {
         <p className="text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground">
           Gastos proyectados
         </p>
-        <p className="mt-1 font-mono text-xl font-bold text-red-500">
+        <p className="mt-1 font-mono text-xl font-bold text-expense privacy-sensitive">
           {formatARS(totalExpenses)}
         </p>
       </div>
@@ -34,7 +34,7 @@ export function ProjectedKpiCards({ transactions }: ProjectedKpiCardsProps) {
         <p className="text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground">
           Ingresos proyectados
         </p>
-        <p className="mt-1 font-mono text-xl font-bold text-green-500">
+        <p className="mt-1 font-mono text-xl font-bold text-income privacy-sensitive">
           {formatARS(totalIncome)}
         </p>
       </div>
@@ -44,8 +44,8 @@ export function ProjectedKpiCards({ transactions }: ProjectedKpiCardsProps) {
           Balance proyectado
         </p>
         <p
-          className={`mt-1 font-mono text-xl font-bold ${
-            balance >= 0 ? "text-green-500" : "text-red-500"
+          className={`mt-1 font-mono text-xl font-bold privacy-sensitive ${
+            balance >= 0 ? "text-income" : "text-expense"
           }`}
         >
           {balance >= 0 ? "+" : ""}
@@ -57,7 +57,7 @@ export function ProjectedKpiCards({ transactions }: ProjectedKpiCardsProps) {
         <p className="text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground">
           Sin confirmar
         </p>
-        <p className="mt-1 font-mono text-xl font-bold text-[#8b5cf6]">{unconfirmedCount}</p>
+        <p className="mt-1 font-mono text-xl font-bold text-violet-500">{unconfirmedCount}</p>
         <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
           de {transactions.length} proyecciones
         </p>
