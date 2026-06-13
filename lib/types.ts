@@ -203,8 +203,11 @@ export interface Asset {
   notes: string | null
   last_updated: string
   created_by: string | null
+  updated_by: string | null
   created_at: string
   updated_at: string
+  creator?: { full_name: string; avatar_color: string | null } | null
+  updater?: { full_name: string; avatar_color: string | null } | null
 }
 
 export interface Setting {

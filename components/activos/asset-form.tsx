@@ -15,6 +15,13 @@ import type { Asset } from "@/lib/types"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 
+export const ASSET_TYPE_LABELS: Record<string, string> = {
+  crypto: "Crypto",
+  stocks: "Acciones",
+  savings: "Ahorros",
+  other: "Otro",
+}
+
 interface AssetFormProps {
   asset?: Asset
   trigger?: React.ReactNode
@@ -39,7 +46,6 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
       platform: formData.get("platform") as string,
       notes: formData.get("notes") as string,
       last_updated: new Date().toISOString(),
-      created_by: null,
     }
 
     try {

@@ -1,19 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import type { CSSProperties } from "react"
+import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Trash2, TrendingUp } from "lucide-react"
-import { deleteAsset } from "@/lib/actions/assets"
-import type { Asset } from "@/lib/types"
-import { AssetForm } from "./asset-form"
-import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
-import { getCategoryBadgeStyle, cn } from "@/lib/utils"
-import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
-import { useTimeFormat } from "@/components/providers/time-format-context"
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,9 +16,56 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2 } from "lucide-react"
+import { deleteAsset } from "@/lib/actions/assets"
+import { logClientError } from "@/lib/server-error-utils"
+import type { Asset } from "@/lib/types"
+import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
+import { AssetsCompactRow } from "./assets-compact-row"
+import { AssetDetailsModal } from "./asset-details-modal"
+import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
+import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
+import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimeFormat } from "@/components/providers/time-format-context"
+
+const VIEW_MODE_KEY = "assets_view_mode"
+type ViewMode = "compact" | "card"
+
+const TYPE_ORDER = ["crypto", "stocks", "savings", "other"] as const
+
+interface Section {
+  key: string | null
+  label: string
+  assets: Asset[]
+}
+
+function buildSections(assets: Asset[]): Section[] {
+  const grouped = new Map<string | null, Asset[]>()
+  for (const asset of assets) {
+    const key = asset.asset_type ?? null
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key)!.push(asset)
+  }
+  return [
+    ...TYPE_ORDER
+      .filter((t) => grouped.has(t))
+      .map((t) => ({ key: t as string, label: ASSET_TYPE_LABELS[t], assets: grouped.get(t)! })),
+    ...(grouped.has(null) ? [{ key: null, label: "Sin tipo", assets: grouped.get(null)! }] : []),
+  ]
+}
 
 interface AssetsListProps {
   assets: Asset[]
+  isAdmin?: boolean
 }
 
 export function AssetsList({ assets }: AssetsListProps) {
@@ -34,33 +73,37 @@ export function AssetsList({ assets }: AssetsListProps) {
   const timeFormat = useTimeFormat()
   const router = useRouter()
   const { toast } = useToast()
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [assetToDelete, setAssetToDelete] = useState<Asset | null>(null)
+  const [viewMode, setViewMode] = useState<ViewMode>("compact")
+  const [detailAsset, setDetailAsset] = useState<Asset | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [cardDeleteId, setCardDeleteId] = useState<string | null>(null)
 
-  async function handleDelete() {
-    if (!assetToDelete) return
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
+    if (saved === "compact" || saved === "card") setViewMode(saved)
+  }, [])
 
-    const result = await deleteAsset(assetToDelete.id)
-    setDeleteDialogOpen(false)
-    setAssetToDelete(null)
-    
-    if (result.success && !result.pending) {
-      router.refresh()
-      toast({
-        title: "Activo eliminado",
-        description: "El activo se eliminó correctamente",
-      })
-    } else if (result.pending) {
-      toast({
-        title: "Solicitud enviada",
-        description: "Tu pedido de eliminación fue enviado al administrador",
-      })
-    } else {
-      toast({
-        title: "Error al eliminar activo",
-        description: result.error,
-        variant: "destructive",
-      })
+  const handleViewMode = (mode: ViewMode) => {
+    setViewMode(mode)
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+  }
+
+  const handleDelete = async (id: string) => {
+    setDeletingId(id)
+    try {
+      const result = await deleteAsset(id)
+      if (result.success && !result.pending) {
+        router.refresh()
+        toast({ title: "Activo eliminado", description: "El activo se eliminó correctamente" })
+      } else if (result.pending) {
+        toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
+      } else {
+        toast({ title: "Error al eliminar activo", description: result.error, variant: "destructive" })
+      }
+    } catch (error) {
+      logClientError("Error deleting asset:", error)
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -76,90 +119,202 @@ export function AssetsList({ assets }: AssetsListProps) {
     )
   }
 
-  return (
-    <div className="space-y-4">
-      <h2 className="font-serif text-xl font-bold">
-        Activos (<span className="privacy-sensitive">{assets.length}</span>)
-      </h2>
+  const sections = buildSections(assets)
 
-      <div className="space-y-3">
-        {assets.map((asset) => (
-          <Card key={asset.id} className="p-4">
-            <div className="flex items-start justify-between">
-              <div className="flex-1 space-y-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="privacy-sensitive font-semibold">{asset.name}</h3>
-                  {asset.asset_type && (
-                    <Badge className={cn("text-xs", getCategoryBadgeStyle())}>
-                      {asset.asset_type}
-                    </Badge>
-                  )}
+  const renderCompactSection = (section: Section) => (
+    <div key={section.key ?? "sin-tipo"}>
+      <h4 className="mb-3 text-sm font-medium text-muted-foreground">
+        {section.label} ({section.assets.length})
+      </h4>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[100px]">Tipo</TableHead>
+            <TableHead>Nombre</TableHead>
+            <TableHead className="hidden sm:table-cell">Plataforma</TableHead>
+            <TableHead className="hidden md:table-cell">USD</TableHead>
+            <TableHead className="hidden lg:table-cell">ARS</TableHead>
+            <TableHead className="w-10" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {section.assets.map((asset) => (
+            <AssetsCompactRow
+              key={asset.id}
+              asset={asset}
+              deletingId={deletingId}
+              onDelete={handleDelete}
+              onOpenDetail={setDetailAsset}
+            />
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+
+  const renderCardSection = (section: Section) => (
+    <div key={section.key ?? "sin-tipo"}>
+      <h4 className="mb-3 text-sm font-medium text-muted-foreground">
+        {section.label} ({section.assets.length})
+      </h4>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {section.assets.map((asset) => (
+          <Card
+            key={asset.id}
+            className="cursor-pointer p-4 transition-colors hover:bg-muted/30"
+            onClick={() => setDetailAsset(asset)}
+          >
+            <div className="space-y-3">
+              <div className="flex items-start justify-between">
+                <div className="min-w-0 flex-1">
+                  <h4 className="privacy-sensitive truncate font-semibold">{asset.name}</h4>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {asset.asset_type && (
+                      <Badge className={cn("text-[10px]", getAssetTypeBadgeStyle(asset.asset_type))}>
+                        {ASSET_TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
+                      </Badge>
+                    )}
+                    {asset.creator && (
+                      <Badge
+                        variant="outline"
+                        className="privacy-sensitive h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                        style={getUserBadgeStyle(asset.creator.avatar_color ?? undefined) as CSSProperties}
+                      >
+                        {asset.creator.full_name}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-
-                <div className="flex flex-wrap gap-4 text-sm">
-                  {asset.amount_usd > 0 && (
-                    <div>
-                      <span className="text-muted-foreground">USD: </span>
-                      <span className="privacy-sensitive font-mono font-semibold">${asset.amount_usd.toFixed(2)}</span>
-                    </div>
-                  )}
-                  {asset.amount_ars > 0 && (
-                    <div>
-                      <span className="text-muted-foreground">ARS: </span>
-                      <span className="privacy-sensitive font-mono font-semibold">${asset.amount_ars.toLocaleString("es-AR")}</span>
-                    </div>
-                  )}
-                  {asset.platform && (
-                    <div>
-                      <span className="text-muted-foreground">Plataforma: </span>
-                      <span className="privacy-sensitive">{asset.platform}</span>
-                    </div>
-                  )}
-                </div>
-
-                {asset.notes && <p className="privacy-sensitive text-sm text-muted-foreground">{asset.notes}</p>}
-
-                <div className="text-xs text-muted-foreground mt-2">
-                  Actualizado: {formatDateTimeInTZ(asset.last_updated, timezone, { timeFormat })}
+                <div onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <AssetForm
+                        asset={asset}
+                        trigger={
+                          <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
+                        }
+                      />
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        disabled={deletingId === asset.id}
+                        onSelect={(e) => {
+                          e.preventDefault()
+                          setCardDeleteId(asset.id)
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Eliminar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <AssetForm
-                  asset={asset}
-                  trigger={
-                    <Button variant="ghost" size="sm">
-                      Editar
-                    </Button>
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setAssetToDelete(asset)
-                    setDeleteDialogOpen(true)
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 text-red-600" />
-                </Button>
+              <div className="space-y-1 text-sm">
+                {asset.amount_usd > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">USD</span>
+                    <span className="privacy-sensitive font-mono font-semibold">${asset.amount_usd.toFixed(2)}</span>
+                  </div>
+                )}
+                {asset.amount_ars > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">ARS</span>
+                    <span className="privacy-sensitive font-mono font-semibold">${asset.amount_ars.toLocaleString("es-AR")}</span>
+                  </div>
+                )}
+                {asset.platform && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Plataforma</span>
+                    <span className="privacy-sensitive">{asset.platform}</span>
+                  </div>
+                )}
+              </div>
+
+              {asset.notes && (
+                <p className="privacy-sensitive line-clamp-2 text-xs text-muted-foreground">{asset.notes}</p>
+              )}
+
+              <div className="text-xs text-muted-foreground">
+                Actualizado: {formatDateTimeInTZ(asset.last_updated, timezone, { timeFormat })}
               </div>
             </div>
           </Card>
         ))}
       </div>
+    </div>
+  )
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h3 className="font-serif text-lg font-semibold">
+          Activos (<span className="privacy-sensitive">{assets.length}</span>)
+        </h3>
+        <div className="flex items-center gap-1 rounded-md border p-0.5">
+          <Button
+            variant={viewMode === "compact" ? "secondary" : "ghost"}
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => handleViewMode("compact")}
+            aria-label="Vista compacta"
+          >
+            <LayoutList className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === "card" ? "secondary" : "ghost"}
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => handleViewMode("card")}
+            aria-label="Vista tarjetas"
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-8">
+        {viewMode === "compact"
+          ? sections.map(renderCompactSection)
+          : sections.map(renderCardSection)}
+      </div>
+
+      <AssetDetailsModal
+        asset={detailAsset}
+        open={detailAsset !== null}
+        onOpenChange={(open) => { if (!open) setDetailAsset(null) }}
+      />
+
+      {/* AlertDialog para eliminar en vista tarjetas — fuera del DropdownMenu para evitar conflicto de portales Radix */}
+      <AlertDialog
+        open={cardDeleteId !== null}
+        onOpenChange={(open) => { if (!open) setCardDeleteId(null) }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Eliminar activo</AlertDialogTitle>
+            <AlertDialogTitle>¿Eliminar activo?</AlertDialogTitle>
             <AlertDialogDescription>
-              ¿Estas seguro de eliminar <strong>{assetToDelete?.name}</strong>? Esta acción no se puede deshacer.
+              Esta acción no se puede deshacer. Se eliminará permanentemente{" "}
+              <strong>{assets.find((a) => a.id === cardDeleteId)?.name}</strong>.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-expense text-expense-foreground">
+            <AlertDialogAction onClick={() => {
+              if (cardDeleteId) {
+                handleDelete(cardDeleteId)
+                setCardDeleteId(null)
+              }
+            }}>
               Eliminar
             </AlertDialogAction>
           </AlertDialogFooter>

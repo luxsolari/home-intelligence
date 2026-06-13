@@ -23,7 +23,14 @@ export async function getAssets() {
     const supabase = await createClient()
     const scope = await getDataScope()
 
-    let query = supabase.from("assets").select("*").order("name", { ascending: true })
+    let query = supabase
+      .from("assets")
+      .select(`
+        *,
+        creator:profiles!assets_created_by_fkey(full_name, avatar_color),
+        updater:profiles!assets_updated_by_fkey(full_name, avatar_color)
+      `)
+      .order("name", { ascending: true })
 
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
@@ -50,11 +57,16 @@ export async function getAssets() {
   }
 }
 
-export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at">) {
+export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at" | "created_by" | "updated_by">) {
   try {
     const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
 
-    const { data, error } = await supabase.from("assets").insert(asset).select().single()
+    const { data, error } = await supabase
+      .from("assets")
+      .insert({ ...asset, created_by: user?.id ?? null })
+      .select()
+      .single()
 
     if (error) {
       console.error("Error creating asset:", error)
@@ -69,11 +81,17 @@ export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "upda
   }
 }
 
-export async function updateAsset(id: string, asset: Partial<Asset>) {
+export async function updateAsset(id: string, asset: Partial<Omit<Asset, "id" | "created_at" | "updated_at" | "created_by" | "creator" | "updater">>) {
   try {
     const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
 
-    const { data, error } = await supabase.from("assets").update(asset).eq("id", id).select().single()
+    const { data, error } = await supabase
+      .from("assets")
+      .update({ ...asset, updated_by: user?.id ?? null })
+      .eq("id", id)
+      .select()
+      .single()
 
     if (error) {
       console.error("Error updating asset:", error)

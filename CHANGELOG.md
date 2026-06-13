@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-06-13
+
+### Fixed
+- Assets now record `created_by` on creation — they correctly appear in the "mine" data scope view
+- Card-view delete dialog lifted out of `DropdownMenuContent` to fix Radix UI portal conflict
+
+### Added
+- `AssetDetailsModal` — click any row or card to see full asset details
+- `AssetsCompactRow` — table row with DropdownMenu (Edit/Delete); creator badge below asset name
+- `getAssetTypeBadgeStyle` utility with colored badges per asset type (Crypto, Acciones, Ahorros, Otro)
+
+### Changed
+- `AssetsList` full rewrite: compact table ↔ card grid view toggle (persisted in localStorage), stacked sections by asset type, creator/updater profile badges via FK join on `created_by`/`updated_by`
+- `getAssets` now joins `creator` and `updater` profiles; `updateAsset` records `updated_by`
+
 ## [0.7.0-HOTFIX-1] - 2026-06-13
 
 ### Fixed
