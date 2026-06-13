@@ -1,0 +1,315 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { logServerError } from "@/lib/server-error-utils"
+import {
+  combineDateOnlyAndTimeToISOString,
+  normalizeDateOnly,
+  normalizeTimeHHmm,
+  toTimeHHmmFromDate,
+} from "@/lib/date-utils"
+import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { buildTransactionUpdateData } from "@/lib/actions/transactions"
+import type { Transaction, TransactionType } from "@/lib/types"
+
+function parseBooleanFormValue(value: FormDataEntryValue | null) {
+  if (!value) return false
+  return value === "true" || value === "1" || value === "on"
+}
+
+function getMonthYearFromDateString(dateStr: string) {
+  const [yearStr, monthStr] = dateStr.split("-")
+  const year = Number.parseInt(yearStr, 10)
+  const month = Number.parseInt(monthStr, 10)
+  return {
+    year: Number.isFinite(year) ? year : new Date().getFullYear(),
+    month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
+  }
+}
+
+// ─── GET ─────────────────────────────────────────────────────────────────────
+
+export async function getProjectedTransactions(month: number, year: number) {
+  try {
+    const supabase = await createClient()
+    const profile = await getCurrentProfile()
+    if (!profile) return []
+
+    let query = supabase
+      .from("transactions")
+      .select(`
+        *,
+        category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
+        updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
+      `)
+      .eq("is_projected", true)
+      .eq("month", month)
+      .eq("year", year)
+      .order("transaction_date", { ascending: true })
+
+    // Miembros solo ven sus propias proyecciones
+    if (profile.role === "member" || profile.role === "viewer") {
+      query = query.eq("created_by", profile.id)
+    }
+
+    const { data, error } = await query
+    if (error) {
+      logServerError("Error fetching projected transactions:", error)
+      return []
+    }
+
+    return data as (Transaction & {
+      category: { id: string; name: string; type: string; color: string; icon: string } | null
+      creator: { full_name: string; avatar_color: string } | null
+      updater: { full_name: string; avatar_color: string } | null
+    })[]
+  } catch (err) {
+    logServerError("Exception in getProjectedTransactions:", err)
+    return []
+  }
+}
+
+// ─── CREATE ──────────────────────────────────────────────────────────────────
+
+export async function createProjectedTransaction(formData: FormData) {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") {
+      return { success: false, error: "Sin permisos para crear proyecciones" }
+    }
+
+    const { data: tzData } = await supabase
+      .from("settings")
+      .select("value")
+      .eq("key", "user_timezone")
+      .maybeSingle()
+    const userTimezone = tzData?.value || DEFAULT_TIMEZONE
+
+    const transactionDateStr = normalizeDateOnly(formData.get("transaction_date") as string)
+    if (!transactionDateStr) return { success: false, error: "Fecha inválida" }
+
+    const transactionTimeStr =
+      normalizeTimeHHmm(formData.get("transaction_time") as string) ||
+      toTimeHHmmFromDate(new Date())
+    const transactionOccurredAt = combineDateOnlyAndTimeToISOString(
+      transactionDateStr,
+      transactionTimeStr,
+      userTimezone,
+    )
+    if (!transactionOccurredAt) return { success: false, error: "Hora inválida" }
+
+    const { month, year } = getMonthYearFromDateString(transactionDateStr)
+    const transactionType = formData.get("transaction_type") as TransactionType
+    const isBalanceDeducting =
+      transactionType === "transfer"
+        ? parseBooleanFormValue(formData.get("is_balance_deducting"))
+        : false
+    const transferDirection = isBalanceDeducting
+      ? (formData.get("transfer_direction") as "entrada" | "salida" | null)
+      : null
+
+    let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
+    let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
+    let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+
+    if (transferDirection === "entrada") {
+      amountArs = -Math.abs(amountArs)
+      amountUsdOficial = -Math.abs(amountUsdOficial)
+      amountUsdCrypto = -Math.abs(amountUsdCrypto)
+    } else if (transferDirection === "salida") {
+      amountArs = Math.abs(amountArs)
+      amountUsdOficial = Math.abs(amountUsdOficial)
+      amountUsdCrypto = Math.abs(amountUsdCrypto)
+    }
+
+    const data = {
+      category_id: (formData.get("category_id") as string) || null,
+      description: formData.get("description") as string,
+      amount_ars: amountArs,
+      amount_usd_oficial: amountUsdOficial,
+      amount_usd_crypto: amountUsdCrypto,
+      transaction_type: transactionType,
+      is_balance_deducting: isBalanceDeducting,
+      transfer_direction: transferDirection,
+      is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
+      payment_method: (formData.get("payment_method") as string) || null,
+      is_tax_deductible:
+        transactionType === "transfer"
+          ? null
+          : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
+      debt_name:
+        transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
+      is_gross_amount:
+        transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
+      transaction_date: transactionDateStr,
+      transaction_occurred_at: transactionOccurredAt,
+      month,
+      year,
+      notes: (formData.get("notes") as string) || null,
+      created_by: user.id,
+      updated_by: user.id,
+      is_projected: true,
+    }
+
+    const { error } = await supabase.from("transactions").insert([data])
+    if (error) {
+      logServerError("Error creating projected transaction:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/proyecciones")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in createProjectedTransaction:", err)
+    return { success: false, error: "Error inesperado" }
+  }
+}
+
+// ─── UPDATE ──────────────────────────────────────────────────────────────────
+
+export async function updateProjectedTransaction(
+  id: string,
+  formData: FormData,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") {
+      return { success: false, error: "Sin permisos" }
+    }
+
+    // Verificar que la proyección existe y pertenece al usuario (si es member)
+    const { data: existing } = await supabase
+      .from("transactions")
+      .select("id, created_by, is_projected")
+      .eq("id", id)
+      .eq("is_projected", true)
+      .single()
+
+    if (!existing) return { success: false, error: "Proyección no encontrada" }
+    if (profile.role === "member" && existing.created_by !== user.id) {
+      return { success: false, error: "Sin permisos para editar esta proyección" }
+    }
+
+    const result = await buildTransactionUpdateData(id, formData, user.id)
+    if ("error" in result) return { success: false, error: result.error }
+
+    const { error } = await supabase
+      .from("transactions")
+      .update({ ...result.data, is_projected: true })
+      .eq("id", id)
+
+    if (error) {
+      logServerError("Error updating projected transaction:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/proyecciones")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in updateProjectedTransaction:", err)
+    return { success: false, error: "Error inesperado" }
+  }
+}
+
+// ─── DELETE ──────────────────────────────────────────────────────────────────
+
+export async function deleteProjectedTransaction(
+  id: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") {
+      return { success: false, error: "Sin permisos" }
+    }
+
+    const { data: existing } = await supabase
+      .from("transactions")
+      .select("id, created_by")
+      .eq("id", id)
+      .eq("is_projected", true)
+      .single()
+
+    if (!existing) return { success: false, error: "Proyección no encontrada" }
+    if (profile.role === "member" && existing.created_by !== user.id) {
+      return { success: false, error: "Sin permisos para eliminar esta proyección" }
+    }
+
+    const { error } = await supabase.from("transactions").delete().eq("id", id)
+    if (error) {
+      logServerError("Error deleting projected transaction:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/proyecciones")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in deleteProjectedTransaction:", err)
+    return { success: false, error: "Error inesperado" }
+  }
+}
+
+// ─── CONFIRM ─────────────────────────────────────────────────────────────────
+
+export async function confirmProjectedTransaction(
+  id: string,
+  formData: FormData,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") {
+      return { success: false, error: "Sin permisos" }
+    }
+
+    const { data: existing } = await supabase
+      .from("transactions")
+      .select("id, created_by")
+      .eq("id", id)
+      .eq("is_projected", true)
+      .single()
+
+    if (!existing) return { success: false, error: "Proyección no encontrada" }
+    if (profile.role === "member" && existing.created_by !== user.id) {
+      return { success: false, error: "Sin permisos para confirmar esta proyección" }
+    }
+
+    const result = await buildTransactionUpdateData(id, formData, user.id)
+    if ("error" in result) return { success: false, error: result.error }
+
+    const { error } = await supabase
+      .from("transactions")
+      .update({ ...result.data, is_projected: false })
+      .eq("id", id)
+
+    if (error) {
+      logServerError("Error confirming projected transaction:", error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/proyecciones")
+    revalidatePath("/transacciones")
+    revalidatePath("/")
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in confirmProjectedTransaction:", err)
+    return { success: false, error: "Error inesperado" }
+  }
+}
