@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Pencil, Trash2 } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { deleteProjectedTransaction, updateProjectedTransaction } from "@/lib/actions/projected-transactions"
+import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
 import type { Transaction, Category } from "@/lib/types"
-import { TransactionForm } from "@/components/transactions/transaction-form"
 import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
 
 type ProjectedTransactionWithRelations = Transaction & {
@@ -46,7 +45,6 @@ function formatAmount(amount: number): string {
 
 export function ProjectedTransactionsTable({ transactions, categories }: ProjectedTransactionsTableProps) {
   const { toast } = useToast()
-  const [editingTransaction, setEditingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
@@ -151,18 +149,6 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                       {/* Confirmar */}
                       <ConfirmTransactionModal transaction={transaction} categories={categories} />
 
-                      {/* Editar */}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 opacity-60 hover:opacity-100"
-                        title="Editar proyección"
-                        onClick={() => setEditingTransaction(transaction)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span className="sr-only">Editar</span>
-                      </Button>
-
                       {/* Eliminar */}
                       <Button
                         size="sm"
@@ -182,22 +168,6 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
           </TableBody>
         </Table>
       </div>
-
-      {/* Modal de edición */}
-      {editingTransaction && (
-        <TransactionForm
-          open={true}
-          onOpenChange={(open) => { if (!open) setEditingTransaction(null) }}
-          categories={categories}
-          transaction={editingTransaction}
-          customAction={async (id, formData) => {
-            if (!id) return { success: false, error: "ID inválido" }
-            const result = await updateProjectedTransaction(id, formData)
-            if (result.success) setEditingTransaction(null)
-            return result
-          }}
-        />
-      )}
 
       {/* Diálogo de confirmación de eliminación */}
       <AlertDialog open={!!deletingTransaction} onOpenChange={(open) => { if (!open) setDeletingTransaction(null) }}>
