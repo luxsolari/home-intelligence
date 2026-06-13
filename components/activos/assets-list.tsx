@@ -15,7 +15,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import {
   DropdownMenu,
@@ -69,7 +68,7 @@ interface AssetsListProps {
   isAdmin?: boolean
 }
 
-export function AssetsList({ assets, isAdmin = false }: AssetsListProps) {
+export function AssetsList({ assets }: AssetsListProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const router = useRouter()
@@ -77,6 +76,7 @@ export function AssetsList({ assets, isAdmin = false }: AssetsListProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("compact")
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [cardDeleteId, setCardDeleteId] = useState<string | null>(null)
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
@@ -203,33 +203,17 @@ export function AssetsList({ assets, isAdmin = false }: AssetsListProps) {
                         }
                       />
                       <DropdownMenuSeparator />
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            disabled={deletingId === asset.id}
-                            onSelect={(e) => e.preventDefault()}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Eliminar
-                          </DropdownMenuItem>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>¿Eliminar activo?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Esta acción no se puede deshacer. Se eliminará permanentemente{" "}
-                              <strong>{asset.name}</strong>.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDelete(asset.id)}>
-                              Eliminar
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        disabled={deletingId === asset.id}
+                        onSelect={(e) => {
+                          e.preventDefault()
+                          setCardDeleteId(asset.id)
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Eliminar
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -309,6 +293,33 @@ export function AssetsList({ assets, isAdmin = false }: AssetsListProps) {
         open={detailAsset !== null}
         onOpenChange={(open) => { if (!open) setDetailAsset(null) }}
       />
+
+      {/* AlertDialog para eliminar en vista tarjetas — fuera del DropdownMenu para evitar conflicto de portales Radix */}
+      <AlertDialog
+        open={cardDeleteId !== null}
+        onOpenChange={(open) => { if (!open) setCardDeleteId(null) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar activo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Se eliminará permanentemente{" "}
+              <strong>{assets.find((a) => a.id === cardDeleteId)?.name}</strong>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (cardDeleteId) {
+                handleDelete(cardDeleteId)
+                setCardDeleteId(null)
+              }
+            }}>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
