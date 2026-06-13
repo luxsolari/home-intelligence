@@ -178,7 +178,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
               </TableHead>
               <TableHead className="w-[88px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
-              <TableHead className="w-[120px]">Categoría</TableHead>
+              <TableHead className="w-[150px]">Categoría</TableHead>
               <TableHead className="w-[60px]">Tipo</TableHead>
               <TableHead className="w-[90px] text-right">ARS</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Of.</TableHead>
@@ -221,7 +221,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   </TableCell>
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="max-w-[110px] truncate font-normal text-xs">
+                      <Badge variant="outline" className="font-normal text-xs">
                         {transaction.category.name}
                       </Badge>
                     ) : (

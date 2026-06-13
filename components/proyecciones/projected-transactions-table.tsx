@@ -77,7 +77,7 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
             <TableRow className="bg-muted/40">
               <TableHead className="w-[72px] whitespace-nowrap">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
-              <TableHead className="w-[110px]">Categoría</TableHead>
+              <TableHead className="w-[150px]">Categoría</TableHead>
               <TableHead className="w-[60px]">Tipo</TableHead>
               <TableHead className="w-[90px] text-right">ARS</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right whitespace-nowrap">USD Of.</TableHead>
@@ -110,7 +110,7 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                   {/* Categoría */}
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="max-w-[100px] truncate text-xs border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border">
+                      <Badge variant="outline" className="text-xs border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border">
                         {transaction.category.name}
                       </Badge>
                     ) : (
