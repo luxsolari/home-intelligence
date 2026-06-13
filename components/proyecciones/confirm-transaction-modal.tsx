@@ -22,7 +22,6 @@ export function ConfirmTransactionModal({ transaction, categories }: ConfirmTran
     const result = await confirmProjectedTransaction(id, formData)
     if (result.success) {
       toast({ title: "Transacción confirmada", description: "La proyección se convirtió en una transacción real." })
-      setOpen(false)
     } else {
       toast({ title: "Error al confirmar", description: result.error, variant: "destructive" })
     }
