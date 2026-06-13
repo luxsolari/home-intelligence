@@ -12,11 +12,34 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.7.0",
+    date: "2026-06-13",
+    title: "Bola de Cristal",
+    description: "Nuevo módulo de proyecciones: planificá transacciones para meses futuros, confirmá con montos reales y visualizá proyecciones en la lista de transacciones.",
+    changes: [
+      {
+        type: "new",
+        title: "Módulo de Proyecciones (/proyecciones)",
+        description: "Planificá transacciones para meses futuros con KPIs de gastos, ingresos, balance y contador de pendientes. Selector de mes para navegar entre meses proyectados.",
+      },
+      {
+        type: "new",
+        title: "Confirmación de proyecciones",
+        description: "Modal pre-cargado con valores proyectados: ajustá montos y confirmá la transacción real cuando llegue el momento.",
+      },
+      {
+        type: "new",
+        title: "Proyecciones en Transacciones",
+        description: "Las proyecciones son visibles en la lista de transacciones con indicador visual (borde violeta + badge 'Proyectado') y filtro 'Mostrar proyecciones' en la barra de filtros.",
+      },
+    ],
+  },
   {
     version: "0.6.0",
     date: "2026-04-25",

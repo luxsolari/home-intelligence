@@ -84,6 +84,7 @@ export async function getTransactions(params?: {
   updatedBy?: string
   dateFrom?: string // YYYY-MM-DD; cuando está presente, anula los filtros year/month
   dateTo?: string   // YYYY-MM-DD; cuando está presente, anula los filtros year/month
+  includeProjected?: boolean  // si false (default), excluye filas con is_projected=true
 }) {
   try {
     const supabase = await createClient()
@@ -101,6 +102,11 @@ export async function getTransactions(params?: {
       `)
       .order("transaction_date", { ascending: false })
       .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
+
+    // Excluir proyecciones por defecto; incluirlas solo si se solicita explícitamente
+    if (!params?.includeProjected) {
+      query = query.eq("is_projected", false)
+    }
 
     if (hasDateRange) {
       // El rango de fechas reemplaza los filtros de año/mes
@@ -296,7 +302,7 @@ export async function createTransaction(formData: FormData) {
 }
 
 /** Extrae y procesa todos los campos del formulario en un objeto listo para almacenar. */
-async function buildTransactionUpdateData(id: string, formData: FormData, userId: string) {
+export async function buildTransactionUpdateData(id: string, formData: FormData, userId: string) {
   const supabase = await createClient()
   const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
   const userTimezone = tzData?.value || DEFAULT_TIMEZONE

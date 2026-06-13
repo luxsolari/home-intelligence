@@ -196,7 +196,11 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
               </TableRow>
             ) : (
               transactions.map((transaction) => (
-                <TableRow key={transaction.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedTransaction(transaction)}>
+                <TableRow
+                  key={transaction.id}
+                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "opacity-60 border-l-[3px] border-l-violet-500")}
+                  onClick={() => setSelectedTransaction(transaction)}
+                >
                   <TableCell className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
                       checked={selectedIds.has(transaction.id)} 
@@ -205,7 +209,14 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     />
                   </TableCell>
                   <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat })}</TableCell>
-                  <TableCell className="privacy-sensitive font-medium">{transaction.description}</TableCell>
+                  <TableCell className="privacy-sensitive font-medium">
+                    {transaction.description}
+                    {transaction.is_projected && (
+                      <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 text-[0.6rem] font-bold text-violet-500">
+                        ● Proyectado
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       {transaction.category ? (

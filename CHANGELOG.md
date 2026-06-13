@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-06-13
+
+### Added
+- Projected Transactions module (`/proyecciones`): create and manage projected transactions for future months
+- Month/year selector in Proyecciones for navigating across months
+- KPI cards: Gastos proyectados, Ingresos proyectados, Balance proyectado, Sin confirmar
+- Confirmation flow: pre-filled modal lets users adjust actual amounts before confirming a projection
+- "Proyecciones" sidebar nav item (CalendarClock icon)
+- "Mostrar proyecciones" toggle in Transacciones filter bar
+- Ghost row treatment for projected transactions in /transacciones: reduced opacity, violet left border, "● Proyectado" pill badge
+
 ## [0.6.0] - 2026-04-25
 
 ### Changed

@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
-import { X, CalendarIcon } from "lucide-react"
+import { X, CalendarIcon, CalendarClock } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
@@ -14,6 +14,7 @@ import type { Profile } from "@/lib/actions/profiles"
 interface TransactionsFiltersProps {
   categories: Category[]
   profiles: Profile[]
+  showProjected: boolean
 }
 
 // Parsea "YYYY-MM-DD" como fecha local (sin conversión UTC)
@@ -33,7 +34,7 @@ function formatDateOnlyCompact(dateStr: string): string {
   return `${day}/${month}/${year.slice(2)}`
 }
 
-export function TransactionsFilters({ categories, profiles }: TransactionsFiltersProps) {
+export function TransactionsFilters({ categories, profiles, showProjected }: TransactionsFiltersProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [datePickerOpen, setDatePickerOpen] = useState(false)
@@ -84,6 +85,16 @@ export function TransactionsFilters({ categories, profiles }: TransactionsFilter
       setDatePickerOpen(false) // Cerrar el popover cuando el rango está completo
     } else {
       params.delete("dateTo")
+    }
+    router.push(`/transacciones?${params.toString()}`)
+  }
+
+  function handleToggleProjected() {
+    const params = new URLSearchParams(searchParams.toString())
+    if (showProjected) {
+      params.delete("showProjected")
+    } else {
+      params.set("showProjected", "true")
     }
     router.push(`/transacciones?${params.toString()}`)
   }
@@ -247,6 +258,17 @@ export function TransactionsFilters({ categories, profiles }: TransactionsFilter
           ))}
         </SelectContent>
       </Select>
+
+      {/* Proyecciones */}
+      <Button
+        variant={showProjected ? "secondary" : "outline"}
+        size="sm"
+        onClick={handleToggleProjected}
+        className="gap-1.5 shrink-0"
+      >
+        <CalendarClock className="h-3.5 w-3.5" />
+        {showProjected ? "Ocultar proyecciones" : "Mostrar proyecciones"}
+      </Button>
 
       {/* Clear Filters */}
       {hasFilters && (
