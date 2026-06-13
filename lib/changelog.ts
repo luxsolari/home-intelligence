@@ -12,11 +12,29 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.7.0-HOTFIX-1";
+export const APP_VERSION = "0.7.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.7.1",
+    date: "2026-06-13",
+    title: "El Catastro",
+    description: "Los activos ahora saben quién los posee: se registra su dueño al crearse y aparece en la nueva vista con tabla compacta, grilla de tarjetas, modal de detalle y menú de acciones.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Activos vinculados a su dueño",
+        description: "Al crear un activo se registra el usuario responsable en created_by. Ahora aparecen correctamente en la vista 'mis datos'.",
+      },
+      {
+        type: "improved",
+        title: "Vista de activos renovada",
+        description: "Toggle compacto/tarjetas (persistido en localStorage), secciones agrupadas por tipo (Crypto, Acciones, Ahorros, Otro), modal de detalle al hacer clic, menú de acciones con editar y eliminar, y badges de creador/actualizador.",
+      },
+    ],
+  },
   {
     version: "0.7.0-HOTFIX-1",
     date: "2026-06-13",
