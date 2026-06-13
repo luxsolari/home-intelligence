@@ -198,8 +198,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
               transactions.map((transaction) => (
                 <TableRow
                   key={transaction.id}
-                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "opacity-60")}
-                  style={transaction.is_projected ? { borderLeft: "3px solid #8b5cf6" } : undefined}
+                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "opacity-60 border-l-[3px] border-l-violet-500")}
                   onClick={() => setSelectedTransaction(transaction)}
                 >
                   <TableCell className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
