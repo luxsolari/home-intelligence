@@ -46,6 +46,7 @@ export function ConfirmTransactionModal({ transaction, categories }: ConfirmTran
         categories={categories}
         transaction={transaction}
         customAction={handleConfirm}
+        mode="confirm-projection"
       />
     </>
   )
