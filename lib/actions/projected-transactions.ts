@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import {
@@ -249,7 +250,8 @@ export async function deleteProjectedTransaction(
       return { success: false, error: "Sin permisos para eliminar esta proyección" }
     }
 
-    const { error } = await supabase.from("transactions").delete().eq("id", id)
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("transactions").delete().eq("id", id)
     if (error) {
       logServerError("Error deleting projected transaction:", error)
       return { success: false, error: error.message }
