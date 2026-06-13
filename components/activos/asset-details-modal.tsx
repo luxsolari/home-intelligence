@@ -35,23 +35,14 @@ export function AssetDetailsModal({ asset, open, onOpenChange }: AssetDetailsMod
         </DialogHeader>
 
         <div className="space-y-5">
-          {/* Tipo + creador */}
-          <div className="flex flex-wrap gap-2">
-            {asset.asset_type && (
+          {/* Tipo */}
+          {asset.asset_type && (
+            <div className="flex flex-wrap gap-2">
               <Badge className={cn("text-xs", getAssetTypeBadgeStyle(asset.asset_type))}>
                 {TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
               </Badge>
-            )}
-            {asset.creator && (
-              <Badge
-                variant="outline"
-                className="privacy-sensitive h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
-                style={getUserBadgeStyle(asset.creator.avatar_color ?? undefined) as CSSProperties}
-              >
-                {asset.creator.full_name}
-              </Badge>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Montos */}
           <div className="border-t pt-4">
@@ -76,28 +67,26 @@ export function AssetDetailsModal({ asset, open, onOpenChange }: AssetDetailsMod
           </div>
 
           {/* Detalles */}
-          {(asset.platform || asset.notes) && (
-            <div className="border-t pt-4">
-              <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Detalles</p>
-              <div className="space-y-1 text-sm">
-                {asset.platform && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Plataforma</span>
-                    <span className="privacy-sensitive">{asset.platform}</span>
-                  </div>
-                )}
+          <div className="border-t pt-4">
+            <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Detalles</p>
+            <div className="space-y-1 text-sm">
+              {asset.platform && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Últ. actualización</span>
-                  <span className="privacy-sensitive font-mono text-xs">
-                    {formatDateTimeInTZ(asset.last_updated, timezone, { timeFormat })}
-                  </span>
+                  <span className="text-muted-foreground">Plataforma</span>
+                  <span className="privacy-sensitive">{asset.platform}</span>
                 </div>
-              </div>
-              {asset.notes && (
-                <p className="privacy-sensitive mt-3 text-sm text-muted-foreground">{asset.notes}</p>
               )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Últ. actualización</span>
+                <span className="privacy-sensitive font-mono text-xs">
+                  {formatDateTimeInTZ(asset.last_updated, timezone, { timeFormat })}
+                </span>
+              </div>
             </div>
-          )}
+            {asset.notes && (
+              <p className="privacy-sensitive mt-3 text-sm text-muted-foreground">{asset.notes}</p>
+            )}
+          </div>
 
           {/* Sistema */}
           <div className="border-t pt-4">
