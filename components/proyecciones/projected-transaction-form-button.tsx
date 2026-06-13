@@ -10,14 +10,10 @@ import type { Category } from "@/lib/types"
 
 interface ProjectedTransactionFormButtonProps {
   categories: Category[]
-  defaultMonth: number
-  defaultYear: number
 }
 
 export function ProjectedTransactionFormButton({
   categories,
-  defaultMonth: _defaultMonth,
-  defaultYear: _defaultYear,
 }: ProjectedTransactionFormButtonProps) {
   const [open, setOpen] = useState(false)
   const { toast } = useToast()

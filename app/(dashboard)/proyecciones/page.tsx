@@ -49,8 +49,6 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
         </p>
         <ProjectedTransactionFormButton
           categories={categories}
-          defaultMonth={month}
-          defaultYear={year}
         />
       </div>
 
