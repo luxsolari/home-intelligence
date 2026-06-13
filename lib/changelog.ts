@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.7.0",
     date: "2026-06-13",
-    title: "Proyecciones de Transacciones",
+    title: "Bola de Cristal",
     description: "Nuevo módulo de proyecciones: planificá transacciones para meses futuros, confirmá con montos reales y visualizá proyecciones en la lista de transacciones.",
     changes: [
       {
