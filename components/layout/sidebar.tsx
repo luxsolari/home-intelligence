@@ -11,6 +11,7 @@ import type { DataScope } from "@/lib/types"
 import {
   LayoutDashboard,
   Receipt,
+  CalendarClock,
   Calendar,
   BarChart3,
   CreditCard,
@@ -27,6 +28,7 @@ import type { AppEnvironment } from "@/lib/env"
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Transacciones", href: "/transacciones", icon: Receipt },
+  { name: "Proyecciones", href: "/proyecciones", icon: CalendarClock },
   { name: "Balance Mensual", href: "/balance-mensual", icon: Calendar },
   { name: "Balance Anual", href: "/balance-anual", icon: BarChart3 },
   { name: "Suscripciones", href: "/suscripciones", icon: CreditCard },
