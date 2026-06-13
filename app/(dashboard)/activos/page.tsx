@@ -1,12 +1,13 @@
 import { Header } from "@/components/layout/header"
 import { getAssets } from "@/lib/actions/assets"
+import { getCurrentProfile } from "@/lib/actions/profiles"
 import { AssetForm } from "@/components/activos/asset-form"
 import { AssetsList } from "@/components/activos/assets-list"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 
 export default async function ActivosPage() {
-  const result = await getAssets()
+  const [result, profile] = await Promise.all([getAssets(), getCurrentProfile()])
 
   if (!result.success || !result.data) {
     return (
@@ -25,6 +26,7 @@ export default async function ActivosPage() {
   }
 
   const assets = result.data
+  const isAdmin = profile?.role === "admin"
 
   // Calculate totals
   const totalUSD = assets.reduce((sum, a) => sum + a.amount_usd, 0)
@@ -66,7 +68,7 @@ export default async function ActivosPage() {
           </Card>
         </div>
 
-        <AssetsList assets={assets} />
+        <AssetsList assets={assets} isAdmin={isAdmin} />
       </div>
     </div>
   )
