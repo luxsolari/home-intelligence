@@ -240,6 +240,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
     const { data: monthTransactions } = await supabase
       .from("transactions")
       .select("transaction_type, amount_ars")
+      .eq("is_projected", false)
       .eq("month", currentMonth)
       .eq("year", currentYear)
 
