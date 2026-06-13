@@ -166,25 +166,25 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
         </div>
       )}
       <div className="rounded-md border">
-        <Table>
+        <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[36px] px-2 text-center">
-                <Checkbox 
-                  checked={transactions.length > 0 && selectedIds.size === transactions.length} 
+              <TableHead className="w-8 text-center">
+                <Checkbox
+                  checked={transactions.length > 0 && selectedIds.size === transactions.length}
                   onCheckedChange={toggleAll}
                   aria-label="Seleccionar todas"
                 />
               </TableHead>
-              <TableHead className="w-[140px]">Fecha</TableHead>
+              <TableHead className="w-[88px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead className="w-[65px]">Tipo</TableHead>
-              <TableHead className="w-[96px] text-right">ARS</TableHead>
-              <TableHead className="w-[88px] text-right">USD Ofic.</TableHead>
-              <TableHead className="w-[88px] text-right">USD Crip.</TableHead>
-              <TableHead className="w-[80px]">Creador</TableHead>
-              <TableHead className="w-[44px]"></TableHead>
+              <TableHead className="w-[120px]">Categoría</TableHead>
+              <TableHead className="w-[60px]">Tipo</TableHead>
+              <TableHead className="w-[90px] text-right">ARS</TableHead>
+              <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Of.</TableHead>
+              <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Cr.</TableHead>
+              <TableHead className="w-[72px]">Creador</TableHead>
+              <TableHead className="w-10"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -208,35 +208,25 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
-                  <TableCell className="font-mono text-sm">{formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat })}</TableCell>
-                  <TableCell className="privacy-sensitive font-medium">
+                  <TableCell className="font-mono text-xs tabular-nums">
+                    {formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false })}
+                  </TableCell>
+                  <TableCell className="privacy-sensitive font-medium text-sm">
                     {transaction.description}
                     {transaction.is_projected && (
-                      <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 text-[0.6rem] font-bold text-violet-500">
-                        ● Proyectado
+                      <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[0.6rem] font-bold text-violet-500">
+                        ● Proy.
                       </span>
                     )}
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
-                      {transaction.category ? (
-                        <Badge variant="outline" className="font-normal">
-                          {transaction.category.name}
-                        </Badge>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                      {transaction.transaction_type === "transfer" && transaction.category?.is_savings_transfer && (
-                        <Badge variant="outline" className="text-xs">
-                          🏦 Ahorros
-                        </Badge>
-                      )}
-                      {transaction.transaction_type === "transfer" && transaction.is_balance_deducting && !transaction.category?.is_savings_transfer && (
-                        <Badge variant="outline" className="text-xs">
-                          📊 Impacta balance
-                        </Badge>
-                      )}
-                    </div>
+                    {transaction.category ? (
+                      <Badge variant="outline" className="max-w-[110px] truncate font-normal text-xs">
+                        {transaction.category.name}
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn("text-xs", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
@@ -245,7 +235,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "privacy-sensitive text-right font-mono",
+                      "privacy-sensitive text-right font-mono text-xs tabular-nums",
                       transaction.transaction_type === "income" && "text-income",
                       transaction.transaction_type === "expense" && "text-expense",
                       transaction.transaction_type === "transfer" && "text-transfer",
@@ -253,20 +243,20 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   >
                     {formatCurrency(transaction.amount_ars)}
                   </TableCell>
-                  <TableCell className="privacy-sensitive text-right font-mono text-muted-foreground">
+                  <TableCell className="hidden xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_oficial, "USD")}
                   </TableCell>
-                  <TableCell className="privacy-sensitive text-right font-mono text-muted-foreground">
+                  <TableCell className="hidden xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </TableCell>
                   <TableCell>
                     {transaction.creator ? (
-                      <Badge 
-                        variant="outline" 
-                        className="text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                      <Badge
+                        variant="outline"
+                        className="max-w-[66px] truncate text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
                         style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
                       >
-                        {transaction.creator.full_name}
+                        {transaction.creator.full_name.split(" ")[0]}
                       </Badge>
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>

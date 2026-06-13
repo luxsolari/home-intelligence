@@ -267,12 +267,14 @@ export function daysUntilDateTime(value: string | null | undefined, now = new Da
   return Math.ceil((target.getTime() - now.getTime()) / (24 * 60 * 60 * 1000))
 }
 
-export function formatDateOnlyCompactAR(value: string): string {
+export function formatDateOnlyCompactAR(value: string, options: { includeYear?: boolean } = {}): string {
+  const { includeYear = true } = options
   const parsed = parseDateOnly(value)
   if (!parsed) return "-"
 
   const day = String(parsed.day).padStart(2, "0")
   const month = AR_SHORT_MONTHS[parsed.month - 1] || ""
+  if (!includeYear) return `${day} ${month}`
   return `${day} ${month} ${parsed.year}`
 }
 
