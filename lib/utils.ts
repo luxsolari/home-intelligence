@@ -156,6 +156,26 @@ export function getCategoryBadgeStyle() {
 }
 
 /**
+ * Returns theme-aware badge classes for asset type badges
+ * Light mode: colored background + dark text
+ * Dark mode: dark tinted background + light text
+ */
+export function getAssetTypeBadgeStyle(type: string | null): string {
+  switch (type) {
+    case "crypto":
+      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+    case "stocks":
+      return "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
+    case "savings":
+      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+    case "other":
+      return "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+    default:
+      return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+  }
+}
+
+/**
  * Returns theme-aware badge classes for status/info badges
  * Light mode: medium fill + white text
  * Dark mode: tinted background + colored text
