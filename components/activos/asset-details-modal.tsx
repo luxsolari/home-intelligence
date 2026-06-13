@@ -7,14 +7,8 @@ import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
+import { ASSET_TYPE_LABELS } from "./asset-form"
 import type { Asset } from "@/lib/types"
-
-const TYPE_LABELS: Record<string, string> = {
-  crypto: "Crypto",
-  stocks: "Acciones",
-  savings: "Ahorros",
-  other: "Otro",
-}
 
 interface AssetDetailsModalProps {
   asset: Asset | null
@@ -39,7 +33,7 @@ export function AssetDetailsModal({ asset, open, onOpenChange }: AssetDetailsMod
           {asset.asset_type && (
             <div className="flex flex-wrap gap-2">
               <Badge className={cn("text-xs", getAssetTypeBadgeStyle(asset.asset_type))}>
-                {TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
+                {ASSET_TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
               </Badge>
             </div>
           )}

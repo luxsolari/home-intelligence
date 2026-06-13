@@ -24,15 +24,8 @@ import {
 import { TableCell, TableRow } from "@/components/ui/table"
 import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { MoreHorizontal, Edit, Trash2 } from "lucide-react"
-import { AssetForm } from "./asset-form"
+import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
 import type { Asset } from "@/lib/types"
-
-const TYPE_LABELS: Record<string, string> = {
-  crypto: "Crypto",
-  stocks: "Acciones",
-  savings: "Ahorros",
-  other: "Otro",
-}
 
 interface AssetsCompactRowProps {
   asset: Asset
@@ -70,7 +63,7 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: 
         <TableCell className="w-[100px]">
           {asset.asset_type ? (
             <Badge className={cn("text-[10px]", getAssetTypeBadgeStyle(asset.asset_type))}>
-              {TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
+              {ASSET_TYPE_LABELS[asset.asset_type] ?? asset.asset_type}
             </Badge>
           ) : (
             <span className="text-xs text-muted-foreground">—</span>
@@ -95,7 +88,7 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: 
         </TableCell>
 
         <TableCell className="hidden sm:table-cell">
-          <span className="text-sm text-muted-foreground">{asset.platform || "—"}</span>
+          <span className="privacy-sensitive text-sm text-muted-foreground">{asset.platform || "—"}</span>
         </TableCell>
 
         <TableCell className="hidden md:table-cell">
