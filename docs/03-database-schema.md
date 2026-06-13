@@ -140,6 +140,7 @@ CREATE TYPE transaction_type_enum AS ENUM ('expense', 'income', 'transfer');
 | `created_by` | UUID | FK a profiles |
 | `created_at` | TIMESTAMPTZ | Fecha de creación |
 | `updated_at` | TIMESTAMPTZ | Última actualización |
+| `is_projected` | BOOLEAN | Flag indicating if transaction is a projected/forecast entry |
 
 **Índices:**
 - PRIMARY KEY en `id`
