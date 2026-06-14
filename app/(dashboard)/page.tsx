@@ -314,12 +314,15 @@ function buildCryptoSparklineByCoin(history: CryptoPrice[], cutoffIso: string | 
   return sparklineByCoin
 }
 
+const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
 export default async function DashboardPage() {
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
   const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
   const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
+  const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
 
   const [
     recentTransactions,
@@ -494,6 +497,26 @@ export default async function DashboardPage() {
     ? cumulativeResult.data
     : null
 
+  // "Mes anterior" = net del mes anterior + net del mes en curso (los últimos dos meses)
+  const lastMonthNet = {
+    ars: (lastMonthTotals?.income.ars || 0) - (lastMonthTotals?.expense.ars || 0) - (lastMonthTotals?.transfer_deducting?.ars || 0),
+    usd_oficial: (lastMonthTotals?.income.usd_oficial || 0) - (lastMonthTotals?.expense.usd_oficial || 0) - (lastMonthTotals?.transfer_deducting?.usd_oficial || 0),
+    usd_crypto: (lastMonthTotals?.income.usd_crypto || 0) - (lastMonthTotals?.expense.usd_crypto || 0) - (lastMonthTotals?.transfer_deducting?.usd_crypto || 0),
+  }
+  const currentMonthNet = {
+    ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
+    usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
+    usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
+  }
+  const cumulativeBalancePrevMonth = {
+    balance: {
+      ars: lastMonthNet.ars + currentMonthNet.ars,
+      usd_oficial: lastMonthNet.usd_oficial + currentMonthNet.usd_oficial,
+      usd_crypto: lastMonthNet.usd_crypto + currentMonthNet.usd_crypto,
+    },
+    firstTransactionDate: null,
+  }
+
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
     usd_crypto: "Crypto",
@@ -661,7 +684,12 @@ export default async function DashboardPage() {
         <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
 
         {/* KPI Cards */}
-        <KPICards data={kpiData} cumulativeBalance={cumulativeBalance} />
+        <KPICards
+          data={kpiData}
+          cumulativeBalance={cumulativeBalance}
+          cumulativeBalancePrevMonth={cumulativeBalancePrevMonth}
+          prevMonthLabel={prevMonthLabel}
+        />
 
         {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-12">

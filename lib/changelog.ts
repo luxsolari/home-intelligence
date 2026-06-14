@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.0";
+export const APP_VERSION = "0.8.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.1",
+    date: "2026-06-14",
+    title: "El Retrovisor",
+    description: "El KPI de Saldo Actual ahora tiene un selector de perspectiva: podés ver el saldo desde el primer registro o al cierre del mes anterior.",
+    changes: [
+      {
+        type: "improved",
+        title: "Selector de modo en Saldo Actual",
+        description: "Dos botones en el KPI permiten alternar entre 'Desde inicio' (saldo acumulado total) y el nombre del mes anterior (saldo al cierre del último mes cerrado).",
+      },
+    ],
+  },
   {
     version: "0.8.0",
     date: "2026-06-13",
