@@ -37,7 +37,7 @@ export type UserRole = "admin" | "member" | "viewer"
 
 export interface PendingDeletion {
   id: string
-  resource_type: "transaction" | "subscription" | "asset"
+  resource_type: "transaction" | "subscription" | "asset" | "category"
   resource_id: string
   requested_by: string
   requested_at: string
@@ -78,7 +78,7 @@ export interface PendingEditWithDetail extends PendingEdit {
 export interface MemberPermission {
   id: string
   user_id: string | null   // null = global default
-  resource_type: "transaction" | "subscription"
+  resource_type: "transaction" | "subscription" | "category"
   edit_mode: EditMode                          // own records
   others_member_edit_mode: EditMode            // other members' records
   others_admin_edit_mode: OthersAdminEditMode  // admin-owned records (capped, no 'allow')
@@ -107,6 +107,7 @@ export interface Category {
   sort_order: number
   is_active: boolean
   created_by: string | null
+  updated_by: string | null
   created_at: string
   updated_at: string
 }

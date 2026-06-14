@@ -17,17 +17,23 @@ import {
 } from "@/components/ui/dialog"
 import { createCategory, updateCategory, deleteCategory, toggleCategoryActive } from "@/lib/actions/categories"
 import type { Category, TransactionType } from "@/lib/types"
+import type { Profile } from "@/lib/actions/profiles"
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Switch } from "@/components/ui/switch"
 import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 interface SettingsCategoriesProps {
   categories: Category[]
   usageCounts: Record<string, number>
+  currentUserId: string
+  isAdmin: boolean
+  profiles: Profile[]
 }
 
-export function SettingsCategories({ categories, usageCounts }: SettingsCategoriesProps) {
+export function SettingsCategories({ categories, usageCounts, currentUserId, isAdmin, profiles }: SettingsCategoriesProps) {
+  const profileMap = new Map(profiles.map((p) => [p.id, p.full_name]))
   const router = useRouter()
   const [loading, setLoading] = useState<string | null>(null)
   const [newName, setNewName] = useState("")
@@ -122,8 +128,12 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
     setLoading(id)
     setError(null)
     const result = await deleteCategory(id)
-    if (!result.success) setError(result.error || "Error al eliminar")
-    else {
+    if (!result.success) {
+      setError(result.error || "Error al eliminar")
+    } else if (result.requested) {
+      setDeleteTarget(null)
+      toast.success("Solicitud enviada al administrador para su aprobación")
+    } else {
       setDeleteTarget(null)
       router.refresh()
     }
@@ -196,24 +206,32 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{cat.name}</span>
-                    {cat.type === "transfer" && (
-                      <>
-                        {cat.is_savings_transfer ? (
-                          <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
-                            Transferencia a ahorros
-                          </Badge>
-                        ) : (
-                          <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
-                            {cat.balance_deducting_default
-                              ? `Impacta balance · ${cat.default_transfer_direction === "entrada" ? "Entrada" : "Salida"}`
-                              : "No impacta"}
-                          </Badge>
-                        )}
-                      </>
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{cat.name}</span>
+                      {cat.type === "transfer" && (
+                        <>
+                          {cat.is_savings_transfer ? (
+                            <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
+                              Transferencia a ahorros
+                            </Badge>
+                          ) : (
+                            <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
+                              {cat.balance_deducting_default
+                                ? `Impacta balance · ${cat.default_transfer_direction === "entrada" ? "Entrada" : "Salida"}`
+                                : "No impacta"}
+                            </Badge>
+                          )}
+                        </>
+                      )}
+                      {!cat.is_active && <Badge className={cn("text-[10px] h-5", getStatusBadgeStyle("default"))}>Inactiva</Badge>}
+                    </div>
+                    {(cat.created_by || cat.updated_by) && (
+                      <span className="text-[10px] text-muted-foreground">
+                        {cat.created_by && `Creado por ${profileMap.get(cat.created_by) ?? "Sistema"}`}
+                        {cat.updated_by && cat.updated_by !== cat.created_by && ` · Editado por ${profileMap.get(cat.updated_by) ?? "?"}`}
+                      </span>
                     )}
-                    {!cat.is_active && <Badge className={cn("text-[10px] h-5", getStatusBadgeStyle("default"))}>Inactiva</Badge>}
                   </div>
                 )}
               </div>
@@ -263,37 +281,42 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
                   >
                     {cat.is_active ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </Button>
-                  <Dialog open={deleteTarget?.id === cat.id} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                        onClick={() => setDeleteTarget(cat)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Eliminar categoria</DialogTitle>
-                        <DialogDescription>
-                          {usageCounts[cat.id]
-                            ? `Esta categoria tiene ${usageCounts[cat.id]} transacciones asociadas. No se puede eliminar hasta reasignarlas.`
-                            : `Estas seguro de eliminar "${cat.name}"? Esta accion no se puede deshacer.`}
-                        </DialogDescription>
-                      </DialogHeader>
-                      <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
-                        {!usageCounts[cat.id] && (
-                          <Button variant="destructive" onClick={() => handleDelete(cat.id)} disabled={loading === cat.id}>
-                            {loading === cat.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Eliminar
-                          </Button>
+                  {(isAdmin || cat.created_by === currentUserId) && (
+                    <Dialog open={deleteTarget?.id === cat.id} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setError(null) } }}>
+                      <DialogTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                          onClick={() => { setDeleteTarget(cat); setError(null) }}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Eliminar categoría</DialogTitle>
+                          <DialogDescription>
+                            {usageCounts[cat.id]
+                              ? `Esta categoría tiene ${usageCounts[cat.id]} transacciones asociadas. No se puede eliminar hasta reasignarlas.`
+                              : `¿Estás seguro de eliminar "${cat.name}"? Esta acción no se puede deshacer.`}
+                          </DialogDescription>
+                        </DialogHeader>
+                        {error && deleteTarget?.id === cat.id && (
+                          <p className="text-sm text-destructive">{error}</p>
                         )}
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                        <DialogFooter>
+                          <Button variant="outline" onClick={() => { setDeleteTarget(null); setError(null) }}>Cancelar</Button>
+                          {!usageCounts[cat.id] && (
+                            <Button variant="destructive" onClick={() => handleDelete(cat.id)} disabled={loading === cat.id}>
+                              {loading === cat.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                              Eliminar
+                            </Button>
+                          )}
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  )}
                 </div>
               )}
             </div>
@@ -482,7 +505,7 @@ export function SettingsCategories({ categories, usageCounts }: SettingsCategori
         </div>
       </div>
 
-      {error && (
+      {error && !deleteTarget && (
         <p className="text-sm text-destructive">{error}</p>
       )}
 

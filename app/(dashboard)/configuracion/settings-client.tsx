@@ -115,7 +115,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "transactions" && <SettingsTransactions settings={settings} />}
-        {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
+        {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
@@ -129,7 +129,7 @@ export function SettingsClient({ settings, categories, usageCounts, stats, profi
         {active === "projections" && <SettingsProjections settings={settings} />}
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "transactions" && <SettingsTransactions settings={settings} />}
-        {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} />}
+        {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
         {active === "rates" && <SettingsRates settings={settings} />}
         {active === "theme" && <SettingsTheme />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}

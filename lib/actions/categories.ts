@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
-import type { Category, TransactionType } from "@/lib/types"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { requestDeletion } from "@/lib/actions/pending-deletions"
+import type { Category, TransactionType, EditMode } from "@/lib/types"
 
 export async function getCategories(type?: TransactionType) {
   const supabase = await createClient()
@@ -48,6 +51,8 @@ export async function createCategory(
   defaultTransferDirection: "entrada" | "salida" | null = null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
+  const profile = await getCurrentProfile()
+  if (!profile) return { success: false, error: "No autenticado" }
 
   // Get max sort_order for this type
   const { data: existing } = await supabase
@@ -78,6 +83,7 @@ export async function createCategory(
     is_active: true,
     color: "",
     icon: "",
+    created_by: profile.id,
   })
 
   if (error) return { success: false, error: error.message }
@@ -99,14 +105,17 @@ export async function updateCategory(
   defaultTransferDirection?: "entrada" | "salida" | null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
-  
+  const profile = await getCurrentProfile()
+  if (!profile) return { success: false, error: "No autenticado" }
+
   // Fetch category to determine its type
   const { data: category } = await supabase.from("categories").select("type").eq("id", id).single()
   const categoryType = category?.type
-  
+
   const updateData: {
     name: string
     updated_at: string
+    updated_by: string
     balance_deducting_default?: boolean
     is_savings_transfer?: boolean
     default_transfer_direction?: "entrada" | "salida" | null
@@ -118,6 +127,7 @@ export async function updateCategory(
   } = {
     name,
     updated_at: new Date().toISOString(),
+    updated_by: profile.id,
   }
 
   // Handle savings transfer flag
@@ -155,8 +165,11 @@ export async function updateCategory(
 
 export async function deleteCategory(
   id: string,
-): Promise<{ success: boolean; error?: string; usageCount?: number }> {
+): Promise<{ success: boolean; error?: string; usageCount?: number; requested?: boolean }> {
   const supabase = await createClient()
+  const profile = await getCurrentProfile()
+
+  if (!profile) return { success: false, error: "No autenticado" }
 
   // Check usage first
   const { count } = await supabase
@@ -165,10 +178,44 @@ export async function deleteCategory(
     .eq("category_id", id)
 
   if (count && count > 0) {
-    return { success: false, error: `Esta categoria tiene ${count} transacciones asociadas. Eliminalas primero o reasignalas.`, usageCount: count }
+    return { success: false, error: `Esta categoría tiene ${count} transacciones asociadas. Eliminalas primero o reasignalas.`, usageCount: count }
   }
 
-  const { error } = await supabase.from("categories").delete().eq("id", id)
+  // Admins delete directly
+  if (profile.role === "admin") {
+    const { error } = await supabase.from("categories").delete().eq("id", id)
+    if (error) return { success: false, error: error.message }
+    revalidatePath("/configuracion")
+    return { success: true }
+  }
+
+  // Members: enforce ownership — only the creator can request deletion
+  const { data: category } = await supabase.from("categories").select("created_by").eq("id", id).single()
+  if (!category || category.created_by !== profile.id) {
+    return { success: false, error: "Solo podés eliminar categorías que vos creaste" }
+  }
+
+  // Resolve effective permission (user-specific overrides global; default is "allow")
+  const [{ data: userPerm }, { data: globalPerm }] = await Promise.all([
+    supabase.from("member_permissions").select("edit_mode").eq("user_id", profile.id).eq("resource_type", "category").maybeSingle(),
+    supabase.from("member_permissions").select("edit_mode").is("user_id", null).eq("resource_type", "category").maybeSingle(),
+  ])
+
+  const effectiveMode = (userPerm?.edit_mode ?? globalPerm?.edit_mode ?? "allow") as EditMode
+
+  if (effectiveMode === "block") {
+    return { success: false, error: "No tenés permiso para eliminar categorías" }
+  }
+
+  if (effectiveMode === "request") {
+    const result = await requestDeletion("category", id)
+    if (!result.success) return { success: false, error: result.error }
+    return { success: true, requested: true }
+  }
+
+  // effectiveMode === "allow" → bypass RLS with admin client
+  const adminClient = createAdminClient()
+  const { error } = await adminClient.from("categories").delete().eq("id", id)
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/configuracion")
