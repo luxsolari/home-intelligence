@@ -20,7 +20,7 @@ const INTERVAL_OPTIONS = [
 ] as const
 
 const TABS = [
-  { key: "sistema",     label: "Sistema",      icon: Settings2  },
+  { key: "sistema",     label: "General",      icon: Settings2  },
   { key: "projections", label: "Proyecciones", icon: Calculator },
   { key: "rates",       label: "Cotizaciones", icon: TrendingUp },
   { key: "data",        label: "Datos",        icon: Database   },
