@@ -101,7 +101,7 @@ export function SubscriptionsCompactRow({
         {/* Name + category + badges */}
         <TableCell>
           <div className="min-w-0">
-            <span className="privacy-sensitive block truncate font-medium leading-snug">{s.service_name}</span>
+            <span className="privacy-sensitive block truncate max-w-[220px] font-medium leading-snug">{s.service_name}</span>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               {s.category && (
                 <Badge variant="outline" className="text-[10px] px-1 py-0">

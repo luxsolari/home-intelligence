@@ -49,10 +49,10 @@ function KPICard({
   const resolvedSubtitleVariant = subtitleVariant ?? "default"
 
   return (
-    <Card className="border border-border">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
+    <Card className="border border-border h-full flex flex-col">
+      <CardContent className="p-4 flex flex-col flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 flex-1 min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 <span className="leading-tight">{title}</span>
               {titleHelp && (
@@ -92,7 +92,7 @@ function KPICard({
           </div>
           <div
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-md",
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
               variant === "income" && "bg-income/10 text-income",
               variant === "expense" && "bg-expense/10 text-expense",
               variant === "default" && "bg-muted text-muted-foreground",
@@ -103,7 +103,7 @@ function KPICard({
         </div>
 
         {change !== undefined && (
-          <div className="mt-3 flex items-center gap-1 text-xs">
+          <div className="mt-auto pt-3 flex items-center gap-1 text-xs">
             {isPositive && <ArrowUpRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
             {isNegative && <ArrowDownRight className={cn("h-3 w-3", isFavorableChange ? "text-income" : "text-expense")} />}
             <span className={cn("privacy-sensitive", hasNumericChange ? isFavorableChange && "text-income" : "text-muted-foreground", hasNumericChange && isUnfavorableChange && "text-expense")}>
@@ -164,7 +164,7 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid gap-4 auto-rows-fr md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {/* Saldo Actual — con selector de modo */}
       <SaldoActualCard
         cumulativeBalance={cumulativeBalance ?? null}
@@ -223,20 +223,20 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
         value={`${data.savingsRateProjected.toFixed(2)}%`}
         subtitle={
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Modelo</span>
-              <Badge className={cn("text-[10px] font-normal", getCategoryBadgeStyle())}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
+              <Badge className={cn("text-[10px] font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.savingsProjectionModel]}
               </Badge>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye transferencias</span>
               <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
                 {data.savingsProjectionIncludesTransfers ? "Sí" : "No"}
               </Badge>
             </div>
             <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground whitespace-nowrap">A la fecha</span>
               <span className="privacy-sensitive font-semibold text-foreground">{data.savingsRateActual.toFixed(2)}%</span>
             </div>
           </div>
@@ -250,20 +250,20 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
         value={`${data.projectedExpenseRate.toFixed(2)}%`}
         subtitle={
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Modelo</span>
-              <Badge className={cn("text-[10px] font-normal", getCategoryBadgeStyle())}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
+              <Badge className={cn("text-[10px] font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.expenseKpiProjectionModel]}
               </Badge>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Incluye transferencias</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye transferencias</span>
               <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
                 {data.expenseProjectionIncludesTransfers ? "Sí" : "No"}
               </Badge>
             </div>
             <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground whitespace-nowrap">A la fecha</span>
               <span className="privacy-sensitive font-semibold text-foreground">{data.currentExpenseRate.toFixed(2)}%</span>
             </div>
           </div>

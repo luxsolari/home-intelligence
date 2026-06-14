@@ -70,7 +70,7 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: 
           )}
         </TableCell>
 
-        <TableCell>
+        <TableCell className="font-medium truncate max-w-[200px]">
           <div className="min-w-0">
             <span className="privacy-sensitive block truncate font-medium leading-snug">{asset.name}</span>
             {asset.creator && (
@@ -87,7 +87,7 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: 
           </div>
         </TableCell>
 
-        <TableCell className="hidden sm:table-cell">
+        <TableCell className="hidden sm:table-cell truncate max-w-[150px]">
           <span className="privacy-sensitive text-sm text-muted-foreground">{asset.platform || "—"}</span>
         </TableCell>
 

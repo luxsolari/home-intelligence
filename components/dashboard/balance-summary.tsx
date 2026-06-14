@@ -22,14 +22,14 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
   }
 
   return (
-    <Card className="border border-border">
+    <Card className="border border-border h-full flex flex-col">
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-muted-foreground" />
+          <BarChart3 className="shrink-0 h-10 w-10 text-muted-foreground" />
           <CardTitle className="font-serif text-base font-bold">Balance Anual {data.year}</CardTitle>
         </div>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-0 flex flex-col flex-1">
         <div className="space-y-4">
           {/* Progress Bar */}
           <div>

@@ -26,14 +26,14 @@ export function AssetsSummary({ assets }: AssetsSummaryProps) {
   const totalArs = assets.reduce((sum, asset) => sum + asset.amountArs, 0)
 
   return (
-    <Card className="border border-border">
+    <Card className="border border-border h-full flex flex-col">
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-muted-foreground" />
+          <Wallet className="shrink-0 h-10 w-10 text-muted-foreground" />
           <CardTitle className="font-serif text-base font-bold">Tenencias / Activos</CardTitle>
         </div>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-0 flex flex-col flex-1">
         <div className="space-y-2">
           {/* Header */}
           <div className="grid grid-cols-3 gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">

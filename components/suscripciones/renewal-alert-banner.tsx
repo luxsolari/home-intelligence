@@ -74,20 +74,20 @@ export function RenewalAlertBanner({ subscriptions, alertDays }: RenewalAlertBan
 
   return (
     <div
-      className={`relative flex items-start gap-3 rounded-lg border p-4 ${
+      className={`relative flex flex-col gap-2 md:flex-row md:items-center rounded-lg border p-4 ${
         hasOverdue
           ? "border-l-4 border-l-red-500 bg-red-50 dark:bg-red-950/20"
           : "border-l-4 border-l-primary/60 bg-primary/5"
       }`}
     >
       <Bell className={`mt-0.5 h-4 w-4 shrink-0 ${hasOverdue ? "text-expense" : "text-primary"}`} />
-      <div className="flex-1 space-y-1">
-        <p className={`text-sm font-medium ${hasOverdue ? "text-foreground" : "text-foreground"}`}>
+      <div className="flex-1 space-y-1 min-w-0">
+        <p className={`break-words text-sm font-medium ${hasOverdue ? "text-foreground" : "text-foreground"}`}>
           {hasOverdue ? "Renovaciones vencidas" : "Renovaciones próximas"}
         </p>
         <ul className="space-y-0.5">
           {entries.map((e) => (
-            <li key={e.id} className="text-xs text-muted-foreground">
+            <li key={e.id} className="text-xs text-muted-foreground break-words">
               <span className="font-medium privacy-sensitive">{e.name}</span>
               {e.isOverdue
                 ? ` — vencida hace ${Math.abs(e.days)} ${Math.abs(e.days) === 1 ? "día" : "días"}`

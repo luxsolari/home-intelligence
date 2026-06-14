@@ -82,12 +82,12 @@ function DiffRow({ editId, original, proposed }: DiffRowProps) {
       </button>
 
       {open && (
-        <div className="mt-2 rounded border divide-y text-xs">
+        <div className="mt-2 rounded border divide-y text-xs my-2">
           {changes.map((c) => (
             <div key={`${editId}-${c.key}`} className="grid grid-cols-3 gap-2 px-3 py-2">
               <span className="font-medium text-muted-foreground">{c.label}</span>
-              <span className="line-through text-destructive/70">{formatValue(c.from)}</span>
-              <span className="text-foreground font-medium">{formatValue(c.to)}</span>
+              <span className="break-words max-w-full line-through text-destructive/70">{formatValue(c.from)}</span>
+              <span className="break-words max-w-full text-foreground font-medium">{formatValue(c.to)}</span>
             </div>
           ))}
         </div>

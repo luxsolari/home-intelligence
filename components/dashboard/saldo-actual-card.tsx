@@ -54,9 +54,9 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
       : `arrastrado desde ${prevMonthLabel}`
 
   return (
-    <Card className="border border-border">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
+    <Card className="border border-border h-full flex flex-col">
+      <CardContent className="p-4 flex flex-col flex-1">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <span className="leading-tight">Saldo Actual</span>

@@ -62,14 +62,14 @@ export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
         return (
           <div
             key={req.id}
-            className="flex items-center justify-between rounded-lg border bg-card p-4"
+            className="flex items-center justify-between rounded-lg border bg-card p-4 max-w-full"
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
                 <Clock className="h-4 w-4 text-muted-foreground" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
+                <p className="break-words text-sm font-medium">
                   {RESOURCE_TYPE_LABEL[req.resource_type]}: {req.resource_label}
                 </p>
                 <p className="text-xs text-muted-foreground">

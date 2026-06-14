@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] "Pulida e Responsiva" - 2026-06-14
+
+### Fixed
+- **Text wrapping and truncation** — Complete UI polish across 20+ components: badges, table cells, modal content, form fields. Implemented global pattern of `truncate max-w-[XXXpx]` and `break-words` for responsive text handling on small screens.
+- **Equal-height card layouts** — Applied `h-full flex flex-col` + `flex flex-col flex-1` pattern to KPI cards, dashboard panels, balance summary, assets summary, and recent transactions for visual consistency.
+- **Icon alignment in card headers** — Icons now use `shrink-0 h-10 w-10` to prevent compression when adjacent text is long or truncated.
+- **Form and modal text wrapping** — Labels use `block mb-1`, inputs have `max-w-full`, and modal descriptions use `break-words`. Privacy-sensitive content blurs correctly in privacy mode.
+- **Responsive alerts and banners** — Veraz alert and subscription renewal banner now wrap properly on mobile with layouts that adapt from `flex-col` (mobile) to `flex-row` (desktop).
+
 ## [0.8.1] "El Retrovisor" - 2026-06-14
 
 ### Changed
