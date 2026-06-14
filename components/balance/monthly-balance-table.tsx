@@ -5,11 +5,14 @@ import type { MonthlyBalance } from "@/lib/actions/balance"
 import type { Category } from "@/lib/types"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { computeRunningBalances } from "@/lib/cumulative-balance-utils"
+import type { CurrencyBalance } from "@/lib/cumulative-balance-utils"
 
 interface MonthlyBalanceTableProps {
   months: MonthlyBalance[]
   categories: Category[]
   year: number
+  carryInBalance?: CurrencyBalance
 }
 
 const MONTH_NAMES = [
@@ -27,7 +30,7 @@ const MONTH_NAMES = [
   "Diciembre",
 ]
 
-export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalanceTableProps) {
+export function MonthlyBalanceTable({ months, categories, year, carryInBalance }: MonthlyBalanceTableProps) {
   const [currency, setCurrency] = useState<"ars" | "usd_oficial" | "usd_crypto">("ars")
 
   const formatCurrency = (value: number, curr: typeof currency) => {
@@ -49,6 +52,16 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
   const expenseCategories = categories.filter((cat) => cat.type === "expense")
   const incomeCategories = categories.filter((cat) => cat.type === "income")
   const transferCategories = categories.filter((cat) => cat.type === "transfer")
+
+  const effectiveCarryIn = carryInBalance ?? { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+
+  const monthlyDeltas = months.map((month) => ({
+    ars: month.totals.income.ars - month.totals.expenses.ars - month.totals.deductingTransfers.ars,
+    usd_oficial: month.totals.income.usd_oficial - month.totals.expenses.usd_oficial - month.totals.deductingTransfers.usd_oficial,
+    usd_crypto: month.totals.income.usd_crypto - month.totals.expenses.usd_crypto - month.totals.deductingTransfers.usd_crypto,
+  }))
+
+  const runningBalances = computeRunningBalances(effectiveCarryIn, monthlyDeltas)
 
   return (
     <div className="space-y-4">
@@ -126,6 +139,35 @@ export function MonthlyBalanceTable({ months, categories, year }: MonthlyBalance
                       </span>
                     )
                   })()}
+                </td>
+              </tr>
+
+              {/* SALDO ARRASTRADO */}
+              <tr className="border-b border-border/40 bg-muted/20 text-sm">
+                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2 font-serif text-xs uppercase tracking-wide text-muted-foreground">
+                  Saldo arrastrado
+                </td>
+                {runningBalances.map((rb, i) => {
+                  const value = rb[currency]
+                  const isPositive = value > 0
+                  const isNegative = value < 0
+                  const colorClass = isPositive ? "text-income" : isNegative ? "text-expense" : ""
+                  return (
+                    <td key={months[i].month} className={`privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums ${colorClass}`}>
+                      {formatCurrency(value, currency)}
+                    </td>
+                  )
+                })}
+                <td className={`privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums ${
+                  runningBalances.length > 0 && runningBalances[runningBalances.length - 1][currency] > 0
+                    ? "text-income"
+                    : runningBalances.length > 0 && runningBalances[runningBalances.length - 1][currency] < 0
+                    ? "text-expense"
+                    : ""
+                }`}>
+                  {runningBalances.length > 0
+                    ? formatCurrency(runningBalances[runningBalances.length - 1][currency], currency)
+                    : formatCurrency(effectiveCarryIn[currency], currency)}
                 </td>
               </tr>
 

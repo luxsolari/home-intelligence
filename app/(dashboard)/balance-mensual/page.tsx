@@ -1,5 +1,6 @@
 import { Header } from "@/components/layout/header"
 import { getMonthlyBalanceByYear } from "@/lib/actions/balance"
+import { getCumulativeBalance } from "@/lib/actions/transactions"
 import { MonthlyBalanceTable } from "@/components/balance/monthly-balance-table"
 import { Card } from "@/components/ui/card"
 import { YearSelector } from "@/components/balance/year-selector"
@@ -15,7 +16,10 @@ export default async function BalanceMensualPage({ searchParams }: PageProps) {
   const currentYear = new Date().getFullYear()
   const selectedYear = params.year ? Number.parseInt(params.year, 10) : currentYear
 
-  const result = await getMonthlyBalanceByYear(selectedYear)
+  const [result, carryInResult] = await Promise.all([
+    getMonthlyBalanceByYear(selectedYear),
+    getCumulativeBalance({ upToDate: `${selectedYear}-01-01` }),
+  ])
 
   if (!result.success || !result.data) {
     return (
@@ -44,6 +48,10 @@ export default async function BalanceMensualPage({ searchParams }: PageProps) {
 
   const { months, categories } = result.data
 
+  const carryIn = carryInResult.success && carryInResult.data
+    ? carryInResult.data.balance
+    : { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+
   return (
     <div className="flex flex-col">
       <Header title="Balance Mensual" subtitle="Vista detallada de gastos e ingresos por mes" />
@@ -56,7 +64,7 @@ export default async function BalanceMensualPage({ searchParams }: PageProps) {
           </div>
         </div>
 
-        <MonthlyBalanceTable months={months} categories={categories} year={selectedYear} />
+        <MonthlyBalanceTable months={months} categories={categories} year={selectedYear} carryInBalance={carryIn} />
       </div>
     </div>
   )
