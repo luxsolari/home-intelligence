@@ -22,7 +22,7 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
   }
 
   return (
-    <Card className="border border-border h-full flex flex-col">
+    <Card className="border border-border flex flex-col">
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
           <BarChart3 className="shrink-0 h-10 w-10 text-muted-foreground" />

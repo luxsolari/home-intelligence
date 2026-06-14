@@ -73,7 +73,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
   }
 
   return (
-    <Card className="p-6 h-full flex flex-col">
+    <Card className="p-6 flex flex-col">
       <div className="space-y-4 flex flex-col flex-1">
         {/* Header -- matches CryptoPricesPanel style */}
         <div className="flex items-center justify-between">

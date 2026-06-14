@@ -54,7 +54,7 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
       : "desde cierre mes previo"
 
   return (
-    <Card className="border border-border h-full flex flex-col">
+    <Card className="border border-border flex flex-col">
       <CardContent className="p-4 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0 space-y-1">
