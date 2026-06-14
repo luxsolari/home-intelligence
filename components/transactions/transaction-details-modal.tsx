@@ -69,9 +69,9 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="app-privacy-scope max-w-2xl" overlayClassName="bg-black/45 backdrop-blur-sm">
+      <DialogContent className="app-privacy-scope max-w-[90vw] md:max-w-[600px]" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg">{transaction.description}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-serif text-lg break-words">{transaction.description}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -86,7 +86,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             {transaction.category && (
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Categoría</p>
-                <Badge variant="outline" className="privacy-sensitive text-sm">
+                <Badge variant="outline" className="privacy-sensitive text-sm truncate max-w-[150px]">
                   {transaction.category.name}
                 </Badge>
               </div>
@@ -244,7 +244,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           {transaction.notes && (
             <div className="border-t pt-4">
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Notas</p>
-              <p className="privacy-sensitive text-sm text-muted-foreground">{transaction.notes}</p>
+              <p className="privacy-sensitive text-sm text-muted-foreground break-words">{transaction.notes}</p>
             </div>
           )}
 
