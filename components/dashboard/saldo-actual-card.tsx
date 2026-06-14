@@ -90,13 +90,13 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                 type="button"
                 onClick={() => setMode("prev_month")}
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium capitalize transition-colors",
+                  "rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
                   mode === "prev_month"
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {prevMonthLabel}
+                Mes anterior
               </button>
             </div>
 
