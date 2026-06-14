@@ -12,11 +12,44 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.1";
+export const APP_VERSION = "0.8.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.2",
+    date: "2026-06-14",
+    title: "Pulida e Responsiva",
+    description: "Pase completo de pulido visual: espaciado de texto responsivo en pantallas pequeñas, truncación de contenido largo, alineación de iconos en tarjetas y uniformidad de alturas en grillas.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Truncación y envolvimiento de texto en componentes",
+        description: "Soporte para badges truncados, descripciones de transacciones, nombres de activos y categorías. Implementado patrón global de `truncate max-w-[XXXpx]` en 20+ componentes.",
+      },
+      {
+        type: "fixed",
+        title: "Alturas iguales en tarjetas de grillas",
+        description: "Aplicado patrón `h-full flex flex-col` en Card + `flex flex-col flex-1` en CardContent para tarjetas de KPI, balance, activos e historial. Uso de `auto-rows-fr` en grillas.",
+      },
+      {
+        type: "fixed",
+        title: "Alineación de iconos en encabezados de tarjetas",
+        description: "Iconos fijos con `shrink-0 h-10 w-10` para evitar compresión cuando el texto es largo o está truncado.",
+      },
+      {
+        type: "fixed",
+        title: "Envolvimiento de texto en formularios y modales",
+        description: "Labels con `block mb-1`, inputs con `max-w-full`, descripciones modales con `break-words`. Textos sensibles a privacidad y contenido blurred correctamente cuando está activado el modo privacidad.",
+      },
+      {
+        type: "fixed",
+        title: "Responsividad en alertas y banners",
+        description: "Alertas de Veraz y renovación de suscripciones ahora usan `break-words` para envolvimiento en móvil, con layouts que adaptan entre móvil (`flex-col`) y desktop (`flex-row`).",
+      },
+    ],
+  },
   {
     version: "0.8.1",
     date: "2026-06-14",
