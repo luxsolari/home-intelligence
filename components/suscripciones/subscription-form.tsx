@@ -177,19 +177,20 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="service_name">Servicio *</Label>
+              <Label htmlFor="service_name" className="block mb-1">Servicio *</Label>
               <Input
                 id="service_name"
                 name="service_name"
                 defaultValue={subscription?.service_name}
                 placeholder="Netflix, Spotify, etc."
                 required
+                className="max-w-full"
               />
             </div>
 
             {/* Category combobox */}
             <div className="space-y-2">
-              <Label>Categoría</Label>
+              <Label className="block mb-1">Categoría</Label>
               {/* Hidden input so FormData picks up the value */}
               <input type="hidden" name="category" value={selectedCategory} />
               <Popover open={categoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
@@ -279,7 +280,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="period">Periodicidad</Label>
+              <Label htmlFor="period" className="block mb-1">Periodicidad</Label>
               <input type="hidden" name="period" value={selectedPeriod === "__custom__" ? customPeriodText : selectedPeriod} />
               <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
                 <SelectTrigger>
@@ -298,63 +299,69 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
                   value={customPeriodText}
                   onChange={(e) => setCustomPeriodText(e.target.value)}
                   autoFocus
+                  className="max-w-full"
                 />
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cost_usd">Costo USD</Label>
+              <Label htmlFor="cost_usd" className="block mb-1">Costo USD</Label>
               <AmountInput
                 id="cost_usd"
                 name="cost_usd"
                 defaultValue={subscription?.cost_usd}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cost_ars">Costo ARS</Label>
+              <Label htmlFor="cost_ars" className="block mb-1">Costo ARS</Label>
               <AmountInput
                 id="cost_ars"
                 name="cost_ars"
                 defaultValue={subscription?.cost_ars}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="payment_method">Método de Pago</Label>
+              <Label htmlFor="payment_method" className="block mb-1">Método de Pago</Label>
               <Input
                 id="payment_method"
                 name="payment_method"
                 defaultValue={subscription?.payment_method || ""}
                 placeholder="VISA-0944, AMEX-2007, etc."
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="renewal_date">Fecha de Renovación</Label>
+              <Label htmlFor="renewal_date" className="block mb-1">Fecha de Renovación</Label>
               <Input
                 id="renewal_date"
                 name="renewal_date"
                 type="date"
                 defaultValue={renewalDateDefault}
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="description">Descripción</Label>
+              <Label htmlFor="description" className="block mb-1">Descripción</Label>
               <Textarea
                 id="description"
                 name="description"
                 defaultValue={subscription?.description || ""}
                 placeholder="Notas adicionales..."
                 rows={3}
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="status">Estado</Label>
+              <Label htmlFor="status" className="block mb-1">Estado</Label>
               <Select value={status} onValueChange={(v) => setStatus(v as SubscriptionStatus)}>
                 <SelectTrigger id="status">
                   <SelectValue />
@@ -377,12 +384,13 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
 
             {status === "en_prueba" && (
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="trial_end_date">Fin de Prueba</Label>
+                <Label htmlFor="trial_end_date" className="block mb-1">Fin de Prueba</Label>
                 <Input
                   id="trial_end_date"
                   name="trial_end_date"
                   type="date"
                   defaultValue={trialDateDefault}
+                  className="max-w-full"
                 />
               </div>
             )}
