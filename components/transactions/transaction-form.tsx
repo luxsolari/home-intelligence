@@ -17,10 +17,10 @@ import {
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
 import { useToast } from "@/hooks/use-toast"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
-import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ } from "@/lib/date-utils"
+import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { AmountInput } from "@/components/ui/amount-input"
-import { AlertTriangle, CalendarClock } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 import type { Category, Transaction, TransactionType } from "@/lib/types"
 
 interface TransactionFormProps {
@@ -120,8 +120,11 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
       }
     }
 
-    if (transaction?.transaction_date && !Number.isNaN(new Date(transaction.transaction_date).getTime())) {
-      return getTimeHHmmInTZ(new Date(transaction.transaction_date), timezone)
+    if (transaction?.transaction_date) {
+      const dateObj = parseDateOnlyToLocalDate(transaction.transaction_date)
+      if (dateObj) {
+        return getTimeHHmmInTZ(dateObj, timezone)
+      }
     }
 
     return getTimeHHmmInTZ(new Date(), timezone)

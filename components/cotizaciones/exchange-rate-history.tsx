@@ -8,10 +8,9 @@ import { useTimeFormat } from "@/components/providers/time-format-context"
 
 interface ExchangeRateHistoryProps {
   history: ExchangeRate[]
-  className?: string
 }
 
-export function ExchangeRateHistory({ history, className }: ExchangeRateHistoryProps) {
+export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const formatCurrency = (value: number) => {
