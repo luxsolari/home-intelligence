@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3] "Correcciones Rápidas" - 2026-06-14
+
+### Fixed
+- **Saldo Actual toggle and footer text** — Changed label from "Mes anterior" to "Mes Previo" and footer from "arrastrado desde..." to "desde cierre mes previo" for clearer language.
+- **KPI projection model badges** — Fixed badge truncation in savings/expense KPI cards; projection model labels now display fully ("Extrapolación Mensual", etc.) instead of being cut off.
+
 ## [0.8.2] "Pulida e Responsiva" - 2026-06-14
 
 ### Fixed
