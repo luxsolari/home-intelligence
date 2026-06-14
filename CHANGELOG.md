@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - **Admin tabs from /configuracion** — Proyecciones, Cotizaciones, and Datos no longer appear in the user settings page. They were global system settings that had no business being exposed to members.
+- **General tab from /configuracion** — Nothing in this tab was wired to anything (date format not honored anywhere, other controls were decorative). Removed entirely.
 
 ## [0.8.6] "Firma y Sello" - 2026-06-14
 

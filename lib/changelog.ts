@@ -33,6 +33,11 @@ export const CHANGELOG: ChangelogVersion[] = [
         title: "Tabs de admin en /configuracion",
         description: "Proyecciones, Cotizaciones y Datos ya no aparecen en la página de configuración del usuario. Eran ajustes globales que no deberían estar expuestos a miembros.",
       },
+      {
+        type: "removed",
+        title: "Tab General eliminado de /configuracion",
+        description: "La pestaña General no tenía nada funcionando: formato de fecha no se respetaba en ningún lado y los demás controles eran decorativos. Se eliminó por completo.",
+      },
     ],
   },
   {
