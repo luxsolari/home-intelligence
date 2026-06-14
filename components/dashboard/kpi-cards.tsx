@@ -225,7 +225,7 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
-              <Badge className={cn("text-[10px] font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
+              <Badge className={cn("text-[10px] font-normal max-w-[180px]", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.savingsProjectionModel]}
               </Badge>
             </div>
@@ -252,7 +252,7 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
-              <Badge className={cn("text-[10px] font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
+              <Badge className={cn("text-[10px] font-normal max-w-[180px]", getCategoryBadgeStyle())}>
                 {projectionModelLabel[data.expenseKpiProjectionModel]}
               </Badge>
             </div>

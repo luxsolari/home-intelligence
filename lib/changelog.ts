@@ -12,11 +12,29 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.2";
+export const APP_VERSION = "0.8.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.3",
+    date: "2026-06-14",
+    title: "Correcciones Rápidas",
+    description: "Dos arreglos menores: labels claros en Saldo Actual y badges de proyecciones legibles.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Texto de Saldo Actual: Mes Previo",
+        description: "El toggle y el pie de página ahora usan la nomenclatura correcta 'Mes Previo' en lugar de 'Mes anterior' y 'arrastrado desde...'",
+      },
+      {
+        type: "fixed",
+        title: "Badges de modelo de proyección legibles",
+        description: "Los badges que muestran el modelo de proyección (Extrapolación Mensual, etc.) en las tarjetas KPI ya no están truncados y se pueden leer completamente.",
+      },
+    ],
+  },
   {
     version: "0.8.2",
     date: "2026-06-14",
