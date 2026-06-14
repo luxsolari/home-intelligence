@@ -93,33 +93,35 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Nombre</Label>
-            <Input id="name" name="name" defaultValue={asset?.name} placeholder="Activos en Binance" required />
+            <Label htmlFor="name" className="block mb-1">Nombre</Label>
+            <Input id="name" name="name" defaultValue={asset?.name} placeholder="Activos en Binance" required className="max-w-full" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="amount_usd">Monto USD</Label>
+              <Label htmlFor="amount_usd" className="block mb-1">Monto USD</Label>
               <AmountInput
                 id="amount_usd"
                 name="amount_usd"
                 defaultValue={asset?.amount_usd}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="amount_ars">Monto ARS</Label>
+              <Label htmlFor="amount_ars" className="block mb-1">Monto ARS</Label>
               <AmountInput
                 id="amount_ars"
                 name="amount_ars"
                 defaultValue={asset?.amount_ars}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="asset_type">Tipo</Label>
+            <Label htmlFor="asset_type" className="block mb-1">Tipo</Label>
             <Select name="asset_type" defaultValue={asset?.asset_type || ""}>
               <SelectTrigger>
                 <SelectValue placeholder="Seleccionar tipo" />
@@ -134,13 +136,13 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="platform">Plataforma</Label>
-            <Input id="platform" name="platform" defaultValue={asset?.platform || ""} placeholder="Binance, IOL, etc." />
+            <Label htmlFor="platform" className="block mb-1">Plataforma</Label>
+            <Input id="platform" name="platform" defaultValue={asset?.platform || ""} placeholder="Binance, IOL, etc." className="max-w-full" />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="notes">Notas</Label>
-            <Textarea id="notes" name="notes" defaultValue={asset?.notes || ""} placeholder="Notas adicionales..." />
+            <Label htmlFor="notes" className="block mb-1">Notas</Label>
+            <Textarea id="notes" name="notes" defaultValue={asset?.notes || ""} placeholder="Notas adicionales..." className="max-w-full" />
           </div>
 
           <div className="flex gap-3">
