@@ -175,7 +175,7 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
                       {profile.full_name}{" "}
                       {isCurrentUser && <span className="text-muted-foreground font-normal">(Vos)</span>}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate max-w-[200px] font-mono text-xs text-muted-foreground">
                       Registrado el {formatDateCompactAR(profile.created_at)}
                     </p>
                   </div>
@@ -198,7 +198,9 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
                       </SelectContent>
                     </Select>
                   ) : (
-                    <RoleBadge role={profile.role} size="md" showIcon />
+                    <div className="whitespace-nowrap">
+                      <RoleBadge role={profile.role} size="md" showIcon />
+                    </div>
                   )}
 
                   {!isCurrentUser && (
