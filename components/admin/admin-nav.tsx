@@ -3,13 +3,14 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { Clock, Users, Lock, Settings2 } from "lucide-react"
+import { Clock, Users, Lock, Settings2, SlidersHorizontal } from "lucide-react"
 
 const ADMIN_TABS = [
-  { key: "solicitudes", label: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
-  { key: "usuarios",    label: "Usuarios",    href: "/admin/usuarios",    icon: Users },
-  { key: "permisos",    label: "Permisos",    href: "/admin/permisos",    icon: Lock },
-  { key: "sistema",     label: "Sistema",     href: "/admin/sistema",     icon: Settings2 },
+  { key: "solicitudes",    label: "Solicitudes",    href: "/admin/solicitudes",    icon: Clock },
+  { key: "usuarios",       label: "Usuarios",       href: "/admin/usuarios",       icon: Users },
+  { key: "permisos",       label: "Permisos",       href: "/admin/permisos",       icon: Lock },
+  { key: "sistema",        label: "Sistema",        href: "/admin/sistema",        icon: Settings2 },
+  { key: "configuracion",  label: "Configuración",  href: "/admin/configuracion",  icon: SlidersHorizontal },
 ] as const
 
 export function AdminNav() {
