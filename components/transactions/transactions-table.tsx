@@ -211,7 +211,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   <TableCell className="font-mono text-xs tabular-nums">
                     {formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false })}
                   </TableCell>
-                  <TableCell className="privacy-sensitive font-medium text-sm">
+                  <TableCell className="privacy-sensitive font-medium text-sm max-w-[300px] truncate">
                     {transaction.description}
                     {transaction.is_projected && (
                       <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[0.6rem] font-bold text-violet-500">
@@ -221,7 +221,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   </TableCell>
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="font-normal text-xs">
+                      <Badge variant="outline" className="font-normal text-xs truncate max-w-[140px]">
                         {transaction.category.name}
                       </Badge>
                     ) : (
@@ -229,7 +229,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={cn("text-xs", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
+                    <Badge variant="outline" className={cn("text-xs whitespace-nowrap", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                       {getTypeLabel(transaction.transaction_type)}
                     </Badge>
                   </TableCell>
