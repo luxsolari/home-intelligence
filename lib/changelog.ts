@@ -12,11 +12,29 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.4";
+export const APP_VERSION = "0.8.5";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.5",
+    date: "2026-06-14",
+    title: "Compacta",
+    description: "El widget de Últimas Transacciones del dashboard ya no se estira verticalmente con espacios vacíos, y las categorías se ven completas sin truncación.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Tamaño del card de Últimas Transacciones",
+        description: "Removido h-full para que el card se adapte al contenido en lugar de estirarse al alto máximo del contenedor, eliminando espacios vacíos.",
+      },
+      {
+        type: "fixed",
+        title: "Badges de categoría en transacciones recientes",
+        description: "Aumentado el ancho máximo de 120px a 180px para mostrar nombres de categoría completos.",
+      },
+    ],
+  },
   {
     version: "0.8.4",
     date: "2026-06-14",

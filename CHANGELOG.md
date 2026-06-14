@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5] "Compacta" - 2026-06-14
+
+### Fixed
+- **Recent Transactions card sizing** — Removed `h-full` constraint to prevent vertical stretching with excessive empty space. Card now sizes to its content.
+- **Category badges in Recent Transactions** — Increased max-width from 120px to 180px to display full category names without truncation.
+
 ## [0.8.4] "Tabla Legible" - 2026-06-14
 
 ### Fixed
