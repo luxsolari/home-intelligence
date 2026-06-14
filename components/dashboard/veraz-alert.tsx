@@ -14,22 +14,22 @@ export function VerazAlert({ lastCheck, daysUntilNext }: VerazAlertProps) {
   return (
     <Card
       className={cn(
-        "border",
+        "border max-w-full",
         isUrgent && "border-expense bg-expense/5",
         isWarning && "border-primary/40 bg-primary/5",
         !isUrgent && !isWarning && "border-border",
       )}
     >
       <CardContent className="flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {isUrgent ? (
-            <AlertTriangle className="h-5 w-5 text-expense" />
+            <AlertTriangle className="h-5 w-5 text-expense shrink-0" />
           ) : (
-            <CheckCircle className="h-5 w-5 text-muted-foreground" />
+            <CheckCircle className="h-5 w-5 text-muted-foreground shrink-0" />
           )}
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-medium">Próximo Veraz Gratuito</p>
-            <p className="text-xs text-muted-foreground">Último: {lastCheck}</p>
+            <p className="break-words text-xs text-muted-foreground">Último: {lastCheck}</p>
           </div>
         </div>
         <div className="text-right">
