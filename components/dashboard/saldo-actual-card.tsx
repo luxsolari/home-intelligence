@@ -51,7 +51,7 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
       ? cumulativeBalance?.firstTransactionDate
         ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
         : "sin registros"
-      : `arrastrado desde ${prevMonthLabel}`
+      : "desde cierre mes previo"
 
   return (
     <Card className="border border-border h-full flex flex-col">
@@ -96,7 +96,7 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                Mes anterior
+                Mes Previo
               </button>
             </div>
 
