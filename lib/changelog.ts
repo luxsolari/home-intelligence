@@ -12,11 +12,29 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.7.1";
+export const APP_VERSION = "0.8.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.0",
+    date: "2026-06-13",
+    title: "El Saldo de la Cuestión",
+    description: "El dashboard ahora sabe cuánto tenés en total, no solo cómo te fue este mes. El nuevo KPI 'Saldo Actual' acumula toda la historia registrada; la tabla de balance mensual muestra el saldo arrastrado mes a mes.",
+    changes: [
+      {
+        type: "new",
+        title: "Saldo Actual en el dashboard",
+        description: "KPI que muestra el saldo acumulado desde el primer registro hasta hoy, desglosado en ARS, USD Oficial y USD Crypto. Responde '¿cuánto tengo?' en lugar de '¿cómo me fue este mes?'.",
+      },
+      {
+        type: "new",
+        title: "Saldo arrastrado en balance mensual",
+        description: "Nueva fila en la tabla de balance mensual que muestra el saldo acumulado al final de cada mes, considerando el arrastre de todos los períodos anteriores.",
+      },
+    ],
+  },
   {
     version: "0.7.1",
     date: "2026-06-13",
