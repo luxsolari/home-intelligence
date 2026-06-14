@@ -157,7 +157,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
           {/* Transaction Type + Category — 2-col */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="transaction_type">Tipo</Label>
+              <Label htmlFor="transaction_type" className="block mb-1">Tipo</Label>
               <Select
                 name="transaction_type"
                 value={selectedType}
@@ -186,7 +186,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="category_id">Categoría</Label>
+              <Label htmlFor="category_id" className="block mb-1">Categoría</Label>
               <Select
                 name="category_id"
                 value={selectedCategoryId || undefined}
@@ -223,7 +223,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
           {selectedType === "transfer" ? (
             <div className={`grid gap-4 ${isBalanceDeducting ? "sm:grid-cols-2" : "grid-cols-1"}`}>
               <div className="space-y-2">
-                <Label htmlFor="is_balance_deducting">Impacto en balance</Label>
+                <Label htmlFor="is_balance_deducting" className="block mb-1">Impacto en balance</Label>
                 <Select
                   name="is_balance_deducting"
                   value={isBalanceDeducting ? "true" : "false"}
@@ -241,7 +241,7 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
 
               {isBalanceDeducting && (
                 <div className="space-y-2">
-                  <Label htmlFor="transfer_direction">Dirección de la transferencia</Label>
+                  <Label htmlFor="transfer_direction" className="block mb-1">Dirección de la transferencia</Label>
                   <Select
                     name="transfer_direction"
                     value={transferDirection || "salida"}
@@ -264,37 +264,40 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
 
           {/* Description */}
           <div className="space-y-2">
-            <Label htmlFor="description">Descripción</Label>
+            <Label htmlFor="description" className="block mb-1">Descripción</Label>
             <Input
               id="description"
               name="description"
               defaultValue={transaction?.description || ""}
               placeholder="Ej: Pago de luz"
               required
+              className="max-w-full"
             />
           </div>
 
           {/* Date and Time */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="transaction_date">Fecha</Label>
+              <Label htmlFor="transaction_date" className="block mb-1">Fecha</Label>
               <Input
                 id="transaction_date"
                 name="transaction_date"
                 type="date"
                 defaultValue={transactionDateDefault}
                 required
+                className="max-w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="transaction_time">Hora</Label>
+              <Label htmlFor="transaction_time" className="block mb-1">Hora</Label>
               <Input
                 id="transaction_time"
                 name="transaction_time"
                 type="time"
                 defaultValue={transactionTimeDefault}
                 required
+                className="max-w-full"
               />
             </div>
           </div>
@@ -302,30 +305,33 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
           {/* Amounts */}
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="amount_ars">Monto ARS</Label>
+              <Label htmlFor="amount_ars" className="block mb-1">Monto ARS</Label>
               <AmountInput
                 id="amount_ars"
                 name="amount_ars"
                 defaultValue={transaction?.amount_ars ?? ""}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="amount_usd_oficial">USD Oficial</Label>
+              <Label htmlFor="amount_usd_oficial" className="block mb-1">USD Oficial</Label>
               <AmountInput
                 id="amount_usd_oficial"
                 name="amount_usd_oficial"
                 defaultValue={transaction?.amount_usd_oficial ?? ""}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="amount_usd_crypto">USD Crypto</Label>
+              <Label htmlFor="amount_usd_crypto" className="block mb-1">USD Crypto</Label>
               <AmountInput
                 id="amount_usd_crypto"
                 name="amount_usd_crypto"
                 defaultValue={transaction?.amount_usd_crypto ?? ""}
                 placeholder="0.00"
+                className="max-w-full"
               />
             </div>
           </div>
@@ -394,24 +400,26 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
             {selectedType !== "transfer" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="payment_method">Medio de Pago (opcional)</Label>
+                  <Label htmlFor="payment_method" className="block mb-1">Medio de Pago (opcional)</Label>
                   <Input
                     id="payment_method"
                     name="payment_method"
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     placeholder="Ej: VISA, Efectivo"
+                    className="max-w-full"
                   />
                 </div>
                 {selectedType === "expense" && (
                   <div className="space-y-2">
-                    <Label htmlFor="debt_name">Deuda/Préstamo (opcional)</Label>
+                    <Label htmlFor="debt_name" className="block mb-1">Deuda/Préstamo (opcional)</Label>
                     <Input
                       id="debt_name"
                       name="debt_name"
                       value={debtName}
                       onChange={(e) => setDebtName(e.target.value)}
                       placeholder="Ej: Préstamo Personal"
+                      className="max-w-full"
                     />
                   </div>
                 )}
@@ -421,13 +429,14 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="notes">Notas (opcional)</Label>
+            <Label htmlFor="notes" className="block mb-1">Notas (opcional)</Label>
             <Textarea
               id="notes"
               name="notes"
               defaultValue={transaction?.notes || ""}
               placeholder="Observaciones adicionales..."
               rows={2}
+              className="max-w-full"
             />
           </div>
 
