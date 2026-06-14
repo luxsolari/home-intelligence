@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-06-13
+
+### Added
+- "Saldo Actual" KPI card on the dashboard: cumulative running balance from the first recorded transaction to today, shown as ARS + USD Oficial + USD Crypto stacked. Subtitle shows the date of the first recorded transaction for transparency.
+- "Saldo arrastrado" row in the monthly balance table: prefix-sum of monthly balances starting from the carry-in value at the beginning of the selected year, showing the running position at the end of each month column.
+- `getCumulativeBalance(params?)` server action in `lib/actions/transactions.ts`: queries all non-projected transactions up to an optional date ceiling, respects data-scope filter.
+- `lib/cumulative-balance-utils.ts`: pure utility functions `computeNetBalance` and `computeRunningBalances` (6 unit tests).
+
 ## [0.7.1] - 2026-06-13
 
 ### Fixed

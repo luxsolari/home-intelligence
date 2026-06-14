@@ -8,7 +8,7 @@ import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AssetsSummary } from "@/components/dashboard/assets-summary"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
-import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals } from "@/lib/actions/transactions"
+import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transactions"
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getAssets } from "@/lib/actions/assets"
@@ -331,6 +331,7 @@ export default async function DashboardPage() {
     exchangeHistoryResult,
     cryptoHistoryResult,
     assetsResult,
+    cumulativeResult,
     lastVerazCheck,
     verazIntervalSetting,
     savingsProjectionModelSetting,
@@ -357,6 +358,7 @@ export default async function DashboardPage() {
     getExchangeRateHistory(5000),
     getCryptoPriceHistory(5000),
     getAssets(),
+    getCumulativeBalance(),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
     getSetting("savings_projection_model"),
@@ -487,6 +489,10 @@ export default async function DashboardPage() {
     incomeChange,
     expenseChange,
   }
+
+  const cumulativeBalance = cumulativeResult.success && cumulativeResult.data
+    ? cumulativeResult.data
+    : null
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
@@ -655,7 +661,7 @@ export default async function DashboardPage() {
         <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
 
         {/* KPI Cards */}
-        <KPICards data={kpiData} />
+        <KPICards data={kpiData} cumulativeBalance={cumulativeBalance} />
 
         {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-12">

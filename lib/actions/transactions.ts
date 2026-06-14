@@ -656,3 +656,95 @@ export async function deleteMultipleTransactions(ids: string[]): Promise<{
 
   return { successCount, pendingCount, errorCount, errors }
 }
+
+export async function getCumulativeBalance(params?: { upToDate?: string }): Promise<{
+  success: boolean
+  data?: {
+    balance: { ars: number; usd_oficial: number; usd_crypto: number }
+    firstTransactionDate: string | null
+  }
+  error?: string
+}> {
+  try {
+    const supabase = await createClient()
+    const scope = await getDataScope()
+
+    let query = supabase
+      .from("transactions")
+      .select(`
+        transaction_type,
+        amount_ars,
+        amount_usd_oficial,
+        amount_usd_crypto,
+        is_balance_deducting,
+        category:categories(is_savings_transfer)
+      `)
+      .eq("is_projected", false)
+
+    if (params?.upToDate) {
+      query = query.lt("transaction_date", params.upToDate)
+    }
+
+    if (scope === "mine") {
+      const currentProfile = await getCurrentProfile()
+      if (currentProfile) {
+        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
+          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+        } else {
+          query = query.eq("created_by", currentProfile.id)
+        }
+      }
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+      logServerError("Error fetching cumulative balance:", error)
+      return { success: false, error: error.message }
+    }
+
+    const typedData = (data || []) as unknown as Array<{
+      transaction_type: TransactionType
+      amount_ars: number | null
+      amount_usd_oficial: number | null
+      amount_usd_crypto: number | null
+      is_balance_deducting?: boolean | null
+      category: { is_savings_transfer: boolean } | null
+    }>
+
+    const transformedData = typedData.map((t) => ({
+      transaction_type: t.transaction_type,
+      amount_ars: t.amount_ars,
+      amount_usd_oficial: t.amount_usd_oficial,
+      amount_usd_crypto: t.amount_usd_crypto,
+      is_balance_deducting: t.is_balance_deducting,
+      is_savings_transfer: t.category?.is_savings_transfer || false,
+    }))
+
+    const totals = aggregateTotals(transformedData)
+
+    const balance = {
+      ars: totals.income.ars - totals.expense.ars - totals.transfer_deducting.ars,
+      usd_oficial: totals.income.usd_oficial - totals.expense.usd_oficial - totals.transfer_deducting.usd_oficial,
+      usd_crypto: totals.income.usd_crypto - totals.expense.usd_crypto - totals.transfer_deducting.usd_crypto,
+    }
+
+    // Only fetch firstTransactionDate when no upToDate ceiling (dashboard use case)
+    let firstTransactionDate: string | null = null
+    if (!params?.upToDate) {
+      const { data: firstRow } = await supabase
+        .from("transactions")
+        .select("transaction_date")
+        .eq("is_projected", false)
+        .order("transaction_date", { ascending: true })
+        .limit(1)
+        .single()
+      firstTransactionDate = firstRow?.transaction_date ?? null
+    }
+
+    return { success: true, data: { balance, firstTransactionDate } }
+  } catch (error: unknown) {
+    logServerError("Error fetching cumulative balance:", error)
+    return { success: false, error: "Error al calcular saldo acumulado" }
+  }
+}
