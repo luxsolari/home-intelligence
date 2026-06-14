@@ -90,7 +90,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   }
 
   return (
-    <Card className="border border-border h-full flex flex-col">
+    <Card className="border border-border flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Receipt className="h-4 w-4 text-muted-foreground" />
@@ -118,7 +118,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{transaction.description}</span>
                     <div className="flex items-center gap-2">
-                      <Badge className={cn("text-xs font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
+                      <Badge className={cn("text-xs font-normal max-w-[180px]", getCategoryBadgeStyle())}>
                         {transaction.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
