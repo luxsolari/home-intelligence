@@ -22,7 +22,7 @@ import {
   Info,
   Inbox,
 } from "lucide-react"
-import { APP_VERSION } from "@/lib/changelog"
+import { APP_VERSION, CHANGELOG } from "@/lib/changelog"
 import type { AppEnvironment } from "@/lib/env"
 
 const navigation = [
@@ -38,7 +38,7 @@ const navigation = [
 
 const secondaryNavigation = [
   { name: "Configuración", href: "/configuracion", icon: Settings },
-  { name: `Acerca de · v${APP_VERSION}`, href: "/about", icon: Info },
+  { name: `Acerca de · v${APP_VERSION} · ${CHANGELOG[0].title}`, href: "/about", icon: Info },
 ]
 
 interface SidebarProps {
