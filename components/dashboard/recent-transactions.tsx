@@ -90,7 +90,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   }
 
   return (
-    <Card className="border border-border">
+    <Card className="border border-border h-full flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Receipt className="h-4 w-4 text-muted-foreground" />
@@ -103,7 +103,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
           </Link>
         </Button>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-0 flex flex-col flex-1">
         {transactions.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No hay transacciones recientes</p>
         ) : (
@@ -118,7 +118,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{transaction.description}</span>
                     <div className="flex items-center gap-2">
-                      <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>
+                      <Badge className={cn("text-xs font-normal truncate max-w-[120px]", getCategoryBadgeStyle())}>
                         {transaction.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
