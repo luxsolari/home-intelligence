@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.8.1",
     date: "2026-06-14",
-    title: "El Saldo de la Cuestión (parche)",
+    title: "El Retrovisor",
     description: "El KPI de Saldo Actual ahora tiene un selector de perspectiva: podés ver el saldo desde el primer registro o al cierre del mes anterior.",
     changes: [
       {

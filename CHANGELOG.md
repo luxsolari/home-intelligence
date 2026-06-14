@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.1] - 2026-06-14
+## [0.8.1] "El Retrovisor" - 2026-06-14
 
 ### Changed
 - "Saldo Actual" KPI card now has a two-button mode selector: "Desde inicio" (all-time cumulative balance) and the previous month name (balance as of the last day of the prior month). Fetches both values server-side on dashboard load; toggle is client-side with no page reload.
