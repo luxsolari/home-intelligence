@@ -12,10 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.5] "Compacta" - 2026-06-14
+## [0.8.5] "Dashboard Compacto" - 2026-06-14
 
 ### Fixed
-- **Recent Transactions card sizing** — Removed `h-full` constraint to prevent vertical stretching with excessive empty space. Card now sizes to its content.
+- **Dashboard card heights** — Removed `h-full` constraint from balance summary, assets summary, exchange rates panel, recent transactions, and Saldo Actual cards. Cards now size to their content instead of stretching to fill maximum container height, eliminating excessive empty space. KPI cards retain `h-full` for equal heights in their grid layout.
 - **Category badges in Recent Transactions** — Increased max-width from 120px to 180px to display full category names without truncation.
 
 ## [0.8.4] "Tabla Legible" - 2026-06-14

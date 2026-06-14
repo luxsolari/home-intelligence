@@ -20,13 +20,13 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.8.5",
     date: "2026-06-14",
-    title: "Compacta",
-    description: "El widget de Últimas Transacciones del dashboard ya no se estira verticalmente con espacios vacíos, y las categorías se ven completas sin truncación.",
+    title: "Dashboard Compacto",
+    description: "Los cards del dashboard ya no se estiran verticalmente con espacios vacíos. Se ajustan al contenido, excepto en grillas de KPI donde mantienen alturas iguales.",
     changes: [
       {
         type: "fixed",
-        title: "Tamaño del card de Últimas Transacciones",
-        description: "Removido h-full para que el card se adapte al contenido en lugar de estirarse al alto máximo del contenedor, eliminando espacios vacíos.",
+        title: "Altura de cards del dashboard",
+        description: "Removido h-full de balance-summary, assets-summary, exchange-rates-panel, recent-transactions y saldo-actual. Los cards ahora se adaptan al contenido en lugar de estirarse al alto máximo del contenedor.",
       },
       {
         type: "fixed",
