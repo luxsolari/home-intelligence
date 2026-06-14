@@ -37,7 +37,7 @@ const SECTIONS = [
   { key: "theme", label: "Tema", icon: Palette },
   { key: "notifications", label: "Notificaciones", icon: Bell },
   { key: "data", label: "Datos", icon: Database },
-  { key: "usuarios", label: "Usuarios", icon: Users },
+  { key: "usuarios", label: "Directorio", icon: Users },
 ] as const
 
 type SectionKey = (typeof SECTIONS)[number]["key"]
