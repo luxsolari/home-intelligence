@@ -221,7 +221,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   </TableCell>
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="font-normal text-xs truncate max-w-[140px]">
+                      <Badge variant="outline" className="font-normal text-xs max-w-[220px]">
                         {transaction.category.name}
                       </Badge>
                     ) : (
@@ -229,7 +229,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={cn("text-xs whitespace-nowrap", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
+                    <Badge variant="outline" className={cn("text-xs max-w-[150px]", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                       {getTypeLabel(transaction.transaction_type)}
                     </Badge>
                   </TableCell>
