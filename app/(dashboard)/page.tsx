@@ -322,7 +322,6 @@ export default async function DashboardPage() {
   const currentMonth = now.getMonth() + 1
   const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
   const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
-  const firstDayOfCurrentMonth = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`
   const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
 
   const [
@@ -336,7 +335,6 @@ export default async function DashboardPage() {
     cryptoHistoryResult,
     assetsResult,
     cumulativeResult,
-    cumulativePrevMonthResult,
     lastVerazCheck,
     verazIntervalSetting,
     savingsProjectionModelSetting,
@@ -364,7 +362,6 @@ export default async function DashboardPage() {
     getCryptoPriceHistory(5000),
     getAssets(),
     getCumulativeBalance(),
-    getCumulativeBalance({ upToDate: firstDayOfCurrentMonth }),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
     getSetting("savings_projection_model"),
@@ -500,25 +497,25 @@ export default async function DashboardPage() {
     ? cumulativeResult.data
     : null
 
-  // "Mes anterior" = cierre del mes anterior + transacciones del mes en curso
-  const carryIn = cumulativePrevMonthResult.success && cumulativePrevMonthResult.data
-    ? cumulativePrevMonthResult.data.balance
-    : { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+  // "Mes anterior" = net del mes anterior + net del mes en curso (los últimos dos meses)
+  const lastMonthNet = {
+    ars: (lastMonthTotals?.income.ars || 0) - (lastMonthTotals?.expense.ars || 0) - (lastMonthTotals?.transfer_deducting?.ars || 0),
+    usd_oficial: (lastMonthTotals?.income.usd_oficial || 0) - (lastMonthTotals?.expense.usd_oficial || 0) - (lastMonthTotals?.transfer_deducting?.usd_oficial || 0),
+    usd_crypto: (lastMonthTotals?.income.usd_crypto || 0) - (lastMonthTotals?.expense.usd_crypto || 0) - (lastMonthTotals?.transfer_deducting?.usd_crypto || 0),
+  }
   const currentMonthNet = {
     ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
     usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
     usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
   }
-  const cumulativeBalancePrevMonth = cumulativePrevMonthResult.success
-    ? {
-        balance: {
-          ars: carryIn.ars + currentMonthNet.ars,
-          usd_oficial: carryIn.usd_oficial + currentMonthNet.usd_oficial,
-          usd_crypto: carryIn.usd_crypto + currentMonthNet.usd_crypto,
-        },
-        firstTransactionDate: null,
-      }
-    : null
+  const cumulativeBalancePrevMonth = {
+    balance: {
+      ars: lastMonthNet.ars + currentMonthNet.ars,
+      usd_oficial: lastMonthNet.usd_oficial + currentMonthNet.usd_oficial,
+      usd_crypto: lastMonthNet.usd_crypto + currentMonthNet.usd_crypto,
+    },
+    firstTransactionDate: null,
+  }
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
