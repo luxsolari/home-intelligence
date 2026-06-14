@@ -21,7 +21,7 @@ interface SaldoActualCardProps {
 }
 
 export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel }: SaldoActualCardProps) {
-  const [mode, setMode] = useState<SaldoMode>("all")
+  const [mode, setMode] = useState<SaldoMode>("prev_month")
 
   const activeData = mode === "all" ? cumulativeBalance : cumulativeBalancePrevMonth
   const ars = activeData?.balance.ars ?? 0
