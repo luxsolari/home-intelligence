@@ -2,9 +2,9 @@ import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowUpRight, ArrowDownRight, CircleHelp, Landmark } from "lucide-react"
-import { formatDateOnlyCompactAR } from "@/lib/date-utils"
+import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowUpRight, ArrowDownRight, CircleHelp } from "lucide-react"
 import { cn, getCategoryBadgeStyle, getMetricBadgeStyle } from "@/lib/utils"
+import { SaldoActualCard } from "@/components/dashboard/saldo-actual-card"
 
 type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"
 
@@ -146,9 +146,14 @@ interface KPICardsProps {
     balance: { ars: number; usd_oficial: number; usd_crypto: number }
     firstTransactionDate: string | null
   } | null
+  cumulativeBalancePrevMonth?: {
+    balance: { ars: number; usd_oficial: number; usd_crypto: number }
+    firstTransactionDate: string | null
+  } | null
+  prevMonthLabel?: string
 }
 
-export function KPICards({ data, cumulativeBalance }: KPICardsProps) {
+export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel = "" }: KPICardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -158,53 +163,13 @@ export function KPICards({ data, cumulativeBalance }: KPICardsProps) {
     }).format(value)
   }
 
-  const formatUSD = (value: number) =>
-    new Intl.NumberFormat("es-AR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value)
-
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      {/* Saldo Actual — saldo acumulado desde el primer registro */}
-      <KPICard
-        title="Saldo Actual"
-        titleHelp="Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-        value={cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
-        subtitle={
-          cumulativeBalance ? (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">USD Of.</span>
-                <span className="privacy-sensitive font-mono">
-                  {formatUSD(cumulativeBalance.balance.usd_oficial)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">USD Crypto</span>
-                <span className="privacy-sensitive font-mono">
-                  {formatUSD(cumulativeBalance.balance.usd_crypto)}
-                </span>
-              </div>
-              <div className="text-[10px] text-muted-foreground">
-                {cumulativeBalance.firstTransactionDate
-                  ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
-                  : "sin registros"}
-              </div>
-            </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">sin datos</span>
-          )
-        }
-        icon={<Landmark className="h-5 w-5" />}
-        variant="default"
-        valueVariant={
-          cumulativeBalance && cumulativeBalance.balance.ars < 0
-            ? "expense"
-            : cumulativeBalance && cumulativeBalance.balance.ars > 0
-            ? "income"
-            : "default"
-        }
+      {/* Saldo Actual — con selector de modo */}
+      <SaldoActualCard
+        cumulativeBalance={cumulativeBalance ?? null}
+        cumulativeBalancePrevMonth={cumulativeBalancePrevMonth ?? null}
+        prevMonthLabel={prevMonthLabel}
       />
       <KPICard
         title={

@@ -314,12 +314,16 @@ function buildCryptoSparklineByCoin(history: CryptoPrice[], cutoffIso: string | 
   return sparklineByCoin
 }
 
+const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
 export default async function DashboardPage() {
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
   const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
   const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
+  const firstDayOfCurrentMonth = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`
+  const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
 
   const [
     recentTransactions,
@@ -332,6 +336,7 @@ export default async function DashboardPage() {
     cryptoHistoryResult,
     assetsResult,
     cumulativeResult,
+    cumulativePrevMonthResult,
     lastVerazCheck,
     verazIntervalSetting,
     savingsProjectionModelSetting,
@@ -359,6 +364,7 @@ export default async function DashboardPage() {
     getCryptoPriceHistory(5000),
     getAssets(),
     getCumulativeBalance(),
+    getCumulativeBalance({ upToDate: firstDayOfCurrentMonth }),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
     getSetting("savings_projection_model"),
@@ -492,6 +498,10 @@ export default async function DashboardPage() {
 
   const cumulativeBalance = cumulativeResult.success && cumulativeResult.data
     ? cumulativeResult.data
+    : null
+
+  const cumulativeBalancePrevMonth = cumulativePrevMonthResult.success && cumulativePrevMonthResult.data
+    ? cumulativePrevMonthResult.data
     : null
 
   const rateLabels: Record<string, string> = {
@@ -661,7 +671,12 @@ export default async function DashboardPage() {
         <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
 
         {/* KPI Cards */}
-        <KPICards data={kpiData} cumulativeBalance={cumulativeBalance} />
+        <KPICards
+          data={kpiData}
+          cumulativeBalance={cumulativeBalance}
+          cumulativeBalancePrevMonth={cumulativeBalancePrevMonth}
+          prevMonthLabel={prevMonthLabel}
+        />
 
         {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-12">
