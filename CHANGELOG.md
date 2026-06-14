@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4] "Tabla Legible" - 2026-06-14
+
+### Fixed
+- **Transaction table badges** — Category and type badges now display full text without truncation. Increased max-width constraints to accommodate longer category names like "Transferencias a Ahorros", "Gastos Personales", etc.
+
 ## [0.8.3] "Correcciones Rápidas" - 2026-06-14
 
 ### Fixed

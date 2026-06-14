@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.3";
+export const APP_VERSION = "0.8.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.4",
+    date: "2026-06-14",
+    title: "Tabla Legible",
+    description: "Los badges de categoría y tipo en la tabla de transacciones ahora muestran el texto completo sin truncación.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Badges de categoría y tipo en tabla de transacciones",
+        description: "Aumentado el ancho máximo de los badges para que muestren el nombre completo de la categoría (ej. 'Supermercado', 'Transferencias a Ahorros') y el tipo de transacción sin truncación.",
+      },
+    ],
+  },
   {
     version: "0.8.3",
     date: "2026-06-14",
