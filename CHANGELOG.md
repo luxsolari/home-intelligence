@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.6] "Firma y Sello" - 2026-06-14
+
+### Fixed
+- **Eliminación de categorías propias** — Members can now delete categories they created (with 0 associated transactions). Previously the action hit an RLS block with no role check, and the error rendered outside the dialog, invisible to the user.
+- **Error display in delete dialog** — Delete errors now appear inside the confirmation dialog instead of at the bottom of the settings page.
+
+### Changed
+- **Category permissions in /admin/permisos** — New "Categorías" row in the permissions grid (global and per-user). Admin can configure whether members can delete their own categories directly (`allow`), require admin approval (`request`), or block deletion entirely.
+- **Category audit attribution** — Category list now shows creator and last editor per row. `created_by` and `updated_by` are populated on every create/update going forward.
+
+### Migrations
+- `20260614000000` — Extends `member_permissions` and `pending_deletions` `resource_type` CHECK constraints to include `'category'`.
+- `20260614000001` — Backfills `created_by` on existing categories (assigns to earliest admin profile).
+
 ## [0.8.5] "Dashboard Compacto" - 2026-06-14
 
 ### Fixed

@@ -12,11 +12,39 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.5";
+export const APP_VERSION = "0.8.6";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.6",
+    date: "2026-06-14",
+    title: "Firma y Sello",
+    description: "Las categorías ahora saben quién las creó y quién las tocó por última vez. Los miembros pueden eliminar las suyas propias, los permisos son configurables, y el diálogo de eliminación finalmente muestra los errores donde corresponde.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Eliminación de categorías propias",
+        description: "Los miembros ya pueden eliminar categorías que crearon (sin transacciones asociadas). Antes, el intento fallaba silenciosamente por RLS y el error aparecía fuera del diálogo, invisible para el usuario.",
+      },
+      {
+        type: "fixed",
+        title: "Error de eliminación dentro del diálogo",
+        description: "Los mensajes de error al eliminar una categoría ahora se muestran dentro del diálogo de confirmación, no debajo de toda la página.",
+      },
+      {
+        type: "improved",
+        title: "Permisos de categorías en /admin/permisos",
+        description: "Nueva fila 'Categorías' en la grilla de permisos. El admin puede configurar si los miembros pueden eliminar sus categorías directamente, solicitar aprobación, o no pueden hacerlo.",
+      },
+      {
+        type: "improved",
+        title: "Autoría en el listado de categorías",
+        description: "Cada categoría muestra quién la creó y, si fue modificada por otra persona, quién la editó por última vez.",
+      },
+    ],
+  },
   {
     version: "0.8.5",
     date: "2026-06-14",
