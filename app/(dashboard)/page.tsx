@@ -500,8 +500,24 @@ export default async function DashboardPage() {
     ? cumulativeResult.data
     : null
 
-  const cumulativeBalancePrevMonth = cumulativePrevMonthResult.success && cumulativePrevMonthResult.data
-    ? cumulativePrevMonthResult.data
+  // "Mes anterior" = cierre del mes anterior + transacciones del mes en curso
+  const carryIn = cumulativePrevMonthResult.success && cumulativePrevMonthResult.data
+    ? cumulativePrevMonthResult.data.balance
+    : { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+  const currentMonthNet = {
+    ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
+    usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
+    usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
+  }
+  const cumulativeBalancePrevMonth = cumulativePrevMonthResult.success
+    ? {
+        balance: {
+          ars: carryIn.ars + currentMonthNet.ars,
+          usd_oficial: carryIn.usd_oficial + currentMonthNet.usd_oficial,
+          usd_crypto: carryIn.usd_crypto + currentMonthNet.usd_crypto,
+        },
+        firstTransactionDate: null,
+      }
     : null
 
   const rateLabels: Record<string, string> = {

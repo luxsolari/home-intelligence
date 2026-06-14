@@ -44,14 +44,14 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
   const tooltipText =
     mode === "all"
       ? "Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-      : `Saldo acumulado al cierre de ${prevMonthLabel}: suma de todos los registros hasta el último día del mes anterior.`
+      : `Saldo desde el cierre de ${prevMonthLabel} a hoy: saldo al cierre del mes anterior más las transacciones del mes en curso.`
 
   const footerText =
     mode === "all"
       ? cumulativeBalance?.firstTransactionDate
         ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
         : "sin registros"
-      : `cierre de ${prevMonthLabel}`
+      : `arrastrado desde ${prevMonthLabel}`
 
   return (
     <Card className="border border-border">
