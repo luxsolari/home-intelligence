@@ -12,11 +12,34 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.6";
+export const APP_VERSION = "0.8.7";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.7",
+    date: "2026-06-14",
+    title: "Orden en la Casa",
+    description: "Los ajustes del sistema dejaron de vivir donde cualquiera los podía ver. Proyecciones, Cotizaciones y Datos migraron al panel de administración, dentro de Sistema. La página de Configuración quedó para los usuarios.",
+    changes: [
+      {
+        type: "improved",
+        title: "Proyecciones, Cotizaciones y Datos en /admin/sistema",
+        description: "Las tres pestañas de configuración que solo tienen sentido para administradores fueron movidas a /admin/sistema, con layout de pestañas propio. La pestaña de Configuración del usuario quedó limpia.",
+      },
+      {
+        type: "removed",
+        title: "Tabs de admin en /configuracion",
+        description: "Proyecciones, Cotizaciones y Datos ya no aparecen en la página de configuración del usuario. Eran ajustes globales que no deberían estar expuestos a miembros.",
+      },
+      {
+        type: "removed",
+        title: "Tab General eliminado de /configuracion",
+        description: "La pestaña General no tenía nada funcionando: formato de fecha no se respetaba en ningún lado y los demás controles eran decorativos. Se eliminó por completo.",
+      },
+    ],
+  },
   {
     version: "0.8.6",
     date: "2026-06-14",
