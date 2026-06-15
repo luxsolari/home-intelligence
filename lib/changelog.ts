@@ -20,13 +20,18 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.8.8",
     date: "2026-06-15",
-    title: "Cuentas en Orden",
-    description: "Dos mejoras de usuario: la página de Suscripciones ahora muestra cuánto comprometés realmente cada mes (con toggle para incluir anuales que vencen este mes), y el Perfil incorpora un flujo de cambio de contraseña.",
+    title: "Con Todo Claro",
+    description: "Visibilidad completa sobre tus suscripciones: nuevas tarjetas de resumen, proyección de costos para los próximos 12 meses, y flujo de cambio de contraseña en el Perfil.",
     changes: [
       {
         type: "new",
-        title: "Compromiso Mensual en Suscripciones",
-        description: "Nueva tarjeta en el resumen de Suscripciones que muestra el costo real de las suscripciones de facturación mensual. El toggle 'Anuales' suma las suscripciones no-mensuales cuyo vencimiento cae en el mes actual.",
+        title: "Proyección de costos en Suscripciones",
+        description: "Gráfico de barras apiladas con la proyección mes a mes para los próximos 12 meses. Muestra el costo mensual base (indigo) y los picos de renovación de suscripciones no-mensuales (ámbar). Las suscripciones sin fecha de renovación quedan excluidas con un aviso.",
+      },
+      {
+        type: "new",
+        title: "Resumen de suscripciones reestructurado",
+        description: "Tres tarjetas de resumen en /suscripciones: 'Este mes' (costo real del mes actual, incluyendo renovaciones no-mensuales que vencen este mes), 'Promedio mensual' (costo prorrateado de todas las activas), y 'En Prueba' (cantidad de servicios en período de prueba).",
       },
       {
         type: "new",

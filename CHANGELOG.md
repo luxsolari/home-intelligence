@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.8] "Cuentas en Orden" - 2026-06-15
+## [0.8.8] "Con Todo Claro" - 2026-06-15
 
 ### Added
-- **Compromiso Mensual card in /suscripciones** — New summary card showing the real monthly cash commitment: only monthly-billed active subscriptions by default. An "Anuales" toggle adds the full cost of non-monthly subscriptions whose renewal date falls in the current calendar month.
+- **12-month cost projection chart in /suscripciones** — Full-width stacked bar chart showing projected monthly costs for the next 12 months. Flat base (indigo) represents monthly billing; spikes (amber) show non-monthly renewals hitting each month. Subscriptions without a renewal date are excluded with a count badge. Uses `advancePeriod()` so quarterly subs appear 4 times, biannual 2 times, etc.
+- **Redesigned subscription summary cards** — Three focused cards: "Este mes" (real cash out this calendar month, including non-monthly renewals due now), "Promedio mensual" (prorated average across all active subs), "En Prueba" (trial service count).
 - **Change password flow in /perfil** — New "Cambiar contraseña" card on the profile page. Requires the current password for identity verification before updating.
 
 ## [0.8.7] "Orden en la Casa" - 2026-06-14
