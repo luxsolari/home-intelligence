@@ -11,7 +11,7 @@ export function MonthlyCommitmentCard({ monthlyOnlyCost, annualsDueThisMonthCost
   return (
     <Card className="p-4">
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground">Compromiso de este mes</p>
+        <p className="text-sm text-muted-foreground">Este mes</p>
         <p className="privacy-sensitive font-mono text-2xl font-bold">
           ${displayed.toFixed(2)}{" "}
           <span className="text-sm font-normal text-muted-foreground">USD/mes</span>

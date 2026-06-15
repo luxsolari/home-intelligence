@@ -5,7 +5,6 @@ import { getSetting } from "@/lib/actions/settings"
 import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
 import { MonthlyCommitmentCard } from "@/components/suscripciones/monthly-commitment-card"
-import { EstimatedMonthlyCostCard } from "@/components/suscripciones/estimated-monthly-cost-card"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 import { toMonthlyCost } from "@/lib/subscription-utils"
@@ -70,8 +69,6 @@ export default async function SuscripcionesPage() {
     })
     .reduce((sum, s) => sum + (s.cost_usd || s.cost_ars / 1000), 0)
 
-  const estimatedAnnualCost = estimatedMonthlyCost * 12
-
   const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
   return (
@@ -82,14 +79,13 @@ export default async function SuscripcionesPage() {
 
       <div className="flex-1 space-y-6 p-6">
         {/* Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <EstimatedMonthlyCostCard monthlyOnlyCost={monthlyOnlyCost} estimatedMonthlyCost={estimatedMonthlyCost} />
+        <div className="grid gap-4 md:grid-cols-3">
           <MonthlyCommitmentCard monthlyOnlyCost={monthlyOnlyCost} annualsDueThisMonthCost={annualsDueThisMonthCost} />
           <Card className="p-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Costo Anual Est.</p>
+              <p className="text-sm text-muted-foreground">Promedio mensual</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold">
-                ${estimatedAnnualCost.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD/año</span>
+                ${estimatedMonthlyCost.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD/mes</span>
               </p>
             </div>
           </Card>
