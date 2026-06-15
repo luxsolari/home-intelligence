@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.8] "Cuentas en Orden" - 2026-06-15
+
+### Added
+- **Compromiso Mensual card in /suscripciones** — New summary card showing the real monthly cash commitment: only monthly-billed active subscriptions by default. An "Anuales" toggle adds the full cost of non-monthly subscriptions whose renewal date falls in the current calendar month.
+- **Change password flow in /perfil** — New "Cambiar contraseña" card on the profile page. Requires the current password for identity verification before updating.
+
 ## [0.8.7] "Orden en la Casa" - 2026-06-14
 
 ### Changed

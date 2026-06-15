@@ -12,11 +12,29 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.7";
+export const APP_VERSION = "0.8.8";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.8",
+    date: "2026-06-15",
+    title: "Cuentas en Orden",
+    description: "Dos mejoras de usuario: la página de Suscripciones ahora muestra cuánto comprometés realmente cada mes (con toggle para incluir anuales que vencen este mes), y el Perfil incorpora un flujo de cambio de contraseña.",
+    changes: [
+      {
+        type: "new",
+        title: "Compromiso Mensual en Suscripciones",
+        description: "Nueva tarjeta en el resumen de Suscripciones que muestra el costo real de las suscripciones de facturación mensual. El toggle 'Anuales' suma las suscripciones no-mensuales cuyo vencimiento cae en el mes actual.",
+      },
+      {
+        type: "new",
+        title: "Cambio de contraseña en Perfil",
+        description: "Nueva sección en /perfil para cambiar la contraseña. Requiere ingresar la contraseña actual para confirmar la identidad antes de actualizarla.",
+      },
+    ],
+  },
   {
     version: "0.8.7",
     date: "2026-06-14",
