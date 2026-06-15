@@ -202,6 +202,32 @@ export async function updateOwnProfile(data: {
   }
 }
 
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const user = await getCurrentUser()
+    if (!user?.email) return { success: false, error: "No autenticado" }
+
+    // Verificar contraseña actual antes de permitir el cambio
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    })
+    if (signInError) return { success: false, error: "La contraseña actual es incorrecta" }
+
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+    if (updateError) return { success: false, error: updateError.message }
+
+    return { success: true }
+  } catch (err) {
+    logServerError("Exception in changePassword:", err)
+    return { success: false, error: "Error inesperado al cambiar la contraseña" }
+  }
+}
+
 export async function saveAvatarUrl(avatarUrl: string | null): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = await createClient()

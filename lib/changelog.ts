@@ -12,11 +12,34 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.7";
+export const APP_VERSION = "0.8.8";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.8.8",
+    date: "2026-06-15",
+    title: "Con Todo Claro",
+    description: "Visibilidad completa sobre tus suscripciones: nuevas tarjetas de resumen, proyección de costos para los próximos 12 meses, y flujo de cambio de contraseña en el Perfil.",
+    changes: [
+      {
+        type: "new",
+        title: "Proyección de costos en Suscripciones",
+        description: "Gráfico de barras apiladas con la proyección mes a mes para los próximos 12 meses. Muestra el costo mensual base (indigo) y los picos de renovación de suscripciones no-mensuales (ámbar). Las suscripciones sin fecha de renovación quedan excluidas con un aviso.",
+      },
+      {
+        type: "new",
+        title: "Resumen de suscripciones reestructurado",
+        description: "Tres tarjetas de resumen en /suscripciones: 'Este mes' (costo real del mes actual, incluyendo renovaciones no-mensuales que vencen este mes), 'Promedio mensual' (costo prorrateado de todas las activas), y 'En Prueba' (cantidad de servicios en período de prueba).",
+      },
+      {
+        type: "new",
+        title: "Cambio de contraseña en Perfil",
+        description: "Nueva sección en /perfil para cambiar la contraseña. Requiere ingresar la contraseña actual para confirmar la identidad antes de actualizarla.",
+      },
+    ],
+  },
   {
     version: "0.8.7",
     date: "2026-06-14",

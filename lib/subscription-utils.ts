@@ -1,6 +1,8 @@
 // Utilidades puras para suscripciones (sin "use server")
 // Importable tanto desde Server Components como desde Client Components
 
+import type { Subscription } from "@/lib/types"
+
 /** Multiplicador mensual por período de facturación */
 export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
   weekly:    52 / 12,  // ~4.33 (compatibilidad con datos existentes)
@@ -20,6 +22,87 @@ export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
 export function toMonthlyCost(cost: number, period: string): number {
   const multiplier = PERIOD_TO_MONTHLY_MULTIPLIER[period] ?? 1
   return cost * multiplier
+}
+
+export interface ProjectionPoint {
+  label: string
+  year: number
+  month: number
+  base: number
+  spike: number
+  total: number
+}
+
+/**
+ * Construye una proyección de 12 meses de costos de suscripción.
+ * - base: costo fijo mensual (subs con period=monthly)
+ * - spike: renovaciones no-mensuales que caen en ese mes
+ * Las subs sin fecha de renovación se cuentan en unprojectedCount pero no se proyectan.
+ */
+export function buildSubscriptionProjection(
+  activeSubs: Subscription[],
+  now: Date,
+): { data: ProjectionPoint[]; unprojectedCount: number } {
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth()
+
+  const baseMonthlyCost = activeSubs
+    .filter((s) => s.period === "monthly")
+    .reduce((sum, s) => sum + (s.cost_usd || s.cost_ars / 1000), 0)
+
+  const points: ProjectionPoint[] = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(currentYear, currentMonth + i, 1)
+    const label = new Intl.DateTimeFormat("es-AR", { month: "short" }).format(d).replace(".", "")
+    return { label, year: d.getFullYear(), month: d.getMonth(), base: baseMonthlyCost, spike: 0, total: baseMonthlyCost }
+  })
+
+  const windowStart = new Date(currentYear, currentMonth, 1)
+  const windowEnd = new Date(currentYear, currentMonth + 12, 1)
+
+  let unprojectedCount = 0
+
+  for (const sub of activeSubs) {
+    if (sub.period === "monthly" || sub.period === "free") continue
+
+    const renewalValue = sub.renewal_at || sub.renewal_date
+    if (!renewalValue) {
+      unprojectedCount++
+      continue
+    }
+
+    const cost = sub.cost_usd || sub.cost_ars / 1000
+
+    // Normalizar a ISO timestamp para advancePeriod
+    let ts: string
+    if (renewalValue.includes("T")) {
+      ts = renewalValue
+    } else {
+      // YYYY-MM-DD: extraer partes sin new Date(), convertir a mediodía local
+      const parts = renewalValue.split("-")
+      ts = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]), 12, 0, 0).toISOString()
+    }
+
+    let renewalDate = new Date(ts)
+
+    // Avanzar hasta la primera renovación dentro de la ventana de 12 meses
+    while (renewalDate < windowStart) {
+      ts = advancePeriod(ts, sub.period)
+      renewalDate = new Date(ts)
+    }
+
+    // Acumular todas las renovaciones dentro de la ventana
+    while (renewalDate < windowEnd) {
+      const idx = points.findIndex((p) => p.year === renewalDate.getFullYear() && p.month === renewalDate.getMonth())
+      if (idx >= 0) {
+        points[idx].spike += cost
+        points[idx].total += cost
+      }
+      ts = advancePeriod(ts, sub.period)
+      renewalDate = new Date(ts)
+    }
+  }
+
+  return { data: points, unprojectedCount }
 }
 
 /**
