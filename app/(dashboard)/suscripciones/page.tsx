@@ -5,9 +5,10 @@ import { getSetting } from "@/lib/actions/settings"
 import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
 import { MonthlyCommitmentCard } from "@/components/suscripciones/monthly-commitment-card"
+import { SubscriptionProjectionChart } from "@/components/suscripciones/subscription-projection-chart"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
-import { toMonthlyCost } from "@/lib/subscription-utils"
+import { toMonthlyCost, buildSubscriptionProjection } from "@/lib/subscription-utils"
 
 export default async function SuscripcionesPage() {
   const [result, categoriesResult, profile, alertDaysSetting] = await Promise.all([
@@ -71,6 +72,8 @@ export default async function SuscripcionesPage() {
 
   const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
+  const { data: projectionData, unprojectedCount } = buildSubscriptionProjection(activeSubs, now)
+
   return (
     <div className="flex flex-1 flex-col">
       <Header title="Suscripciones" subtitle="Gestiona tus servicios y suscripciones">
@@ -98,6 +101,13 @@ export default async function SuscripcionesPage() {
             </div>
           </Card>
         </div>
+
+        {/* Proyección de costos */}
+        <SubscriptionProjectionChart
+          data={projectionData}
+          baseMonthlyCost={monthlyOnlyCost}
+          unprojectedCount={unprojectedCount}
+        />
 
         <SubscriptionsList
           subscriptions={subscriptions}
