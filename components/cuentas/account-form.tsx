@@ -39,7 +39,10 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [selectedType, setSelectedType] = useState(account?.type ?? "")
+  // Legacy accounts cannot be created/edited via the form; initialize to "" if editing one
+  const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy"> | "">(
+    account?.type === "legacy" ? "" : (account?.type ?? ""),
+  )
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
   const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? true)
   const [isActive, setIsActive] = useState(account?.is_active ?? true)
@@ -51,7 +54,7 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
     const formData = new FormData(e.currentTarget)
     const data = {
       name:                 formData.get("name") as string,
-      type:                 selectedType as Account["type"],
+      type:                 selectedType as Exclude<Account["type"], "legacy">,
       currency:             selectedCurrency,
       initial_balance:      parseFloat(formData.get("initial_balance") as string) || 0,
       initial_balance_date: formData.get("initial_balance_date") as string,
@@ -122,7 +125,7 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
               <Select
                 name="type"
                 value={selectedType}
-                onValueChange={setSelectedType}
+                onValueChange={(v) => setSelectedType(v as Exclude<Account["type"], "legacy">)}
                 required
               >
                 <SelectTrigger id="type">

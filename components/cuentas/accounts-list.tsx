@@ -71,6 +71,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
   const [isDeleting, setIsDeleting] = useState(false)
 
   const isCreditCard = account.type === "credit_card"
+  const isInvestment = account.type === "investment" || account.type === "legacy"
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
 
   async function handleDelete() {
@@ -135,7 +136,9 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
                       : balance > 0
                         ? "a favor"
                         : "saldada"
-                    : "saldo"}{" "}
+                    : isInvestment
+                      ? "valor"
+                      : "saldo"}{" "}
                   {account.currency}
                 </p>
               </div>

@@ -26,6 +26,7 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
   if (!account) return null
 
   const isCreditCard = account.type === "credit_card"
+  const isInvestment = account.type === "investment" || account.type === "legacy"
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
 
   return (
@@ -67,7 +68,7 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
           {balance !== undefined && (
             <div className="border-t pt-4">
               <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-                {isCreditCard ? "Deuda actual" : "Saldo actual"}
+                {isCreditCard ? "Deuda actual" : isInvestment ? "Valor actual" : "Saldo actual"}
               </p>
               <p className={cn(
                 "privacy-sensitive font-mono text-2xl font-bold",

@@ -105,7 +105,7 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
     const supabase = await createClient()
     const scopeUserId = await getScopeUserId()
 
-    let query = supabase
+    let txQuery = supabase
       .from("transactions")
       .select(`
         transaction_type,
@@ -118,18 +118,42 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
       `)
       .eq("is_projected", false)
 
-    if (scopeUserId) query = query.eq("created_by", scopeUserId)
+    if (scopeUserId) txQuery = txQuery.eq("created_by", scopeUserId)
 
-    const { data, error } = await query
-    if (error) throw error
+    const accountIds = accounts.map((a) => a.id)
+    let assetQuery = supabase
+      .from("assets")
+      .select("account_id, amount_ars, amount_usd")
+      .in("account_id", accountIds)
 
-    return {
-      success: true,
-      balances: calculateAccountBalances(
-        accounts,
-        (data ?? []) as AccountBalanceTransaction[],
-      ),
+    if (scopeUserId) assetQuery = assetQuery.eq("created_by", scopeUserId)
+
+    const [{ data: txData, error: txError }, { data: assetData, error: assetError }] =
+      await Promise.all([txQuery, assetQuery])
+
+    if (txError) throw txError
+    if (assetError) throw assetError
+
+    const balances = calculateAccountBalances(
+      accounts,
+      (txData ?? []) as AccountBalanceTransaction[],
+    )
+
+    // Para cuentas de inversión y legado, sumar el valor de los activos vinculados.
+    // Los activos rastrean valor de mercado (no flujo de caja), por lo que se acumulan
+    // encima del saldo transaccional (que suele ser $0 en estas cuentas).
+    const investmentTypes = new Set<string>(["investment", "legacy"])
+    for (const asset of (assetData ?? [])) {
+      if (!asset.account_id) continue
+      const account = accounts.find((a) => a.id === asset.account_id)
+      if (!account || !investmentTypes.has(account.type)) continue
+      const value = account.currency === "USD"
+        ? Number(asset.amount_usd ?? 0)
+        : Number(asset.amount_ars ?? 0)
+      balances[asset.account_id] = (balances[asset.account_id] ?? Number(account.initial_balance)) + value
     }
+
+    return { success: true, balances }
   } catch (error: unknown) {
     logServerError("Error calculating account balances:", error)
     return {
