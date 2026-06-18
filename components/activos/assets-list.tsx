@@ -23,23 +23,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2, Layers, Tags } from "lucide-react"
+import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2, Layers, Tags, ExternalLink, Pencil } from "lucide-react"
 import { deleteAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Asset, Account } from "@/lib/types"
 import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
 import { AssetsCompactRow } from "./assets-compact-row"
 import { AssetDetailsModal } from "./asset-details-modal"
+import { PortfolioForm } from "./portfolio-form"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import Link from "next/link"
 import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
 
-const VIEW_MODE_KEY = "assets_view_mode"
+const VIEW_MODE_KEY  = "assets_view_mode"
 const GROUP_MODE_KEY = "assets_group_mode"
-type ViewMode = "compact" | "card"
+type ViewMode  = "compact" | "card"
 type GroupMode = "type" | "account"
 
 const TYPE_ORDER = ["crypto", "stocks", "savings", "other"] as const
@@ -49,6 +51,9 @@ interface Section {
   label: string
   assets: Asset[]
   accountColor?: string
+  account?: Account | null
+  subtotalARS?: number
+  subtotalUSD?: number
 }
 
 function buildSections(assets: Asset[]): Section[] {
@@ -66,6 +71,13 @@ function buildSections(assets: Asset[]): Section[] {
   ]
 }
 
+function calcSubtotals(assets: Asset[]) {
+  return assets.reduce(
+    (acc, a) => ({ ars: acc.ars + a.amount_ars, usd: acc.usd + a.amount_usd }),
+    { ars: 0, usd: 0 },
+  )
+}
+
 function buildAccountSections(assets: Asset[], investmentAccounts: Account[]): Section[] {
   const accountMap = new Map(investmentAccounts.map((a) => [a.id, a]))
   const grouped = new Map<string | null, Asset[]>()
@@ -76,17 +88,27 @@ function buildAccountSections(assets: Asset[], investmentAccounts: Account[]): S
   }
   const sections: Section[] = []
   for (const acc of investmentAccounts) {
-    if (grouped.has(acc.id)) {
-      sections.push({ key: acc.id, label: acc.name, assets: grouped.get(acc.id)!, accountColor: acc.color })
-    }
+    const list = grouped.get(acc.id) ?? []
+    const { ars, usd } = calcSubtotals(list)
+    sections.push({
+      key: acc.id,
+      label: acc.name,
+      assets: list,
+      accountColor: acc.color,
+      account: acc,
+      subtotalARS: ars,
+      subtotalUSD: usd,
+    })
   }
   if (grouped.has(null)) {
-    sections.push({ key: null, label: "Sin cuenta asignada", assets: grouped.get(null)! })
+    const list = grouped.get(null)!
+    const { ars, usd } = calcSubtotals(list)
+    sections.push({ key: null, label: "Sin cartera asignada", assets: list, subtotalARS: ars, subtotalUSD: usd })
   }
-  // Include any account_id that doesn't match a known account
   for (const [key, list] of grouped.entries()) {
     if (key !== null && !accountMap.has(key)) {
-      sections.push({ key, label: "Cuenta desconocida", assets: list })
+      const { ars, usd } = calcSubtotals(list)
+      sections.push({ key, label: "Cartera desconocida", assets: list, subtotalARS: ars, subtotalUSD: usd })
     }
   }
   return sections
@@ -104,7 +126,7 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
   const router = useRouter()
   const { toast } = useToast()
   const [viewMode, setViewMode] = useState<ViewMode>("compact")
-  const [groupMode, setGroupMode] = useState<GroupMode>("type")
+  const [groupMode, setGroupMode] = useState<GroupMode>("account")
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [cardDeleteId, setCardDeleteId] = useState<string | null>(null)
@@ -114,6 +136,7 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
     if (savedView === "compact" || savedView === "card") setViewMode(savedView)
     const savedGroup = localStorage.getItem(GROUP_MODE_KEY) as GroupMode | null
     if (savedGroup === "type" || savedGroup === "account") setGroupMode(savedGroup)
+    else if (savedGroup === null) setGroupMode("account") // default on first visit
   }, [])
 
   const handleViewMode = (mode: ViewMode) => {
@@ -161,14 +184,59 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
     ? buildAccountSections(assets, investmentAccounts)
     : buildSections(assets)
 
-  const renderCompactSection = (section: Section) => (
-    <div key={section.key ?? "sin-tipo"}>
-      <h4 className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
+  const renderSectionHeader = (section: Section) => (
+    <div className="mb-3 flex items-center justify-between gap-2 flex-wrap">
+      <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
         {section.accountColor && (
           <span className="inline-block h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: section.accountColor }} />
         )}
-        {section.label} ({section.assets.length})
+        {section.label}{" "}
+        <span className="text-xs font-normal">({section.assets.length})</span>
       </h4>
+      <div className="flex items-center gap-3 flex-wrap">
+        {/* Subtotales de cartera */}
+        {groupMode === "account" && ((section.subtotalARS ?? 0) > 0 || (section.subtotalUSD ?? 0) > 0) && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {(section.subtotalARS ?? 0) > 0 && (
+              <span className="privacy-sensitive font-mono">
+                ${(section.subtotalARS!).toLocaleString("es-AR", { minimumFractionDigits: 0 })} ARS
+              </span>
+            )}
+            {(section.subtotalARS ?? 0) > 0 && (section.subtotalUSD ?? 0) > 0 && (
+              <span className="opacity-40">·</span>
+            )}
+            {(section.subtotalUSD ?? 0) > 0 && (
+              <span className="privacy-sensitive font-mono">
+                US${(section.subtotalUSD!).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+              </span>
+            )}
+          </div>
+        )}
+        {/* Acciones de cartera */}
+        {groupMode === "account" && section.account && (
+          <div className="flex items-center gap-1">
+            <PortfolioForm
+              account={section.account}
+              trigger={
+                <Button variant="ghost" size="icon" className="h-6 w-6" title="Editar cartera">
+                  <Pencil className="h-3 w-3" />
+                </Button>
+              }
+            />
+            <Button variant="ghost" size="icon" className="h-6 w-6" title="Ver movimientos" asChild>
+              <Link href={`/cuentas/${section.account.id}`}>
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  const renderCompactSection = (section: Section) => (
+    <div key={section.key ?? "sin-tipo"}>
+      {renderSectionHeader(section)}
       <Table>
         <TableHeader>
           <TableRow>
@@ -198,12 +266,7 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
 
   const renderCardSection = (section: Section) => (
     <div key={section.key ?? "sin-tipo"}>
-      <h4 className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        {section.accountColor && (
-          <span className="inline-block h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: section.accountColor }} />
-        )}
-        {section.label} ({section.assets.length})
-      </h4>
+      {renderSectionHeader(section)}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {section.assets.map((asset) => (
           <Card

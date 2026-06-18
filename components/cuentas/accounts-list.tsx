@@ -36,7 +36,6 @@ const ACCOUNT_TYPE_ORDER: Account["type"][] = [
   "bank",
   "digital_wallet",
   "credit_card",
-  "investment",
   "legacy",
 ]
 
@@ -45,7 +44,6 @@ const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
   bank:           "Cuentas Bancarias",
   digital_wallet: "Billeteras Digitales",
   credit_card:    "Tarjetas de Crédito",
-  investment:     "Cuentas de Inversión",
   legacy:         "Cuentas de Legado",
 }
 
@@ -54,7 +52,6 @@ interface AccountsListProps {
   isAdmin: boolean
   isViewer?: boolean
   balances?: Record<string, number>
-  assetTotals?: Record<string, { ars: number; usd: number }>
 }
 
 interface AccountCardProps {
@@ -62,23 +59,17 @@ interface AccountCardProps {
   isAdmin: boolean
   isViewer: boolean
   balance?: number
-  assetTotal?: { ars: number; usd: number }
   onDetails: (account: Account) => void
 }
 
-function AccountCard({ account, isAdmin, isViewer, balance, assetTotal, onDetails }: AccountCardProps) {
+function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: AccountCardProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const isCreditCard = account.type === "credit_card"
-  const isInvestment = account.type === "investment"
   const isLegacy = account.type === "legacy"
-
-  const hasARS = isInvestment && (assetTotal?.ars ?? 0) > 0
-  const hasUSD = isInvestment && (assetTotal?.usd ?? 0) > 0
-  const hasNoAssets = isInvestment && !hasARS && !hasUSD
 
   async function handleDelete() {
     setIsDeleting(true)
@@ -127,29 +118,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, assetTotal, onDetail
           </div>
 
           <div className="flex items-start gap-2 shrink-0">
-            {/* Cuentas de inversión: mostrar ARS y USD por separado */}
-            {isInvestment && !hasNoAssets && (
-              <div className="text-right space-y-0.5">
-                {hasARS && (
-                  <div>
-                    <p className="privacy-sensitive font-mono text-sm font-semibold text-foreground">
-                      ${assetTotal!.ars.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">valor ARS</p>
-                  </div>
-                )}
-                {hasUSD && (
-                  <div className={hasARS ? "border-t border-border/40 pt-0.5" : ""}>
-                    <p className="privacy-sensitive font-mono text-sm font-semibold text-foreground">
-                      US${assetTotal!.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">valor USD</p>
-                  </div>
-                )}
-              </div>
-            )}
-            {/* Cuentas estándar: saldo en moneda de la cuenta */}
-            {!isInvestment && !isLegacy && balance !== undefined && (
+            {!isLegacy && balance !== undefined && (
               <div className="text-right">
                 <p className={cn(
                   "privacy-sensitive font-mono text-sm font-semibold",
@@ -230,17 +199,19 @@ function AccountCard({ account, isAdmin, isViewer, balance, assetTotal, onDetail
   )
 }
 
-export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {}, assetTotals = {} }: AccountsListProps) {
+export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {} }: AccountsListProps) {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
+  // Investment accounts are managed from /activos — only render liquid + legacy here
+  const visibleAccounts = accounts.filter((a) => a.type !== "investment")
   const grouped = ACCOUNT_TYPE_ORDER.reduce<Record<string, Account[]>>((acc, type) => {
-    const filtered = accounts.filter((a) => a.type === type)
+    const filtered = visibleAccounts.filter((a) => a.type === type)
     if (filtered.length > 0) acc[type] = filtered
     return acc
   }, {})
 
-  if (accounts.length === 0) {
+  if (visibleAccounts.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
         <p className="text-sm">No hay cuentas registradas.</p>
@@ -265,7 +236,6 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
                   isAdmin={isAdmin}
                   isViewer={isViewer}
                   balance={balances[account.id]}
-                  assetTotal={assetTotals[account.id]}
                   onDetails={(a) => { setSelectedAccount(a); setDetailsOpen(true) }}
                 />
               ))}
@@ -278,8 +248,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
         account={selectedAccount}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        balance={selectedAccount?.type !== "investment" ? balances[selectedAccount?.id ?? ""] : undefined}
-        assetTotal={selectedAccount?.type === "investment" ? assetTotals[selectedAccount?.id ?? ""] : undefined}
+        balance={balances[selectedAccount?.id ?? ""]}
       />
     </>
   )

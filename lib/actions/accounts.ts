@@ -179,23 +179,18 @@ export async function getAccountsWithBalances(): Promise<{
   success: boolean
   accounts: Account[]
   balances: Record<string, number>
-  assetTotals: Record<string, { ars: number; usd: number }>
   error?: string
 }> {
   const result = await getAccounts()
   if (!result.success || !result.data) {
-    return { success: false, accounts: [], balances: {}, assetTotals: {}, error: result.error ?? undefined }
+    return { success: false, accounts: [], balances: {}, error: result.error ?? undefined }
   }
 
-  const [balanceResult, assetTotals] = await Promise.all([
-    getAccountBalances(result.data),
-    getAssetTotalsByAccount(),
-  ])
+  const balanceResult = await getAccountBalances(result.data)
   return {
     success: balanceResult.success,
     accounts: result.data,
     balances: balanceResult.balances,
-    assetTotals,
     error: balanceResult.error,
   }
 }

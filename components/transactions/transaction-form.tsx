@@ -62,11 +62,16 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     [categories, selectedCategoryId],
   )
 
-  // Si la categoría tiene links_to_account_type, filtra las cuentas a ese tipo
+  // Si la categoría tiene links_to_account_type, filtra las cuentas a ese tipo.
+  // Las cuentas de inversión solo aparecen en transferencias (para trazar capital).
   const linkedAccountType = selectedCategory?.links_to_account_type ?? null
   const availableAccounts = linkedAccountType
     ? accounts.filter((a) => (a.is_active || a.id === transaction?.account_id) && a.type === linkedAccountType)
-    : accounts.filter((a) => a.is_active || a.id === transaction?.account_id)
+    : accounts.filter((a) => {
+        const isActiveOrExisting = a.is_active || a.id === transaction?.account_id
+        if (a.type === "investment") return isActiveOrExisting && selectedType === "transfer"
+        return isActiveOrExisting
+      })
 
   const isInternalTransfer = !!selectedTransferCategory?.is_internal_transfer
 

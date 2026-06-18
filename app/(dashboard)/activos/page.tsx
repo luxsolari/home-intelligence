@@ -4,6 +4,7 @@ import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { AssetForm } from "@/components/activos/asset-form"
 import { AssetsList } from "@/components/activos/assets-list"
+import { PortfolioForm } from "@/components/activos/portfolio-form"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 
@@ -36,21 +37,25 @@ export default async function ActivosPage() {
   const totalUSD = includedAssets.reduce((sum, a) => sum + a.amount_usd, 0)
   const totalARS = includedAssets.reduce((sum, a) => sum + a.amount_ars, 0)
   const assetCount = assets.length
+  const portfolioCount = investmentAccounts.length
 
   return (
     <div className="flex flex-col">
-      <Header title="Activos" subtitle="Gestiona tus tenencias y patrimonio">
-        <AssetForm investmentAccounts={activeInvestmentAccounts} />
+      <Header title="Activos" subtitle="Carteras de inversión y patrimonio">
+        <div className="flex items-center gap-2">
+          <PortfolioForm />
+          <AssetForm investmentAccounts={activeInvestmentAccounts} />
+        </div>
       </Header>
 
       <div className="space-y-6 p-6">
         {/* Summary Cards */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Total USD</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold">
-                ${totalUSD.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD</span>
+                US${totalUSD.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">USD</span>
               </p>
             </div>
           </Card>
@@ -67,6 +72,14 @@ export default async function ActivosPage() {
               <p className="text-sm text-muted-foreground">Activos</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold">
                 {assetCount} <span className="text-sm font-normal text-muted-foreground">registrados</span>
+              </p>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Carteras</p>
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
+                {portfolioCount} <span className="text-sm font-normal text-muted-foreground">de inversión</span>
               </p>
             </div>
           </Card>

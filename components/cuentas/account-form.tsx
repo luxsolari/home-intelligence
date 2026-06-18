@@ -39,9 +39,9 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // Legacy accounts cannot be created/edited via the form; initialize to "" if editing one
-  const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy"> | "">(
-    account?.type === "legacy" ? "" : (account?.type ?? ""),
+  // Legacy y investment no son creables/editables desde este form
+  const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy" | "investment"> | "">(
+    account?.type === "legacy" || account?.type === "investment" ? "" : (account?.type ?? ""),
   )
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
   const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? true)
@@ -54,7 +54,7 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
     const formData = new FormData(e.currentTarget)
     const data = {
       name:                 formData.get("name") as string,
-      type:                 selectedType as Exclude<Account["type"], "legacy">,
+      type:                 selectedType as Exclude<Account["type"], "legacy" | "investment">,
       currency:             selectedCurrency,
       initial_balance:      parseFloat(formData.get("initial_balance") as string) || 0,
       initial_balance_date: formData.get("initial_balance_date") as string,
@@ -125,7 +125,7 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
               <Select
                 name="type"
                 value={selectedType}
-                onValueChange={(v) => setSelectedType(v as Exclude<Account["type"], "legacy">)}
+                onValueChange={(v) => setSelectedType(v as Exclude<Account["type"], "legacy" | "investment">)}
                 required
               >
                 <SelectTrigger id="type">
@@ -133,7 +133,7 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(ACCOUNT_TYPE_LABELS)
-                    .filter(([value]) => value !== "legacy")
+                    .filter(([value]) => value !== "legacy" && value !== "investment")
                     .map(([value, label]) => (
                       <SelectItem key={value} value={value}>{label}</SelectItem>
                     ))}

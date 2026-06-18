@@ -12,11 +12,39 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.0";
+export const APP_VERSION = "0.9.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.1",
+    date: "2026-06-18",
+    title: "Las Carteras",
+    description: "Las cuentas de inversión salen de /cuentas y pasan a vivir en /activos como carteras de inversión. /cuentas muestra solo el balance líquido; /activos centraliza la gestión de carteras y activos.",
+    changes: [
+      {
+        type: "new",
+        title: "Carteras de inversión en /activos",
+        description: "Nueva sección de carteras en /activos con botón 'Nueva Cartera' en el encabezado. Cada cartera tiene nombre, color, moneda base y notas. Los activos se agrupan por cartera por defecto con subtotales ARS y USD por sección.",
+      },
+      {
+        type: "new",
+        title: "Acciones de cartera por sección",
+        description: "Cada sección de cartera en la lista de activos muestra botones para editar la cartera y navegar a su libro de movimientos (/cuentas/[id]). Desde ahí se pueden ver las transferencias de capital y las transacciones de despliegue.",
+      },
+      {
+        type: "improved",
+        title: "/cuentas muestra solo balance líquido",
+        description: "Las cuentas de inversión ya no aparecen en /cuentas ni en el widget de cuentas del dashboard. Los totales ARS/USD en /cuentas reflejan únicamente efectivo, bancos, billeteras digitales y el saldo neto de tarjetas.",
+      },
+      {
+        type: "improved",
+        title: "Transferencias hacia carteras de inversión",
+        description: "Las carteras de inversión siguen siendo destinos válidos en el formulario de transferencias, permitiendo trazar el flujo de capital desde cuentas líquidas hacia la cartera.",
+      },
+    ],
+  },
   {
     version: "0.9.0",
     date: "2026-06-17",
