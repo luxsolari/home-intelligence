@@ -37,6 +37,7 @@ const ACCOUNT_TYPE_ORDER: Account["type"][] = [
   "digital_wallet",
   "credit_card",
   "investment",
+  "legacy",
 ]
 
 const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
@@ -45,6 +46,7 @@ const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
   digital_wallet: "Billeteras Digitales",
   credit_card:    "Tarjetas de Crédito",
   investment:     "Cuentas de Inversión",
+  legacy:         "Cuentas de Legado",
 }
 
 interface AccountsListProps {

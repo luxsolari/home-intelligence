@@ -167,6 +167,8 @@ export function getAccountTypeBadgeStyle(type: string | null): string {
       return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
     case "investment":
       return "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
+    case "legacy":
+      return "border-border bg-muted/60 text-muted-foreground dark:bg-muted/20"
     default:
       return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
   }

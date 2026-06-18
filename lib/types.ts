@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "investment"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "investment" | "legacy"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"

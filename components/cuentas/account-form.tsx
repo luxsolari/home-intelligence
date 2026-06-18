@@ -24,6 +24,7 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   digital_wallet: "Billetera Digital",
   credit_card:    "Tarjeta de Crédito",
   investment:     "Cuenta de Inversión",
+  legacy:         "Legado",
 }
 
 interface AccountFormProps {
@@ -128,9 +129,11 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
                   <SelectValue placeholder="Tipo de cuenta" />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                  ))}
+                  {Object.entries(ACCOUNT_TYPE_LABELS)
+                    .filter(([value]) => value !== "legacy")
+                    .map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
