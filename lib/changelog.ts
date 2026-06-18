@@ -60,6 +60,21 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "new",
+        title: "Transacciones de despliegue al vincular activos",
+        description: "Al vincular un activo a una cuenta de inversión se genera automáticamente una transacción de sistema de tipo ingreso (igual al patrón de conciliación inicial). Si el activo se actualiza, la transacción se ajusta; si se desvincula, se elimina. Estas transacciones están protegidas: no se pueden editar ni borrar directamente desde el libro mayor.",
+      },
+      {
+        type: "new",
+        title: "Cuentas de inversión con doble moneda",
+        description: "Las cuentas de inversión muestran el valor de sus activos en ARS y USD por separado, ya que los activos pueden tener montos en ambas monedas de forma independiente. La página de cuentas incluye estas dos cifras en el resumen total global.",
+      },
+      {
+        type: "improved",
+        title: "Cuentas Legado fuera de los totales",
+        description: "Las cuentas de tipo 'Legado' (preexistentes a la apertura de cuentas) no suman al balance ni al Movimiento neto por cuenta de los balances mensuales y anuales. No tienen menú de acciones ni muestran saldo para evitar confusión.",
+      },
+      {
+        type: "new",
         title: "Resumen de cuentas en el Dashboard",
         description: "Nuevo widget que muestra hasta 5 cuentas dentro del perímetro, incluyendo cuentas inactivas con historial. Tarjetas con saldo negativo aparecen en rojo. Se muestran totales globales en ARS y USD.",
       },

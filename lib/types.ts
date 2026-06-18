@@ -196,6 +196,8 @@ export interface Transaction {
   updated_at: string
   is_projected: boolean
   is_account_opening_balance?: boolean
+  is_asset_deployment?: boolean
+  asset_id?: string | null
 }
 
 export interface Subscription {

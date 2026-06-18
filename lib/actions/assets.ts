@@ -72,6 +72,9 @@ export async function getAssets() {
   }
 }
 
+// UUIDs fijos para las categorías de sistema de vinculación de activos.
+const CATEGORY_ASSET_LINKED   = "00000000-0000-0000-0000-000000000006"
+
 async function validateInvestmentAccount(
   accountId: string | null,
   allowInactiveAccountId?: string | null,
@@ -88,6 +91,81 @@ async function validateInvestmentAccount(
     return "No se pueden vincular activos nuevos a cuentas inactivas"
   }
   return null
+}
+
+// Sincroniza la transacción de despliegue de un activo con su estado actual.
+// Se llama tras crear o actualizar un activo para reflejar la vinculación
+// con una cuenta de inversión en el libro mayor.
+async function manageDeploymentTransaction(opts: {
+  assetId: string
+  assetName: string
+  userId: string
+  oldAccountId: string | null
+  newAccountId: string | null
+  oldAmountArs: number
+  oldAmountUsd: number
+  newAmountArs: number
+  newAmountUsd: number
+}) {
+  const {
+    assetId, assetName, userId,
+    oldAccountId, newAccountId,
+    oldAmountArs, oldAmountUsd,
+    newAmountArs, newAmountUsd,
+  } = opts
+
+  // Usar admin client para transacciones de sistema (bypass RLS)
+  const admin = createAdminClient()
+  const today = new Date()
+  const txDate = today.toISOString().split("T")[0]
+  const month = today.getMonth() + 1
+  const year = today.getFullYear()
+
+  if (oldAccountId !== newAccountId) {
+    // Cuenta cambió: borrar tx de despliegue anterior (si existe) y crear nueva
+    if (oldAccountId) {
+      await admin.from("transactions").delete()
+        .eq("asset_id", assetId)
+        .eq("is_asset_deployment", true)
+    }
+    if (newAccountId) {
+      await admin.from("transactions").insert({
+        asset_id:             assetId,
+        account_id:           newAccountId,
+        category_id:          CATEGORY_ASSET_LINKED,
+        transaction_type:     "income",
+        amount_ars:           newAmountArs,
+        amount_usd_oficial:   newAmountUsd,
+        amount_usd_crypto:    newAmountUsd,
+        is_balance_deducting: false,
+        is_projected:         false,
+        is_asset_deployment:  true,
+        transaction_date:     txDate,
+        month,
+        year,
+        description:          `Activo vinculado: ${assetName}`,
+        created_by:           userId,
+        updated_by:           userId,
+      })
+    }
+  } else if (newAccountId && (oldAmountArs !== newAmountArs || oldAmountUsd !== newAmountUsd)) {
+    // Misma cuenta, montos cambiaron: actualizar tx existente
+    await admin.from("transactions")
+      .update({
+        amount_ars:         newAmountArs,
+        amount_usd_oficial: newAmountUsd,
+        amount_usd_crypto:  newAmountUsd,
+        updated_by:         userId,
+      })
+      .eq("asset_id", assetId)
+      .eq("is_asset_deployment", true)
+  }
+}
+
+function revalidateAssetPaths() {
+  revalidatePath("/activos")
+  revalidatePath("/cuentas")
+  revalidatePath("/")
 }
 
 export async function createAsset(asset: AssetMutationInput) {
@@ -120,7 +198,21 @@ export async function createAsset(asset: AssetMutationInput) {
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    if (parsed.data.account_id) {
+      await manageDeploymentTransaction({
+        assetId:      (data as Asset).id,
+        assetName:    parsed.data.name,
+        userId:       user.id,
+        oldAccountId: null,
+        newAccountId: parsed.data.account_id,
+        oldAmountArs: 0,
+        oldAmountUsd: 0,
+        newAmountArs: parsed.data.amount_ars,
+        newAmountUsd: parsed.data.amount_usd,
+      })
+    }
+
+    revalidateAssetPaths()
     return { success: true, data }
   } catch (error: unknown) {
     logServerError("Error creating asset:", error)
@@ -139,7 +231,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
     const { data: existing } = await supabase
       .from("assets")
-      .select("created_by, account_id")
+      .select("created_by, account_id, amount_ars, amount_usd")
       .eq("id", id)
       .maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
@@ -168,7 +260,19 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    await manageDeploymentTransaction({
+      assetId:      id,
+      assetName:    parsed.data.name,
+      userId:       user.id,
+      oldAccountId: existing.account_id,
+      newAccountId: parsed.data.account_id,
+      oldAmountArs: Number(existing.amount_ars),
+      oldAmountUsd: Number(existing.amount_usd),
+      newAmountArs: parsed.data.amount_ars,
+      newAmountUsd: parsed.data.amount_usd,
+    })
+
+    revalidateAssetPaths()
     return { success: true, data }
   } catch (error: unknown) {
     logServerError("Error updating asset:", error)
@@ -207,7 +311,7 @@ export async function deleteAsset(id: string): Promise<{
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    revalidateAssetPaths()
     return { success: true }
   } catch (error: unknown) {
     logServerError("Error deleting asset:", error)

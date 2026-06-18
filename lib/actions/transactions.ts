@@ -299,6 +299,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       `)
       .eq("is_projected", false)
       .eq("is_account_opening_balance", false)
+      .eq("is_asset_deployment", false)
       .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
@@ -544,11 +545,14 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 
   const { data: protectedTransaction } = await supabase
     .from("transactions")
-    .select("is_account_opening_balance")
+    .select("is_account_opening_balance, is_asset_deployment")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se modifica desde la cuenta" }
+  }
+  if (protectedTransaction?.is_asset_deployment) {
+    return { success: false, error: "El despliegue de activo se modifica desde la sección Activos" }
   }
 
   // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
@@ -620,11 +624,14 @@ export async function deleteTransaction(id: string): Promise<{
   const protectionClient = await createClient()
   const { data: protectedTransaction } = await protectionClient
     .from("transactions")
-    .select("is_account_opening_balance")
+    .select("is_account_opening_balance, is_asset_deployment")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se elimina junto con la cuenta" }
+  }
+  if (protectedTransaction?.is_asset_deployment) {
+    return { success: false, error: "El despliegue de activo se elimina desvinculando el activo" }
   }
 
   if (currentProfile.role === "member") {
