@@ -54,6 +54,7 @@ interface AccountsListProps {
   isAdmin: boolean
   isViewer?: boolean
   balances?: Record<string, number>
+  assetTotals?: Record<string, { ars: number; usd: number }>
 }
 
 interface AccountCardProps {
@@ -61,19 +62,23 @@ interface AccountCardProps {
   isAdmin: boolean
   isViewer: boolean
   balance?: number
+  assetTotal?: { ars: number; usd: number }
   onDetails: (account: Account) => void
 }
 
-function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: AccountCardProps) {
+function AccountCard({ account, isAdmin, isViewer, balance, assetTotal, onDetails }: AccountCardProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const isCreditCard = account.type === "credit_card"
-  const isInvestment = account.type === "investment" || account.type === "legacy"
+  const isInvestment = account.type === "investment"
   const isLegacy = account.type === "legacy"
-  const currencySymbol = account.currency === "USD" ? "US$" : "$"
+
+  const hasARS = isInvestment && (assetTotal?.ars ?? 0) > 0
+  const hasUSD = isInvestment && (assetTotal?.usd ?? 0) > 0
+  const hasNoAssets = isInvestment && !hasARS && !hasUSD
 
   async function handleDelete() {
     setIsDeleting(true)
@@ -122,24 +127,40 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
           </div>
 
           <div className="flex items-start gap-2 shrink-0">
-            {balance !== undefined && !isLegacy && (
+            {/* Cuentas de inversión: mostrar ARS y USD por separado */}
+            {isInvestment && !hasNoAssets && (
+              <div className="text-right space-y-0.5">
+                {hasARS && (
+                  <div>
+                    <p className="privacy-sensitive font-mono text-sm font-semibold text-foreground">
+                      ${assetTotal!.ars.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">valor ARS</p>
+                  </div>
+                )}
+                {hasUSD && (
+                  <div className={hasARS ? "border-t border-border/40 pt-0.5" : ""}>
+                    <p className="privacy-sensitive font-mono text-sm font-semibold text-foreground">
+                      US${assetTotal!.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">valor USD</p>
+                  </div>
+                )}
+              </div>
+            )}
+            {/* Cuentas estándar: saldo en moneda de la cuenta */}
+            {!isInvestment && !isLegacy && balance !== undefined && (
               <div className="text-right">
                 <p className={cn(
                   "privacy-sensitive font-mono text-sm font-semibold",
                   isCreditCard && balance < 0 ? "text-destructive" : "text-foreground",
                 )}>
-                  {balance < 0 ? "-" : ""}{currencySymbol}{Math.abs(balance).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                  {balance < 0 ? "-" : ""}{account.currency === "USD" ? "US$" : "$"}{Math.abs(balance).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   {isCreditCard
-                    ? balance < 0
-                      ? "deuda"
-                      : balance > 0
-                        ? "a favor"
-                        : "saldada"
-                    : isInvestment
-                      ? "valor"
-                      : "saldo"}{" "}
+                    ? balance < 0 ? "deuda" : balance > 0 ? "a favor" : "saldada"
+                    : "saldo"}{" "}
                   {account.currency}
                 </p>
               </div>
@@ -209,7 +230,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
   )
 }
 
-export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {} }: AccountsListProps) {
+export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {}, assetTotals = {} }: AccountsListProps) {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
@@ -244,6 +265,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
                   isAdmin={isAdmin}
                   isViewer={isViewer}
                   balance={balances[account.id]}
+                  assetTotal={assetTotals[account.id]}
                   onDetails={(a) => { setSelectedAccount(a); setDetailsOpen(true) }}
                 />
               ))}
@@ -256,7 +278,8 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
         account={selectedAccount}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        balance={selectedAccount ? balances[selectedAccount.id] : undefined}
+        balance={selectedAccount?.type !== "investment" ? balances[selectedAccount?.id ?? ""] : undefined}
+        assetTotal={selectedAccount?.type === "investment" ? assetTotals[selectedAccount?.id ?? ""] : undefined}
       />
     </>
   )

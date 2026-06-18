@@ -105,7 +105,7 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
     const supabase = await createClient()
     const scopeUserId = await getScopeUserId()
 
-    let txQuery = supabase
+    let query = supabase
       .from("transactions")
       .select(`
         transaction_type,
@@ -118,42 +118,18 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
       `)
       .eq("is_projected", false)
 
-    if (scopeUserId) txQuery = txQuery.eq("created_by", scopeUserId)
+    if (scopeUserId) query = query.eq("created_by", scopeUserId)
 
-    const accountIds = accounts.map((a) => a.id)
-    let assetQuery = supabase
-      .from("assets")
-      .select("account_id, amount_ars, amount_usd")
-      .in("account_id", accountIds)
+    const { data, error } = await query
+    if (error) throw error
 
-    if (scopeUserId) assetQuery = assetQuery.eq("created_by", scopeUserId)
-
-    const [{ data: txData, error: txError }, { data: assetData, error: assetError }] =
-      await Promise.all([txQuery, assetQuery])
-
-    if (txError) throw txError
-    if (assetError) throw assetError
-
-    const balances = calculateAccountBalances(
-      accounts,
-      (txData ?? []) as AccountBalanceTransaction[],
-    )
-
-    // Para cuentas de inversión y legado, sumar el valor de los activos vinculados.
-    // Los activos rastrean valor de mercado (no flujo de caja), por lo que se acumulan
-    // encima del saldo transaccional (que suele ser $0 en estas cuentas).
-    const investmentTypes = new Set<string>(["investment", "legacy"])
-    for (const asset of (assetData ?? [])) {
-      if (!asset.account_id) continue
-      const account = accounts.find((a) => a.id === asset.account_id)
-      if (!account || !investmentTypes.has(account.type)) continue
-      const value = account.currency === "USD"
-        ? Number(asset.amount_usd ?? 0)
-        : Number(asset.amount_ars ?? 0)
-      balances[asset.account_id] = (balances[asset.account_id] ?? Number(account.initial_balance)) + value
+    return {
+      success: true,
+      balances: calculateAccountBalances(
+        accounts,
+        (data ?? []) as AccountBalanceTransaction[],
+      ),
     }
-
-    return { success: true, balances }
   } catch (error: unknown) {
     logServerError("Error calculating account balances:", error)
     return {
@@ -164,22 +140,62 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
   }
 }
 
+// Suma el valor de los activos vinculados a cada cuenta, separado por moneda.
+// Las cuentas de inversión pueden tener activos en ARS y USD simultáneamente.
+async function getAssetTotalsByAccount(): Promise<Record<string, { ars: number; usd: number }>> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("assets")
+    .select("account_id, amount_ars, amount_usd")
+    .not("account_id", "is", null)
+
+  const totals: Record<string, { ars: number; usd: number }> = {}
+  for (const asset of (data ?? [])) {
+    if (!asset.account_id) continue
+    totals[asset.account_id] ??= { ars: 0, usd: 0 }
+    totals[asset.account_id].ars += Number(asset.amount_ars ?? 0)
+    totals[asset.account_id].usd += Number(asset.amount_usd ?? 0)
+  }
+  return totals
+}
+
+export async function getAccountAssetTotal(accountId: string): Promise<{ ars: number; usd: number }> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("assets")
+    .select("amount_ars, amount_usd")
+    .eq("account_id", accountId)
+
+  return (data ?? []).reduce(
+    (totals, asset) => ({
+      ars: totals.ars + Number(asset.amount_ars ?? 0),
+      usd: totals.usd + Number(asset.amount_usd ?? 0),
+    }),
+    { ars: 0, usd: 0 },
+  )
+}
+
 export async function getAccountsWithBalances(): Promise<{
   success: boolean
   accounts: Account[]
   balances: Record<string, number>
+  assetTotals: Record<string, { ars: number; usd: number }>
   error?: string
 }> {
   const result = await getAccounts()
   if (!result.success || !result.data) {
-    return { success: false, accounts: [], balances: {}, error: result.error ?? undefined }
+    return { success: false, accounts: [], balances: {}, assetTotals: {}, error: result.error ?? undefined }
   }
 
-  const balanceResult = await getAccountBalances(result.data)
+  const [balanceResult, assetTotals] = await Promise.all([
+    getAccountBalances(result.data),
+    getAssetTotalsByAccount(),
+  ])
   return {
     success: balanceResult.success,
     accounts: result.data,
     balances: balanceResult.balances,
+    assetTotals,
     error: balanceResult.error,
   }
 }

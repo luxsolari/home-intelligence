@@ -18,15 +18,16 @@ interface AccountDetailsModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   balance?: number
+  assetTotal?: { ars: number; usd: number }
 }
 
-export function AccountDetailsModal({ account, open, onOpenChange, balance }: AccountDetailsModalProps) {
+export function AccountDetailsModal({ account, open, onOpenChange, balance, assetTotal }: AccountDetailsModalProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   if (!account) return null
 
   const isCreditCard = account.type === "credit_card"
-  const isInvestment = account.type === "investment" || account.type === "legacy"
+  const isInvestment = account.type === "investment"
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
 
   return (
@@ -64,11 +65,11 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
             </Button>
           </div>
 
-          {/* Saldo */}
-          {balance !== undefined && (
+          {/* Saldo — cuentas estándar */}
+          {!isInvestment && balance !== undefined && (
             <div className="border-t pt-4">
               <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-                {isCreditCard ? "Deuda actual" : isInvestment ? "Valor actual" : "Saldo actual"}
+                {isCreditCard ? "Deuda actual" : "Saldo actual"}
               </p>
               <p className={cn(
                 "privacy-sensitive font-mono text-2xl font-bold",
@@ -82,6 +83,37 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
               )}
               {isCreditCard && balance > 0 && (
                 <p className="mt-1 text-xs text-income">Crédito a favor</p>
+              )}
+            </div>
+          )}
+
+          {/* Valor de activos — cuentas de inversión (dual moneda) */}
+          {isInvestment && (
+            <div className="border-t pt-4">
+              <p className="mb-3 text-xs uppercase tracking-wide text-muted-foreground">Valor de activos</p>
+              {(!assetTotal || (assetTotal.ars === 0 && assetTotal.usd === 0)) ? (
+                <p className="text-sm text-muted-foreground">Sin activos vinculados.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(assetTotal?.ars ?? 0) > 0 && (
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs text-muted-foreground">ARS</span>
+                      <p className="privacy-sensitive font-mono text-xl font-bold">
+                        ${assetTotal!.ars.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                        <span className="ml-1 text-sm font-normal text-muted-foreground">ARS</span>
+                      </p>
+                    </div>
+                  )}
+                  {(assetTotal?.usd ?? 0) > 0 && (
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs text-muted-foreground">USD</span>
+                      <p className="privacy-sensitive font-mono text-xl font-bold">
+                        US${assetTotal!.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                        <span className="ml-1 text-sm font-normal text-muted-foreground">USD</span>
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
