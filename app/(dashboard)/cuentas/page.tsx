@@ -31,7 +31,8 @@ export default async function CuentasPage() {
   const isViewer = profile?.role === "viewer"
 
   // Totales por moneda dentro del perímetro de balance.
-  const includedAccounts = accounts.filter((a) => a.impacts_balance)
+  // Las cuentas de legado se excluyen: son backfill histórico y distorsionarían los totales.
+  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy")
   const arsAccounts = includedAccounts.filter((a) => a.currency === "ARS" && a.type !== "credit_card")
   const usdAccounts = includedAccounts.filter((a) => a.currency === "USD" && a.type !== "credit_card")
   const creditCardsARS = includedAccounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")

@@ -72,6 +72,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
 
   const isCreditCard = account.type === "credit_card"
   const isInvestment = account.type === "investment" || account.type === "legacy"
+  const isLegacy = account.type === "legacy"
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
 
   async function handleDelete() {
@@ -121,7 +122,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
           </div>
 
           <div className="flex items-start gap-2 shrink-0">
-            {balance !== undefined && (
+            {balance !== undefined && !isLegacy && (
               <div className="text-right">
                 <p className={cn(
                   "privacy-sensitive font-mono text-sm font-semibold",
@@ -143,7 +144,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
                 </p>
               </div>
             )}
-            {!isViewer && (
+            {!isViewer && !isLegacy && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                   <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">

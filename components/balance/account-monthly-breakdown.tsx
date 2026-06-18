@@ -25,8 +25,9 @@ function formatAmount(value: number, currency: string) {
 }
 
 export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: AccountMonthlyBreakdownProps) {
-  // Solo mostrar cuentas que tienen al menos un movimiento en el año
+  // Excluir legado (backfill histórico) y cuentas sin movimiento en el año
   const activeAccounts = accounts.filter((acc) => {
+    if (acc.type === "legacy") return false
     const nets = monthlyNets[acc.id]
     return nets && Object.values(nets).some((v) => v !== 0)
   })
