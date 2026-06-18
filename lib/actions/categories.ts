@@ -7,6 +7,11 @@ import { getCurrentProfile } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import type { Category, TransactionType, EditMode } from "@/lib/types"
 
+function inferLinkedAccountType(name: string, type: TransactionType) {
+  if (type !== "expense") return null
+  return /(visa|master|amex|tarjeta.*cr[eé]dito)/i.test(name) ? "credit_card" : null
+}
+
 export async function getCategories(type?: TransactionType) {
   const supabase = await createClient()
 
@@ -83,6 +88,7 @@ export async function createCategory(
     is_active: true,
     color: "",
     icon: "",
+    links_to_account_type: inferLinkedAccountType(name, type),
     created_by: profile.id,
   })
 
@@ -109,7 +115,8 @@ export async function updateCategory(
   if (!profile) return { success: false, error: "No autenticado" }
 
   // Fetch category to determine its type
-  const { data: category } = await supabase.from("categories").select("type").eq("id", id).single()
+  const { data: category } = await supabase.from("categories").select("type, is_system").eq("id", id).single()
+  if (category?.is_system) return { success: false, error: "Las categorías internas del sistema no se pueden editar" }
   const categoryType = category?.type
 
   const updateData: {
@@ -124,10 +131,12 @@ export async function updateCategory(
     is_tax_deductible?: boolean
     income_source_type?: string | null
     monthly_budget?: number | null
+    links_to_account_type?: string | null
   } = {
     name,
     updated_at: new Date().toISOString(),
     updated_by: profile.id,
+    links_to_account_type: inferLinkedAccountType(name, categoryType as TransactionType),
   }
 
   // Handle savings transfer flag
@@ -170,6 +179,15 @@ export async function deleteCategory(
   const profile = await getCurrentProfile()
 
   if (!profile) return { success: false, error: "No autenticado" }
+
+  const { data: protectedCategory } = await supabase
+    .from("categories")
+    .select("is_system")
+    .eq("id", id)
+    .maybeSingle()
+  if (protectedCategory?.is_system) {
+    return { success: false, error: "Las categorías internas del sistema no se pueden eliminar" }
+  }
 
   // Check usage first
   const { count } = await supabase
@@ -227,6 +245,14 @@ export async function toggleCategoryActive(
   isActive: boolean,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
+  const { data: category } = await supabase
+    .from("categories")
+    .select("is_system")
+    .eq("id", id)
+    .maybeSingle()
+  if (category?.is_system) {
+    return { success: false, error: "Las categorías internas del sistema no se pueden desactivar" }
+  }
   const { error } = await supabase
     .from("categories")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })

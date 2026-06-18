@@ -374,3 +374,23 @@ El proyecto está bien posicionado para crecer manteniendo estos principios fund
 ---
 
 **Última actualización**: Febrero 2026
+
+## Decisión — Sistema multi-cuenta (junio 2026)
+
+La versión 0.9.0 introduce cuentas financieras como dimensión principal del sistema.
+
+Decisiones:
+
+- Los saldos son firmados para todos los tipos de cuenta.
+- En tarjetas de crédito, un saldo negativo representa deuda y uno positivo crédito a favor.
+- `initial_balance_date` inicia el libro mayor; movimientos anteriores no alteran el saldo.
+- `impacts_balance` define un perímetro global sin ocultar ni eliminar movimientos.
+- Las transferencias internas se interpretan según el perímetro de origen y destino.
+- `is_active` impide movimientos nuevos, pero no retira una cuenta del patrimonio;
+  para eso se usa exclusivamente `impacts_balance`.
+- Las conciliaciones iniciales son registros internos protegidos y se regeneran
+  desde la cuenta. No forman parte de ingresos/gastos operativos ni de exports.
+- Dashboard, balances y proyecciones comparten el agregador contable
+  `aggregateGlobalTotals`.
+- Las reglas de cuenta se aplican también a proyecciones, activos, permisos y solicitudes administrativas.
+- Los saldos agregados se calculan mediante consultas agrupadas y utilidades puras testeadas.

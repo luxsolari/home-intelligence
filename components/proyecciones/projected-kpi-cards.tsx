@@ -1,10 +1,11 @@
 "use client"
 
 import { computeProjectedKpis } from "@/lib/projected-kpi-utils"
-import type { Transaction } from "@/lib/types"
+import type { Account, Transaction } from "@/lib/types"
 
 interface ProjectedKpiCardsProps {
   transactions: Transaction[]
+  accounts?: Account[]
 }
 
 function formatARS(value: number) {
@@ -16,8 +17,8 @@ function formatARS(value: number) {
   }).format(value)
 }
 
-export function ProjectedKpiCards({ transactions }: ProjectedKpiCardsProps) {
-  const { totalExpenses, totalIncome, balance, unconfirmedCount } = computeProjectedKpis(transactions)
+export function ProjectedKpiCards({ transactions, accounts = [] }: ProjectedKpiCardsProps) {
+  const { totalExpenses, totalIncome, balance, unconfirmedCount } = computeProjectedKpis(transactions, accounts)
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

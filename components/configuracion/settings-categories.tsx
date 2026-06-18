@@ -225,6 +225,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         </>
                       )}
                       {!cat.is_active && <Badge className={cn("text-[10px] h-5", getStatusBadgeStyle("default"))}>Inactiva</Badge>}
+                      {cat.is_system && <Badge variant="outline" className="h-5 text-[10px]">Sistema</Badge>}
                     </div>
                     {(cat.created_by || cat.updated_by) && (
                       <span className="text-[10px] text-muted-foreground">
@@ -241,7 +242,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                   <span className="mr-2 text-xs text-muted-foreground">
                     {usageCounts[cat.id] || 0} tx
                   </span>
-                    <Button
+                    {!cat.is_system && <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 w-7 p-0"
@@ -253,8 +254,8 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                       }}
                     >
                       <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
+                    </Button>}
+                    {!cat.is_system && <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 w-7 p-0"
@@ -271,8 +272,8 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                       title="Editar valores por defecto"
                     >
                       <Settings className="h-3 w-3" />
-                    </Button>
-                  <Button
+                    </Button>}
+                  {!cat.is_system && <Button
                     size="sm"
                     variant="ghost"
                     className="h-7 w-7 p-0"
@@ -280,8 +281,8 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                     disabled={loading === cat.id}
                   >
                     {cat.is_active ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                  {(isAdmin || cat.created_by === currentUserId) && (
+                  </Button>}
+                  {!cat.is_system && (isAdmin || cat.created_by === currentUserId) && (
                     <Dialog open={deleteTarget?.id === cat.id} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setError(null) } }}>
                       <DialogTrigger asChild>
                         <Button

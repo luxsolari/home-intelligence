@@ -2,9 +2,11 @@
 
 import { createServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { logServerError } from "@/lib/server-error-utils"
-import type { PendingEditWithDetail } from "@/lib/types"
+import type { PendingEditWithDetail, PermissionScope } from "@/lib/types"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
 
 export async function getPendingEdits(): Promise<{
   success: boolean
@@ -39,18 +41,23 @@ export async function getPendingEdits(): Promise<{
     // Fetch resource labels
     const txIds  = rows.filter((r) => r.resource_type === "transaction").map((r) => r.resource_id)
     const subIds = rows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
+    const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
 
-    const [txRes, subRes] = await Promise.all([
+    const [txRes, subRes, accountRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
       subIds.length > 0
         ? supabase.from("subscriptions").select("id, service_name").in("id", subIds)
         : { data: [], error: null },
+      accountIds.length > 0
+        ? supabase.from("accounts").select("id, name").in("id", accountIds)
+        : { data: [], error: null },
     ])
 
     const txMap  = new Map((txRes.data  ?? []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
     const subMap = new Map((subRes.data ?? []).map((r: { id: string; service_name: string }) => [r.id, r]))
+    const accountMap = new Map((accountRes.data ?? []).map((r: { id: string; name: string }) => [r.id, r]))
 
     const result: PendingEditWithDetail[] = rows.map((row) => {
       let resource_label = `ID: ${row.resource_id.slice(0, 8)}…`
@@ -60,6 +67,9 @@ export async function getPendingEdits(): Promise<{
       } else if (row.resource_type === "subscription") {
         const sub = subMap.get(row.resource_id) as { service_name: string } | undefined
         if (sub) resource_label = sub.service_name
+      } else if (row.resource_type === "account") {
+        const account = accountMap.get(row.resource_id) as { name: string } | undefined
+        if (account) resource_label = account.name
       }
       return {
         ...row,
@@ -78,7 +88,7 @@ export async function getPendingEdits(): Promise<{
 }
 
 export async function requestEdit(
-  resourceType: "transaction" | "subscription",
+  resourceType: "transaction" | "subscription" | "account",
   resourceId: string,
   proposedData: Record<string, unknown>,
   originalData: Record<string, unknown>,
@@ -88,6 +98,43 @@ export async function requestEdit(
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden solicitar ediciones" }
+
+    const tableByResource = {
+      transaction: "transactions",
+      subscription: "subscriptions",
+      account: "accounts",
+    } as const
+    const { data: resource } = resourceType === "transaction"
+      ? await supabase
+          .from("transactions")
+          .select("created_by, is_account_opening_balance")
+          .eq("id", resourceId)
+          .maybeSingle()
+      : await supabase
+          .from(tableByResource[resourceType])
+          .select("created_by")
+          .eq("id", resourceId)
+          .maybeSingle()
+    if (!resource) return { success: false, error: "El registro no existe" }
+    if (
+      resourceType === "transaction"
+      && "is_account_opening_balance" in resource
+      && resource.is_account_opening_balance
+    ) {
+      return { success: false, error: "La conciliación inicial se administra desde la cuenta" }
+    }
+    if (profile.role === "member") {
+      const ownerProfile = resource.created_by ? await getProfileById(resource.created_by) : null
+      const scope: PermissionScope = resource.created_by === profile.id
+        ? "own"
+        : ownerProfile?.role === "admin"
+          ? "others_admin"
+          : "others_member"
+      const permissions = (await getMemberPermissions()).data ?? []
+      if (resolveEditMode(profile.id, resourceType, permissions, scope) !== "request") {
+        return { success: false, error: "Esta edición no requiere o no permite una solicitud" }
+      }
+    }
 
     // Prevenir solicitudes duplicadas para el mismo recurso
     const { data: existing } = await supabase
@@ -143,7 +190,23 @@ export async function resolveEdit(
     }
 
     if (approve) {
-      const table = request.resource_type === "transaction" ? "transactions" : "subscriptions"
+      if (request.resource_type === "transaction") {
+        const { data: transaction } = await supabase
+          .from("transactions")
+          .select("is_account_opening_balance")
+          .eq("id", request.resource_id)
+          .maybeSingle()
+        if (transaction?.is_account_opening_balance) {
+          return { success: false, error: "La conciliación inicial se administra desde la cuenta" }
+        }
+      }
+      const tableByResource = {
+        transaction: "transactions",
+        subscription: "subscriptions",
+        account: "accounts",
+      } as const
+      const table = tableByResource[request.resource_type as keyof typeof tableByResource]
+      if (!table) return { success: false, error: "Tipo de recurso no soportado" }
       const { error: updateError } = await supabase
         .from(table)
         .update(request.proposed_data)
@@ -165,6 +228,8 @@ export async function resolveEdit(
     revalidatePath("/admin/solicitudes")
     revalidatePath("/transacciones")
     revalidatePath("/suscripciones")
+    revalidatePath("/cuentas")
+    revalidatePath("/balances")
     revalidatePath("/")
     return { success: true }
   } catch (error) {

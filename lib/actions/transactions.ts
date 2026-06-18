@@ -15,6 +15,7 @@ import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
+import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -28,50 +29,161 @@ function getMonthYearFromDateString(dateStr: string) {
   }
 }
 
+export async function validateTransactionAccountSelection(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  values: {
+    transactionType: TransactionType
+    categoryId: string | null
+    accountId: string | null
+    destinationAccountId: string | null
+    allowInactive?: boolean
+  },
+): Promise<{
+  accountId: string | null
+  destinationAccountId: string | null
+  isInternalTransfer: boolean
+  originCurrency?: "ARS" | "USD"
+  destinationCurrency?: "ARS" | "USD"
+  error?: string
+}> {
+  const { transactionType, categoryId, accountId, destinationAccountId, allowInactive = false } = values
+
+  const { data: category, error: categoryError } = categoryId
+    ? await supabase
+        .from("categories")
+        .select("type, is_internal_transfer, links_to_account_type")
+        .eq("id", categoryId)
+        .single()
+    : { data: null, error: null }
+
+  if (categoryError) {
+    return { accountId, destinationAccountId: null, isInternalTransfer: false, error: "Categoría no válida" }
+  }
+  if (category && category.type !== transactionType) {
+    return {
+      accountId,
+      destinationAccountId: null,
+      isInternalTransfer: false,
+      error: "La categoría no corresponde al tipo de transacción",
+    }
+  }
+
+  const isInternalTransfer = transactionType === "transfer" && Boolean(category?.is_internal_transfer)
+  const normalizedDestinationId = isInternalTransfer ? destinationAccountId : null
+
+  if (!accountId) {
+    const { count } = await supabase
+      .from("accounts")
+      .select("*", { count: "exact", head: true })
+    if ((count ?? 0) > 0) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "Seleccioná una cuenta",
+      }
+    }
+  }
+
+  if (isInternalTransfer && !normalizedDestinationId) {
+    return {
+      accountId,
+      destinationAccountId: normalizedDestinationId,
+      isInternalTransfer,
+      error: "Seleccioná una cuenta de destino",
+    }
+  }
+  if (accountId && normalizedDestinationId && accountId === normalizedDestinationId) {
+    return {
+      accountId,
+      destinationAccountId: normalizedDestinationId,
+      isInternalTransfer,
+      error: "La cuenta de origen y destino deben ser diferentes",
+    }
+  }
+
+  const ids = [...new Set([accountId, normalizedDestinationId].filter((id): id is string => Boolean(id)))]
+  if (ids.length > 0) {
+    const { data: accounts, error: accountsError } = await supabase
+      .from("accounts")
+      .select("id, type, currency, is_active")
+      .in("id", ids)
+    if (accountsError || (accounts?.length ?? 0) !== ids.length) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "Una de las cuentas seleccionadas no existe",
+      }
+    }
+    if (!allowInactive && accounts?.some((account) => !account.is_active)) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "No se pueden registrar movimientos en cuentas inactivas",
+      }
+    }
+
+    const origin = accounts?.find((account) => account.id === accountId)
+    const destination = accounts?.find((account) => account.id === normalizedDestinationId)
+    if (category?.links_to_account_type && origin?.type !== category.links_to_account_type) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "La cuenta seleccionada no es compatible con la categoría",
+      }
+    }
+    return {
+      accountId,
+      destinationAccountId: normalizedDestinationId,
+      isInternalTransfer,
+      originCurrency: origin?.currency as "ARS" | "USD" | undefined,
+      destinationCurrency: destination?.currency as "ARS" | "USD" | undefined,
+    }
+  }
+
+  return {
+    accountId,
+    destinationAccountId: normalizedDestinationId,
+    isInternalTransfer,
+  }
+}
+
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
   if (!value) return false
   return value === "true" || value === "1" || value === "on"
 }
 
-function aggregateTotals(
-  data: Array<{
-    transaction_type: TransactionType
-    amount_ars: number | null
-    amount_usd_oficial: number | null
-    amount_usd_crypto: number | null
-    is_balance_deducting?: boolean | null
-    is_savings_transfer?: boolean | null
-  }>,
-) {
-  const totals = {
-    income: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
-    expense: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
-    transfer: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
-    transfer_deducting: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
-    transfer_deducting_non_savings: { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+function validateInternalTransferAmounts(
+  validation: Awaited<ReturnType<typeof validateTransactionAccountSelection>>,
+  amountArs: number,
+  amountUsdOficial: number,
+): string | null {
+  if (!validation.isInternalTransfer) return null
+  const amountByCurrency = { ARS: Math.abs(amountArs), USD: Math.abs(amountUsdOficial) }
+  if (validation.originCurrency && amountByCurrency[validation.originCurrency] <= 0) {
+    return `Ingresá el monto ${validation.originCurrency} debitado de la cuenta origen`
   }
+  if (validation.destinationCurrency && amountByCurrency[validation.destinationCurrency] <= 0) {
+    return `Ingresá el monto ${validation.destinationCurrency} acreditado en la cuenta destino`
+  }
+  return null
+}
 
-  data.forEach((t) => {
-    const type = t.transaction_type
-    totals[type].ars += t.amount_ars || 0
-    totals[type].usd_oficial += t.amount_usd_oficial || 0
-    totals[type].usd_crypto += t.amount_usd_crypto || 0
-
-    if (type === "transfer" && t.is_balance_deducting) {
-      totals.transfer_deducting.ars += t.amount_ars || 0
-      totals.transfer_deducting.usd_oficial += t.amount_usd_oficial || 0
-      totals.transfer_deducting.usd_crypto += t.amount_usd_crypto || 0
-
-      // Only include non-savings transfers in the new field
-      if (!t.is_savings_transfer) {
-        totals.transfer_deducting_non_savings.ars += t.amount_ars || 0
-        totals.transfer_deducting_non_savings.usd_oficial += t.amount_usd_oficial || 0
-        totals.transfer_deducting_non_savings.usd_crypto += t.amount_usd_crypto || 0
-      }
-    }
-  })
-
-  return totals
+function validateTransactionAmounts(
+  amountArs: number,
+  amountUsdOficial: number,
+  amountUsdCrypto: number,
+): string | null {
+  if (![amountArs, amountUsdOficial, amountUsdCrypto].every(Number.isFinite)) {
+    return "Los montos no son válidos"
+  }
+  if ([amountArs, amountUsdOficial, amountUsdCrypto].every((amount) => amount === 0)) {
+    return "Ingresá al menos un monto"
+  }
+  return null
 }
 
 export async function getTransactions(params?: {
@@ -82,6 +194,7 @@ export async function getTransactions(params?: {
   limit?: number
   createdBy?: string
   updatedBy?: string
+  accountId?: string
   dateFrom?: string // YYYY-MM-DD; cuando está presente, anula los filtros year/month
   dateTo?: string   // YYYY-MM-DD; cuando está presente, anula los filtros year/month
   includeProjected?: boolean  // si false (default), excluye filas con is_projected=true
@@ -97,6 +210,8 @@ export async function getTransactions(params?: {
       .select(`
         *,
         category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
+        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
@@ -129,6 +244,9 @@ export async function getTransactions(params?: {
     if (params?.updatedBy) {
       query = query.eq("updated_by", params.updatedBy)
     }
+    if (params?.accountId) {
+      query = query.or(`account_id.eq.${params.accountId},destination_account_id.eq.${params.accountId}`)
+    }
     if (params?.limit) {
       query = query.limit(params.limit)
     }
@@ -137,7 +255,7 @@ export async function getTransactions(params?: {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
         if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
+          query = query.in("created_by", [currentProfile.id, DELETED_USER_PLACEHOLDER_ID])
         } else {
           query = query.eq("created_by", currentProfile.id)
         }
@@ -174,10 +292,13 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       .select(`
         *,
         category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
+        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
       .eq("is_projected", false)
+      .eq("is_account_opening_balance", false)
       .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
@@ -225,6 +346,11 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
 export async function createTransaction(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+  const profile = await getCurrentProfile()
+  if (!profile || profile.role === "viewer") {
+    return { success: false, error: "Sin permisos para crear transacciones" }
+  }
 
   const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
   const userTimezone = tzData?.value || DEFAULT_TIMEZONE
@@ -244,6 +370,17 @@ export async function createTransaction(formData: FormData) {
 
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
+  if (!["expense", "income", "transfer"].includes(transactionType)) {
+    return { success: false, error: "Tipo de transacción inválido" }
+  }
+  const categoryId = (formData.get("category_id") as string) || null
+  const accountValidation = await validateTransactionAccountSelection(supabase, {
+    transactionType,
+    categoryId,
+    accountId: (formData.get("account_id") as string) || null,
+    destinationAccountId: (formData.get("destination_account_id") as string) || null,
+  })
+  if (accountValidation.error) return { success: false, error: accountValidation.error }
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
   const transferDirection = isBalanceDeducting ? (formData.get("transfer_direction") as "entrada" | "salida" | null) : null
@@ -252,6 +389,10 @@ export async function createTransaction(formData: FormData) {
   let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
   let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
   let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+  const generalAmountError = validateTransactionAmounts(amountArs, amountUsdOficial, amountUsdCrypto)
+  if (generalAmountError) return { success: false, error: generalAmountError }
+  const amountError = validateInternalTransferAmounts(accountValidation, amountArs, amountUsdOficial)
+  if (amountError) return { success: false, error: amountError }
 
   // Adjust amounts based on direction:
   // "entrada" (money entering): store as negative (subtracting negative = adding to balance)
@@ -268,7 +409,7 @@ export async function createTransaction(formData: FormData) {
   }
 
   const data = {
-    category_id: (formData.get("category_id") as string) || null,
+    category_id: categoryId,
     description: formData.get("description") as string,
     amount_ars: amountArs,
     amount_usd_oficial: amountUsdOficial,
@@ -286,8 +427,10 @@ export async function createTransaction(formData: FormData) {
     month,
     year,
     notes: (formData.get("notes") as string) || null,
-    created_by: user?.id || null,
-    updated_by: user?.id || null,
+    account_id: accountValidation.accountId,
+    destination_account_id: accountValidation.destinationAccountId,
+    created_by: user.id,
+    updated_by: user.id,
   }
 
   const { error } = await supabase.from("transactions").insert([data])
@@ -318,6 +461,18 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
 
   const { month, year } = getMonthYearFromDateString(transactionDateStr)
   const transactionType = formData.get("transaction_type") as TransactionType
+  if (!["expense", "income", "transfer"].includes(transactionType)) {
+    return { error: "Tipo de transacción inválido" as const }
+  }
+  const categoryId = (formData.get("category_id") as string) || null
+  const accountValidation = await validateTransactionAccountSelection(supabase, {
+    transactionType,
+    categoryId,
+    accountId: (formData.get("account_id") as string) || null,
+    destinationAccountId: (formData.get("destination_account_id") as string) || null,
+    allowInactive: true,
+  })
+  if (accountValidation.error) return { error: accountValidation.error }
   const isBalanceDeducting =
     transactionType === "transfer" ? parseBooleanFormValue(formData.get("is_balance_deducting")) : false
   const transferDirection = isBalanceDeducting
@@ -327,6 +482,10 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
   let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
   let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
   let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+  const generalAmountError = validateTransactionAmounts(amountArs, amountUsdOficial, amountUsdCrypto)
+  if (generalAmountError) return { error: generalAmountError }
+  const amountError = validateInternalTransferAmounts(accountValidation, amountArs, amountUsdOficial)
+  if (amountError) return { error: amountError }
 
   if (transferDirection === "entrada") {
     amountArs = -Math.abs(amountArs)
@@ -340,7 +499,7 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
 
   return {
     data: {
-      category_id: (formData.get("category_id") as string) || null,
+      category_id: categoryId,
       description: formData.get("description") as string,
       amount_ars: amountArs,
       amount_usd_oficial: amountUsdOficial,
@@ -362,6 +521,8 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
       month,
       year,
       notes: (formData.get("notes") as string) || null,
+      account_id: accountValidation.accountId,
+      destination_account_id: accountValidation.destinationAccountId,
       updated_by: userId,
       updated_at: new Date().toISOString(),
     },
@@ -380,6 +541,15 @@ export async function updateTransaction(id: string, formData: FormData): Promise
   const profile = await getCurrentProfile()
   if (!profile) return { success: false, error: "No autenticado" }
   if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden editar transacciones" }
+
+  const { data: protectedTransaction } = await supabase
+    .from("transactions")
+    .select("is_account_opening_balance")
+    .eq("id", id)
+    .single()
+  if (protectedTransaction?.is_account_opening_balance) {
+    return { success: false, error: "La conciliación inicial se modifica desde la cuenta" }
+  }
 
   // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
   const built = await buildTransactionUpdateData(id, formData, user.id)
@@ -427,7 +597,8 @@ export async function updateTransaction(id: string, formData: FormData): Promise
     // Own allow: fall through to user client below
   }
 
-  const { error } = await supabase.from("transactions").update(updateData).eq("id", id)
+  const mutationClient = profile.role === "member" ? createAdminClient() : supabase
+  const { error } = await mutationClient.from("transactions").update(updateData).eq("id", id)
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
@@ -444,6 +615,16 @@ export async function deleteTransaction(id: string): Promise<{
   if (!currentProfile) return { success: false, error: "No autenticado" }
   if (currentProfile.role === "viewer") {
     return { success: false, error: "Los espectadores no pueden eliminar datos" }
+  }
+
+  const protectionClient = await createClient()
+  const { data: protectedTransaction } = await protectionClient
+    .from("transactions")
+    .select("is_account_opening_balance")
+    .eq("id", id)
+    .single()
+  if (protectedTransaction?.is_account_opening_balance) {
+    return { success: false, error: "La conciliación inicial se elimina junto con la cuenta" }
   }
 
   if (currentProfile.role === "member") {
@@ -498,6 +679,10 @@ export async function getMonthlyTotals(year: number, month: number) {
       amount_usd_oficial,
       amount_usd_crypto,
       is_balance_deducting,
+      transaction_date,
+      account_id,
+      destination_account_id,
+      is_account_opening_balance,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -528,21 +713,22 @@ export async function getMonthlyTotals(year: number, month: number) {
     amount_usd_oficial: number | null
     amount_usd_crypto: number | null
     is_balance_deducting?: boolean | null
+    transaction_date: string
+    account_id: string | null
+    destination_account_id: string | null
+    is_account_opening_balance?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
+  const { data: accounts, error: accountsError } = await supabase
+    .from("accounts")
+    .select("id, impacts_balance")
+  if (accountsError) return null
+  const impactsBalanceByAccount = new Map(
+    (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
+  )
 
-  // Transform data for aggregation with savings awareness
-  const transformedData = typedData.map((t) => ({
-    transaction_type: t.transaction_type,
-    amount_ars: t.amount_ars,
-    amount_usd_oficial: t.amount_usd_oficial,
-    amount_usd_crypto: t.amount_usd_crypto,
-    is_balance_deducting: t.is_balance_deducting,
-    is_savings_transfer: t.category?.is_savings_transfer || false,
-  }))
-
-  return aggregateTotals(transformedData)
+  return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
 }
 
 export async function getYearlyTotals(year: number) {
@@ -557,6 +743,10 @@ export async function getYearlyTotals(year: number) {
       amount_usd_oficial,
       amount_usd_crypto,
       is_balance_deducting,
+      transaction_date,
+      account_id,
+      destination_account_id,
+      is_account_opening_balance,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -586,21 +776,22 @@ export async function getYearlyTotals(year: number) {
     amount_usd_oficial: number | null
     amount_usd_crypto: number | null
     is_balance_deducting?: boolean | null
+    transaction_date: string
+    account_id: string | null
+    destination_account_id: string | null
+    is_account_opening_balance?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
+  const { data: accounts, error: accountsError } = await supabase
+    .from("accounts")
+    .select("id, impacts_balance")
+  if (accountsError) return null
+  const impactsBalanceByAccount = new Map(
+    (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
+  )
 
-  // Transform data for aggregation with savings awareness
-  const transformedData = typedData.map((t) => ({
-    transaction_type: t.transaction_type,
-    amount_ars: t.amount_ars,
-    amount_usd_oficial: t.amount_usd_oficial,
-    amount_usd_crypto: t.amount_usd_crypto,
-    is_balance_deducting: t.is_balance_deducting,
-    is_savings_transfer: t.category?.is_savings_transfer || false,
-  }))
-
-  return aggregateTotals(transformedData)
+  return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
 }
 
 export async function deleteMultipleTransactions(ids: string[]): Promise<{
@@ -677,6 +868,8 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
         amount_usd_oficial,
         amount_usd_crypto,
         is_balance_deducting,
+        account_id,
+        destination_account_id,
         category:categories(is_savings_transfer)
       `)
       .eq("is_projected", false)
@@ -709,37 +902,46 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
       amount_usd_oficial: number | null
       amount_usd_crypto: number | null
       is_balance_deducting?: boolean | null
+      account_id: string | null
+      destination_account_id: string | null
       category: { is_savings_transfer: boolean } | null
     }>
 
-    const transformedData = typedData.map((t) => ({
-      transaction_type: t.transaction_type,
-      amount_ars: t.amount_ars,
-      amount_usd_oficial: t.amount_usd_oficial,
-      amount_usd_crypto: t.amount_usd_crypto,
-      is_balance_deducting: t.is_balance_deducting,
-      is_savings_transfer: t.category?.is_savings_transfer || false,
-    }))
+    const { data: accounts, error: accountsError } = await supabase
+      .from("accounts")
+      .select("id, impacts_balance")
+    if (accountsError) throw accountsError
+    const impactsBalanceByAccount = new Map(
+      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
+    )
 
-    const totals = aggregateTotals(transformedData)
-
-    const balance = {
-      ars: totals.income.ars - totals.expense.ars - totals.transfer_deducting.ars,
-      usd_oficial: totals.income.usd_oficial - totals.expense.usd_oficial - totals.transfer_deducting.usd_oficial,
-      usd_crypto: totals.income.usd_crypto - totals.expense.usd_crypto - totals.transfer_deducting.usd_crypto,
-    }
+    const balance = typedData.reduce((total, transaction) => {
+      const factor = getGlobalBalanceFactor(transaction, impactsBalanceByAccount)
+      total.ars += factor * Number(transaction.amount_ars ?? 0)
+      total.usd_oficial += factor * Number(transaction.amount_usd_oficial ?? 0)
+      total.usd_crypto += factor * Number(transaction.amount_usd_crypto ?? 0)
+      return total
+    }, {
+      ars: 0,
+      usd_oficial: 0,
+      usd_crypto: 0,
+    })
 
     // Only fetch firstTransactionDate when no upToDate ceiling (dashboard use case)
     let firstTransactionDate: string | null = null
     if (!params?.upToDate) {
-      const { data: firstRow } = await supabase
+      let firstQuery = supabase
         .from("transactions")
         .select("transaction_date")
         .eq("is_projected", false)
         .order("transaction_date", { ascending: true })
         .limit(1)
-        .single()
-      firstTransactionDate = firstRow?.transaction_date ?? null
+      if (scope === "mine") {
+        const currentProfile = await getCurrentProfile()
+        if (currentProfile) firstQuery = firstQuery.eq("created_by", currentProfile.id)
+      }
+      const { data: firstRows } = await firstQuery
+      firstTransactionDate = firstRows?.[0]?.transaction_date ?? null
     }
 
     return { success: true, data: { balance, firstTransactionDate } }

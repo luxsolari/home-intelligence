@@ -2,9 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { getCurrentProfile } from "@/lib/actions/profiles"
-import type { PendingDeletionWithDetail } from "@/lib/types"
+import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
+import type { PendingDeletionWithDetail, PermissionScope } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
 
 export async function getPendingDeletions(): Promise<{
   success: boolean
@@ -24,7 +26,7 @@ export async function getPendingDeletions(): Promise<{
 
     const rows = (data || []) as Array<{
       id: string
-      resource_type: "transaction" | "subscription" | "asset" | "category"
+      resource_type: "transaction" | "subscription" | "asset" | "category" | "account"
       resource_id: string
       requested_by: string
       requested_at: string
@@ -52,8 +54,9 @@ export async function getPendingDeletions(): Promise<{
     const subIds = rows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
     const assetIds = rows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
     const categoryIds = rows.filter((r) => r.resource_type === "category").map((r) => r.resource_id)
+    const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
 
-    const [txRes, subRes, assetRes, categoryRes] = await Promise.all([
+    const [txRes, subRes, assetRes, categoryRes, accountRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
@@ -66,12 +69,16 @@ export async function getPendingDeletions(): Promise<{
       categoryIds.length > 0
         ? supabase.from("categories").select("id, name").in("id", categoryIds)
         : { data: [], error: null },
+      accountIds.length > 0
+        ? supabase.from("accounts").select("id, name").in("id", accountIds)
+        : { data: [], error: null },
     ])
 
     const txMap = new Map((txRes.data || []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
     const subMap = new Map((subRes.data || []).map((r: { id: string; service_name: string }) => [r.id, r]))
     const assetMap = new Map((assetRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const categoryMap = new Map((categoryRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
+    const accountMap = new Map((accountRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
 
     const result: PendingDeletionWithDetail[] = rows.map((row) => {
       let resource_label = `ID: ${row.resource_id.slice(0, 8)}…`
@@ -87,6 +94,9 @@ export async function getPendingDeletions(): Promise<{
       } else if (row.resource_type === "category") {
         const cat = categoryMap.get(row.resource_id) as { name: string } | undefined
         if (cat) resource_label = cat.name
+      } else if (row.resource_type === "account") {
+        const account = accountMap.get(row.resource_id) as { name: string } | undefined
+        if (account) resource_label = account.name
       }
       return { ...row, requester: profileMap.get(row.requested_by) ?? null, resource_label }
     })
@@ -99,7 +109,7 @@ export async function getPendingDeletions(): Promise<{
 }
 
 export async function requestDeletion(
-  resourceType: "transaction" | "subscription" | "asset" | "category",
+  resourceType: "transaction" | "subscription" | "asset" | "category" | "account",
   resourceId: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -109,6 +119,34 @@ export async function requestDeletion(
     if (!currentProfile) return { success: false, error: "No autenticado" }
     if (currentProfile.role === "viewer") {
       return { success: false, error: "Los espectadores no pueden solicitar eliminaciones" }
+    }
+
+    const tableByResource = {
+      transaction: "transactions",
+      subscription: "subscriptions",
+      asset: "assets",
+      category: "categories",
+      account: "accounts",
+    } as const
+    const table = tableByResource[resourceType]
+    const { data: resource } = await supabase
+      .from(table)
+      .select("created_by")
+      .eq("id", resourceId)
+      .maybeSingle()
+    if (!resource) return { success: false, error: "El registro no existe" }
+
+    if (currentProfile.role === "member" && resource.created_by !== currentProfile.id) {
+      if (resourceType === "asset") {
+        return { success: false, error: "Solo podés eliminar tus propios activos" }
+      }
+      const ownerProfile = resource.created_by ? await getProfileById(resource.created_by) : null
+      const scope: PermissionScope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
+      const permissions = (await getMemberPermissions()).data ?? []
+      const mode = resolveEditMode(currentProfile.id, resourceType, permissions, scope)
+      if (mode !== "request") {
+        return { success: false, error: "No tenés permiso para solicitar esta eliminación" }
+      }
     }
 
     // Prevent duplicate pending requests for the same resource
@@ -165,15 +203,36 @@ export async function resolveDeletion(
     }
 
     if (approve) {
+      if (request.resource_type === "transaction") {
+        const { data: transaction } = await supabase
+          .from("transactions")
+          .select("is_account_opening_balance")
+          .eq("id", request.resource_id)
+          .maybeSingle()
+        if (transaction?.is_account_opening_balance) {
+          return { success: false, error: "La conciliación inicial se administra desde la cuenta" }
+        }
+      }
+      if (request.resource_type === "category") {
+        const { data: category } = await supabase
+          .from("categories")
+          .select("is_system")
+          .eq("id", request.resource_id)
+          .maybeSingle()
+        if (category?.is_system) {
+          return { success: false, error: "Las categorías internas del sistema no se pueden eliminar" }
+        }
+      }
       // Actually perform the deletion
-      const table =
-        request.resource_type === "transaction"
-          ? "transactions"
-          : request.resource_type === "subscription"
-            ? "subscriptions"
-            : request.resource_type === "category"
-              ? "categories"
-              : "assets"
+      const tableByResource = {
+        transaction: "transactions",
+        subscription: "subscriptions",
+        category: "categories",
+        asset: "assets",
+        account: "accounts",
+      } as const
+      const table = tableByResource[request.resource_type as keyof typeof tableByResource]
+      if (!table) return { success: false, error: "Tipo de recurso no soportado" }
 
       const { error: deleteError } = await supabase.from(table).delete().eq("id", request.resource_id)
       if (deleteError) throw deleteError
@@ -195,6 +254,8 @@ export async function resolveDeletion(
     revalidatePath("/transacciones")
     revalidatePath("/activos")
     revalidatePath("/suscripciones")
+    revalidatePath("/cuentas")
+    revalidatePath("/balances")
     revalidatePath("/")
     return { success: true }
   } catch (error) {

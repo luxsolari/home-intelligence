@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
@@ -17,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { Info, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
@@ -25,12 +26,15 @@ import { useTimeFormat } from "@/components/providers/time-format-context"
 import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import type { Transaction, Category } from "@/lib/types"
+import type { Transaction, Category, Account } from "@/lib/types"
+import { getAccountTypeBadgeStyle } from "@/lib/utils"
 import { TransactionForm } from "./transaction-form"
 import { TransactionDetailsModal } from "./transaction-details-modal"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
+  account?: { id: string; name: string; type: string; color: string; currency: string } | null
+  destination_account?: { id: string; name: string; type: string; color: string; currency: string } | null
   creator: { full_name: string; avatar_color: string } | null
   updater: { full_name: string; avatar_color: string } | null
 }
@@ -38,10 +42,11 @@ type TransactionWithCategory = Transaction & {
 interface TransactionsTableProps {
   transactions: TransactionWithCategory[]
   categories: Category[]
+  accounts?: Account[]
   largeAmountThreshold?: number
 }
 
-export function TransactionsTable({ transactions, categories, largeAmountThreshold = 100000 }: TransactionsTableProps) {
+export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000 }: TransactionsTableProps) {
   const router = useRouter()
   const { toast } = useToast()
   const timezone = useTimezone()
@@ -54,10 +59,11 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
   const toggleAll = () => {
-    if (selectedIds.size === transactions.length && transactions.length > 0) {
+    const selectableTransactions = transactions.filter((transaction) => !transaction.is_account_opening_balance)
+    if (selectedIds.size === selectableTransactions.length && selectableTransactions.length > 0) {
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(transactions.map(t => t.id)))
+      setSelectedIds(new Set(selectableTransactions.map((transaction) => transaction.id)))
     }
   }
 
@@ -183,6 +189,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
               <TableHead className="w-[90px] text-right">ARS</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Of.</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Cr.</TableHead>
+              <TableHead className="hidden xl:table-cell w-[100px]">Cuenta</TableHead>
               <TableHead className="w-[72px]">Creador</TableHead>
               <TableHead className="w-10"></TableHead>
             </TableRow>
@@ -190,7 +197,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
           <TableBody>
             {transactions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
                   No hay transacciones registradas
                 </TableCell>
               </TableRow>
@@ -205,6 +212,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                     <Checkbox 
                       checked={selectedIds.has(transaction.id)} 
                       onCheckedChange={() => toggleOne(transaction.id)}
+                      disabled={transaction.is_account_opening_balance}
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
@@ -218,11 +226,33 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                         ● Proy.
                       </span>
                     )}
+                    {transaction.is_account_opening_balance && (
+                      <span className="ml-1.5 inline-flex items-center gap-1">
+                        <span className="inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[0.6rem] font-bold text-destructive">
+                          Auto-generada
+                        </span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              className="inline-flex h-4 w-4 items-center justify-center rounded-full text-destructive/80 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              aria-label="Información sobre la transacción auto-generada"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" sideOffset={6} className="max-w-72 text-[11px] leading-relaxed">
+                            Esta transacción se sincroniza automáticamente. Para modificarla, andá a Cuentas, editá la cuenta asociada y cambiá su saldo inicial o la fecha del saldo.
+                          </TooltipContent>
+                        </Tooltip>
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>
                     {transaction.category ? (
-                      <Badge variant="outline" className="font-normal text-xs max-w-[220px]">
-                        {transaction.category.name}
+                      <Badge variant="outline" className="font-normal text-xs max-w-[220px] justify-start">
+                        <span className="truncate">{transaction.category.name}</span>
                       </Badge>
                     ) : (
                       <span className="text-muted-foreground">-</span>
@@ -249,14 +279,23 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   <TableCell className="hidden xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </TableCell>
+                  <TableCell className="hidden xl:table-cell">
+                    {transaction.account ? (
+                      <Badge variant="outline" className={cn("text-[10px] h-5 max-w-[90px] justify-start font-normal", getAccountTypeBadgeStyle(transaction.account.type))}>
+                        <span className="truncate">{transaction.account.name}</span>
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {transaction.creator ? (
                       <Badge
                         variant="outline"
-                        className="max-w-[66px] truncate text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                        className="max-w-[66px] justify-start text-[10px] h-5 font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
                         style={getUserBadgeStyle(transaction.creator.avatar_color) as CSSProperties}
                       >
-                        {transaction.creator.full_name.split(" ")[0]}
+                        <span className="truncate">{transaction.creator.full_name.split(" ")[0]}</span>
                       </Badge>
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>
@@ -264,28 +303,30 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
                   </TableCell>
 
                   <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Acciones</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditingTransaction(transaction) }}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); setDeletingTransaction(transaction) }}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Eliminar
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    {!transaction.is_account_opening_balance && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Acciones</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditingTransaction(transaction) }}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); setDeletingTransaction(transaction) }}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Eliminar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </TableCell>
                 </TableRow>
               ))
@@ -337,6 +378,7 @@ export function TransactionsTable({ transactions, categories, largeAmountThresho
           open={!!editingTransaction}
           onOpenChange={(open) => !open && setEditingTransaction(null)}
           categories={categories}
+          accounts={accounts}
           transaction={editingTransaction}
         />
       )}

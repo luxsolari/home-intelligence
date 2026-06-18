@@ -180,7 +180,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               </tr>
               <tr className="border-b border-border bg-muted/15">
                 <td className="sticky left-0 z-10 bg-muted/15 px-6 py-3 font-medium">
-                  TRANSF. QUE IMPACTAN BALANCE
+                  AJUSTES DE SALDO Y PERÍMETRO
                 </td>
                 {sortedYears.map((yearData) => (
                   <td

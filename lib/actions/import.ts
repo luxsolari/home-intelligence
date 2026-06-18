@@ -6,6 +6,8 @@ import type { TransactionType } from "@/lib/types"
 import { normalizeTransactionType, normalizeCategory } from "@/lib/csv-parser"
 import { toLocalDateString } from "@/lib/utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import type { AccountType, CurrencyType } from "@/lib/types"
 
 export interface ImportRow {
   description: string
@@ -16,6 +18,19 @@ export interface ImportRow {
   transaction_date: string
   category_name: string
   notes?: string
+  account_name?: string
+  account_id?: string
+  account_type?: AccountType | string
+  account_currency?: CurrencyType | string
+  account_impacts_balance?: boolean | string
+  destination_account_name?: string
+  destination_account_id?: string
+  destination_account_type?: AccountType | string
+  destination_account_currency?: CurrencyType | string
+  destination_account_impacts_balance?: boolean | string
+  is_balance_deducting?: boolean | string
+  transfer_direction?: "entrada" | "salida" | string
+  is_projected?: boolean | string
 }
 
 export interface ImportResult {
@@ -27,6 +42,12 @@ export interface ImportResult {
 
 export async function importTransactions(rows: ImportRow[]): Promise<ImportResult> {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const profile = await getCurrentProfile()
+  if (!user || !profile || profile.role === "viewer") {
+    return { success: false, imported: 0, skipped: 0, errors: [{ row: 0, message: "Sin permisos para importar" }] }
+  }
+  const userId = user.id
   const errors: { row: number; message: string }[] = []
   let imported = 0
   let skipped = 0
@@ -34,18 +55,78 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
   // Fetch all categories for name matching
   const { data: categories } = await supabase
     .from("categories")
-    .select("id, name, type")
+    .select("id, name, type, is_internal_transfer, links_to_account_type")
     .eq("is_active", true)
 
   const categoryMap = new Map(
     (categories || []).map((c) => [c.name.toLowerCase().trim(), c])
   )
+  const { data: existingAccounts } = await supabase
+    .from("accounts")
+    .select("id, name, type, currency, impacts_balance, is_active")
+  const accountMap = new Map(
+    (existingAccounts ?? []).map((account) => [account.name.toLowerCase().trim(), account]),
+  )
+  const accountById = new Map((existingAccounts ?? []).map((account) => [account.id, account]))
+
+  const parseBoolean = (value: boolean | string | undefined, fallback = false) => {
+    if (typeof value === "boolean") return value
+    if (typeof value !== "string" || value.trim() === "") return fallback
+    return ["true", "1", "si", "sí", "yes"].includes(value.toLowerCase().trim())
+  }
+  const normalizeAccountType = (value: string | undefined): AccountType => {
+    return ["cash", "bank", "digital_wallet", "credit_card", "investment"].includes(value ?? "")
+      ? value as AccountType
+      : "bank"
+  }
+  const normalizeCurrency = (value: string | undefined): CurrencyType =>
+    value?.toUpperCase() === "USD" ? "USD" : "ARS"
+
+  async function resolveAccount(
+    externalId: string | undefined,
+    name: string | undefined,
+    type: string | undefined,
+    currency: string | undefined,
+    impactsBalance: boolean | string | undefined,
+  ) {
+    if (externalId && accountById.has(externalId)) return accountById.get(externalId)!
+    const normalizedName = name?.trim() || "Importación histórica"
+    const key = normalizedName.toLowerCase()
+    const existing = accountMap.get(key)
+    if (existing) return existing
+
+    const { data: created, error } = await supabase
+      .from("accounts")
+      .insert({
+        ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(externalId ?? "")
+          ? { id: externalId }
+          : {}),
+        name: normalizedName,
+        type: normalizeAccountType(type),
+        currency: normalizeCurrency(currency),
+        initial_balance: 0,
+        initial_balance_date: "1970-01-01",
+        impacts_balance: parseBoolean(impactsBalance, true),
+        color: "#64748B",
+        icon: "wallet",
+        is_active: true,
+        notes: "Creada automáticamente durante una importación.",
+        created_by: userId,
+        updated_by: userId,
+      })
+      .select("id, name, type, currency, impacts_balance, is_active")
+      .single()
+    if (error || !created) throw new Error(error?.message || "No se pudo crear la cuenta de importación")
+    accountMap.set(key, created)
+    accountById.set(created.id, created)
+    return created
+  }
 
   // Process rows in batches of 50
   const batchSize = 50
   for (let i = 0; i < rows.length; i += batchSize) {
     const batch = rows.slice(i, i + batchSize)
-    const transactionsToInsert = []
+    const transactionsToInsert: Array<Record<string, unknown>> = []
 
     for (let j = 0; j < batch.length; j++) {
       const row = batch[j]
@@ -66,102 +147,136 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
 
       // Parse and validate date - support multiple formats
       let dateStr = row.transaction_date
-      let dateObj: Date
 
       if (!dateStr || dateStr.trim() === "" || dateStr.trim() === "-") {
         // If no date, use the 15th of current month as default
         const now = new Date()
-        dateObj = new Date(now.getFullYear(), now.getMonth(), 15)
-        dateStr = toLocalDateString(dateObj)
+        dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-15`
       } else {
         // Try DD/MM/YYYY format (Argentine)
         const ddmmyyyy = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
         if (ddmmyyyy) {
-          dateObj = new Date(parseInt(ddmmyyyy[3]), parseInt(ddmmyyyy[2]) - 1, parseInt(ddmmyyyy[1]))
-          dateStr = toLocalDateString(dateObj)
+          dateStr = `${ddmmyyyy[3]}-${ddmmyyyy[2].padStart(2, "0")}-${ddmmyyyy[1].padStart(2, "0")}`
         } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-          const [year, month, day] = dateStr.split("-").map((value) => parseInt(value, 10))
-          dateObj = new Date(year, month - 1, day)
+          dateStr = normalizeDateOnly(dateStr)
         } else {
-          // Try YYYY-MM-DD or other Date.parse formats
-          dateObj = new Date(dateStr)
-        }
-
-        if (isNaN(dateObj.getTime())) {
-          errors.push({ row: rowIndex, message: `Fecha invalida: "${row.transaction_date}"` })
-          continue
+          const parsed = new Date(dateStr)
+          if (isNaN(parsed.getTime())) {
+            errors.push({ row: rowIndex, message: `Fecha invalida: "${row.transaction_date}"` })
+            continue
+          }
+          dateStr = toLocalDateString(parsed)
         }
       }
+      dateStr = normalizeDateOnly(dateStr)
+      if (!dateStr) {
+        errors.push({ row: rowIndex, message: `Fecha invalida: "${row.transaction_date}"` })
+        continue
+      }
+      const [year, month] = dateStr.split("-").map((value) => Number.parseInt(value, 10))
 
       // Normalize and match category
       const normalizedCategoryName = normalizeCategory(row.category_name)
       const matchedCategory = categoryMap.get(normalizedCategoryName.toLowerCase().trim())
 
-      if (!matchedCategory && row.category_name) {
+      let selectedCategory = matchedCategory
+      if (!selectedCategory && row.category_name) {
         // Try partial match
-        let found = false
         for (const [key, cat] of categoryMap) {
           if (key.includes(row.category_name.toLowerCase().trim()) ||
               row.category_name.toLowerCase().trim().includes(key)) {
-            transactionsToInsert.push({
-              category_id: cat.id,
-              description: row.description || normalizedCategoryName,
-              amount_ars: row.amount_ars || 0,
-              amount_usd_oficial: row.amount_usd_oficial || 0,
-              amount_usd_crypto: row.amount_usd_crypto || 0,
-              transaction_type: normalizedType,
-              transaction_date: normalizeDateOnly(dateStr),
-              month: dateObj.getMonth() + 1,
-              year: dateObj.getFullYear(),
-              notes: row.notes || null,
-              is_recurring: false,
-              payment_method: null,
-              is_tax_deductible: false,
-              debt_name: null,
-              is_gross_amount: false,
-            })
-            found = true
+            selectedCategory = cat
             break
           }
         }
-        if (!found) {
-          // Insert without category
-          transactionsToInsert.push({
-            category_id: null,
-            description: row.description || row.category_name,
-            amount_ars: row.amount_ars || 0,
-            amount_usd_oficial: row.amount_usd_oficial || 0,
-            amount_usd_crypto: row.amount_usd_crypto || 0,
-            transaction_type: normalizedType,
-            transaction_date: normalizeDateOnly(dateStr),
-            month: dateObj.getMonth() + 1,
-            year: dateObj.getFullYear(),
-            notes: `Categoria no encontrada: ${row.category_name}`,
-            is_recurring: false,
-            payment_method: null,
-            is_tax_deductible: false,
-            debt_name: null,
-            is_gross_amount: false,
-          })
+      }
+
+      if (selectedCategory && selectedCategory.type !== normalizedType) {
+        errors.push({ row: rowIndex, message: "La categoría no coincide con el tipo de transacción" })
+        continue
+      }
+
+      try {
+        const origin = await resolveAccount(
+          row.account_id,
+          row.account_name,
+          row.account_type,
+          row.account_currency,
+          row.account_impacts_balance,
+        )
+        const isInternalTransfer = normalizedType === "transfer" && Boolean(selectedCategory?.is_internal_transfer)
+        if (selectedCategory?.links_to_account_type && origin.type !== selectedCategory.links_to_account_type) {
+          errors.push({ row: rowIndex, message: "La cuenta no es compatible con la categoría" })
+          continue
         }
-      } else {
+        const destination = isInternalTransfer
+          ? await resolveAccount(
+              row.destination_account_id,
+              row.destination_account_name,
+              row.destination_account_type,
+              row.destination_account_currency,
+              row.destination_account_impacts_balance,
+            )
+          : null
+        if (destination && destination.id === origin.id) {
+          errors.push({ row: rowIndex, message: "La cuenta de origen y destino deben ser diferentes" })
+          continue
+        }
+
+        let amountArs = Number(row.amount_ars || 0)
+        let amountUsdOficial = Number(row.amount_usd_oficial || 0)
+        let amountUsdCrypto = Number(row.amount_usd_crypto || 0)
+        if (isInternalTransfer) {
+          const originAmount = origin.currency === "USD" ? amountUsdOficial : amountArs
+          const destinationAmount = destination?.currency === "USD" ? amountUsdOficial : amountArs
+          if (Math.abs(originAmount) <= 0 || Math.abs(destinationAmount) <= 0) {
+            errors.push({ row: rowIndex, message: "La transferencia debe incluir los montos nativos de ambas cuentas" })
+            continue
+          }
+        }
+        const isBalanceDeducting = normalizedType === "transfer" && !isInternalTransfer
+          ? parseBoolean(row.is_balance_deducting)
+          : false
+        const transferDirection = isBalanceDeducting && ["entrada", "salida"].includes(row.transfer_direction ?? "")
+          ? row.transfer_direction as "entrada" | "salida"
+          : null
+        if (transferDirection === "entrada") {
+          amountArs = -Math.abs(amountArs)
+          amountUsdOficial = -Math.abs(amountUsdOficial)
+          amountUsdCrypto = -Math.abs(amountUsdCrypto)
+        } else if (transferDirection === "salida") {
+          amountArs = Math.abs(amountArs)
+          amountUsdOficial = Math.abs(amountUsdOficial)
+          amountUsdCrypto = Math.abs(amountUsdCrypto)
+        }
+
         transactionsToInsert.push({
-          category_id: matchedCategory?.id || null,
-          description: row.description || normalizedCategoryName,
-          amount_ars: row.amount_ars || 0,
-          amount_usd_oficial: row.amount_usd_oficial || 0,
-          amount_usd_crypto: row.amount_usd_crypto || 0,
+          category_id: selectedCategory?.id || null,
+          description: row.description || normalizedCategoryName || row.category_name,
+          amount_ars: amountArs,
+          amount_usd_oficial: amountUsdOficial,
+          amount_usd_crypto: amountUsdCrypto,
           transaction_type: normalizedType,
-          transaction_date: normalizeDateOnly(dateStr),
-          month: dateObj.getMonth() + 1,
-          year: dateObj.getFullYear(),
-          notes: row.notes || null,
+          transaction_date: dateStr,
+          month,
+          year,
+          notes: selectedCategory ? row.notes || null : `Categoría no encontrada: ${row.category_name}`,
           is_recurring: false,
           payment_method: null,
           is_tax_deductible: false,
           debt_name: null,
           is_gross_amount: false,
+          is_balance_deducting: isBalanceDeducting,
+          transfer_direction: transferDirection,
+          account_id: origin.id,
+          destination_account_id: destination?.id ?? null,
+          is_projected: parseBoolean(row.is_projected),
+          is_account_opening_balance: false,
+          created_by: userId,
+          updated_by: userId,
         })
+      } catch (error) {
+        errors.push({ row: rowIndex, message: error instanceof Error ? error.message : "Error al resolver cuentas" })
       }
     }
 
@@ -207,6 +322,10 @@ export interface ImportSubscriptionRow {
 
 export async function importSubscriptions(rows: ImportSubscriptionRow[]): Promise<ImportResult> {
   const supabase = await createClient()
+  const profile = await getCurrentProfile()
+  if (!profile || profile.role === "viewer") {
+    return { success: false, imported: 0, skipped: 0, errors: [{ row: 0, message: "Sin permisos para importar" }] }
+  }
   const errors: { row: number; message: string }[] = []
   let imported = 0
   let skipped = 0

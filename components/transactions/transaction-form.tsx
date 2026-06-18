@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -21,18 +21,19 @@ import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLoc
 import { useTimezone } from "@/components/providers/timezone-context"
 import { AmountInput } from "@/components/ui/amount-input"
 import { CalendarClock } from "lucide-react"
-import type { Category, Transaction, TransactionType } from "@/lib/types"
+import type { Account, Category, Transaction, TransactionType } from "@/lib/types"
 
 interface TransactionFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   categories: Category[]
+  accounts?: Account[]
   transaction?: Transaction & { category: { id: string; name: string } | null }
   customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
   mode?: "confirm-projection"
 }
 
-export function TransactionForm({ open, onOpenChange, categories, transaction, customAction, mode }: TransactionFormProps) {
+export function TransactionForm({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode }: TransactionFormProps) {
   const isConfirmProjection = mode === "confirm-projection"
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
@@ -44,6 +45,8 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
   const [isTaxDeductible, setIsTaxDeductible] = useState(transaction?.is_tax_deductible || false)
   const [debtName, setDebtName] = useState(transaction?.debt_name || "")
   const [isGrossAmount, setIsGrossAmount] = useState(transaction?.is_gross_amount || false)
+  const [selectedAccountId, setSelectedAccountId] = useState<string>(transaction?.account_id || "")
+  const [selectedDestinationAccountId, setSelectedDestinationAccountId] = useState<string>(transaction?.destination_account_id || "")
 
   const isEditing = !!transaction
 
@@ -53,6 +56,33 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
     () => categories.find((category) => category.id === selectedCategoryId && category.type === "transfer"),
     [categories, selectedCategoryId],
   )
+
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === selectedCategoryId),
+    [categories, selectedCategoryId],
+  )
+
+  // Si la categoría tiene links_to_account_type, filtra las cuentas a ese tipo
+  const linkedAccountType = selectedCategory?.links_to_account_type ?? null
+  const availableAccounts = linkedAccountType
+    ? accounts.filter((a) => (a.is_active || a.id === transaction?.account_id) && a.type === linkedAccountType)
+    : accounts.filter((a) => a.is_active || a.id === transaction?.account_id)
+
+  const isInternalTransfer = !!selectedTransferCategory?.is_internal_transfer
+
+  useEffect(() => {
+    if (selectedAccountId && !availableAccounts.some((account) => account.id === selectedAccountId)) {
+      setSelectedAccountId("")
+    }
+  }, [availableAccounts, selectedAccountId])
+
+  useEffect(() => {
+    if (!isInternalTransfer) {
+      setSelectedDestinationAccountId("")
+    } else if (selectedDestinationAccountId === selectedAccountId) {
+      setSelectedDestinationAccountId("")
+    }
+  }, [isInternalTransfer, selectedAccountId, selectedDestinationAccountId])
 
   const initialTransferDeducting =
     transaction?.transaction_type === "transfer"
@@ -81,6 +111,12 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
       formData.append("is_gross_amount", isGrossAmount ? "true" : "false")
       if (isBalanceDeducting !== undefined) {
         formData.append("is_balance_deducting", isBalanceDeducting ? "true" : "false")
+      }
+      if (selectedAccountId) {
+        formData.append("account_id", selectedAccountId)
+      }
+      if (isInternalTransfer && selectedDestinationAccountId) {
+        formData.append("destination_account_id", selectedDestinationAccountId)
       }
 
       let result: { success: boolean; error?: string; pending?: boolean }
@@ -223,7 +259,58 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
             </div>
           </div>
 
-          {selectedType === "transfer" ? (
+          {/* Account selector */}
+          {accounts.length > 0 && (
+            <div className={`grid gap-4 ${isInternalTransfer ? "sm:grid-cols-2" : "grid-cols-1"}`}>
+              <div className="space-y-2">
+                <Label htmlFor="account_id" className="block mb-1">
+                  {isInternalTransfer ? "Cuenta origen" : linkedAccountType ? "Tarjeta / Cuenta" : "Cuenta"}
+                </Label>
+                <Select
+                  name="account_id"
+                  value={selectedAccountId || undefined}
+                  onValueChange={setSelectedAccountId}
+                >
+                  <SelectTrigger id="account_id">
+                    <SelectValue placeholder="Seleccionar cuenta" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {isInternalTransfer && (
+                <div className="space-y-2">
+                  <Label htmlFor="destination_account_id" className="block mb-1">Cuenta destino</Label>
+                  <Select
+                    name="destination_account_id"
+                    value={selectedDestinationAccountId || undefined}
+                    onValueChange={setSelectedDestinationAccountId}
+                  >
+                    <SelectTrigger id="destination_account_id">
+                      <SelectValue placeholder="Seleccionar destino" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.filter((a) =>
+                        (a.is_active || a.id === transaction?.destination_account_id)
+                        && a.id !== selectedAccountId,
+                      ).map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.name}{!account.is_active ? " · inactiva" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+          )}
+
+          {selectedType === "transfer" && !isInternalTransfer ? (
             <div className={`grid gap-4 ${isBalanceDeducting ? "sm:grid-cols-2" : "grid-cols-1"}`}>
               <div className="space-y-2">
                 <Label htmlFor="is_balance_deducting" className="block mb-1">Impacto en balance</Label>
@@ -261,7 +348,10 @@ export function TransactionForm({ open, onOpenChange, categories, transaction, c
                 </div>
               )}
             </div>
+          ) : !isInternalTransfer ? (
+            <input type="hidden" name="is_balance_deducting" value="false" />
           ) : (
+            // Transferencia entre cuentas propias: el impacto de balance es implícito
             <input type="hidden" name="is_balance_deducting" value="false" />
           )}
 

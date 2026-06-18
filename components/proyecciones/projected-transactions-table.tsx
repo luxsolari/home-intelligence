@@ -19,7 +19,7 @@ import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
-import type { Transaction, Category } from "@/lib/types"
+import type { Transaction, Category, Account } from "@/lib/types"
 import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
 
 type ProjectedTransactionWithRelations = Transaction & {
@@ -31,6 +31,7 @@ type ProjectedTransactionWithRelations = Transaction & {
 interface ProjectedTransactionsTableProps {
   transactions: ProjectedTransactionWithRelations[]
   categories: Category[]
+  accounts?: Account[]
 }
 
 const TIPO_LABEL: Record<string, string> = {
@@ -43,7 +44,7 @@ function formatAmount(amount: number): string {
   return new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
 }
 
-export function ProjectedTransactionsTable({ transactions, categories }: ProjectedTransactionsTableProps) {
+export function ProjectedTransactionsTable({ transactions, categories, accounts = [] }: ProjectedTransactionsTableProps) {
   const { toast } = useToast()
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
@@ -79,6 +80,7 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
               <TableHead>Descripción</TableHead>
               <TableHead className="w-[150px]">Categoría</TableHead>
               <TableHead className="w-[60px]">Tipo</TableHead>
+              <TableHead className="hidden lg:table-cell w-[130px]">Cuenta</TableHead>
               <TableHead className="w-[90px] text-right">ARS</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right whitespace-nowrap">USD Of.</TableHead>
               <TableHead className="hidden xl:table-cell w-[80px] text-right whitespace-nowrap">USD Cr.</TableHead>
@@ -128,6 +130,11 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                     </Badge>
                   </TableCell>
 
+                  <TableCell className="hidden lg:table-cell max-w-[130px] truncate text-xs">
+                    {transaction.account?.name ?? "Sin cuenta"}
+                    {transaction.destination_account ? ` → ${transaction.destination_account.name}` : ""}
+                  </TableCell>
+
                   {/* ARS */}
                   <TableCell className={cn("text-right font-mono tabular-nums text-xs privacy-sensitive", amountColor)}>
                     $ {formatAmount(transaction.amount_ars)}
@@ -147,7 +154,7 @@ export function ProjectedTransactionsTable({ transactions, categories }: Project
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {/* Confirmar */}
-                      <ConfirmTransactionModal transaction={transaction} categories={categories} />
+                      <ConfirmTransactionModal transaction={transaction} categories={categories} accounts={accounts} />
 
                       {/* Eliminar */}
                       <Button

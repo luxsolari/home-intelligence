@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
@@ -12,6 +12,8 @@ import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
+  account?: { id: string; name: string; type: string; color: string; currency: string } | null
+  destination_account?: { id: string; name: string; type: string; color: string; currency: string } | null
   creator: { full_name: string; avatar_color: string } | null
   updater: { full_name: string; avatar_color: string } | null
 }
@@ -76,7 +78,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
         <div className="space-y-6">
           {/* Type and Category */}
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Tipo</p>
               <Badge variant="outline" className={cn("privacy-sensitive text-sm", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
@@ -86,8 +88,32 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             {transaction.category && (
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Categoría</p>
-                <Badge variant="outline" className="privacy-sensitive text-sm truncate max-w-[150px]">
+                <Badge variant="outline" className="privacy-sensitive text-sm justify-start">
                   {transaction.category.name}
+                </Badge>
+              </div>
+            )}
+            {transaction.account && (
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cuenta</p>
+                <Badge variant="outline" className={cn("privacy-sensitive text-sm", getAccountTypeBadgeStyle(transaction.account.type))}>
+                  <span
+                    className="mr-1.5 inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: transaction.account.color }}
+                  />
+                  {transaction.account.name}
+                </Badge>
+              </div>
+            )}
+            {transaction.destination_account && (
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cuenta destino</p>
+                <Badge variant="outline" className={cn("privacy-sensitive text-sm", getAccountTypeBadgeStyle(transaction.destination_account.type))}>
+                  <span
+                    className="mr-1.5 inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: transaction.destination_account.color }}
+                  />
+                  {transaction.destination_account.name}
                 </Badge>
               </div>
             )}

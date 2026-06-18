@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { computeProjectedKpis } from "./projected-kpi-utils"
 import type { Transaction } from "@/lib/types"
+import type { Account } from "@/lib/types"
 
 function makeTransaction(overrides: Partial<Transaction>): Transaction {
   return {
@@ -27,6 +28,27 @@ function makeTransaction(overrides: Partial<Transaction>): Transaction {
     created_at: "2026-07-01T00:00:00Z",
     updated_at: "2026-07-01T00:00:00Z",
     is_projected: true,
+    ...overrides,
+  }
+}
+
+function makeAccount(overrides: Partial<Account>): Account {
+  return {
+    id: "included",
+    name: "Cuenta",
+    type: "bank",
+    currency: "ARS",
+    initial_balance: 0,
+    initial_balance_date: "2026-01-01",
+    impacts_balance: true,
+    color: "#000000",
+    icon: "wallet",
+    is_active: true,
+    notes: null,
+    created_by: null,
+    updated_by: null,
+    created_at: "",
+    updated_at: "",
     ...overrides,
   }
 }
@@ -78,5 +100,38 @@ describe("computeProjectedKpis", () => {
     expect(result.totalExpenses).toBe(0)
     expect(result.totalIncome).toBe(100000)
     expect(result.unconfirmedCount).toBe(2)
+  })
+
+  it("excludes projected movements assigned to accounts outside the balance perimeter", () => {
+    const transactions = [
+      makeTransaction({ transaction_type: "expense", amount_ars: 50_000, account_id: "excluded" }),
+      makeTransaction({ transaction_type: "income", amount_ars: 100_000, account_id: "included" }),
+    ]
+    const accounts = [
+      makeAccount({ id: "included", impacts_balance: true }),
+      makeAccount({ id: "excluded", impacts_balance: false }),
+    ]
+
+    const result = computeProjectedKpis(transactions, accounts)
+    expect(result.totalExpenses).toBe(0)
+    expect(result.totalIncome).toBe(100_000)
+    expect(result.balance).toBe(100_000)
+  })
+
+  it("counts projected transfers crossing into the balance perimeter", () => {
+    const transactions = [
+      makeTransaction({
+        transaction_type: "transfer",
+        amount_ars: 25_000,
+        account_id: "excluded",
+        destination_account_id: "included",
+      }),
+    ]
+    const accounts = [
+      makeAccount({ id: "included", impacts_balance: true }),
+      makeAccount({ id: "excluded", impacts_balance: false }),
+    ]
+
+    expect(computeProjectedKpis(transactions, accounts).balance).toBe(25_000)
   })
 })

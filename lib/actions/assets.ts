@@ -1,6 +1,8 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { z } from "zod"
 import type { Asset } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
@@ -9,6 +11,18 @@ import { getCurrentProfile } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
+
+const assetSchema = z.object({
+  name: z.string().trim().min(1, "El nombre es obligatorio").max(120),
+  amount_usd: z.number().finite().nonnegative("El monto USD no puede ser negativo"),
+  amount_ars: z.number().finite().nonnegative("El monto ARS no puede ser negativo"),
+  asset_type: z.enum(["crypto", "stocks", "savings", "other"]).nullable(),
+  platform: z.string().trim().max(120).nullable(),
+  notes: z.string().trim().max(2000).nullable(),
+  account_id: z.string().uuid().nullable(),
+})
+
+type AssetMutationInput = z.infer<typeof assetSchema>
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -27,6 +41,7 @@ export async function getAssets() {
       .from("assets")
       .select(`
         *,
+        account:accounts!assets_account_id_fkey(id, name, type, color, currency, impacts_balance),
         creator:profiles!assets_created_by_fkey(full_name, avatar_color),
         updater:profiles!assets_updated_by_fkey(full_name, avatar_color)
       `)
@@ -57,14 +72,46 @@ export async function getAssets() {
   }
 }
 
-export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "updated_at" | "created_by" | "updated_by">) {
+async function validateInvestmentAccount(
+  accountId: string | null,
+  allowInactiveAccountId?: string | null,
+): Promise<string | null> {
+  if (!accountId) return null
+  const supabase = await createClient()
+  const { data: account } = await supabase
+    .from("accounts")
+    .select("id, type, is_active")
+    .eq("id", accountId)
+    .maybeSingle()
+  if (!account || account.type !== "investment") return "La cuenta seleccionada no es una cuenta de inversión"
+  if (!account.is_active && account.id !== allowInactiveAccountId) {
+    return "No se pueden vincular activos nuevos a cuentas inactivas"
+  }
+  return null
+}
+
+export async function createAsset(asset: AssetMutationInput) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = assetSchema.safeParse(asset)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
+    const accountError = await validateInvestmentAccount(parsed.data.account_id)
+    if (accountError) return { success: false, error: accountError }
 
     const { data, error } = await supabase
       .from("assets")
-      .insert({ ...asset, created_by: user?.id ?? null })
+      .insert({
+        ...parsed.data,
+        platform: parsed.data.platform || null,
+        notes: parsed.data.notes || null,
+        last_updated: new Date().toISOString(),
+        created_by: user.id,
+        updated_by: user.id,
+      })
       .select()
       .single()
 
@@ -81,14 +128,37 @@ export async function createAsset(asset: Omit<Asset, "id" | "created_at" | "upda
   }
 }
 
-export async function updateAsset(id: string, asset: Partial<Omit<Asset, "id" | "created_at" | "updated_at" | "created_by" | "creator" | "updater">>) {
+export async function updateAsset(id: string, asset: AssetMutationInput) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
-
-    const { data, error } = await supabase
+    if (!user) return { success: false, error: "No autenticado" }
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = assetSchema.safeParse(asset)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
+    const { data: existing } = await supabase
       .from("assets")
-      .update({ ...asset, updated_by: user?.id ?? null })
+      .select("created_by, account_id")
+      .eq("id", id)
+      .maybeSingle()
+    if (!existing) return { success: false, error: "Activo no encontrado" }
+    if (profile.role === "member" && existing.created_by !== user.id) {
+      return { success: false, error: "Solo podés editar tus propios activos" }
+    }
+    const accountError = await validateInvestmentAccount(parsed.data.account_id, existing.account_id)
+    if (accountError) return { success: false, error: accountError }
+
+    const mutationClient = profile.role === "member" ? createAdminClient() : supabase
+    const { data, error } = await mutationClient
+      .from("assets")
+      .update({
+        ...parsed.data,
+        platform: parsed.data.platform || null,
+        notes: parsed.data.notes || null,
+        last_updated: new Date().toISOString(),
+        updated_by: user.id,
+      })
       .eq("id", id)
       .select()
       .single()
@@ -119,6 +189,11 @@ export async function deleteAsset(id: string): Promise<{
     }
 
     if (currentProfile.role === "member") {
+      const supabase = await createClient()
+      const { data: asset } = await supabase.from("assets").select("created_by").eq("id", id).maybeSingle()
+      if (!asset || asset.created_by !== currentProfile.id) {
+        return { success: false, error: "Solo podés eliminar tus propios activos" }
+      }
       const result = await requestDeletion("asset", id)
       if (!result.success) return result
       return { success: true, pending: true }

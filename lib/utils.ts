@@ -155,6 +155,25 @@ export function getCategoryBadgeStyle() {
   return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 }
 
+export function getAccountTypeBadgeStyle(type: string | null): string {
+  switch (type) {
+    case "cash":
+      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+    case "bank":
+      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+    case "digital_wallet":
+      return "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300"
+    case "credit_card":
+      return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
+    case "investment":
+      return "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
+    case "legacy":
+      return "border-border bg-muted/60 text-muted-foreground dark:bg-muted/20"
+    default:
+      return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+  }
+}
+
 /**
  * Returns theme-aware badge classes for asset type badges
  * Light mode: colored background + dark text

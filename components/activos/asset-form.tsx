@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Loader2 } from "lucide-react"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Asset } from "@/lib/types"
+import type { Asset, Account } from "@/lib/types"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 
@@ -25,27 +25,34 @@ export const ASSET_TYPE_LABELS: Record<string, string> = {
 interface AssetFormProps {
   asset?: Asset
   trigger?: React.ReactNode
+  investmentAccounts?: Account[]
 }
 
-export function AssetForm({ asset, trigger }: AssetFormProps) {
+export function AssetForm({ asset, trigger, investmentAccounts = [] }: AssetFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const selectableAccounts = investmentAccounts.filter(
+    (account) => account.is_active || account.id === asset?.account_id,
+  )
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setIsSubmitting(true)
 
     const formData = new FormData(e.currentTarget)
+    const rawAccountId = formData.get("account_id") as string | null
+    const accountId = rawAccountId === "none" ? null : rawAccountId
+    const assetType = formData.get("asset_type") as "crypto" | "stocks" | "savings" | "other" | null
     const data = {
       name: formData.get("name") as string,
       amount_usd: parseFloat(formData.get("amount_usd") as string) || 0,
       amount_ars: parseFloat(formData.get("amount_ars") as string) || 0,
-      asset_type: formData.get("asset_type") as string,
-      platform: formData.get("platform") as string,
-      notes: formData.get("notes") as string,
-      last_updated: new Date().toISOString(),
+      asset_type: assetType || null,
+      platform: (formData.get("platform") as string) || null,
+      notes: (formData.get("notes") as string) || null,
+      account_id: accountId || null,
     }
 
     try {
@@ -134,6 +141,31 @@ export function AssetForm({ asset, trigger }: AssetFormProps) {
               </SelectContent>
             </Select>
           </div>
+
+          {selectableAccounts.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="account_id" className="block mb-1">Cuenta de inversión</Label>
+              <Select name="account_id" defaultValue={asset?.account_id || "none"}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Sin cuenta asociada" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin cuenta asociada</SelectItem>
+                  {selectableAccounts.map((acc) => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: acc.color }}
+                        />
+                        {acc.name}{!acc.is_active ? " (inactiva)" : ""}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="platform" className="block mb-1">Plataforma</Label>

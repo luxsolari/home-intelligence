@@ -20,6 +20,8 @@ export async function GET(_: Request, { params }: RouteParams) {
       .select(`
         *,
         category:categories(*),
+        account:accounts!transactions_account_id_fkey(id, name, type, color, currency, is_active, impacts_balance),
+        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency, is_active, impacts_balance),
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)

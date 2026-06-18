@@ -55,6 +55,50 @@ Home Intelligence sigue una arquitectura de **aplicación web full-stack** moder
 
 ## Capas de la Aplicación
 
+## Arquitectura multi-cuenta
+
+Las cuentas son una dimensión transversal del libro mayor:
+
+- `lib/actions/accounts.ts` concentra CRUD, permisos, consultas agrupadas y saldos.
+- `lib/account-balance-utils.ts` contiene las reglas contables puras y testeables.
+- Transacciones normales y proyectadas conservan cuenta origen y, para transferencias internas, cuenta destino.
+- Los activos pueden vincularse a cuentas de inversión.
+- Dashboard, balances y proyecciones respetan `accounts.impacts_balance`.
+- Un trigger genera y sincroniza una transacción protegida de conciliación para
+  que `initial_balance` participe del libro mayor global sin duplicarse en el
+  saldo propio de la cuenta.
+- `is_active` solo controla si la cuenta admite movimientos nuevos. Una cuenta
+  inactiva sigue formando parte de saldos y resúmenes mientras
+  `impacts_balance = true`.
+- Las conciliaciones y categorías internas se protegen con triggers de base de
+  datos, además de las validaciones de acciones y UI.
+
+### Perímetro de balance
+
+El saldo individual siempre se calcula, incluso si la cuenta está excluida. El toggle `impacts_balance` define únicamente si la cuenta pertenece al perímetro global.
+
+Para transferencias:
+
+- incluida → incluida: impacto global cero;
+- excluida → excluida: impacto global cero;
+- incluida → excluida: salida del balance;
+- excluida → incluida: entrada al balance.
+
+Cuando un registro histórico no tiene contexto completo de cuentas, se conserva el fallback `is_balance_deducting`.
+
+Los totales operativos y el saldo global se calculan con
+`aggregateGlobalTotals()`. El saldo incorpora conciliaciones y cruces de
+perímetro; ingresos y gastos operativos excluyen cuentas fuera del perímetro y
+conciliaciones automáticas.
+
+### Consultas
+
+Las vistas agregadas cargan cuentas y movimientos en lotes y calculan los saldos en memoria. Esto evita consultas repetidas por cada cuenta y mantiene una única semántica contable.
+
+La exportación CSV conserva cuenta origen/destino, moneda, tipo, perímetro,
+dirección de transferencia y estado proyectado. Las conciliaciones automáticas
+no se exportan porque se regeneran desde `accounts.initial_balance`.
+
 ### 1. Capa de Presentación (Frontend)
 
 #### Next.js App Router

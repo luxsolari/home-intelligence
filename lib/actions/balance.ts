@@ -4,6 +4,7 @@ import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
+import { getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 
 type BalanceTransactionRow = {
   category_id: string | null
@@ -13,6 +14,15 @@ type BalanceTransactionRow = {
   amount_usd_crypto: number | null
   is_balance_deducting: boolean | null
   transaction_date: string
+  account_id: string | null
+  destination_account_id: string | null
+  is_account_opening_balance: boolean
+}
+
+function getBaseBalanceFactor(type: BalanceTransactionRow["transaction_type"]): number {
+  if (type === "income") return 1
+  if (type === "expense") return -1
+  return 0
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -103,9 +113,18 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
     const { data: categories, error: catError } = await supabase
       .from("categories")
       .select("*")
+      .eq("is_active", true)
       .order("name", { ascending: true })
 
     if (catError) throw catError
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from("accounts")
+      .select("id, impacts_balance")
+    if (accountsError) throw accountsError
+    const impactsBalanceByAccount = new Map(
+      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
+    )
 
     // Group transactions by month
     const monthlyData: { [key: string]: MonthlyBalance } = {}
@@ -142,34 +161,39 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
       if (!monthlyData[monthKey]) return
 
       const balance = monthlyData[monthKey]
+      const desiredFactor = getGlobalBalanceFactor(tx, impactsBalanceByAccount)
+      const shouldDisplayOperationally = !tx.is_account_opening_balance && desiredFactor !== 0
+      const displayedBaseFactor = shouldDisplayOperationally
+        ? getBaseBalanceFactor(tx.transaction_type)
+        : 0
+      const adjustmentFactor = displayedBaseFactor - desiredFactor
 
       // Add to category total
-      if (tx.category_id && balance.categoryTotals[tx.category_id]) {
+      if (shouldDisplayOperationally && tx.category_id && balance.categoryTotals[tx.category_id]) {
         balance.categoryTotals[tx.category_id].ars += tx.amount_ars || 0
         balance.categoryTotals[tx.category_id].usd_oficial += tx.amount_usd_oficial || 0
         balance.categoryTotals[tx.category_id].usd_crypto += tx.amount_usd_crypto || 0
       }
 
       // Add to type totals
-      if (tx.transaction_type === "expense") {
+      if (shouldDisplayOperationally && tx.transaction_type === "expense") {
         balance.totals.expenses.ars += tx.amount_ars || 0
         balance.totals.expenses.usd_oficial += tx.amount_usd_oficial || 0
         balance.totals.expenses.usd_crypto += tx.amount_usd_crypto || 0
-      } else if (tx.transaction_type === "income") {
+      } else if (shouldDisplayOperationally && tx.transaction_type === "income") {
         balance.totals.income.ars += tx.amount_ars || 0
         balance.totals.income.usd_oficial += tx.amount_usd_oficial || 0
         balance.totals.income.usd_crypto += tx.amount_usd_crypto || 0
-      } else if (tx.transaction_type === "transfer") {
+      } else if (shouldDisplayOperationally && tx.transaction_type === "transfer") {
         balance.totals.transfers.ars += tx.amount_ars || 0
         balance.totals.transfers.usd_oficial += tx.amount_usd_oficial || 0
         balance.totals.transfers.usd_crypto += tx.amount_usd_crypto || 0
 
-        if (tx.is_balance_deducting) {
-          balance.totals.deductingTransfers.ars += tx.amount_ars || 0
-          balance.totals.deductingTransfers.usd_oficial += tx.amount_usd_oficial || 0
-          balance.totals.deductingTransfers.usd_crypto += tx.amount_usd_crypto || 0
-        }
       }
+
+      balance.totals.deductingTransfers.ars += adjustmentFactor * (tx.amount_ars || 0)
+      balance.totals.deductingTransfers.usd_oficial += adjustmentFactor * (tx.amount_usd_oficial || 0)
+      balance.totals.deductingTransfers.usd_crypto += adjustmentFactor * (tx.amount_usd_crypto || 0)
     })
 
     const months = Object.values(monthlyData)
@@ -213,6 +237,14 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
       .order("sort_order", { ascending: true })
 
     if (catError) throw catError
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from("accounts")
+      .select("id, impacts_balance")
+    if (accountsError) throw accountsError
+    const impactsBalanceByAccount = new Map(
+      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
+    )
 
     const annualData: AnnualBalance[] = []
     const scope = await getDataScope()
@@ -264,34 +296,43 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
 
       // Aggregate transactions
       const typedTransactions = (transactions || []) as BalanceTransactionRow[]
+      let openingAdjustmentArs = 0
 
       typedTransactions.forEach((tx) => {
+        const desiredFactor = getGlobalBalanceFactor(tx, impactsBalanceByAccount)
+        const shouldDisplayOperationally = !tx.is_account_opening_balance && desiredFactor !== 0
+        const displayedBaseFactor = shouldDisplayOperationally
+          ? getBaseBalanceFactor(tx.transaction_type)
+          : 0
+        const adjustmentFactor = displayedBaseFactor - desiredFactor
         // Add to category total
-        if (tx.category_id && yearBalance.categoryTotals[tx.category_id]) {
+        if (shouldDisplayOperationally && tx.category_id && yearBalance.categoryTotals[tx.category_id]) {
           yearBalance.categoryTotals[tx.category_id].ars += tx.amount_ars || 0
           yearBalance.categoryTotals[tx.category_id].usd_oficial += tx.amount_usd_oficial || 0
           yearBalance.categoryTotals[tx.category_id].usd_crypto += tx.amount_usd_crypto || 0
         }
 
         // Add to type totals
-        if (tx.transaction_type === "expense") {
+        if (shouldDisplayOperationally && tx.transaction_type === "expense") {
           yearBalance.totals.expenses.ars += tx.amount_ars || 0
           yearBalance.totals.expenses.usd_oficial += tx.amount_usd_oficial || 0
           yearBalance.totals.expenses.usd_crypto += tx.amount_usd_crypto || 0
-        } else if (tx.transaction_type === "income") {
+        } else if (shouldDisplayOperationally && tx.transaction_type === "income") {
           yearBalance.totals.income.ars += tx.amount_ars || 0
           yearBalance.totals.income.usd_oficial += tx.amount_usd_oficial || 0
           yearBalance.totals.income.usd_crypto += tx.amount_usd_crypto || 0
-        } else if (tx.transaction_type === "transfer") {
+        } else if (shouldDisplayOperationally && tx.transaction_type === "transfer") {
           yearBalance.totals.transfers.ars += tx.amount_ars || 0
           yearBalance.totals.transfers.usd_oficial += tx.amount_usd_oficial || 0
           yearBalance.totals.transfers.usd_crypto += tx.amount_usd_crypto || 0
 
-          if (tx.is_balance_deducting) {
-            yearBalance.totals.deductingTransfers.ars += tx.amount_ars || 0
-            yearBalance.totals.deductingTransfers.usd_oficial += tx.amount_usd_oficial || 0
-            yearBalance.totals.deductingTransfers.usd_crypto += tx.amount_usd_crypto || 0
-          }
+        }
+
+        yearBalance.totals.deductingTransfers.ars += adjustmentFactor * (tx.amount_ars || 0)
+        yearBalance.totals.deductingTransfers.usd_oficial += adjustmentFactor * (tx.amount_usd_oficial || 0)
+        yearBalance.totals.deductingTransfers.usd_crypto += adjustmentFactor * (tx.amount_usd_crypto || 0)
+        if (tx.is_account_opening_balance) {
+          openingAdjustmentArs += adjustmentFactor * (tx.amount_ars || 0)
         }
       })
 
@@ -308,8 +349,10 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
 
       // Calculate balance used percentage
       if (yearBalance.totals.income.ars > 0) {
+        const operationalAdjustments =
+          yearBalance.totals.deductingTransfers.ars - openingAdjustmentArs
         yearBalance.balanceUsedPercent =
-          ((yearBalance.totals.expenses.ars + yearBalance.totals.deductingTransfers.ars) /
+          ((yearBalance.totals.expenses.ars + operationalAdjustments) /
             yearBalance.totals.income.ars) *
           100
       }
