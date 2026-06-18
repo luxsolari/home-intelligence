@@ -23,10 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2 } from "lucide-react"
+import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2, Layers, Tags } from "lucide-react"
 import { deleteAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Asset } from "@/lib/types"
+import type { Asset, Account } from "@/lib/types"
 import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
 import { AssetsCompactRow } from "./assets-compact-row"
 import { AssetDetailsModal } from "./asset-details-modal"
@@ -38,7 +38,9 @@ import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
 
 const VIEW_MODE_KEY = "assets_view_mode"
+const GROUP_MODE_KEY = "assets_group_mode"
 type ViewMode = "compact" | "card"
+type GroupMode = "type" | "account"
 
 const TYPE_ORDER = ["crypto", "stocks", "savings", "other"] as const
 
@@ -46,6 +48,7 @@ interface Section {
   key: string | null
   label: string
   assets: Asset[]
+  accountColor?: string
 }
 
 function buildSections(assets: Asset[]): Section[] {
@@ -63,29 +66,64 @@ function buildSections(assets: Asset[]): Section[] {
   ]
 }
 
+function buildAccountSections(assets: Asset[], investmentAccounts: Account[]): Section[] {
+  const accountMap = new Map(investmentAccounts.map((a) => [a.id, a]))
+  const grouped = new Map<string | null, Asset[]>()
+  for (const asset of assets) {
+    const key = asset.account_id ?? null
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key)!.push(asset)
+  }
+  const sections: Section[] = []
+  for (const acc of investmentAccounts) {
+    if (grouped.has(acc.id)) {
+      sections.push({ key: acc.id, label: acc.name, assets: grouped.get(acc.id)!, accountColor: acc.color })
+    }
+  }
+  if (grouped.has(null)) {
+    sections.push({ key: null, label: "Sin cuenta asignada", assets: grouped.get(null)! })
+  }
+  // Include any account_id that doesn't match a known account
+  for (const [key, list] of grouped.entries()) {
+    if (key !== null && !accountMap.has(key)) {
+      sections.push({ key, label: "Cuenta desconocida", assets: list })
+    }
+  }
+  return sections
+}
+
 interface AssetsListProps {
   assets: Asset[]
   isAdmin?: boolean
+  investmentAccounts?: Account[]
 }
 
-export function AssetsList({ assets }: AssetsListProps) {
+export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const router = useRouter()
   const { toast } = useToast()
   const [viewMode, setViewMode] = useState<ViewMode>("compact")
+  const [groupMode, setGroupMode] = useState<GroupMode>("type")
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [cardDeleteId, setCardDeleteId] = useState<string | null>(null)
 
   useEffect(() => {
-    const saved = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
-    if (saved === "compact" || saved === "card") setViewMode(saved)
+    const savedView = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
+    if (savedView === "compact" || savedView === "card") setViewMode(savedView)
+    const savedGroup = localStorage.getItem(GROUP_MODE_KEY) as GroupMode | null
+    if (savedGroup === "type" || savedGroup === "account") setGroupMode(savedGroup)
   }, [])
 
   const handleViewMode = (mode: ViewMode) => {
     setViewMode(mode)
     localStorage.setItem(VIEW_MODE_KEY, mode)
+  }
+
+  const handleGroupMode = (mode: GroupMode) => {
+    setGroupMode(mode)
+    localStorage.setItem(GROUP_MODE_KEY, mode)
   }
 
   const handleDelete = async (id: string) => {
@@ -119,11 +157,16 @@ export function AssetsList({ assets }: AssetsListProps) {
     )
   }
 
-  const sections = buildSections(assets)
+  const sections = groupMode === "account" && investmentAccounts.length > 0
+    ? buildAccountSections(assets, investmentAccounts)
+    : buildSections(assets)
 
   const renderCompactSection = (section: Section) => (
     <div key={section.key ?? "sin-tipo"}>
-      <h4 className="mb-3 text-sm font-medium text-muted-foreground">
+      <h4 className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
+        {section.accountColor && (
+          <span className="inline-block h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: section.accountColor }} />
+        )}
         {section.label} ({section.assets.length})
       </h4>
       <Table>
@@ -145,6 +188,7 @@ export function AssetsList({ assets }: AssetsListProps) {
               deletingId={deletingId}
               onDelete={handleDelete}
               onOpenDetail={setDetailAsset}
+              investmentAccounts={investmentAccounts}
             />
           ))}
         </TableBody>
@@ -154,7 +198,10 @@ export function AssetsList({ assets }: AssetsListProps) {
 
   const renderCardSection = (section: Section) => (
     <div key={section.key ?? "sin-tipo"}>
-      <h4 className="mb-3 text-sm font-medium text-muted-foreground">
+      <h4 className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
+        {section.accountColor && (
+          <span className="inline-block h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: section.accountColor }} />
+        )}
         {section.label} ({section.assets.length})
       </h4>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -195,6 +242,7 @@ export function AssetsList({ assets }: AssetsListProps) {
                     <DropdownMenuContent align="end">
                       <AssetForm
                         asset={asset}
+                        investmentAccounts={investmentAccounts}
                         trigger={
                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                             <Edit className="mr-2 h-4 w-4" />
@@ -256,29 +304,55 @@ export function AssetsList({ assets }: AssetsListProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="font-serif text-lg font-semibold">
           Activos (<span className="privacy-sensitive">{assets.length}</span>)
         </h3>
-        <div className="flex items-center gap-1 rounded-md border p-0.5">
-          <Button
-            variant={viewMode === "compact" ? "secondary" : "ghost"}
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => handleViewMode("compact")}
-            aria-label="Vista compacta"
-          >
-            <LayoutList className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "card" ? "secondary" : "ghost"}
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => handleViewMode("card")}
-            aria-label="Vista tarjetas"
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
+        <div className="flex items-center gap-1.5">
+          {investmentAccounts.length > 0 && (
+            <div className="flex items-center gap-1 rounded-md border p-0.5">
+              <Button
+                variant={groupMode === "type" ? "secondary" : "ghost"}
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => handleGroupMode("type")}
+                aria-label="Agrupar por tipo"
+                title="Agrupar por tipo"
+              >
+                <Tags className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={groupMode === "account" ? "secondary" : "ghost"}
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => handleGroupMode("account")}
+                aria-label="Agrupar por cuenta"
+                title="Agrupar por cuenta"
+              >
+                <Layers className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+          <div className="flex items-center gap-1 rounded-md border p-0.5">
+            <Button
+              variant={viewMode === "compact" ? "secondary" : "ghost"}
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => handleViewMode("compact")}
+              aria-label="Vista compacta"
+            >
+              <LayoutList className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => handleViewMode("card")}
+              aria-label="Vista tarjetas"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 

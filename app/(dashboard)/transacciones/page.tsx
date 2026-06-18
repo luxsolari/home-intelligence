@@ -6,6 +6,7 @@ import { TransactionFormButton } from "@/components/transactions/transaction-for
 import { getTransactions } from "@/lib/actions/transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAllProfiles } from "@/lib/actions/profiles"
+import { getAccounts } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
 import type { TransactionType } from "@/lib/types"
 
@@ -17,6 +18,7 @@ interface PageProps {
     category?: string
     createdBy?: string
     updatedBy?: string
+    account?: string
     dateFrom?: string
     dateTo?: string
     showProjected?: string
@@ -33,16 +35,19 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const categoryId = params.category
   const createdBy = params.createdBy
   const updatedBy = params.updatedBy
+  const accountId = params.account
   const dateFrom = params.dateFrom
   const dateTo = params.dateTo
   const showProjected = params.showProjected === "true"
 
-  const [transactions, categories, profiles, largeAmountThresholdSetting] = await Promise.all([
-    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, dateFrom, dateTo, includeProjected: showProjected }),
+  const [transactions, categories, profiles, accountsResult, largeAmountThresholdSetting] = await Promise.all([
+    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected }),
     getCategories(),
     getAllProfiles(),
+    getAccounts(),
     getSetting("large_amount_threshold"),
   ])
+  const accounts = accountsResult.data ?? []
 
   const largeAmountThreshold = largeAmountThresholdSetting
     ? Number.parseInt(largeAmountThresholdSetting)
@@ -56,13 +61,13 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
         {/* Actions Bar */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Suspense fallback={<div className="h-9 flex-1 animate-pulse rounded bg-muted" />}>
-            <TransactionsFilters categories={categories} profiles={profiles} showProjected={showProjected} />
+            <TransactionsFilters categories={categories} profiles={profiles} accounts={accounts} showProjected={showProjected} />
           </Suspense>
-          <TransactionFormButton categories={categories} />
+          <TransactionFormButton categories={categories} accounts={accounts} />
         </div>
 
         {/* Transactions Table */}
-        <TransactionsTable transactions={transactions} categories={categories} largeAmountThreshold={largeAmountThreshold} />
+        <TransactionsTable transactions={transactions} categories={categories} accounts={accounts} largeAmountThreshold={largeAmountThreshold} />
       </div>
     </div>
   )

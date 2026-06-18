@@ -1,0 +1,234 @@
+import type { Account, TransactionType } from "@/lib/types"
+
+export interface AccountBalanceTransaction {
+  transaction_type: TransactionType
+  transaction_date: string
+  account_id: string | null
+  destination_account_id: string | null
+  amount_ars: number | null
+  amount_usd_oficial: number | null
+  is_account_opening_balance?: boolean | null
+  amount_usd_crypto?: number | null
+  is_balance_deducting?: boolean | null
+  category?: { is_savings_transfer?: boolean | null } | null
+}
+
+export interface GlobalTotals {
+  income: CurrencyTotals
+  expense: CurrencyTotals
+  transfer: CurrencyTotals
+  transfer_deducting: CurrencyTotals
+  transfer_deducting_non_savings: CurrencyTotals
+  balance: CurrencyTotals
+}
+
+interface CurrencyTotals {
+  ars: number
+  usd_oficial: number
+  usd_crypto: number
+}
+
+const emptyCurrencyTotals = (): CurrencyTotals => ({
+  ars: 0,
+  usd_oficial: 0,
+  usd_crypto: 0,
+})
+
+type BalanceAccount = Pick<
+  Account,
+  "id" | "currency" | "initial_balance" | "initial_balance_date" | "impacts_balance"
+>
+
+function getAmountForAccount(
+  transaction: AccountBalanceTransaction,
+  account: BalanceAccount,
+): number {
+  return account.currency === "USD"
+    ? Number(transaction.amount_usd_oficial ?? 0)
+    : Number(transaction.amount_ars ?? 0)
+}
+
+function isOnOrAfterOpeningDate(
+  transaction: AccountBalanceTransaction,
+  account: BalanceAccount,
+): boolean {
+  return transaction.transaction_date >= account.initial_balance_date
+}
+
+export function calculateAccountBalances(
+  accounts: BalanceAccount[],
+  transactions: AccountBalanceTransaction[],
+): Record<string, number> {
+  const accountMap = new Map(accounts.map((account) => [account.id, account]))
+  const balances = Object.fromEntries(
+    accounts.map((account) => [account.id, Number(account.initial_balance)]),
+  )
+
+  for (const transaction of transactions) {
+    if (transaction.is_account_opening_balance) continue
+
+    if (transaction.account_id) {
+      const origin = accountMap.get(transaction.account_id)
+      if (origin && isOnOrAfterOpeningDate(transaction, origin)) {
+        const amount = getAmountForAccount(transaction, origin)
+        balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
+      }
+    }
+
+    if (
+      transaction.transaction_type === "transfer" &&
+      transaction.destination_account_id
+    ) {
+      const destination = accountMap.get(transaction.destination_account_id)
+      if (destination && isOnOrAfterOpeningDate(transaction, destination)) {
+        balances[destination.id] += getAmountForAccount(transaction, destination)
+      }
+    }
+  }
+
+  return balances
+}
+
+export function getCreditCardDebt(balance: number): number {
+  return Math.max(0, -balance)
+}
+
+export function getBalancePerimeterTransferFactor(
+  originImpactsBalance: boolean | null,
+  destinationImpactsBalance: boolean | null,
+  legacyIsBalanceDeducting: boolean,
+): number {
+  if (originImpactsBalance === null || destinationImpactsBalance === null) {
+    return legacyIsBalanceDeducting ? -1 : 0
+  }
+  if (originImpactsBalance === destinationImpactsBalance) return 0
+  return originImpactsBalance ? -1 : 1
+}
+
+export function getGlobalBalanceFactor(
+  transaction: {
+    transaction_type: TransactionType
+    account_id?: string | null
+    destination_account_id?: string | null
+    is_balance_deducting?: boolean | null
+  },
+  impactsBalanceByAccount: Map<string, boolean>,
+): number {
+  const originImpacts = transaction.account_id
+    ? impactsBalanceByAccount.get(transaction.account_id) ?? null
+    : null
+
+  if (transaction.transaction_type === "income") {
+    return originImpacts === false ? 0 : 1
+  }
+  if (transaction.transaction_type === "expense") {
+    return originImpacts === false ? 0 : -1
+  }
+
+  const destinationImpacts = transaction.destination_account_id
+    ? impactsBalanceByAccount.get(transaction.destination_account_id) ?? null
+    : null
+
+  return getBalancePerimeterTransferFactor(
+    originImpacts,
+    destinationImpacts,
+    Boolean(transaction.is_balance_deducting),
+  )
+}
+
+export function aggregateGlobalTotals(
+  transactions: AccountBalanceTransaction[],
+  impactsBalanceByAccount: Map<string, boolean>,
+): GlobalTotals {
+  const totals: GlobalTotals = {
+    income: emptyCurrencyTotals(),
+    expense: emptyCurrencyTotals(),
+    transfer: emptyCurrencyTotals(),
+    transfer_deducting: emptyCurrencyTotals(),
+    transfer_deducting_non_savings: emptyCurrencyTotals(),
+    balance: emptyCurrencyTotals(),
+  }
+
+  for (const transaction of transactions) {
+    const amounts = {
+      ars: Number(transaction.amount_ars ?? 0),
+      usd_oficial: Number(transaction.amount_usd_oficial ?? 0),
+      usd_crypto: Number(transaction.amount_usd_crypto ?? 0),
+    }
+    const factor = getGlobalBalanceFactor(transaction, impactsBalanceByAccount)
+
+    for (const currency of Object.keys(amounts) as Array<keyof CurrencyTotals>) {
+      const amount = amounts[currency]
+      const contribution = factor * amount
+      totals.balance[currency] += contribution
+
+      if (!transaction.is_account_opening_balance) {
+        if (transaction.transaction_type === "income" && factor !== 0) {
+          totals.income[currency] += amount
+        } else if (transaction.transaction_type === "expense" && factor !== 0) {
+          totals.expense[currency] += amount
+        } else if (transaction.transaction_type === "transfer") {
+          totals.transfer[currency] += amount
+        }
+      }
+    }
+  }
+
+  for (const currency of ["ars", "usd_oficial", "usd_crypto"] as const) {
+    totals.transfer_deducting[currency] =
+      totals.income[currency] - totals.expense[currency] - totals.balance[currency]
+  }
+
+  // Las transferencias de ahorro históricas siguen excluyéndose de las
+  // proyecciones opcionales, pero todo ajuste de perímetro moderno se conserva.
+  const nonSavingsTransactions = transactions.filter(
+    (transaction) =>
+      !transaction.category?.is_savings_transfer
+      && !transaction.is_account_opening_balance,
+  )
+  const nonSavingsBalance = nonSavingsTransactions.reduce(
+    (sum, transaction) => {
+      const factor = getGlobalBalanceFactor(transaction, impactsBalanceByAccount)
+      sum.ars += factor * Number(transaction.amount_ars ?? 0)
+      sum.usd_oficial += factor * Number(transaction.amount_usd_oficial ?? 0)
+      sum.usd_crypto += factor * Number(transaction.amount_usd_crypto ?? 0)
+      return sum
+    },
+    emptyCurrencyTotals(),
+  )
+  const nonSavingsIncome = nonSavingsTransactions.reduce(
+    (sum, transaction) => {
+      if (
+        transaction.transaction_type === "income"
+        && !transaction.is_account_opening_balance
+        && getGlobalBalanceFactor(transaction, impactsBalanceByAccount) !== 0
+      ) {
+        sum.ars += Number(transaction.amount_ars ?? 0)
+        sum.usd_oficial += Number(transaction.amount_usd_oficial ?? 0)
+        sum.usd_crypto += Number(transaction.amount_usd_crypto ?? 0)
+      }
+      return sum
+    },
+    emptyCurrencyTotals(),
+  )
+  const nonSavingsExpense = nonSavingsTransactions.reduce(
+    (sum, transaction) => {
+      if (
+        transaction.transaction_type === "expense"
+        && getGlobalBalanceFactor(transaction, impactsBalanceByAccount) !== 0
+      ) {
+        sum.ars += Number(transaction.amount_ars ?? 0)
+        sum.usd_oficial += Number(transaction.amount_usd_oficial ?? 0)
+        sum.usd_crypto += Number(transaction.amount_usd_crypto ?? 0)
+      }
+      return sum
+    },
+    emptyCurrencyTotals(),
+  )
+  for (const currency of ["ars", "usd_oficial", "usd_crypto"] as const) {
+    totals.transfer_deducting_non_savings[currency] =
+      nonSavingsIncome[currency] - nonSavingsExpense[currency] - nonSavingsBalance[currency]
+  }
+
+  return totals
+}

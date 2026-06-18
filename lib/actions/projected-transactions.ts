@@ -12,8 +12,11 @@ import {
 } from "@/lib/date-utils"
 import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { buildTransactionUpdateData } from "@/lib/actions/transactions"
+import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/lib/actions/transactions"
 import type { Transaction, TransactionType } from "@/lib/types"
+import { getDataScope } from "@/lib/actions/data-scope"
+import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
+import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
   if (!value) return false
@@ -43,6 +46,8 @@ export async function getProjectedTransactions(month: number, year: number) {
       .select(`
         *,
         category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+        account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
+        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
@@ -51,9 +56,12 @@ export async function getProjectedTransactions(month: number, year: number) {
       .eq("year", year)
       .order("transaction_date", { ascending: true })
 
-    // Miembros solo ven sus propias proyecciones
-    if (profile.role === "member" || profile.role === "viewer") {
-      query = query.eq("created_by", profile.id)
+    if (await getDataScope() === "mine") {
+      if (profile.role === "admin" && (await getShowOrphanedRecords())) {
+        query = query.in("created_by", [profile.id, DELETED_USER_PLACEHOLDER_ID])
+      } else {
+        query = query.eq("created_by", profile.id)
+      }
     }
 
     const { data, error } = await query
@@ -108,6 +116,17 @@ export async function createProjectedTransaction(formData: FormData) {
 
     const { month, year } = getMonthYearFromDateString(transactionDateStr)
     const transactionType = formData.get("transaction_type") as TransactionType
+    if (!["expense", "income", "transfer"].includes(transactionType)) {
+      return { success: false, error: "Tipo de transacción inválido" }
+    }
+    const categoryId = (formData.get("category_id") as string) || null
+    const accountValidation = await validateTransactionAccountSelection(supabase, {
+      transactionType,
+      categoryId,
+      accountId: (formData.get("account_id") as string) || null,
+      destinationAccountId: (formData.get("destination_account_id") as string) || null,
+    })
+    if (accountValidation.error) return { success: false, error: accountValidation.error }
     const isBalanceDeducting =
       transactionType === "transfer"
         ? parseBooleanFormValue(formData.get("is_balance_deducting"))
@@ -119,6 +138,18 @@ export async function createProjectedTransaction(formData: FormData) {
     let amountArs = Number.parseFloat(formData.get("amount_ars") as string) || 0
     let amountUsdOficial = Number.parseFloat(formData.get("amount_usd_oficial") as string) || 0
     let amountUsdCrypto = Number.parseFloat(formData.get("amount_usd_crypto") as string) || 0
+    if ([amountArs, amountUsdOficial, amountUsdCrypto].every((amount) => amount === 0)) {
+      return { success: false, error: "Ingresá al menos un monto" }
+    }
+    if (accountValidation.isInternalTransfer) {
+      const amounts = { ARS: Math.abs(amountArs), USD: Math.abs(amountUsdOficial) }
+      if (accountValidation.originCurrency && amounts[accountValidation.originCurrency] <= 0) {
+        return { success: false, error: `Ingresá el monto ${accountValidation.originCurrency} debitado de la cuenta origen` }
+      }
+      if (accountValidation.destinationCurrency && amounts[accountValidation.destinationCurrency] <= 0) {
+        return { success: false, error: `Ingresá el monto ${accountValidation.destinationCurrency} acreditado en la cuenta destino` }
+      }
+    }
 
     if (transferDirection === "entrada") {
       amountArs = -Math.abs(amountArs)
@@ -131,7 +162,7 @@ export async function createProjectedTransaction(formData: FormData) {
     }
 
     const data = {
-      category_id: (formData.get("category_id") as string) || null,
+      category_id: categoryId,
       description: formData.get("description") as string,
       amount_ars: amountArs,
       amount_usd_oficial: amountUsdOficial,
@@ -154,6 +185,8 @@ export async function createProjectedTransaction(formData: FormData) {
       month,
       year,
       notes: (formData.get("notes") as string) || null,
+      account_id: accountValidation.accountId,
+      destination_account_id: accountValidation.destinationAccountId,
       created_by: user.id,
       updated_by: user.id,
       is_projected: true,
@@ -205,7 +238,8 @@ export async function updateProjectedTransaction(
     const result = await buildTransactionUpdateData(id, formData, user.id)
     if ("error" in result) return { success: false, error: result.error }
 
-    const { error } = await supabase
+    const mutationClient = profile.role === "member" ? createAdminClient() : supabase
+    const { error } = await mutationClient
       .from("transactions")
       .update({ ...result.data, is_projected: true })
       .eq("id", id)
@@ -296,7 +330,8 @@ export async function confirmProjectedTransaction(
     const result = await buildTransactionUpdateData(id, formData, user.id)
     if ("error" in result) return { success: false, error: result.error }
 
-    const { error } = await supabase
+    const mutationClient = profile.role === "member" ? createAdminClient() : supabase
+    const { error } = await mutationClient
       .from("transactions")
       .update({ ...result.data, is_projected: false })
       .eq("id", id)

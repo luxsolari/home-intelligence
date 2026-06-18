@@ -25,16 +25,17 @@ import { TableCell, TableRow } from "@/components/ui/table"
 import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { MoreHorizontal, Edit, Trash2 } from "lucide-react"
 import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
-import type { Asset } from "@/lib/types"
+import type { Asset, Account } from "@/lib/types"
 
 interface AssetsCompactRowProps {
   asset: Asset
   deletingId: string | null
   onDelete: (id: string) => void
   onOpenDetail: (asset: Asset) => void
+  investmentAccounts?: Account[]
 }
 
-export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: AssetsCompactRowProps) {
+export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail, investmentAccounts = [] }: AssetsCompactRowProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   return (
@@ -113,6 +114,7 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail }: 
             <DropdownMenuContent align="end">
               <AssetForm
                 asset={asset}
+                investmentAccounts={investmentAccounts}
                 trigger={
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                     <Edit className="mr-2 h-4 w-4" />

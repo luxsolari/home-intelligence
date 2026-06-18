@@ -15,7 +15,7 @@ import type { EditMode, MemberPermission, PermissionScope } from "@/lib/types"
  */
 export function resolveEditMode(
   userId: string,
-  resourceType: "transaction" | "subscription",
+  resourceType: "transaction" | "subscription" | "category" | "account",
   permissions: MemberPermission[],
   scope: PermissionScope = "own",
 ): EditMode {

@@ -1,4 +1,5 @@
-import type { Transaction } from "@/lib/types"
+import { aggregateGlobalTotals } from "./account-balance-utils"
+import type { Account, Transaction } from "./types"
 
 export interface ProjectedKpis {
   totalExpenses: number
@@ -7,19 +8,26 @@ export interface ProjectedKpis {
   unconfirmedCount: number
 }
 
-export function computeProjectedKpis(transactions: Transaction[]): ProjectedKpis {
-  let totalExpenses = 0
-  let totalIncome = 0
-
-  for (const t of transactions) {
-    if (t.transaction_type === "expense") totalExpenses += Math.abs(t.amount_ars)
-    else if (t.transaction_type === "income") totalIncome += Math.abs(t.amount_ars)
-  }
+export function computeProjectedKpis(
+  transactions: Transaction[],
+  accounts: Account[] = [],
+): ProjectedKpis {
+  const impactsBalanceByAccount = new Map(
+    accounts.map((account) => [account.id, account.impacts_balance]),
+  )
+  const totals = aggregateGlobalTotals(
+    transactions.map((transaction) => ({
+      ...transaction,
+      account_id: transaction.account_id ?? null,
+      destination_account_id: transaction.destination_account_id ?? null,
+    })),
+    impactsBalanceByAccount,
+  )
 
   return {
-    totalExpenses,
-    totalIncome,
-    balance: totalIncome - totalExpenses,
+    totalExpenses: totals.expense.ars,
+    totalIncome: totals.income.ars,
+    balance: totals.balance.ars,
     unconfirmedCount: transactions.length,
   }
 }

@@ -12,11 +12,99 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.8.8";
+export const APP_VERSION = "0.9.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.0",
+    date: "2026-06-17",
+    title: "El Contable",
+    description: "El libro mayor ya sabe dónde vive cada peso. Cada transacción, activo y proyección pertenece a una cuenta concreta — efectivo, banco, billetera digital, tarjeta de crédito o inversión. Los saldos se calculan solos, las transferencias mueven fondos entre cuentas, y el perímetro del balance lo configurás vos.",
+    changes: [
+      {
+        type: "new",
+        title: "Cuentas financieras (nueva sección /cuentas)",
+        description: "Gestioná todas tus cuentas en un solo lugar: efectivo, banco, billetera digital, tarjeta de crédito e inversión. Cada cuenta tiene nombre, tipo, moneda (ARS o USD), saldo inicial, color, notas e información de auditoría. El saldo actual se calcula en tiempo real sumando todos los movimientos vinculados.",
+      },
+      {
+        type: "new",
+        title: "Saldo inicial con conciliación automática",
+        description: "Al definir un saldo inicial no nulo en una cuenta, el sistema genera automáticamente una transacción de conciliación visible en el libro mayor global. Esa transacción se actualiza si cambiás el monto, la fecha o el nombre de la cuenta, y se elimina si volvés a cero.",
+      },
+      {
+        type: "new",
+        title: "Perímetro de balance configurable",
+        description: "Cada cuenta tiene un selector 'Impacta en el balance'. Las cuentas excluidas conservan su saldo propio, movimientos e historial, pero no entran en los resúmenes globales. Las transferencias que cruzan el perímetro sí se reflejan como entrada o salida neta.",
+      },
+      {
+        type: "new",
+        title: "Cuenta en cada transacción",
+        description: "Cada transacción registra la cuenta de origen. La categoría 'Transferencia entre cuentas propias' exige además cuenta de destino y la habilita el sistema automáticamente; no puede estar repetida. Las categorías de tarjeta (AMEX, Visa, Master) filtran el selector a cuentas de tipo tarjeta.",
+      },
+      {
+        type: "new",
+        title: "Saldos firmados en tarjetas de crédito",
+        description: "Las tarjetas muestran saldo matemático firmado: negativo es deuda pendiente, cero es tarjeta saldada, positivo es crédito a favor. Los gastos restan, los pagos suman. La deuda se calcula como max(0, -saldo) y se muestra en color destructivo.",
+      },
+      {
+        type: "new",
+        title: "Página de detalle por cuenta (/cuentas/[id])",
+        description: "Cada cuenta tiene su propia página con el saldo actual y el historial completo de movimientos. Las tarjetas de crédito muestran cargos y pagos entrantes integrados y ordenados por fecha.",
+      },
+      {
+        type: "new",
+        title: "Activos vinculados a cuentas de inversión",
+        description: "El formulario de activos permite asociar cada activo a una cuenta de tipo inversión. La lista de activos se puede agrupar por cuenta (botón de agrupación en la barra de herramientas) con subtotales por cuenta en USD y ARS.",
+      },
+      {
+        type: "new",
+        title: "Resumen de cuentas en el Dashboard",
+        description: "Nuevo widget que muestra hasta 5 cuentas dentro del perímetro, incluyendo cuentas inactivas con historial. Tarjetas con saldo negativo aparecen en rojo. Se muestran totales globales en ARS y USD.",
+      },
+      {
+        type: "new",
+        title: "Proyecciones con cuenta",
+        description: "Las proyecciones heredan la cuenta de la transacción fuente. El formulario de creación y el modal de confirmación incluyen el selector de cuenta; podés cambiarla al confirmar si el pago salió de una cuenta distinta.",
+      },
+      {
+        type: "improved",
+        title: "Libro mayor filtrable por cuenta",
+        description: "La vista de transacciones incluye filtro por cuenta origen o destino. La tabla de proyecciones también muestra la cuenta asociada.",
+      },
+      {
+        type: "improved",
+        title: "Columna Cuenta en la tabla de transacciones",
+        description: "Nueva columna (visible en pantallas xl+) con badge de tipo y color. El modal de detalle muestra cuenta origen y destino en todas las vistas.",
+      },
+      {
+        type: "improved",
+        title: "Permisos para cuentas",
+        description: "Las cuentas se integran al sistema de permisos existente: admins tienen acceso total, miembros gestionan sus propias cuentas y solicitan eliminación al admin, espectadores tienen solo lectura. Los modos 'permitir', 'solicitar aprobación' y 'bloquear' aplican igual que en transacciones.",
+      },
+      {
+        type: "improved",
+        title: "Exportación e importación con cuentas",
+        description: "El CSV exportado preserva cuenta origen, cuenta destino, dirección de la transferencia e indicadores generados por el sistema. La importación recrea cuentas faltantes y nunca duplica transacciones de conciliación.",
+      },
+      {
+        type: "improved",
+        title: "Balances mensuales y anuales unificados",
+        description: "Las entradas 'Balance Mensual' y 'Balance Anual' se consolidaron en un único ítem 'Balances' en la barra lateral con pestañas. Dashboard, balances y proyecciones comparten la misma semántica de perímetro. Las URLs anteriores redirigen automáticamente.",
+      },
+      {
+        type: "improved",
+        title: "Integridad y protecciones de base de datos",
+        description: "Trigger de validación que rechaza categorías incompatibles, cuentas inactivas en movimientos nuevos y transferencias sin cuenta destino. Categorías internas del sistema protegidas contra edición y eliminación. Política RLS endurecida para que la matriz de permisos no pueda sortearse desde el cliente.",
+      },
+      {
+        type: "fixed",
+        title: "Corrección de codificación de texto",
+        description: "Caracteres especiales en español (tildes, ñ) aparecían como '??' en descripciones de transacciones de conciliación y en nombres de categorías internas. Causado por diferencia de encoding entre el cliente psql de Windows y la base de datos. Reparado con una migración correctiva.",
+      },
+    ],
+  },
   {
     version: "0.8.8",
     date: "2026-06-15",

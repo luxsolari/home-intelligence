@@ -1,6 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "investment"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -35,9 +36,29 @@ export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonu
 // viewer – read-only access to all shared data
 export type UserRole = "admin" | "member" | "viewer"
 
+export interface Account {
+  id: string
+  name: string
+  type: AccountType
+  currency: CurrencyType
+  initial_balance: number
+  initial_balance_date: string
+  impacts_balance: boolean
+  color: string
+  icon: string
+  is_active: boolean
+  notes: string | null
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+  creator?: { full_name: string; avatar_color: string | null } | null
+  updater?: { full_name: string; avatar_color: string | null } | null
+}
+
 export interface PendingDeletion {
   id: string
-  resource_type: "transaction" | "subscription" | "asset" | "category"
+  resource_type: "transaction" | "subscription" | "asset" | "category" | "account"
   resource_id: string
   requested_by: string
   requested_at: string
@@ -58,7 +79,7 @@ export type PermissionScope = "own" | "others_member" | "others_admin"
 
 export interface PendingEdit {
   id: string
-  resource_type: "transaction" | "subscription"
+  resource_type: "transaction" | "subscription" | "account"
   resource_id: string
   requested_by: string | null
   requested_at: string
@@ -78,7 +99,7 @@ export interface PendingEditWithDetail extends PendingEdit {
 export interface MemberPermission {
   id: string
   user_id: string | null   // null = global default
-  resource_type: "transaction" | "subscription" | "category"
+  resource_type: "transaction" | "subscription" | "category" | "account"
   edit_mode: EditMode                          // own records
   others_member_edit_mode: EditMode            // other members' records
   others_admin_edit_mode: OthersAdminEditMode  // admin-owned records (capped, no 'allow')
@@ -95,6 +116,8 @@ export interface Category {
   type: TransactionType
   balance_deducting_default: boolean
   is_savings_transfer: boolean
+  is_internal_transfer: boolean
+  is_system: boolean
   default_transfer_direction: "entrada" | "salida" | null
   is_recurring: boolean
   default_payment_method: string | null
@@ -106,6 +129,7 @@ export interface Category {
   icon: string
   sort_order: number
   is_active: boolean
+  links_to_account_type: string | null
   created_by: string | null
   updated_by: string | null
   created_at: string
@@ -162,11 +186,16 @@ export interface Transaction {
   month: number
   year: number
   notes: string | null
+  account_id?: string | null
+  account?: Account | null
+  destination_account_id?: string | null
+  destination_account?: Account | null
   created_by: string | null
   updated_by: string | null
   created_at: string
   updated_at: string
   is_projected: boolean
+  is_account_opening_balance?: boolean
 }
 
 export interface Subscription {
@@ -203,6 +232,8 @@ export interface Asset {
   platform: string | null
   notes: string | null
   last_updated: string
+  account_id?: string | null
+  account?: Account | null
   created_by: string | null
   updated_by: string | null
   created_at: string

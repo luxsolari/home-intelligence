@@ -130,7 +130,9 @@ export async function deleteUser(userId: string): Promise<{ success: boolean; er
     // before deleting, so they remain visible in "all" scope and budget
     // totals stay accurate. Both created_by and updated_by are handled
     // here so the FK SET NULL cascade has nothing left to nullify.
-    const tables = ["transactions", "subscriptions", "assets"] as const
+    // Accounts first: their trigger reassigns the protected opening
+    // reconciliation before the generic transaction ownership pass.
+    const tables = ["accounts", "transactions", "subscriptions", "assets"] as const
     for (const table of tables) {
       const { error: createdByErr } = await adminClient
         .from(table)

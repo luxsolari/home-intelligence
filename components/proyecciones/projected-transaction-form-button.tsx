@@ -6,14 +6,16 @@ import { Button } from "@/components/ui/button"
 import { TransactionForm } from "@/components/transactions/transaction-form"
 import { createProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
-import type { Category } from "@/lib/types"
+import type { Category, Account } from "@/lib/types"
 
 interface ProjectedTransactionFormButtonProps {
   categories: Category[]
+  accounts?: Account[]
 }
 
 export function ProjectedTransactionFormButton({
   categories,
+  accounts = [],
 }: ProjectedTransactionFormButtonProps) {
   const [open, setOpen] = useState(false)
   const { toast } = useToast()
@@ -40,6 +42,7 @@ export function ProjectedTransactionFormButton({
         open={open}
         onOpenChange={setOpen}
         categories={categories}
+        accounts={accounts}
         customAction={handleCreate}
       />
     </>

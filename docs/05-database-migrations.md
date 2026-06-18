@@ -82,6 +82,22 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20230101000035_member_permissions_scope.sql` | Permission scopes (own / members / admin) |
 | `20230101000036_member_notified_at.sql` | `member_notified_at` column on pending tables |
 | `20230101000037_add_is_onboarding_complete_function.sql` | `is_onboarding_complete()` DB function |
+| `20230101000038_deleted_user_placeholder.sql` | Placeholder para conservar registros de usuarios eliminados |
+| `20230101000039_fix_is_onboarding_complete.sql` | Corrección de onboarding |
+| `20230101000040_create_user_settings.sql` | Configuración por usuario |
+| `20230101000041_grant_table_permissions.sql` | Grants base para PostgREST |
+| `20260613000000_add_is_projected_to_transactions.sql` | Transacciones proyectadas |
+| `20260614000000_category_member_delete_permissions.sql` | Permisos de eliminación de categorías |
+| `20260614000001_set_category_ownership.sql` | Auditoría de propiedad de categorías |
+| `20260617000000_create_accounts_table.sql` | Tabla de cuentas y cuentas semilla |
+| `20260617000001_add_account_columns.sql` | Relaciones de cuentas y backfill |
+| `20260617000002_seed_account_type_on_categories.sql` | Vínculo de tarjeta de crédito con tipo de cuenta |
+| `20260617000003_grant_accounts_permissions.sql` | Grants de la tabla `accounts` |
+| `20260617000004_complete_accounts_semantics.sql` | Perímetro de balance, edición de cuentas, RLS y fechas semilla |
+| `20260617000005_add_internal_account_transfer_category.sql` | Categoría dedicada para transferencias entre cuentas propias |
+| `20260617000006_account_opening_balance_reconciliation.sql` | Conciliación automática del saldo inicial en el libro mayor |
+| `20260617000007_harden_multi_account_invariants.sql` | Invariantes de transferencias, registros internos, categorías de tarjeta y RLS |
+| `20260617000008_enforce_account_transaction_semantics.sql` | Validación DB de cuentas/transacciones y propiedad en INSERT |
 
 ## Adding a New Migration
 
@@ -111,5 +127,5 @@ See [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer
 
 ---
 
-**Last Updated**: March 2026
-**Current Migration Version**: 037
+**Last Updated**: June 2026
+**Current Migration Version**: `20260617000006`

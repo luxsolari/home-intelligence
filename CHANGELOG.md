@@ -12,6 +12,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] "El Contable" - 2026-06-17
+
+### Added
+- **Multi-account system** — New `accounts` table with types: `cash`, `bank`, `digital_wallet`, `credit_card`, `investment`. Each account tracks name, currency (ARS/USD), initial balance, color, active status, and full creator/updater audit trail.
+- **`/cuentas` page** — Account management UI with card view grouped by account type. Shows real-time calculated balance per account. Includes summary cards: Total ARS, Total USD, Tarjetas deuda.
+- **`/cuentas/[id]` page** — Account detail page showing balance summary and full movement list. Credit card accounts show charges + incoming payments merged and sorted by date.
+- **Account selector in transaction form** — Every transaction now records its `account_id`. The dedicated internal-transfer category shows origin + destination selectors and hides the legacy "Impacto en balance" section.
+- **Dedicated internal-transfer category** — Adds “Transferencia entre cuentas propias”, independently from legacy savings categories, and requires different origin/destination accounts.
+- **Opening-balance reconciliation** — Account opening balances create a synchronized transaction visible in transaction history and global balances without double-counting the account balance.
+- **Credit card account flow** — AMEX, Visa, Master and other credit-card categories filter the account dropdown to `type = credit_card`.
+- **Account selector in asset form** — Assets can be linked to an investment account. AssetsList gains a group-by-account toggle (Tags / Layers buttons).
+- **Accounts summary widget on dashboard** — New widget showing up to 5 accounts inside the balance perimeter, including inactive historical accounts. Credit cards with negative balance (debt) are shown in destructive color.
+- **Account filter in the transaction ledger** — Transactions can be filtered by either origin or destination account.
+- **Balance perimeter toggle** — Every account can be included in or excluded from global balances while retaining its own signed balance, movements, projections, and history.
+- **Projected transactions inherit `account_id`** — `createProjectedTransaction` now reads `account_id` and `destination_account_id` from FormData. The confirmation and edit flows (via `buildTransactionUpdateData`) already handled it.
+- **`'account'` added to all permission surfaces** — `member_permissions.resource_type`, `pending_deletions.resource_type`, `resolveEditMode`, `settings-permissions.tsx`, `pending-requests.tsx`, `pending-edits-section.tsx`.
+
+### Changed
+- **Unified Balances page** — "Balance Mensual" and "Balance Anual" nav entries consolidated into a single "Balances" page (`/balances?tab=mensual` / `?tab=anual`). Old routes redirect automatically. `YearSelector` preserves the active tab when changing years.
+- **Transactions table** — New "Cuenta" column (hidden on `< xl` screens) with colored type badge. Transaction details modal shows account and destination_account badges.
+- **Activos sidebar icon** — Changed from Wallet to BarChart3; Wallet icon moved to new Cuentas nav entry.
+- **Transfer form** — "Impacto en balance" section hidden when `is_savings_transfer` is true (account-to-account transfers now tracked via FK, not the boolean flag).
+- **Signed credit-card balances** — Card expenses produce negative balances, payments move them toward zero, and positive balances represent credit in favor.
+- **Batched account balances** — Dashboard and account summaries calculate all balances with grouped queries instead of querying each account separately.
+- **Account workflow hardening** — Added server validation, account edit requests, permission enforcement, safe DateOnly ordering, and correct account deletion approval routing.
+- **Unified perimeter accounting** — Dashboard, balances and projections now use the same account-aware aggregation. Inactive accounts remain included until explicitly excluded with `impacts_balance`.
+- **Protected generated records** — Opening reconciliations and system categories are protected in the database and approval flows.
+- **Portable CSV semantics** — Transaction exports preserve account and transfer metadata; imports recreate missing accounts and never recreate generated reconciliation rows.
+- **Lifecycle consistency** — Global data clearing includes accounts, deleted users transfer account ownership, and asset mutations validate permissions and investment accounts.
+
+### Fixed
+- **UTF-8 encoding in trigger functions** — Migrations 000006–000008 were applied via Windows `psql` without setting `client_encoding`, causing multi-byte Spanish characters to be stored as garbled `??` sequences in trigger function bodies and category names. Migration 000009 re-creates all affected trigger functions and repairs the corrupted category name (“Conciliación de saldo inicial”). All future migrations now include `SET client_encoding = 'UTF8'` at the top.
+
+### Migrations
+- `20260617000000` — Creates `accounts` table with RLS, indexes, and two seed accounts with fixed UUIDs (MercadoPago digital_wallet, Activos Generales investment). Backfills `transactions.account_id` and `assets.account_id`.
+- `20260617000001` — Adds `account_id` + `destination_account_id` to `transactions`; `account_id` to `assets`; `links_to_account_type` to `categories`; extends `pending_deletions` and `member_permissions` CHECK constraints to include `'account'`.
+- `20260617000002` — Seeds `links_to_account_type = 'credit_card'` on the “Tarjeta de Crédito” expense category.
+- `20260617000003` — Grants `SELECT/INSERT/UPDATE/DELETE` on `public.accounts` to `authenticated` and `service_role` (PostgREST permissions; `GRANT ON ALL TABLES` only applies to tables existing at migration time).
+- `20260617000004` — Adds `accounts.impacts_balance`, enables account edit requests, protects account RLS by role, and preserves historical seed-account movements.
+- `20260617000005` — Adds `categories.is_internal_transfer` and seeds the dedicated “Transferencia entre cuentas propias” category.
+- `20260617000006` — Adds synchronized opening-balance reconciliation transactions and backfills existing accounts. Includes `SET client_encoding = 'UTF8'`.
+- `20260617000007` — Protects generated records, adds transfer constraints, fixes card-category links, prevents permission bypasses and removes zero-value reconciliations. Includes `SET client_encoding = 'UTF8'`.
+- `20260617000008` — Enforces account/category/transfer semantics in PostgreSQL and prevents forged ownership on direct inserts. Includes `SET client_encoding = 'UTF8'`.
+- `20260617000009` — Encoding remediation: repairs garbled Spanish characters in the 4 trigger functions affected by the Windows psql encoding bug, and re-fires the opening-balance backfill to regenerate correct reconciliation descriptions.
+
 ## [0.8.8] "Con Todo Claro" - 2026-06-15
 
 ### Added

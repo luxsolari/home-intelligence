@@ -4,7 +4,7 @@ Esta documentación describe el esquema completo de la base de datos PostgreSQL 
 
 ## Visión General
 
-Home Intelligence utiliza **7 tablas principales** en Supabase PostgreSQL:
+Home Intelligence utiliza las siguientes tablas principales en Supabase PostgreSQL:
 
 1. `profiles` - Perfiles de usuario
 2. `transactions` - Transacciones financieras
@@ -13,6 +13,65 @@ Home Intelligence utiliza **7 tablas principales** en Supabase PostgreSQL:
 5. `subscriptions` - Suscripciones recurrentes
 6. `assets` - Activos e inversiones
 7. `settings` - Configuración de la aplicación
+8. `accounts` - Cuentas financieras y perímetro de balance
+9. `pending_deletions` - Solicitudes de eliminación
+10. `pending_edits` - Solicitudes de edición
+11. `member_permissions` - Reglas de edición por recurso y usuario
+
+## Cuentas financieras
+
+`accounts` representa efectivo, bancos, billeteras digitales, tarjetas de crédito y cuentas de inversión.
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | Identificador de la cuenta |
+| `name` | VARCHAR(100) | Nombre visible |
+| `type` | VARCHAR(50) | `cash`, `bank`, `digital_wallet`, `credit_card` o `investment` |
+| `currency` | VARCHAR(10) | Moneda nativa: ARS o USD |
+| `initial_balance` | DECIMAL(14,2) | Saldo de apertura firmado |
+| `initial_balance_date` | DATE | Inicio del libro mayor de la cuenta |
+| `impacts_balance` | BOOLEAN | Incluye o excluye la cuenta del perímetro global |
+| `color` | VARCHAR(7) | Color identificatorio |
+| `is_active` | BOOLEAN | Controla si admite nuevos movimientos |
+| `created_by` / `updated_by` | UUID | Auditoría contra `profiles` |
+
+Relaciones:
+
+- `transactions.account_id` identifica la cuenta propia u origen.
+- `transactions.destination_account_id` identifica el destino de una transferencia interna.
+- `assets.account_id` vincula un activo con una cuenta de inversión.
+- Las FK usan `ON DELETE SET NULL` para preservar el historial.
+
+El saldo se calcula como:
+
+```text
+saldo inicial + ingresos + transferencias entrantes - gastos - transferencias salientes
+```
+
+Las tarjetas usan la misma convención firmada: saldo negativo es deuda y saldo positivo es crédito a favor.
+`impacts_balance = false` no elimina movimientos ni modifica el saldo individual; solo los excluye de balances y resúmenes globales.
+
+Cada cuenta posee una transacción de conciliación automática marcada con
+`transactions.is_account_opening_balance`. Esa fila hace visible el saldo
+inicial en el historial y en los balances globales. Los cálculos del saldo
+individual la omiten porque `accounts.initial_balance` ya representa el mismo
+monto. Un trigger mantiene la conciliación sincronizada al crear, editar o
+eliminar la cuenta.
+
+Las conciliaciones de valor cero no generan fila. `UPDATE` y `DELETE` directos
+sobre una conciliación se rechazan en base de datos; solo el trigger de
+`accounts` puede sincronizarlas.
+
+Las categorías internas usan `categories.is_system = true`. No pueden editarse,
+desactivarse ni eliminarse. Esto protege tanto la transferencia entre cuentas
+propias como las categorías de conciliación.
+
+Restricciones adicionales:
+
+- origen y destino deben ser diferentes;
+- `destination_account_id` solo es válido en transferencias;
+- `categories.links_to_account_type` solo admite tipos de cuenta conocidos;
+- las categorías AMEX/Visa/Master/Tarjeta se vinculan a `credit_card`.
 
 ## Diagrama de Relaciones
 

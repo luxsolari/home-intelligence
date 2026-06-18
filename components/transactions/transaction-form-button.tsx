@@ -4,13 +4,14 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { TransactionForm } from "./transaction-form"
-import type { Category } from "@/lib/types"
+import type { Account, Category } from "@/lib/types"
 
 interface TransactionFormButtonProps {
   categories: Category[]
+  accounts?: Account[]
 }
 
-export function TransactionFormButton({ categories }: TransactionFormButtonProps) {
+export function TransactionFormButton({ categories, accounts = [] }: TransactionFormButtonProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -19,7 +20,7 @@ export function TransactionFormButton({ categories }: TransactionFormButtonProps
         <Plus className="mr-2 h-4 w-4" />
         Nueva Transacción
       </Button>
-      <TransactionForm open={open} onOpenChange={setOpen} categories={categories} />
+      <TransactionForm open={open} onOpenChange={setOpen} categories={categories} accounts={accounts} />
     </>
   )
 }

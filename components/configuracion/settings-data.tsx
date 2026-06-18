@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { clearAllData } from "@/lib/actions/settings"
-import { Loader2, Download, Trash2, Database, FileText, CreditCard, TrendingUp, Package } from "lucide-react"
+import { Loader2, Download, Trash2, Database, FileText, CreditCard, TrendingUp, Package, WalletCards } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SettingsDataProps {
@@ -28,6 +28,7 @@ const STAT_ITEMS = [
   { key: "subscriptions", label: "Suscripciones", icon: CreditCard },
   { key: "exchange_rates", label: "Cotizaciones", icon: TrendingUp },
   { key: "assets", label: "Activos", icon: Package },
+  { key: "accounts", label: "Cuentas", icon: WalletCards },
 ]
 
 export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
@@ -60,7 +61,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {STAT_ITEMS.map((item) => {
           const Icon = item.icon
           return (
@@ -101,7 +102,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
               <div>
                 <p className="text-sm font-medium">Limpiar todos los datos</p>
                 <p className="text-xs text-muted-foreground">
-                  Elimina todas las transacciones, cotizaciones, suscripciones y activos. Las categorias y configuraciones se mantienen.
+                  Elimina cuentas, transacciones, cotizaciones, suscripciones y activos. Las categorías y configuraciones se mantienen.
                 </p>
               </div>
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -115,7 +116,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                   <DialogHeader>
                     <DialogTitle>Limpiar todos los datos</DialogTitle>
                     <DialogDescription>
-                      Esta accion eliminara permanentemente todas las transacciones ({stats.transactions}), cotizaciones ({stats.exchange_rates}), suscripciones ({stats.subscriptions}) y activos ({stats.assets}). Las categorias y configuraciones se mantienen.
+                      Esta acción eliminará permanentemente cuentas ({stats.accounts}), transacciones ({stats.transactions}), cotizaciones ({stats.exchange_rates}), suscripciones ({stats.subscriptions}) y activos ({stats.assets}). Las categorías y configuraciones se mantienen.
                     </DialogDescription>
                   </DialogHeader>
 

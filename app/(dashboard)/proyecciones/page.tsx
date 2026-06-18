@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
 import { getCategories } from "@/lib/actions/categories"
+import { getAccounts } from "@/lib/actions/accounts"
 import { ProjectedMonthSelector } from "@/components/proyecciones/projected-month-selector"
 import { ProjectedKpiCards } from "@/components/proyecciones/projected-kpi-cards"
 import { ProjectedTransactionsTable } from "@/components/proyecciones/projected-transactions-table"
@@ -21,10 +22,12 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const month = params.month ? Number.parseInt(params.month, 10) : defaultMonth
   const year = params.year ? Number.parseInt(params.year, 10) : defaultYear
 
-  const [transactions, categories] = await Promise.all([
+  const [transactions, categories, accountsResult] = await Promise.all([
     getProjectedTransactions(month, year),
     getCategories(),
+    getAccounts(),
   ])
+  const accounts = accountsResult.data ?? []
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -41,7 +44,7 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
         />
       </Suspense>
 
-      <ProjectedKpiCards transactions={transactions} />
+      <ProjectedKpiCards transactions={transactions} accounts={accounts} />
 
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
@@ -49,10 +52,11 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
         </p>
         <ProjectedTransactionFormButton
           categories={categories}
+          accounts={accounts}
         />
       </div>
 
-      <ProjectedTransactionsTable transactions={transactions} categories={categories} />
+      <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} />
     </div>
   )
 }

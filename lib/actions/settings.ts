@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { Setting } from "@/lib/types"
+import { getCurrentProfile } from "@/lib/actions/profiles"
 
 export async function getSetting(key: string): Promise<string | null> {
   const supabase = await createClient()
@@ -146,10 +147,14 @@ export async function deleteMultipleSettings(keys: string[]): Promise<{ success:
 }
 
 export async function clearAllData(): Promise<{ success: boolean; error?: string }> {
+  const profile = await getCurrentProfile()
+  if (!profile || profile.role !== "admin") {
+    return { success: false, error: "Solo los administradores pueden limpiar todos los datos" }
+  }
   const supabase = await createClient()
 
-  // Delete in order to respect potential references
-  const tables = ["transactions", "exchange_rates", "subscriptions", "assets"]
+  // Accounts go first so their trigger can remove protected opening rows.
+  const tables = ["accounts", "transactions", "exchange_rates", "subscriptions", "assets"]
   for (const table of tables) {
     const { error } = await supabase.from(table).delete().gte("created_at", "1900-01-01")
     if (error) return { success: false, error: `Error limpiando ${table}: ${error.message}` }
@@ -169,6 +174,7 @@ export async function getDataStats(): Promise<Record<string, number>> {
     { key: "subscriptions", table: "subscriptions" },
     { key: "exchange_rates", table: "exchange_rates" },
     { key: "assets", table: "assets" },
+    { key: "accounts", table: "accounts" },
   ]
 
   for (const { key, table } of tables) {

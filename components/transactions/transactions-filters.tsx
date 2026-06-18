@@ -8,12 +8,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { X, CalendarIcon, CalendarClock } from "lucide-react"
 import type { DateRange } from "react-day-picker"
-import type { Category } from "@/lib/types"
+import type { Account, Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 
 interface TransactionsFiltersProps {
   categories: Category[]
   profiles: Profile[]
+  accounts: Account[]
   showProjected: boolean
 }
 
@@ -34,7 +35,7 @@ function formatDateOnlyCompact(dateStr: string): string {
   return `${day}/${month}/${year.slice(2)}`
 }
 
-export function TransactionsFilters({ categories, profiles, showProjected }: TransactionsFiltersProps) {
+export function TransactionsFilters({ categories, profiles, accounts, showProjected }: TransactionsFiltersProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [datePickerOpen, setDatePickerOpen] = useState(false)
@@ -45,6 +46,7 @@ export function TransactionsFilters({ categories, profiles, showProjected }: Tra
   const currentCategory = searchParams.get("category") || ""
   const currentCreatedBy = searchParams.get("createdBy") || ""
   const currentUpdatedBy = searchParams.get("updatedBy") || ""
+  const currentAccount = searchParams.get("account") || ""
   const currentDateFrom = searchParams.get("dateFrom") || ""
   const currentDateTo = searchParams.get("dateTo") || ""
 
@@ -109,6 +111,7 @@ export function TransactionsFilters({ categories, profiles, showProjected }: Tra
     currentCategory ||
     currentCreatedBy ||
     currentUpdatedBy ||
+    currentAccount ||
     currentDateFrom ||
     currentDateTo
 
@@ -224,6 +227,21 @@ export function TransactionsFilters({ categories, profiles, showProjected }: Tra
           {categories.map((category) => (
             <SelectItem key={category.id} value={category.id}>
               {category.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      {/* Creator */}
+      <Select value={currentAccount || "all"} onValueChange={(v) => updateFilter("account", v)}>
+        <SelectTrigger className="min-w-[110px] flex-1">
+          <SelectValue placeholder="Cuenta" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Cuenta</SelectItem>
+          {accounts.map((account) => (
+            <SelectItem key={account.id} value={account.id}>
+              {account.name}{!account.is_active ? " (inactiva)" : ""}
             </SelectItem>
           ))}
         </SelectContent>

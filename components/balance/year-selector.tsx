@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 interface YearSelectorProps {
@@ -9,13 +9,14 @@ interface YearSelectorProps {
 
 export function YearSelector({ selectedYear }: YearSelectorProps) {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const currentYear = new Date().getFullYear()
 
-  // Generate year options (current year and previous 5 years)
   const yearOptions = Array.from({ length: 6 }, (_, i) => currentYear - i)
 
   const handleYearChange = (year: string) => {
-    router.push(`/balance-mensual?year=${year}`)
+    const tab = searchParams.get("tab") ?? "mensual"
+    router.push(`/balances?tab=${tab}&year=${year}`)
   }
 
   return (

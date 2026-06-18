@@ -13,6 +13,7 @@ import type { PendingEditWithDetail } from "@/lib/types"
 const RESOURCE_TYPE_LABEL: Record<string, string> = {
   transaction: "Transacción",
   subscription: "Suscripción",
+  account: "Cuenta",
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -35,6 +36,14 @@ const FIELD_LABELS: Record<string, string> = {
   is_shared:            "Compartida",
   is_tax_deductible:    "Deducible de impuestos",
   is_balance_deducting: "Impacta balance",
+  name:                  "Nombre",
+  type:                  "Tipo de cuenta",
+  currency:              "Moneda",
+  initial_balance:       "Saldo inicial",
+  initial_balance_date:  "Fecha del saldo",
+  impacts_balance:       "Impacta balance global",
+  color:                 "Color",
+  is_active:             "Activa",
 }
 
 function getChangedFields(

@@ -1,5 +1,6 @@
 import { Header } from "@/components/layout/header"
 import { getAssets } from "@/lib/actions/assets"
+import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { AssetForm } from "@/components/activos/asset-form"
 import { AssetsList } from "@/components/activos/assets-list"
@@ -7,7 +8,7 @@ import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 
 export default async function ActivosPage() {
-  const [result, profile] = await Promise.all([getAssets(), getCurrentProfile()])
+  const [result, profile, accountsResult] = await Promise.all([getAssets(), getCurrentProfile(), getAccounts()])
 
   if (!result.success || !result.data) {
     return (
@@ -26,17 +27,20 @@ export default async function ActivosPage() {
   }
 
   const assets = result.data
+  const includedAssets = assets.filter((asset) => asset.account?.impacts_balance !== false)
   const isAdmin = profile?.role === "admin"
+  const investmentAccounts = (accountsResult.data ?? []).filter((a) => a.type === "investment")
+  const activeInvestmentAccounts = investmentAccounts.filter((a) => a.is_active)
 
   // Calculate totals
-  const totalUSD = assets.reduce((sum, a) => sum + a.amount_usd, 0)
-  const totalARS = assets.reduce((sum, a) => sum + a.amount_ars, 0)
+  const totalUSD = includedAssets.reduce((sum, a) => sum + a.amount_usd, 0)
+  const totalARS = includedAssets.reduce((sum, a) => sum + a.amount_ars, 0)
   const assetCount = assets.length
 
   return (
     <div className="flex flex-col">
       <Header title="Activos" subtitle="Gestiona tus tenencias y patrimonio">
-        <AssetForm />
+        <AssetForm investmentAccounts={activeInvestmentAccounts} />
       </Header>
 
       <div className="space-y-6 p-6">
@@ -68,7 +72,7 @@ export default async function ActivosPage() {
           </Card>
         </div>
 
-        <AssetsList assets={assets} isAdmin={isAdmin} />
+        <AssetsList assets={assets} isAdmin={isAdmin} investmentAccounts={investmentAccounts} />
       </div>
     </div>
   )
