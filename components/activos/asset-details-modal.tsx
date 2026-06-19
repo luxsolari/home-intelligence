@@ -42,6 +42,14 @@ export function AssetDetailsModal({ asset, open, onOpenChange }: AssetDetailsMod
           <div className="border-t pt-4">
             <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Montos</p>
             <div className="space-y-1 text-sm">
+              {asset.ticker && asset.quantity != null && (
+                <div className="flex justify-between items-baseline pb-1 mb-1 border-b border-border/50">
+                  <span className="text-xs font-bold tracking-wider uppercase">{asset.ticker}</span>
+                  <span className="privacy-sensitive font-mono text-lg font-bold">
+                    {asset.quantity.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+                  </span>
+                </div>
+              )}
               {asset.amount_usd > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">USD</span>
@@ -54,7 +62,7 @@ export function AssetDetailsModal({ asset, open, onOpenChange }: AssetDetailsMod
                   <span className="privacy-sensitive font-mono font-semibold">${asset.amount_ars.toLocaleString("es-AR")}</span>
                 </div>
               )}
-              {asset.amount_usd === 0 && asset.amount_ars === 0 && (
+              {asset.amount_usd === 0 && asset.amount_ars === 0 && !asset.ticker && (
                 <p className="text-sm text-muted-foreground">Sin montos registrados</p>
               )}
             </div>

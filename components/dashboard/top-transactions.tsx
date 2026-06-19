@@ -179,7 +179,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium">{transaction.description}</span>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>{transaction.category}</Badge>
+                      <Badge className={cn("truncate max-w-[160px] text-xs font-normal", getCategoryBadgeStyle())}>{transaction.category}</Badge>
                       <Badge variant="outline" className={cn("text-xs", getTypeColor(transaction.type))}>
                         {getTypeLabel(transaction.type)}
                       </Badge>

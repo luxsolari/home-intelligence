@@ -19,24 +19,74 @@ export const APP_NAME = "Home Intelligence";
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.9.1",
-    date: "2026-06-18",
+    date: "2026-06-19",
     title: "Las Carteras",
-    description: "Las cuentas de inversión salen de /cuentas y pasan a vivir en /activos como carteras de inversión. /cuentas muestra solo el balance líquido; /activos centraliza la gestión de carteras y activos.",
+    description: "Las cuentas de inversión salen de /cuentas y pasan a vivir en /activos como carteras de inversión. /cuentas muestra solo el balance líquido; /activos centraliza la gestión completa de carteras y activos con valorización automática en cripto.",
     changes: [
       {
         type: "new",
-        title: "Carteras de inversión en /activos",
-        description: "Nueva sección de carteras en /activos con botón 'Nueva Cartera' en el encabezado. Cada cartera tiene nombre, color, moneda base y notas. Los activos se agrupan por cartera por defecto con subtotales ARS y USD por sección.",
+        title: "Ahorro líquido separado de inversión",
+        description: "Las cuentas de Ahorro viven en /cuentas y conservan efectivo líquido, mientras las carteras de Inversión viven en /activos y permiten desplegar capital en posiciones.",
       },
       {
         type: "new",
-        title: "Acciones de cartera por sección",
-        description: "Cada sección de cartera en la lista de activos muestra botones para editar la cartera y navegar a su libro de movimientos (/cuentas/[id]). Desde ahí se pueden ver las transferencias de capital y las transacciones de despliegue.",
+        title: "Despliegue con slider y límite de efectivo",
+        description: "Al vincular un activo, el monto se elige con slider o carga manual hasta el efectivo disponible. La pantalla muestra disponible, a desplegar y restante, y la base de datos impide sobreasignaciones concurrentes.",
+      },
+      {
+        type: "new",
+        title: "Conversión multi-moneda bidireccional",
+        description: "ARS, USD Oficial y USD Crypto se completan en ambas direcciones. Los valores pueden fijarse manualmente y el sistema muestra la cotización efectiva resultante.",
+      },
+      {
+        type: "improved",
+        title: "Transferencias específicas para ahorro e inversión",
+        description: "Las transferencias a/desde Ahorros solo usan cuentas de ahorro; las nuevas transferencias a/desde Cuenta de Inversión solo usan carteras de inversión.",
+      },
+      {
+        type: "improved",
+        title: "Cierre reversible de carteras",
+        description: "Cerrar una cartera bloquea nuevos movimientos pero conserva el historial. Puede reabrirse usando el mismo flujo de permisos y aprobaciones.",
+      },
+      {
+        type: "new",
+        title: "Tira de carteras con resumen de portafolio",
+        description: "Nueva tira horizontal en /activos que muestra cada cartera de inversión como una tarjeta compacta con: total del portafolio, desglose efectivo vs. desplegado, barra de progreso proporcional y cantidad de activos. El balance de efectivo se calcula desde el saldo real de la cuenta.",
+      },
+      {
+        type: "new",
+        title: "Gestión de carteras desde /activos",
+        description: "Cada cartera ahora tiene un menú '...' con cuatro acciones: Editar cartera, Ver movimientos, Cerrar cartera (desactiva sin eliminar) y Eliminar cartera (con confirmación). El mismo menú aparece en la tira de tarjetas y en el encabezado de cada sección de la lista.",
+      },
+      {
+        type: "new",
+        title: "Precios automáticos para activos cripto",
+        description: "Los activos de tipo Crypto pueden configurarse con un ticker (BTC, ETH, USDT, etc.) y una cantidad. El valor en USD y ARS se calcula automáticamente desde las cotizaciones en tiempo real de Criptomonedas en Vivo, sin necesidad de ingresar montos manualmente.",
+      },
+      {
+        type: "new",
+        title: "Carteras de inversión en /activos",
+        description: "Las cuentas de inversión ya no aparecen en /cuentas. Ahora viven en /activos con botón 'Nueva Cartera' en el encabezado. Los activos se agrupan por cartera con subtotales ARS y USD por sección.",
+      },
+      {
+        type: "new",
+        title: "Cantidad nativa en tarjetas de activos",
+        description: "Las tarjetas de activos cripto ahora muestran ticker y cantidad nativa de forma prominente (ej. '362.47 USDT') junto al valor en USD/ARS. Visible en la vista de tarjetas, la tabla compacta y el modal de detalle.",
+      },
+      {
+        type: "improved",
+        title: "Selector de ticker incluye monedas personalizadas",
+        description: "El dropdown de ticker en el formulario de activos ahora lee directamente de las criptomonedas seguidas por el usuario (configuradas en /cotizaciones), incluyendo monedas personalizadas agregadas manualmente como USDT o DOGE, sin requerir que hayan pasado por una sincronización previa.",
+      },
+      {
+        type: "fixed",
+        title: "Transacciones de despliegue como gasto e inmutables",
+        description: "Al vincular un activo a una cartera, la transacción de despliegue ahora se registra como gasto (no ingreso), reflejando correctamente el costo de capital desplegado. El monto es histórico e inmutable: solo se recrea si el activo cambia de cartera.",
       },
       {
         type: "improved",
         title: "/cuentas muestra solo balance líquido",
-        description: "Las cuentas de inversión ya no aparecen en /cuentas ni en el widget de cuentas del dashboard. Los totales ARS/USD en /cuentas reflejan únicamente efectivo, bancos, billeteras digitales y el saldo neto de tarjetas.",
+        description: "Las cuentas de inversión ya no aparecen en /cuentas ni en el widget del dashboard. Los totales ARS/USD en /cuentas reflejan únicamente efectivo, bancos, billeteras digitales y el saldo neto de tarjetas.",
       },
       {
         type: "improved",

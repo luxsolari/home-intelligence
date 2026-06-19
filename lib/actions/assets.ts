@@ -22,6 +22,7 @@ const assetSchema = z.object({
   account_id: z.string().uuid().nullable(),
   quantity: z.number().positive("La cantidad debe ser positiva").nullable().optional(),
   ticker: z.string().trim().toUpperCase().max(20).nullable().optional(),
+  deployment_amount_native: z.number().finite().nonnegative().nullable().optional(),
 })
 
 type AssetMutationInput = z.infer<typeof assetSchema>
@@ -74,9 +75,6 @@ export async function getAssets() {
   }
 }
 
-// UUIDs fijos para las categorías de sistema de vinculación de activos.
-const CATEGORY_ASSET_LINKED   = "00000000-0000-0000-0000-000000000006"
-
 async function validateInvestmentAccount(
   accountId: string | null,
   allowInactiveAccountId?: string | null,
@@ -93,56 +91,6 @@ async function validateInvestmentAccount(
     return "No se pueden vincular activos nuevos a cuentas inactivas"
   }
   return null
-}
-
-// Sincroniza la transacción de despliegue de un activo.
-// Solo actúa cuando la cuenta cambia: borra la tx anterior y crea una nueva.
-// El costo de despliegue es histórico e inmutable — no se actualiza al cambiar el valor del activo.
-async function manageDeploymentTransaction(opts: {
-  assetId: string
-  assetName: string
-  userId: string
-  oldAccountId: string | null
-  newAccountId: string | null
-  newAmountArs: number
-  newAmountUsd: number
-}) {
-  const { assetId, assetName, userId, oldAccountId, newAccountId, newAmountArs, newAmountUsd } = opts
-
-  if (oldAccountId === newAccountId) return
-
-  const admin = createAdminClient()
-  const today = new Date()
-  const txDate = today.toISOString().split("T")[0]
-  const month = today.getMonth() + 1
-  const year = today.getFullYear()
-
-  if (oldAccountId) {
-    await admin.from("transactions").delete()
-      .eq("asset_id", assetId)
-      .eq("is_asset_deployment", true)
-  }
-
-  if (newAccountId) {
-    await admin.from("transactions").insert({
-      asset_id:             assetId,
-      account_id:           newAccountId,
-      category_id:          CATEGORY_ASSET_LINKED,
-      transaction_type:     "expense",
-      amount_ars:           newAmountArs,
-      amount_usd_oficial:   newAmountUsd,
-      amount_usd_crypto:    newAmountUsd,
-      is_balance_deducting: false,
-      is_projected:         false,
-      is_asset_deployment:  true,
-      transaction_date:     txDate,
-      month,
-      year,
-      description:          `Activo vinculado: ${assetName}`,
-      created_by:           userId,
-      updated_by:           userId,
-    })
-  }
 }
 
 // Resuelve los montos finales para un activo: si tiene ticker + cantidad,
@@ -212,6 +160,7 @@ export async function createAsset(asset: AssetMutationInput) {
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
+        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         created_by: user.id,
         updated_by: user.id,
@@ -222,18 +171,6 @@ export async function createAsset(asset: AssetMutationInput) {
     if (error) {
       console.error("Error creating asset:", error)
       return { success: false, error: error.message }
-    }
-
-    if (parsed.data.account_id) {
-      await manageDeploymentTransaction({
-        assetId:      (data as Asset).id,
-        assetName:    parsed.data.name,
-        userId:       user.id,
-        oldAccountId: null,
-        newAccountId: parsed.data.account_id,
-        newAmountArs: amount_ars,
-        newAmountUsd: amount_usd,
-      })
     }
 
     revalidateAssetPaths()
@@ -255,7 +192,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
     const { data: existing } = await supabase
       .from("assets")
-      .select("created_by, account_id, amount_ars, amount_usd")
+      .select("created_by, account_id")
       .eq("id", id)
       .maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
@@ -284,6 +221,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
+        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         updated_by: user.id,
       })
@@ -295,16 +233,6 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       console.error("Error updating asset:", error)
       return { success: false, error: error.message }
     }
-
-    await manageDeploymentTransaction({
-      assetId:      id,
-      assetName:    parsed.data.name,
-      userId:       user.id,
-      oldAccountId: existing.account_id,
-      newAccountId: parsed.data.account_id,
-      newAmountArs: amount_ars,
-      newAmountUsd: amount_usd,
-    })
 
     revalidateAssetPaths()
     return { success: true, data }

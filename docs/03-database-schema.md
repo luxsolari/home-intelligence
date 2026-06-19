@@ -26,7 +26,7 @@ Home Intelligence utiliza las siguientes tablas principales en Supabase PostgreS
 |---------|------|-------------|
 | `id` | UUID | Identificador de la cuenta |
 | `name` | VARCHAR(100) | Nombre visible |
-| `type` | VARCHAR(50) | `cash`, `bank`, `digital_wallet`, `credit_card` o `investment` |
+| `type` | VARCHAR(50) | `cash`, `bank`, `digital_wallet`, `credit_card`, `savings`, `investment` o `legacy` |
 | `currency` | VARCHAR(10) | Moneda nativa: ARS o USD |
 | `initial_balance` | DECIMAL(14,2) | Saldo de apertura firmado |
 | `initial_balance_date` | DATE | Inicio del libro mayor de la cuenta |
@@ -61,6 +61,18 @@ eliminar la cuenta.
 Las conciliaciones de valor cero no generan fila. `UPDATE` y `DELETE` directos
 sobre una conciliación se rechazan en base de datos; solo el trigger de
 `accounts` puede sincronizarlas.
+
+Las cuentas `investment` creadas desde Activos usan `impacts_balance = false`
+por defecto. Al vincular un activo, un trigger crea una transacción interna
+`is_asset_deployment = true` que reduce el efectivo disponible de la cartera.
+Ese movimiento participa del saldo individual, pero se excluye de ingresos,
+gastos y balances globales.
+
+Las cuentas `savings` se administran desde Cuentas, mantienen efectivo sin
+posiciones vinculadas y usan `impacts_balance = true` por defecto. Una cuenta de
+inversión solo puede convertirse en ahorro cuando no tiene activos ni
+despliegues; una cuenta de ahorro puede convertirse en inversión conservando su
+historial.
 
 Las categorías internas usan `categories.is_system = true`. No pueden editarse,
 desactivarse ni eliminarse. Esto protege tanto la transferencia entre cuentas
@@ -200,6 +212,11 @@ CREATE TYPE transaction_type_enum AS ENUM ('expense', 'income', 'transfer');
 | `created_at` | TIMESTAMPTZ | Fecha de creación |
 | `updated_at` | TIMESTAMPTZ | Última actualización |
 | `is_projected` | BOOLEAN | Flag indicating if transaction is a projected/forecast entry |
+| `is_account_opening_balance` | BOOLEAN | Conciliación automática del saldo inicial |
+| `is_asset_deployment` | BOOLEAN | Conversión interna de efectivo a posición |
+| `asset_id` | UUID | Activo que originó el despliegue |
+| `account_id` | UUID | Cuenta origen o asociada |
+| `destination_account_id` | UUID | Cuenta destino de una transferencia interna |
 
 **Índices:**
 - PRIMARY KEY en `id`
@@ -213,6 +230,12 @@ CREATE TYPE transaction_type_enum AS ENUM ('expense', 'income', 'transfer');
 - `transactions_insert_auth`: Autenticados pueden crear
 - `transactions_update_all`: Todos pueden actualizar sus propias
 - `transactions_delete_admin`: Solo admins pueden eliminar
+
+Las categorías de transferencia pueden fijar tanto
+`links_to_account_type` como `links_to_destination_account_type`. Las parejas
+de Ahorros admiten únicamente cuentas `savings`; las parejas de Cuenta de
+Inversión admiten únicamente cuentas `investment`. El extremo opuesto excluye
+ambos tipos especiales.
 
 ### 3. categories
 
@@ -372,9 +395,12 @@ CREATE TABLE public.assets (
   amount_usd NUMERIC(12, 2) NOT NULL,
   amount_ars NUMERIC(12, 2) DEFAULT 0,
   asset_type VARCHAR(50),
+  account_id UUID REFERENCES public.accounts(id) ON DELETE SET NULL,
+  quantity NUMERIC,
+  ticker TEXT,
   platform VARCHAR(100),
   notes TEXT,
-  last_updated DATE DEFAULT CURRENT_DATE,
+  last_updated TIMESTAMPTZ DEFAULT NOW(),
   created_by UUID REFERENCES public.profiles(id),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -398,9 +424,13 @@ CREATE TABLE public.assets (
 | `amount_usd` | NUMERIC(12,2) | Valor en USD |
 | `amount_ars` | NUMERIC(12,2) | Valor en ARS |
 | `asset_type` | VARCHAR(50) | Tipo de activo |
+| `account_id` | UUID | Cartera de inversión vinculada |
+| `quantity` | NUMERIC | Cantidad de unidades para valuación automática |
+| `ticker` | TEXT | Símbolo buscado en `crypto_prices` |
+| `deployment_amount_native` | NUMERIC | Costo histórico desplegado en moneda nativa |
 | `platform` | VARCHAR(100) | Plataforma/broker |
 | `notes` | TEXT | Notas adicionales |
-| `last_updated` | DATE | Última actualización de valor |
+| `last_updated` | TIMESTAMPTZ | Última actualización de valor |
 | `created_by` | UUID | FK a profiles |
 | `created_at` | TIMESTAMPTZ | Fecha de creación |
 | `updated_at` | TIMESTAMPTZ | Última actualización |
@@ -410,6 +440,12 @@ CREATE TABLE public.assets (
 - `assets_insert_auth`: Autenticados pueden crear
 - `assets_update_all`: Todos pueden actualizar
 - `assets_delete_admin`: Solo admins pueden eliminar
+
+**Triggers:**
+- `sync_asset_deployment_transaction`: crea o elimina atómicamente el movimiento
+  de despliegue cuando cambia `account_id`. Un cambio de valuación sin cambio de
+  cartera no modifica el costo histórico. Bloquea la cuenta durante la
+  validación y rechaza despliegues superiores al efectivo disponible.
 
 ### 7. settings
 

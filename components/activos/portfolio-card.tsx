@@ -3,7 +3,15 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Plus, ArrowUpRight } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Plus, ArrowUpRight, MoreHorizontal, Edit, Power, PowerOff, Trash2 } from "lucide-react"
+import { PortfolioForm } from "./portfolio-form"
 import type { Account, Asset } from "@/lib/types"
 
 interface PortfolioCardProps {
@@ -11,6 +19,8 @@ interface PortfolioCardProps {
   cashBalance: number
   assets: Asset[]
   onAddAsset?: () => void
+  onToggleActive?: () => void
+  onDelete?: () => void
 }
 
 function formatAmount(value: number, currency: string) {
@@ -20,7 +30,7 @@ function formatAmount(value: number, currency: string) {
   return `US$${value.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
 }
 
-export function PortfolioCard({ account, cashBalance, assets, onAddAsset }: PortfolioCardProps) {
+export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onToggleActive, onDelete }: PortfolioCardProps) {
   const deployed = assets.reduce(
     (sum, a) => sum + (account.currency === "USD" ? a.amount_usd : a.amount_ars),
     0,
@@ -53,11 +63,53 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset }: Port
               <Plus className="h-3 w-3" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="h-6 w-6" title="Ver movimientos" asChild>
-            <Link href={`/cuentas/${account.id}`}>
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-6 w-6" title="Gestionar cartera">
+                <MoreHorizontal className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <PortfolioForm
+                account={account}
+                trigger={
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <Edit className="mr-2 h-3.5 w-3.5" />
+                    Editar cartera
+                  </DropdownMenuItem>
+                }
+              />
+              <DropdownMenuItem asChild>
+                <Link href={`/cuentas/${account.id}`}>
+                  <ArrowUpRight className="mr-2 h-3.5 w-3.5" />
+                  Ver movimientos
+                </Link>
+              </DropdownMenuItem>
+              {onToggleActive && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onToggleActive}>
+                    {account.is_active
+                      ? <PowerOff className="mr-2 h-3.5 w-3.5" />
+                      : <Power className="mr-2 h-3.5 w-3.5" />}
+                    {account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
+                  </DropdownMenuItem>
+                </>
+              )}
+              {onDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onSelect={onDelete}
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" />
+                    Eliminar cartera
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 

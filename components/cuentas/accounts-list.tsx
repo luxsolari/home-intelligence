@@ -29,12 +29,13 @@ import { deleteAccount } from "@/lib/actions/accounts"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { useToast } from "@/hooks/use-toast"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Account } from "@/lib/types"
+import type { Account, ExchangeRate } from "@/lib/types"
 
 const ACCOUNT_TYPE_ORDER: Account["type"][] = [
   "cash",
   "bank",
   "digital_wallet",
+  "savings",
   "credit_card",
   "legacy",
 ]
@@ -43,6 +44,7 @@ const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
   cash:           "Efectivo",
   bank:           "Cuentas Bancarias",
   digital_wallet: "Billeteras Digitales",
+  savings:        "Cuentas de Ahorro",
   credit_card:    "Tarjetas de Crédito",
   legacy:         "Cuentas de Legado",
 }
@@ -52,6 +54,7 @@ interface AccountsListProps {
   isAdmin: boolean
   isViewer?: boolean
   balances?: Record<string, number>
+  exchangeRates?: ExchangeRate[]
 }
 
 interface AccountCardProps {
@@ -60,9 +63,10 @@ interface AccountCardProps {
   isViewer: boolean
   balance?: number
   onDetails: (account: Account) => void
+  exchangeRates: ExchangeRate[]
 }
 
-function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: AccountCardProps) {
+function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeRates }: AccountCardProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -144,6 +148,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                   <AccountForm
                     account={account}
+                    exchangeRates={exchangeRates}
                     trigger={
                       <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                         <Pencil className="mr-2 h-4 w-4" />
@@ -199,7 +204,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails }: Account
   )
 }
 
-export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {} }: AccountsListProps) {
+export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {}, exchangeRates = [] }: AccountsListProps) {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
@@ -236,6 +241,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
                   isAdmin={isAdmin}
                   isViewer={isViewer}
                   balance={balances[account.id]}
+                  exchangeRates={exchangeRates}
                   onDetails={(a) => { setSelectedAccount(a); setDetailsOpen(true) }}
                 />
               ))}

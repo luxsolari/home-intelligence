@@ -1,7 +1,7 @@
 # Activos module redesign — spec
 
-**Date**: 2026-06-19  
-**Branch**: feat/v0.9.1  
+**Date**: 2026-06-19
+**Branch**: feat/v0.9.1
 **Status**: Approved — ready for implementation
 
 ---
@@ -51,6 +51,13 @@ When `ticker` + `quantity` are both set, `amount_usd` and `amount_ars` are **com
 **After**: `manageDeploymentTransaction()` creates `transaction_type = 'expense'` with `is_asset_deployment = true` → reduces uninvested cash by the asset cost
 
 **Invariant**: updating an asset's value must NOT modify the deployment transaction. Cost is historical; market value changes independently.
+
+Deployment synchronization must be atomic with the asset mutation. A database
+trigger owns creation/removal of the system transaction so an asset cannot be
+saved in a linked state without its matching deployment transaction.
+
+Deployment transactions affect the investment account's available cash, but
+must be excluded from global income, expense, savings, and balance aggregates.
 
 ### Balance calculation
 
@@ -124,6 +131,24 @@ When the user links an asset to a portfolio that has zero recorded cash balance,
 > "Esta cartera no tiene efectivo registrado. Si el activo fue adquirido antes de comenzar a usar el sistema, ajustá el saldo inicial de la cuenta para reflejar el capital original."
 
 The link is still allowed — the user may be bootstrapping historical data and will fix the initial balance separately.
+
+## Portfolio defaults and edits
+
+- New investment portfolios default to `impacts_balance = false`, because they
+  usually represent positions externalized from the liquid balance perimeter.
+- Editing a portfolio preserves `initial_balance`, `initial_balance_date`,
+  `icon`, and `is_active` unless the user explicitly changes the corresponding
+  control.
+- Financial date-only values use the configured user timezone and never derive
+  `YYYY-MM-DD` through UTC string slicing.
+
+## Release safety corrections
+
+- Category cleanup migrations may delete only the exact legacy seed rows they
+  are replacing. User-created categories must never be selected by a broad
+  "not a system UUID" predicate.
+- Deployment transaction dates, months, and years are calculated from the same
+  timezone-aware local date.
 
 ---
 

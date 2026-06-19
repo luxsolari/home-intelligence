@@ -7,12 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Plus, Loader2 } from "lucide-react"
 import { createAccount, updateAccount } from "@/lib/actions/accounts"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { buildPortfolioMutationInput } from "@/lib/portfolio-utils"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Account } from "@/lib/types"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { useTimezone } from "@/components/providers/timezone-context"
 
 interface PortfolioFormProps {
   account?: Account
@@ -22,27 +26,39 @@ interface PortfolioFormProps {
 export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
   const router = useRouter()
   const { toast } = useToast()
+  const timezone = useTimezone()
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
+  const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? false)
+  const [accountType, setAccountType] = useState<"investment" | "savings">(
+    account?.type === "savings" ? "savings" : "investment",
+  )
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setSelectedCurrency(account?.currency ?? "ARS")
+      setImpactsBalance(account?.impacts_balance ?? false)
+      setAccountType(account?.type === "savings" ? "savings" : "investment")
+    }
+    setOpen(nextOpen)
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setIsSubmitting(true)
 
     const formData = new FormData(e.currentTarget)
-    const data = {
-      name:                 formData.get("name") as string,
-      type:                 "investment" as const,
-      currency:             selectedCurrency,
-      initial_balance:      0,
-      initial_balance_date: new Date().toISOString().split("T")[0],
-      impacts_balance:      true,
-      color:                formData.get("color") as string || "#7c3aed",
-      icon:                 "trending-up",
-      is_active:            true,
-      notes:                (formData.get("notes") as string) || null,
-    }
+    const data = buildPortfolioMutationInput({
+      account,
+      name: formData.get("name") as string,
+      currency: selectedCurrency,
+      impactsBalance,
+      color: (formData.get("color") as string) || "#7c3aed",
+      notes: (formData.get("notes") as string) || null,
+      localDate: getDateOnlyInTZ(new Date(), timezone),
+      accountType,
+    })
 
     try {
       const result = account
@@ -73,7 +89,7 @@ export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         {trigger || (
           <Button variant="outline">
@@ -99,6 +115,27 @@ export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
+            {account && (
+              <div className="space-y-2">
+                <Label htmlFor="portfolio_type">Tipo</Label>
+                <Select
+                  value={accountType}
+                  onValueChange={(value) => {
+                    const next = value as "investment" | "savings"
+                    setAccountType(next)
+                    setImpactsBalance(next === "savings")
+                  }}
+                >
+                  <SelectTrigger id="portfolio_type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="investment">Inversión</SelectItem>
+                    <SelectItem value="savings">Ahorro</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="currency">Moneda base</Label>
               <Select
@@ -135,6 +172,20 @@ export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
               defaultValue={account?.notes ?? ""}
               placeholder="Broker, plataforma, estrategia..."
               rows={2}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+            <div className="space-y-0.5">
+              <Label htmlFor="impacts_balance">Impacta en el balance</Label>
+              <p className="text-xs text-muted-foreground">
+                Si está desactivado, los activos de esta cartera no suman al balance global.
+              </p>
+            </div>
+            <Switch
+              id="impacts_balance"
+              checked={impactsBalance}
+              onCheckedChange={setImpactsBalance}
             />
           </div>
 

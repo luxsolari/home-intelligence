@@ -102,7 +102,7 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
 
             <p
               className={cn(
-                "privacy-sensitive font-serif text-2xl font-bold tracking-tight",
+                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight",
                 valueVariant === "income" && "text-income",
                 valueVariant === "expense" && "text-expense",
               )}

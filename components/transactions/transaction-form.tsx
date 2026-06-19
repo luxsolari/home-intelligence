@@ -21,7 +21,16 @@ import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLoc
 import { useTimezone } from "@/components/providers/timezone-context"
 import { AmountInput } from "@/components/ui/amount-input"
 import { CalendarClock } from "lucide-react"
-import type { Account, Category, Transaction, TransactionType } from "@/lib/types"
+import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
+import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
+import { matchesTransferCounterparty } from "@/lib/account-rules"
+
+const RATE_LABELS: Record<string, string> = {
+  usd_oficial: "Oficial",
+  usd_crypto: "Crypto",
+  usd_tarjeta: "Tarjeta",
+  usd_mep: "MEP",
+}
 
 interface TransactionFormProps {
   open: boolean
@@ -31,9 +40,10 @@ interface TransactionFormProps {
   transaction?: Transaction & { category: { id: string; name: string } | null }
   customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
   mode?: "confirm-projection"
+  exchangeRates?: ExchangeRate[]
 }
 
-export function TransactionForm({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode }: TransactionFormProps) {
+export function TransactionForm({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates }: TransactionFormProps) {
   const isConfirmProjection = mode === "confirm-projection"
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
@@ -62,18 +72,69 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     [categories, selectedCategoryId],
   )
 
-  // Si la categoría tiene links_to_account_type, filtra las cuentas a ese tipo.
-  // Las cuentas de inversión solo aparecen en transferencias (para trazar capital).
   const linkedAccountType = selectedCategory?.links_to_account_type ?? null
+  const linkedDestinationAccountType = selectedCategory?.links_to_destination_account_type ?? null
   const availableAccounts = linkedAccountType
     ? accounts.filter((a) => (a.is_active || a.id === transaction?.account_id) && a.type === linkedAccountType)
     : accounts.filter((a) => {
         const isActiveOrExisting = a.is_active || a.id === transaction?.account_id
-        if (a.type === "investment") return isActiveOrExisting && selectedType === "transfer"
+        if (!matchesTransferCounterparty(a.type, linkedDestinationAccountType)) return false
+        if (a.type === "investment" || a.type === "savings") return isActiveOrExisting && selectedType === "transfer"
         return isActiveOrExisting
       })
 
+  const availableDestinationAccounts = accounts.filter((a) => {
+    const isActiveOrExisting = a.is_active || a.id === transaction?.destination_account_id
+    if (!isActiveOrExisting || a.id === selectedAccountId) return false
+    if (linkedDestinationAccountType) return a.type === linkedDestinationAccountType
+    if (!matchesTransferCounterparty(a.type, linkedAccountType)) return false
+    return true
+  })
+
   const isInternalTransfer = !!selectedTransferCategory?.is_internal_transfer
+
+  const originAccount = useMemo(
+    () => accounts.find((a) => a.id === selectedAccountId),
+    [accounts, selectedAccountId],
+  )
+  const destinationAccount = useMemo(
+    () => accounts.find((a) => a.id === selectedDestinationAccountId),
+    [accounts, selectedDestinationAccountId],
+  )
+  const originCurrency = isInternalTransfer ? (originAccount?.currency ?? null) : null
+  const destinationCurrency = isInternalTransfer ? (destinationAccount?.currency ?? null) : null
+  const isCrossCurrency = isInternalTransfer && !!originCurrency && !!destinationCurrency && originCurrency !== destinationCurrency
+
+  const [selectedRateType, setSelectedRateType] = useState<string>("usd_oficial")
+  const [originAmount, setOriginAmount] = useState<string>("")
+  const [destinationAmount, setDestinationAmount] = useState<string>("")
+  const [isDestinationManuallySet, setIsDestinationManuallySet] = useState(false)
+
+  const selectedRate = (exchangeRates ?? []).find((r) => r.rate_type === selectedRateType) ?? null
+
+  // Populate amounts when editing an existing cross-currency internal transfer
+  useEffect(() => {
+    if (!isEditing || !transaction || !isCrossCurrency) return
+    setOriginAmount(
+      String(Math.abs(Number(originCurrency === "ARS" ? transaction.amount_ars : transaction.amount_usd_oficial)) || "")
+    )
+    setDestinationAmount(
+      String(Math.abs(Number(destinationCurrency === "USD" ? transaction.amount_usd_oficial : transaction.amount_ars)) || "")
+    )
+    setIsDestinationManuallySet(true)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing, isCrossCurrency])
+
+  // Auto-fill destination when origin or rate changes (only when not manually overridden)
+  useEffect(() => {
+    if (!isCrossCurrency || isDestinationManuallySet || !selectedRate) return
+    const origin = parseFloat(originAmount) || 0
+    if (origin === 0) { setDestinationAmount(""); return }
+    const computed = originCurrency === "ARS"
+      ? origin / selectedRate.sell_rate
+      : origin * selectedRate.buy_rate
+    setDestinationAmount(computed.toFixed(2))
+  }, [originAmount, selectedRateType, isDestinationManuallySet, isCrossCurrency, selectedRate, originCurrency])
 
   useEffect(() => {
     if (selectedAccountId && !availableAccounts.some((account) => account.id === selectedAccountId)) {
@@ -84,10 +145,13 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   useEffect(() => {
     if (!isInternalTransfer) {
       setSelectedDestinationAccountId("")
-    } else if (selectedDestinationAccountId === selectedAccountId) {
+    } else if (
+      selectedDestinationAccountId === selectedAccountId ||
+      (selectedDestinationAccountId && !availableDestinationAccounts.some((a) => a.id === selectedDestinationAccountId))
+    ) {
       setSelectedDestinationAccountId("")
     }
-  }, [isInternalTransfer, selectedAccountId, selectedDestinationAccountId])
+  }, [isInternalTransfer, selectedAccountId, selectedDestinationAccountId, availableDestinationAccounts])
 
   const initialTransferDeducting =
     transaction?.transaction_type === "transfer"
@@ -99,6 +163,27 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   async function handleSubmit(formData: FormData) {
     setIsLoading(true)
     try {
+      if (isInternalTransfer && originCurrency && destinationCurrency) {
+        if (isCrossCurrency) {
+          if ((parseFloat(originAmount) || 0) === 0) {
+            toast({ title: "Falta el monto origen", description: `Ingresá el monto ${originCurrency} que salió de la cuenta origen.`, variant: "destructive" })
+            return
+          }
+          if ((parseFloat(destinationAmount) || 0) === 0) {
+            toast({ title: "Falta el monto destino", description: `Ingresá el monto ${destinationCurrency} que llegó a la cuenta destino.`, variant: "destructive" })
+            return
+          }
+        } else {
+          const amount = originCurrency === "ARS"
+            ? parseFloat(formData.get("amount_ars") as string) || 0
+            : parseFloat(formData.get("amount_usd_oficial") as string) || 0
+          if (amount === 0) {
+            toast({ title: "Falta el monto", description: "Ingresá el monto de la transferencia.", variant: "destructive" })
+            return
+          }
+        }
+      }
+
       // Append select and state values to formData (Radix Select components don't auto-register)
       formData.append("transaction_type", selectedType)
       formData.append("category_id", selectedCategoryId || "")
@@ -206,16 +291,9 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                 name="transaction_type"
                 value={selectedType}
                 onValueChange={(v) => {
-                  const nextType = v as TransactionType
-                  setSelectedType(nextType)
-                  if (nextType !== "transfer") {
-                    setIsBalanceDeducting(false)
-                  } else {
-                    const defaultDeducting = categories.find(
-                      (category) => category.id === selectedCategoryId && category.type === "transfer",
-                    )?.balance_deducting_default
-                    setIsBalanceDeducting(!!defaultDeducting)
-                  }
+                  setSelectedType(v as TransactionType)
+                  setSelectedCategoryId("")
+                  setIsBalanceDeducting(false)
                 }}
               >
                 <SelectTrigger>
@@ -300,10 +378,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                       <SelectValue placeholder="Seleccionar destino" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.filter((a) =>
-                        (a.is_active || a.id === transaction?.destination_account_id)
-                        && a.id !== selectedAccountId,
-                      ).map((account) => (
+                      {availableDestinationAccounts.map((account) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.name}{!account.is_active ? " · inactiva" : ""}
                         </SelectItem>
@@ -401,38 +476,83 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
           </div>
 
           {/* Amounts */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="amount_ars" className="block mb-1">Monto ARS</Label>
-              <AmountInput
-                id="amount_ars"
-                name="amount_ars"
-                defaultValue={transaction?.amount_ars ?? ""}
-                placeholder="0.00"
-                className="max-w-full"
-              />
+          {isInternalTransfer && originCurrency && destinationCurrency && isCrossCurrency ? (
+            <div className="space-y-1.5">
+                <div className="grid gap-3 grid-cols-[1fr_auto_1fr]">
+                  <div className="space-y-2">
+                    <Label className="block mb-1">Monto origen ({originCurrency})</Label>
+                    <AmountInput
+                      name={originCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
+                      value={originAmount}
+                      onChange={(e) => { setOriginAmount(e.target.value); setIsDestinationManuallySet(false) }}
+                      placeholder="0.00"
+                      className="max-w-full"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="block mb-1">Cotización</Label>
+                    <Select
+                      value={selectedRateType}
+                      onValueChange={(v) => { setSelectedRateType(v); setIsDestinationManuallySet(false) }}
+                      disabled={!exchangeRates?.length}
+                    >
+                      <SelectTrigger className="w-[108px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(exchangeRates ?? []).map((r) => (
+                          <SelectItem key={r.rate_type} value={r.rate_type}>
+                            {RATE_LABELS[r.rate_type] ?? r.rate_type}
+                          </SelectItem>
+                        ))}
+                        {!exchangeRates?.length && (
+                          <SelectItem value="usd_oficial" disabled>Sin datos</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="block mb-1">Monto destino ({destinationCurrency})</Label>
+                    <AmountInput
+                      name={destinationCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
+                      value={destinationAmount}
+                      onChange={(e) => { setDestinationAmount(e.target.value); setIsDestinationManuallySet(true) }}
+                      placeholder="0.00"
+                      className="max-w-full"
+                    />
+                  </div>
+                </div>
+                {selectedRate && (
+                  <p className="text-xs text-muted-foreground">
+                    {isDestinationManuallySet && (parseFloat(originAmount) || 0) > 0 && (parseFloat(destinationAmount) || 0) > 0
+                      ? `Tasa efectiva: $${(
+                          originCurrency === "ARS"
+                            ? (parseFloat(originAmount) || 0) / (parseFloat(destinationAmount) || 1)
+                            : (parseFloat(destinationAmount) || 0) / (parseFloat(originAmount) || 1)
+                        ).toLocaleString("es-AR")} / USD`
+                      : originCurrency === "ARS"
+                        ? `Tasa venta ${RATE_LABELS[selectedRateType] ?? selectedRateType}: $${selectedRate.sell_rate.toLocaleString("es-AR")} / USD`
+                        : `Tasa compra ${RATE_LABELS[selectedRateType] ?? selectedRateType}: $${selectedRate.buy_rate.toLocaleString("es-AR")} / USD`}
+                  </p>
+                )}
+                <input type="hidden" name="amount_usd_crypto" value="0" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="amount_usd_oficial" className="block mb-1">USD Oficial</Label>
-              <AmountInput
-                id="amount_usd_oficial"
-                name="amount_usd_oficial"
-                defaultValue={transaction?.amount_usd_oficial ?? ""}
-                placeholder="0.00"
-                className="max-w-full"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="amount_usd_crypto" className="block mb-1">USD Crypto</Label>
-              <AmountInput
-                id="amount_usd_crypto"
-                name="amount_usd_crypto"
-                defaultValue={transaction?.amount_usd_crypto ?? ""}
-                placeholder="0.00"
-                className="max-w-full"
-              />
-            </div>
-          </div>
+          ) : (
+            <MultiCurrencyAmounts
+              key={`${transaction?.id ?? "new"}-${selectedAccountId}-${selectedType}`}
+              exchangeRates={exchangeRates}
+              initialValues={{
+                ars: Math.abs(Number(transaction?.amount_ars ?? 0)),
+                usdOficial: Math.abs(Number(transaction?.amount_usd_oficial ?? 0)),
+                usdCrypto: Math.abs(Number(transaction?.amount_usd_crypto ?? 0)),
+              }}
+              names={{
+                ars: "amount_ars",
+                usdOficial: "amount_usd_oficial",
+                usdCrypto: "amount_usd_crypto",
+              }}
+            />
+          )}
 
           {/* Transaction Details */}
           <div className="border-t pt-4 space-y-3">

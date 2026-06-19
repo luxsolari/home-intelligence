@@ -26,7 +26,7 @@ import { useTimeFormat } from "@/components/providers/time-format-context"
 import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import type { Transaction, Category, Account } from "@/lib/types"
+import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
 import { getAccountTypeBadgeStyle } from "@/lib/utils"
 import { TransactionForm } from "./transaction-form"
 import { TransactionDetailsModal } from "./transaction-details-modal"
@@ -44,9 +44,10 @@ interface TransactionsTableProps {
   categories: Category[]
   accounts?: Account[]
   largeAmountThreshold?: number
+  exchangeRates?: ExchangeRate[]
 }
 
-export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000 }: TransactionsTableProps) {
+export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates }: TransactionsTableProps) {
   const router = useRouter()
   const { toast } = useToast()
   const timezone = useTimezone()
@@ -380,6 +381,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           categories={categories}
           accounts={accounts}
           transaction={editingTransaction}
+          exchangeRates={exchangeRates}
         />
       )}
 

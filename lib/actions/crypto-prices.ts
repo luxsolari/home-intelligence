@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import type { CryptoPrice } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { toLocalDateString } from "@/lib/utils"
+import { getSettingsMap } from "@/lib/actions/settings"
 
 interface CoinGeckoPrice {
   usd: number
@@ -18,14 +19,30 @@ interface CoinGeckoPrice {
 const COIN_META: Record<string, { symbol: string; name: string }> = {
   bitcoin: { symbol: "BTC", name: "Bitcoin" },
   ethereum: { symbol: "ETH", name: "Ethereum" },
+  tether: { symbol: "USDT", name: "Tether" },
+  "usd-coin": { symbol: "USDC", name: "USD Coin" },
+  binancecoin: { symbol: "BNB", name: "BNB" },
   solana: { symbol: "SOL", name: "Solana" },
   ripple: { symbol: "XRP", name: "Ripple" },
+  dogecoin: { symbol: "DOGE", name: "Dogecoin" },
   cardano: { symbol: "ADA", name: "Cardano" },
   polkadot: { symbol: "DOT", name: "Polkadot" },
   chainlink: { symbol: "LINK", name: "Chainlink" },
   "avalanche-2": { symbol: "AVAX", name: "Avalanche" },
   "matic-network": { symbol: "MATIC", name: "Polygon" },
   "the-open-network": { symbol: "TON", name: "TON" },
+  "shiba-inu": { symbol: "SHIB", name: "Shiba Inu" },
+  "wrapped-bitcoin": { symbol: "WBTC", name: "Wrapped Bitcoin" },
+  "dai": { symbol: "DAI", name: "Dai" },
+  "litecoin": { symbol: "LTC", name: "Litecoin" },
+  "uniswap": { symbol: "UNI", name: "Uniswap" },
+  "cosmos": { symbol: "ATOM", name: "Cosmos" },
+  "near": { symbol: "NEAR", name: "NEAR Protocol" },
+  "aptos": { symbol: "APT", name: "Aptos" },
+  "arbitrum": { symbol: "ARB", name: "Arbitrum" },
+  "optimism": { symbol: "OP", name: "Optimism" },
+  "sui": { symbol: "SUI", name: "Sui" },
+  "pepe": { symbol: "PEPE", name: "Pepe" },
 }
 
 function toFallbackSymbol(coinId: string) {
@@ -48,7 +65,7 @@ function toFallbackName(coinId: string) {
 
 export async function syncCryptoPricesFromAPI(
   coinIds?: string,
-  options?: { syncRunId?: string; useAdmin?: boolean },
+  options?: { syncRunId?: string; useAdmin?: boolean; coinMetaOverrides?: Record<string, { symbol: string; name: string }> },
 ): Promise<{
   success: boolean
   prices?: { coin_id: string; symbol: string; name: string; price_usd: number; price_ars: number }[]
@@ -88,9 +105,11 @@ export async function syncCryptoPricesFromAPI(
 
     const data = (await response.json()) as Record<string, CoinGeckoPrice>
 
+    const resolvedMeta = { ...COIN_META, ...(options?.coinMetaOverrides ?? {}) }
+
     const pricesToSave = Object.entries(data)
       .map(([coinId, prices]) => {
-        const meta = COIN_META[coinId] || {
+        const meta = resolvedMeta[coinId] || {
           symbol: toFallbackSymbol(coinId),
           name: toFallbackName(coinId),
         }
@@ -121,6 +140,7 @@ export async function syncCryptoPricesFromAPI(
 
     revalidatePath("/")
     revalidatePath("/cotizaciones")
+    revalidatePath("/activos")
 
     return {
       success: true,
@@ -138,6 +158,104 @@ export async function syncCryptoPricesFromAPI(
       success: false,
       error: error instanceof Error ? error.message : "Unknown error syncing crypto prices",
     }
+  }
+}
+
+export async function getTrackedCryptoOptions(): Promise<{
+  success: boolean
+  data: CryptoPrice[]
+  error?: string
+}> {
+  try {
+    const supabase = await createClient()
+
+    // Use getSettingsMap() so user_settings overrides are applied correctly
+    const settingsMap = await getSettingsMap()
+
+    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+    const trackedIds = (settingsMap.tracked_cryptos || defaultCoins)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    // Parse custom_cryptos for symbol/name overrides from the user's own metadata
+    const customMeta: Record<string, { symbol: string; name: string }> = {}
+    try {
+      const parsed = JSON.parse(settingsMap.custom_cryptos || "[]")
+      if (Array.isArray(parsed)) {
+        for (const coin of parsed) {
+          if (coin?.id && coin?.symbol) {
+            customMeta[String(coin.id)] = {
+              symbol: String(coin.symbol).toUpperCase(),
+              name: String(coin.name || coin.id),
+            }
+          }
+        }
+      }
+    } catch { /* ignore malformed JSON */ }
+
+    const resolvedMeta = { ...COIN_META, ...customMeta }
+
+    // Load latest prices from DB for value computation
+    const { data: priceRows } = await supabase
+      .from("crypto_prices")
+      .select("*")
+      .order("symbol", { ascending: true })
+      .order("created_at", { ascending: false })
+
+    const priceByCoinId = new Map<string, CryptoPrice>()
+    const priceBySymbol = new Map<string, CryptoPrice>()
+    for (const row of (priceRows ?? []) as CryptoPrice[]) {
+      if (row.coin_id && !priceByCoinId.has(row.coin_id)) priceByCoinId.set(row.coin_id, row)
+      const sym = row.symbol.toUpperCase()
+      if (!priceBySymbol.has(sym)) priceBySymbol.set(sym, row)
+    }
+
+    const result: CryptoPrice[] = []
+    const seenSymbols = new Set<string>()
+    const now = new Date().toISOString()
+
+    for (const coinId of trackedIds) {
+      const meta = resolvedMeta[coinId] || {
+        symbol: toFallbackSymbol(coinId),
+        name: toFallbackName(coinId),
+      }
+      const symbol = meta.symbol.toUpperCase()
+      if (seenSymbols.has(symbol)) continue
+      seenSymbols.add(symbol)
+
+      const existing = priceByCoinId.get(coinId) || priceBySymbol.get(symbol)
+      if (existing) {
+        // Always use the canonical symbol/name from settings metadata
+        result.push({ ...existing, symbol, name: meta.name })
+      } else {
+        // Coin is tracked but not yet synced — include it with zero prices
+        // so it appears in the dropdown; auto-price won't activate (price_usd = 0)
+        result.push({
+          id: `placeholder-${coinId}`,
+          coin_id: coinId,
+          symbol,
+          name: meta.name,
+          price_usd: 0,
+          price_ars: 0,
+          market_cap_usd: null,
+          change_24h_usd: null,
+          change_24h_ars: null,
+          recorded_at: now.split("T")[0],
+          sync_run_id: null,
+          created_at: now,
+          updated_at: now,
+        } as CryptoPrice)
+      }
+    }
+
+    return {
+      success: true,
+      data: result.sort((a, b) => a.symbol.localeCompare(b.symbol)),
+    }
+  } catch (error: unknown) {
+    logServerError("Exception fetching tracked crypto options:", error)
+    return { success: false, data: [], error: "Error inesperado al cargar tickers de criptos" }
   }
 }
 

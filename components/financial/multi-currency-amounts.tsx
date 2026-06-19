@@ -1,0 +1,151 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { RotateCcw, Pin, PinOff } from "lucide-react"
+import { AmountInput } from "@/components/ui/amount-input"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import {
+  calculateEffectiveRates,
+  recalculateCurrencyAmounts,
+  type CurrencyAmounts,
+  type CurrencyField,
+  type CurrencyPins,
+} from "@/lib/multi-currency-utils"
+import type { ExchangeRate } from "@/lib/types"
+
+interface MultiCurrencyAmountsProps {
+  exchangeRates?: ExchangeRate[]
+  initialValues?: Partial<CurrencyAmounts>
+  names?: Partial<Record<CurrencyField, string>>
+  visibleFields?: CurrencyField[]
+  onValuesChange?: (values: CurrencyAmounts) => void
+  authoritativeField?: CurrencyField
+  authoritativeValue?: number
+}
+
+const LABELS: Record<CurrencyField, string> = {
+  ars: "Monto ARS",
+  usdOficial: "USD Oficial",
+  usdCrypto: "USD Crypto",
+}
+
+export function MultiCurrencyAmounts({
+  exchangeRates = [],
+  initialValues = {},
+  names = {},
+  visibleFields = ["ars", "usdOficial", "usdCrypto"],
+  onValuesChange,
+  authoritativeField,
+  authoritativeValue,
+}: MultiCurrencyAmountsProps) {
+  const initial: CurrencyAmounts = {
+    ars: Number(initialValues.ars ?? 0),
+    usdOficial: Number(initialValues.usdOficial ?? 0),
+    usdCrypto: Number(initialValues.usdCrypto ?? 0),
+  }
+  const [values, setValues] = useState<CurrencyAmounts>(initial)
+  const [pins, setPins] = useState<CurrencyPins>({
+    ars: initial.ars > 0,
+    usdOficial: initial.usdOficial > 0,
+    usdCrypto: initial.usdCrypto > 0,
+  })
+  const [lastSource, setLastSource] = useState<CurrencyField>(
+    initial.ars > 0 ? "ars" : initial.usdOficial > 0 ? "usdOficial" : "usdCrypto",
+  )
+
+  const marketRates = useMemo(() => {
+    const oficial = exchangeRates.find((rate) => rate.rate_type === "usd_oficial")
+    const crypto = exchangeRates.find((rate) => rate.rate_type === "usd_crypto")
+    return {
+      oficialBuy: Number(oficial?.buy_rate ?? 0),
+      oficialSell: Number(oficial?.sell_rate ?? 0),
+      cryptoBuy: Number(crypto?.buy_rate ?? 0),
+      cryptoSell: Number(crypto?.sell_rate ?? 0),
+    }
+  }, [exchangeRates])
+
+  const effective = calculateEffectiveRates(values)
+
+  function updateValues(next: CurrencyAmounts) {
+    setValues(next)
+    onValuesChange?.(next)
+  }
+
+  useEffect(() => {
+    if (!authoritativeField || authoritativeValue === undefined) return
+    const sourceValues = { ...values, [authoritativeField]: authoritativeValue }
+    const next = recalculateCurrencyAmounts(authoritativeField, sourceValues, pins, marketRates)
+    setLastSource(authoritativeField)
+    setValues(next)
+    onValuesChange?.(next)
+  // Values and callbacks are intentionally excluded: the external authoritative
+  // value is the only trigger, while local pins preserve user overrides.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authoritativeField, authoritativeValue, marketRates])
+
+  function handleAmountChange(field: CurrencyField, raw: string) {
+    const sourceValues = { ...values, [field]: Number.parseFloat(raw) || 0 }
+    const nextPins = { ...pins, [field]: true }
+    setPins(nextPins)
+    setLastSource(field)
+    updateValues(recalculateCurrencyAmounts(field, sourceValues, nextPins, marketRates))
+  }
+
+  function togglePin(field: CurrencyField) {
+    const nextPins = { ...pins, [field]: !pins[field] }
+    setPins(nextPins)
+    if (!nextPins[field]) {
+      updateValues(recalculateCurrencyAmounts(lastSource, values, nextPins, marketRates))
+    }
+  }
+
+  function resetMarketRates() {
+    const nextPins: CurrencyPins = { ars: false, usdOficial: false, usdCrypto: false }
+    setPins(nextPins)
+    updateValues(recalculateCurrencyAmounts(lastSource, values, nextPins, marketRates))
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border p-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {visibleFields.map((field) => (
+          <div key={field} className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`currency-${field}`} className="text-xs text-muted-foreground">
+                {LABELS[field]}
+              </Label>
+              <button
+                type="button"
+                className="text-muted-foreground transition-colors hover:text-foreground"
+                onClick={() => togglePin(field)}
+                title={pins[field] ? "Usar cotización automática" : "Fijar monto manual"}
+              >
+                {pins[field] ? <Pin className="h-3.5 w-3.5" /> : <PinOff className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <AmountInput
+              id={`currency-${field}`}
+              name={names[field]}
+              value={values[field] || ""}
+              onChange={(event) => handleAmountChange(field, event.target.value)}
+              placeholder="0.00"
+              className={pins[field] ? "" : "bg-muted/40 text-muted-foreground"}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {effective.oficial && <span>Ef. oficial: ${effective.oficial.toLocaleString("es-AR")} / USD</span>}
+          {effective.crypto && <span>Ef. crypto: ${effective.crypto.toLocaleString("es-AR")} / USD</span>}
+        </div>
+        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={resetMarketRates}>
+          <RotateCcw className="mr-1 h-3 w-3" />
+          Restablecer cotización
+        </Button>
+      </div>
+    </div>
+  )
+}

@@ -248,6 +248,33 @@ describe("getGlobalBalanceFactor", () => {
 })
 
 describe("aggregateGlobalTotals", () => {
+  it("excludes asset deployments from global totals", () => {
+    const transaction = {
+      transaction_type: "expense" as const,
+      transaction_date: "2026-06-19",
+      account_id: "portfolio",
+      destination_account_id: null,
+      amount_ars: 370,
+      amount_usd_oficial: 0,
+      amount_usd_crypto: 0,
+      is_asset_deployment: true,
+    }
+
+    const balances = calculateAccountBalances(
+      [account({ id: "portfolio", type: "investment", initial_balance: 500 })],
+      [transaction],
+    )
+    const totals = aggregateGlobalTotals([transaction], new Map([["portfolio", true]]))
+
+    expect(balances.portfolio).toBe(130)
+    expect(totals.income.ars).toBe(0)
+    expect(totals.expense.ars).toBe(0)
+    expect(totals.transfer.ars).toBe(0)
+    expect(totals.balance.ars).toBe(0)
+    expect(totals.transfer_deducting.ars).toBe(0)
+    expect(totals.transfer_deducting_non_savings.ars).toBe(0)
+  })
+
   it("separates operational totals from opening and perimeter adjustments", () => {
     const totals = aggregateGlobalTotals(
       [

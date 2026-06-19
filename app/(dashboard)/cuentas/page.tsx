@@ -5,9 +5,14 @@ import { AccountForm } from "@/components/cuentas/account-form"
 import { AccountsList } from "@/components/cuentas/accounts-list"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
+import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 
 export default async function CuentasPage() {
-  const [result, profile] = await Promise.all([getAccountsWithBalances(), getCurrentProfile()])
+  const [result, profile, exchangeRatesResult] = await Promise.all([
+    getAccountsWithBalances(),
+    getCurrentProfile(),
+    getLatestExchangeRates(),
+  ])
 
   if (!result.success) {
     return (
@@ -28,6 +33,7 @@ export default async function CuentasPage() {
   const { accounts, balances } = result
   const isAdmin = profile?.role === "admin"
   const isViewer = profile?.role === "viewer"
+  const exchangeRates = exchangeRatesResult.data ?? []
 
   // Solo cuentas líquidas dentro del perímetro de balance.
   // Legado e inversión se excluyen: legado es backfill histórico, inversión se muestra en /activos.
@@ -50,7 +56,7 @@ export default async function CuentasPage() {
   return (
     <div className="flex flex-col">
       <Header title="Cuentas" subtitle="Gestioná tus cuentas financieras">
-        {!isViewer && <AccountForm />}
+        {!isViewer && <AccountForm exchangeRates={exchangeRates} />}
       </Header>
 
       <div className="space-y-6 p-6">
@@ -94,7 +100,13 @@ export default async function CuentasPage() {
           </Card>
         </div>
 
-        <AccountsList accounts={accounts} isAdmin={isAdmin} isViewer={isViewer} balances={balances} />
+        <AccountsList
+          accounts={accounts}
+          isAdmin={isAdmin}
+          isViewer={isViewer}
+          balances={balances}
+          exchangeRates={exchangeRates}
+        />
       </div>
     </div>
   )

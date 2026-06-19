@@ -2,7 +2,8 @@ import { Header } from "@/components/layout/header"
 import { getAssets } from "@/lib/actions/assets"
 import { getAccounts, getAccountBalances } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { getLatestCryptoPrices } from "@/lib/actions/crypto-prices"
+import { getTrackedCryptoOptions } from "@/lib/actions/crypto-prices"
+import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { AssetForm } from "@/components/activos/asset-form"
 import { AssetsList } from "@/components/activos/assets-list"
 import { PortfolioForm } from "@/components/activos/portfolio-form"
@@ -10,11 +11,12 @@ import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 
 export default async function ActivosPage() {
-  const [result, profile, accountsResult, cryptoPricesResult] = await Promise.all([
+  const [result, profile, accountsResult, cryptoPricesResult, exchangeRatesResult] = await Promise.all([
     getAssets(),
     getCurrentProfile(),
     getAccounts(),
-    getLatestCryptoPrices(),
+    getTrackedCryptoOptions(),
+    getLatestExchangeRates(),
   ])
 
   if (!result.success || !result.data) {
@@ -39,6 +41,7 @@ export default async function ActivosPage() {
   const investmentAccounts = (accountsResult.data ?? []).filter((a) => a.type === "investment")
   const activeInvestmentAccounts = investmentAccounts.filter((a) => a.is_active)
   const cryptoPrices = cryptoPricesResult.data ?? []
+  const exchangeRates = exchangeRatesResult.data ?? []
 
   const balancesResult = await getAccountBalances(investmentAccounts)
   const accountBalances = balancesResult.balances
@@ -54,7 +57,12 @@ export default async function ActivosPage() {
       <Header title="Activos" subtitle="Carteras de inversión y patrimonio">
         <div className="flex items-center gap-2">
           <PortfolioForm />
-          <AssetForm investmentAccounts={activeInvestmentAccounts} cryptoPrices={cryptoPrices} />
+          <AssetForm
+            investmentAccounts={activeInvestmentAccounts}
+            accountBalances={accountBalances}
+            cryptoPrices={cryptoPrices}
+            exchangeRates={exchangeRates}
+          />
         </div>
       </Header>
 
@@ -101,6 +109,7 @@ export default async function ActivosPage() {
           investmentAccounts={investmentAccounts}
           accountBalances={accountBalances}
           cryptoPrices={cryptoPrices}
+          exchangeRates={exchangeRates}
         />
       </div>
     </div>

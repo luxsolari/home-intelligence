@@ -118,7 +118,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{transaction.description}</span>
                     <div className="flex items-center gap-2">
-                      <Badge className={cn("text-xs font-normal max-w-[180px]", getCategoryBadgeStyle())}>
+                      <Badge className={cn("truncate max-w-[160px] text-xs font-normal", getCategoryBadgeStyle())}>
                         {transaction.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
