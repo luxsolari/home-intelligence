@@ -90,6 +90,18 @@ export async function POST(request: Request) {
 
     const syncRunId = randomUUID()
     const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
+    const customCryptosRaw = await getSettingAdmin("custom_cryptos")
+    const coinMetaOverrides: Record<string, { symbol: string; name: string }> = {}
+    try {
+      const parsed = JSON.parse(customCryptosRaw || "[]")
+      if (Array.isArray(parsed)) {
+        for (const coin of parsed) {
+          if (coin?.id && coin?.symbol) {
+            coinMetaOverrides[String(coin.id)] = { symbol: String(coin.symbol).toUpperCase(), name: String(coin.name || coin.id) }
+          }
+        }
+      }
+    } catch { /* ignore malformed JSON */ }
 
     const shouldSyncRates = force || exchangeCheck.shouldSync
     const shouldSyncCrypto = force || cryptoCheck.shouldSync
@@ -108,7 +120,7 @@ export async function POST(request: Request) {
         ? syncExchangeRatesFromAPI({ syncRunId, useAdmin: true })
         : Promise.resolve(skippedRatesResult),
       shouldSyncCrypto
-        ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true })
+        ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true, coinMetaOverrides })
         : Promise.resolve(skippedCryptoResult),
     ])
 

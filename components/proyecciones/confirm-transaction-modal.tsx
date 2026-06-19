@@ -6,15 +6,16 @@ import { Button } from "@/components/ui/button"
 import { TransactionForm } from "@/components/transactions/transaction-form"
 import { confirmProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
-import type { Category, Transaction, Account } from "@/lib/types"
+import type { Category, Transaction, Account, ExchangeRate } from "@/lib/types"
 
 interface ConfirmTransactionModalProps {
   transaction: Transaction & { category: { id: string; name: string } | null }
   categories: Category[]
   accounts?: Account[]
+  exchangeRates?: ExchangeRate[]
 }
 
-export function ConfirmTransactionModal({ transaction, categories, accounts = [] }: ConfirmTransactionModalProps) {
+export function ConfirmTransactionModal({ transaction, categories, accounts = [], exchangeRates }: ConfirmTransactionModalProps) {
   const [open, setOpen] = useState(false)
   const { toast } = useToast()
 
@@ -46,6 +47,7 @@ export function ConfirmTransactionModal({ transaction, categories, accounts = []
         onOpenChange={setOpen}
         categories={categories}
         accounts={accounts}
+        exchangeRates={exchangeRates}
         transaction={transaction}
         customAction={handleConfirm}
         mode="confirm-projection"

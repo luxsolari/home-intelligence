@@ -4,7 +4,6 @@ import { useState, useMemo } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AmountInput } from "@/components/ui/amount-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -17,12 +16,16 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
+import type { CurrencyAmounts } from "@/lib/multi-currency-utils"
+import type { ExchangeRate } from "@/lib/types"
 
 export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   cash:           "Efectivo",
   bank:           "Cuenta Bancaria",
   digital_wallet: "Billetera Digital",
   credit_card:    "Tarjeta de Crédito",
+  savings:        "Cuenta de Ahorro",
   investment:     "Cuenta de Inversión",
   legacy:         "Legado",
 }
@@ -30,22 +33,28 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
 interface AccountFormProps {
   account?: Account
   trigger?: React.ReactNode
+  exchangeRates?: ExchangeRate[]
 }
 
-export function AccountForm({ account, trigger }: AccountFormProps) {
+export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const timezone = useTimezone()
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // Legacy accounts cannot be created/edited via the form; initialize to "" if editing one
+  // Legacy no es editable; investment se administra desde Activos salvo conversión desde ahorro.
   const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy"> | "">(
-    account?.type === "legacy" ? "" : (account?.type ?? ""),
+    account?.type === "legacy" || account?.type === "investment" ? "" : (account?.type ?? ""),
   )
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
   const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? true)
   const [isActive, setIsActive] = useState(account?.is_active ?? true)
+  const [openingAmounts, setOpeningAmounts] = useState<CurrencyAmounts>({
+    ars: account?.currency === "ARS" ? Number(account.initial_balance) : 0,
+    usdOficial: account?.currency === "USD" ? Number(account.initial_balance) : 0,
+    usdCrypto: account?.currency === "USD" ? Number(account.initial_balance) : 0,
+  })
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -56,7 +65,9 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
       name:                 formData.get("name") as string,
       type:                 selectedType as Exclude<Account["type"], "legacy">,
       currency:             selectedCurrency,
-      initial_balance:      parseFloat(formData.get("initial_balance") as string) || 0,
+      initial_balance:      selectedCurrency === "ARS"
+        ? openingAmounts.ars
+        : openingAmounts.usdOficial || openingAmounts.usdCrypto,
       initial_balance_date: formData.get("initial_balance_date") as string,
       impacts_balance:      impactsBalance,
       color:                formData.get("color") as string || "#6B7280",
@@ -125,7 +136,12 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
               <Select
                 name="type"
                 value={selectedType}
-                onValueChange={(v) => setSelectedType(v as Exclude<Account["type"], "legacy">)}
+                onValueChange={(v) => {
+                  const next = v as Exclude<Account["type"], "legacy">
+                  setSelectedType(next)
+                  if (next === "investment") setImpactsBalance(false)
+                  if (next === "savings") setImpactsBalance(true)
+                }}
                 required
               >
                 <SelectTrigger id="type">
@@ -133,10 +149,13 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(ACCOUNT_TYPE_LABELS)
-                    .filter(([value]) => value !== "legacy")
+                    .filter(([value]) => value !== "legacy" && value !== "investment")
                     .map(([value, label]) => (
                       <SelectItem key={value} value={value}>{label}</SelectItem>
                     ))}
+                  {account?.type === "savings" && (
+                    <SelectItem value="investment">Cuenta de Inversión</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -158,16 +177,13 @@ export function AccountForm({ account, trigger }: AccountFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="initial_balance">Saldo inicial</Label>
-              <AmountInput
-                id="initial_balance"
-                name="initial_balance"
-                defaultValue={account?.initial_balance}
-                placeholder="0.00"
-              />
-            </div>
+          <div className="space-y-3">
+            <MultiCurrencyAmounts
+              key={`${account?.id ?? "new"}-${selectedCurrency}`}
+              exchangeRates={exchangeRates}
+              initialValues={openingAmounts}
+              onValuesChange={setOpeningAmounts}
+            />
             <div className="space-y-2">
               <Label htmlFor="initial_balance_date">Fecha del saldo</Label>
               <Input

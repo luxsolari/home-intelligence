@@ -84,7 +84,19 @@ async function runCryptoSync(body: SyncRequestBody) {
 
   const now = new Date()
   const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
-  const result = await syncCryptoPricesFromAPI(trackedCryptos, { syncRunId: body.syncRunId, useAdmin: true })
+  const customCryptosRaw = await getSettingAdmin("custom_cryptos")
+  const coinMetaOverrides: Record<string, { symbol: string; name: string }> = {}
+  try {
+    const parsed = JSON.parse(customCryptosRaw || "[]")
+    if (Array.isArray(parsed)) {
+      for (const coin of parsed) {
+        if (coin?.id && coin?.symbol) {
+          coinMetaOverrides[String(coin.id)] = { symbol: String(coin.symbol).toUpperCase(), name: String(coin.name || coin.id) }
+        }
+      }
+    }
+  } catch { /* ignore malformed JSON */ }
+  const result = await syncCryptoPricesFromAPI(trackedCryptos, { syncRunId: body.syncRunId, useAdmin: true, coinMetaOverrides })
 
   if (!result.success) {
     return NextResponse.json(

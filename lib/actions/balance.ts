@@ -17,6 +17,7 @@ type BalanceTransactionRow = {
   account_id: string | null
   destination_account_id: string | null
   is_account_opening_balance: boolean
+  is_asset_deployment: boolean
 }
 
 function getBaseBalanceFactor(type: BalanceTransactionRow["transaction_type"]): number {
@@ -157,6 +158,8 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
     const typedTransactions = (transactions || []) as BalanceTransactionRow[]
 
     typedTransactions.forEach((tx) => {
+      if (tx.is_asset_deployment) return
+
       const monthKey = tx.transaction_date.substring(0, 7) // YYYY-MM
       if (!monthlyData[monthKey]) return
 
@@ -299,6 +302,8 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
       let openingAdjustmentArs = 0
 
       typedTransactions.forEach((tx) => {
+        if (tx.is_asset_deployment) return
+
         const desiredFactor = getGlobalBalanceFactor(tx, impactsBalanceByAccount)
         const shouldDisplayOperationally = !tx.is_account_opening_balance && desiredFactor !== 0
         const displayedBaseFactor = shouldDisplayOperationally

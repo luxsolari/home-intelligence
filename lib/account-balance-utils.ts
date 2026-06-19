@@ -8,6 +8,7 @@ export interface AccountBalanceTransaction {
   amount_ars: number | null
   amount_usd_oficial: number | null
   is_account_opening_balance?: boolean | null
+  is_asset_deployment?: boolean | null
   amount_usd_crypto?: number | null
   is_balance_deducting?: boolean | null
   category?: { is_savings_transfer?: boolean | null } | null
@@ -140,6 +141,9 @@ export function aggregateGlobalTotals(
   transactions: AccountBalanceTransaction[],
   impactsBalanceByAccount: Map<string, boolean>,
 ): GlobalTotals {
+  const globalTransactions = transactions.filter(
+    (transaction) => !transaction.is_asset_deployment,
+  )
   const totals: GlobalTotals = {
     income: emptyCurrencyTotals(),
     expense: emptyCurrencyTotals(),
@@ -149,7 +153,7 @@ export function aggregateGlobalTotals(
     balance: emptyCurrencyTotals(),
   }
 
-  for (const transaction of transactions) {
+  for (const transaction of globalTransactions) {
     const amounts = {
       ars: Number(transaction.amount_ars ?? 0),
       usd_oficial: Number(transaction.amount_usd_oficial ?? 0),
@@ -181,7 +185,7 @@ export function aggregateGlobalTotals(
 
   // Las transferencias de ahorro históricas siguen excluyéndose de las
   // proyecciones opcionales, pero todo ajuste de perímetro moderno se conserva.
-  const nonSavingsTransactions = transactions.filter(
+  const nonSavingsTransactions = globalTransactions.filter(
     (transaction) =>
       !transaction.category?.is_savings_transfer
       && !transaction.is_account_opening_balance,

@@ -1,0 +1,148 @@
+"use client"
+
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Plus, ArrowUpRight, MoreHorizontal, Edit, Power, PowerOff, Trash2 } from "lucide-react"
+import { PortfolioForm } from "./portfolio-form"
+import type { Account, Asset } from "@/lib/types"
+
+interface PortfolioCardProps {
+  account: Account
+  cashBalance: number
+  assets: Asset[]
+  onAddAsset?: () => void
+  onToggleActive?: () => void
+  onDelete?: () => void
+}
+
+function formatAmount(value: number, currency: string) {
+  if (currency === "ARS") {
+    return `$${value.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS`
+  }
+  return `US$${value.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
+}
+
+export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onToggleActive, onDelete }: PortfolioCardProps) {
+  const deployed = assets.reduce(
+    (sum, a) => sum + (account.currency === "USD" ? a.amount_usd : a.amount_ars),
+    0,
+  )
+  const total = cashBalance + deployed
+  const deployedPct = total > 0 ? Math.round((deployed / total) * 100) : 0
+  const cashPct = 100 - deployedPct
+
+  return (
+    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
+            style={{ backgroundColor: account.color }}
+          />
+          <span className="truncate text-xs font-semibold uppercase tracking-wide">
+            {account.name}
+          </span>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-1">
+          {onAddAsset && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              title="Agregar activo"
+              onClick={onAddAsset}
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-6 w-6" title="Gestionar cartera">
+                <MoreHorizontal className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <PortfolioForm
+                account={account}
+                trigger={
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <Edit className="mr-2 h-3.5 w-3.5" />
+                    Editar cartera
+                  </DropdownMenuItem>
+                }
+              />
+              <DropdownMenuItem asChild>
+                <Link href={`/cuentas/${account.id}`}>
+                  <ArrowUpRight className="mr-2 h-3.5 w-3.5" />
+                  Ver movimientos
+                </Link>
+              </DropdownMenuItem>
+              {onToggleActive && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onToggleActive}>
+                    {account.is_active
+                      ? <PowerOff className="mr-2 h-3.5 w-3.5" />
+                      : <Power className="mr-2 h-3.5 w-3.5" />}
+                    {account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
+                  </DropdownMenuItem>
+                </>
+              )}
+              {onDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onSelect={onDelete}
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" />
+                    Eliminar cartera
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      <div className="privacy-sensitive font-mono text-lg font-semibold leading-tight">
+        {formatAmount(total, account.currency)}
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
+        <span className="text-muted-foreground">Efectivo</span>
+        <span className="privacy-sensitive text-right font-mono">
+          {formatAmount(cashBalance, account.currency)}
+        </span>
+        <span className="text-muted-foreground">Desplegado</span>
+        <span className="privacy-sensitive text-right font-mono">
+          {deployed > 0 ? formatAmount(deployed, account.currency) : "—"}
+        </span>
+      </div>
+
+      <div className="h-1 overflow-hidden rounded-full bg-border">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: `${deployedPct}%`, backgroundColor: account.color }}
+        />
+      </div>
+
+      <div className="flex justify-between text-[10px] text-muted-foreground">
+        <span>{cashPct}% efectivo</span>
+        <span>
+          {assets.length > 0
+            ? `${assets.length} activo${assets.length !== 1 ? "s" : ""}`
+            : "sin activos"}
+        </span>
+      </div>
+    </Card>
+  )
+}

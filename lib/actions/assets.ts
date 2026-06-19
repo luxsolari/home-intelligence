@@ -20,6 +20,9 @@ const assetSchema = z.object({
   platform: z.string().trim().max(120).nullable(),
   notes: z.string().trim().max(2000).nullable(),
   account_id: z.string().uuid().nullable(),
+  quantity: z.number().positive("La cantidad debe ser positiva").nullable().optional(),
+  ticker: z.string().trim().toUpperCase().max(20).nullable().optional(),
+  deployment_amount_native: z.number().finite().nonnegative().nullable().optional(),
 })
 
 type AssetMutationInput = z.infer<typeof assetSchema>
@@ -90,6 +93,43 @@ async function validateInvestmentAccount(
   return null
 }
 
+// Resuelve los montos finales para un activo: si tiene ticker + cantidad,
+// calcula desde el precio más reciente en crypto_prices; si no, usa los montos manuales.
+async function resolveAssetAmounts(opts: {
+  supabase: Awaited<ReturnType<typeof createClient>>
+  ticker: string | null | undefined
+  quantity: number | null | undefined
+  manualAmountUsd: number
+  manualAmountArs: number
+}): Promise<{ amount_usd: number; amount_ars: number }> {
+  const { supabase, ticker, quantity, manualAmountUsd, manualAmountArs } = opts
+
+  if (!ticker || !quantity || quantity <= 0) {
+    return { amount_usd: manualAmountUsd, amount_ars: manualAmountArs }
+  }
+
+  const { data: priceRow } = await supabase
+    .from("crypto_prices")
+    .select("price_usd, price_ars")
+    .ilike("symbol", ticker)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!priceRow) return { amount_usd: manualAmountUsd, amount_ars: manualAmountArs }
+
+  return {
+    amount_usd: quantity * priceRow.price_usd,
+    amount_ars: quantity * priceRow.price_ars,
+  }
+}
+
+function revalidateAssetPaths() {
+  revalidatePath("/activos")
+  revalidatePath("/cuentas")
+  revalidatePath("/")
+}
+
 export async function createAsset(asset: AssetMutationInput) {
   try {
     const supabase = await createClient()
@@ -102,12 +142,25 @@ export async function createAsset(asset: AssetMutationInput) {
     const accountError = await validateInvestmentAccount(parsed.data.account_id)
     if (accountError) return { success: false, error: accountError }
 
+    const { amount_usd, amount_ars } = await resolveAssetAmounts({
+      supabase,
+      ticker: parsed.data.ticker,
+      quantity: parsed.data.quantity,
+      manualAmountUsd: parsed.data.amount_usd,
+      manualAmountArs: parsed.data.amount_ars,
+    })
+
     const { data, error } = await supabase
       .from("assets")
       .insert({
         ...parsed.data,
+        amount_usd,
+        amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
+        ticker: parsed.data.ticker || null,
+        quantity: parsed.data.quantity ?? null,
+        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         created_by: user.id,
         updated_by: user.id,
@@ -120,7 +173,7 @@ export async function createAsset(asset: AssetMutationInput) {
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    revalidateAssetPaths()
     return { success: true, data }
   } catch (error: unknown) {
     logServerError("Error creating asset:", error)
@@ -149,13 +202,26 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     const accountError = await validateInvestmentAccount(parsed.data.account_id, existing.account_id)
     if (accountError) return { success: false, error: accountError }
 
+    const { amount_usd, amount_ars } = await resolveAssetAmounts({
+      supabase,
+      ticker: parsed.data.ticker,
+      quantity: parsed.data.quantity,
+      manualAmountUsd: parsed.data.amount_usd,
+      manualAmountArs: parsed.data.amount_ars,
+    })
+
     const mutationClient = profile.role === "member" ? createAdminClient() : supabase
     const { data, error } = await mutationClient
       .from("assets")
       .update({
         ...parsed.data,
+        amount_usd,
+        amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
+        ticker: parsed.data.ticker || null,
+        quantity: parsed.data.quantity ?? null,
+        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         updated_by: user.id,
       })
@@ -168,7 +234,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    revalidateAssetPaths()
     return { success: true, data }
   } catch (error: unknown) {
     logServerError("Error updating asset:", error)
@@ -207,7 +273,7 @@ export async function deleteAsset(id: string): Promise<{
       return { success: false, error: error.message }
     }
 
-    revalidatePath("/activos")
+    revalidateAssetPaths()
     return { success: true }
   } catch (error: unknown) {
     logServerError("Error deleting asset:", error)

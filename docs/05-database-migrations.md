@@ -98,6 +98,16 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20260617000006_account_opening_balance_reconciliation.sql` | Conciliación automática del saldo inicial en el libro mayor |
 | `20260617000007_harden_multi_account_invariants.sql` | Invariantes de transferencias, registros internos, categorías de tarjeta y RLS |
 | `20260617000008_enforce_account_transaction_semantics.sql` | Validación DB de cuentas/transacciones y propiedad en INSERT |
+| `20260617000009_fix_encoding_remediation.sql` | Remediación de encoding y funciones de invariantes |
+| `20260617000013_asset_deployment_transactions.sql` | Columnas, categorías y backfill inicial de despliegues |
+| `20260618000000_remove_activos_generales_seed.sql` | Elimina la cartera de inversión pre-sembrada |
+| `20260618000001_savings_transfer_to_internal.sql` | Convierte transferencias de ahorro en internas |
+| `20260619000000_builtin_savings_transfer_categories.sql` | Categorías built-in de transferencias hacia/desde carteras |
+| `20260619000001_remove_seeded_categories.sql` | Elimina únicamente las filas exactas del seed histórico |
+| `20260619000002_assets_quantity_ticker.sql` | Cantidad y ticker para valuación automática de cripto |
+| `20260619000003_fix_deployment_transaction_semantics.sql` | Corrige despliegues existentes a tipo gasto |
+| `20260619000004_atomic_asset_deployments.sql` | Sincronización atómica y timezone-aware de despliegues |
+| `20260619000005_savings_and_investment_transfers.sql` | Tipo savings, categorías separadas y restricciones de origen/destino |
 
 ## Adding a New Migration
 
@@ -128,4 +138,4 @@ See [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer
 ---
 
 **Last Updated**: June 2026
-**Current Migration Version**: `20260617000006`
+**Current Migration Version**: `20260619000005`

@@ -25,7 +25,7 @@ import { TableCell, TableRow } from "@/components/ui/table"
 import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { MoreHorizontal, Edit, Trash2 } from "lucide-react"
 import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
-import type { Asset, Account } from "@/lib/types"
+import type { Asset, Account, CryptoPrice, ExchangeRate } from "@/lib/types"
 
 interface AssetsCompactRowProps {
   asset: Asset
@@ -33,9 +33,12 @@ interface AssetsCompactRowProps {
   onDelete: (id: string) => void
   onOpenDetail: (asset: Asset) => void
   investmentAccounts?: Account[]
+  cryptoPrices?: CryptoPrice[]
+  accountBalances?: Record<string, number>
+  exchangeRates?: ExchangeRate[]
 }
 
-export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail, investmentAccounts = [] }: AssetsCompactRowProps) {
+export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail, investmentAccounts = [], cryptoPrices = [], accountBalances = {}, exchangeRates = [] }: AssetsCompactRowProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   return (
@@ -74,6 +77,11 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail, in
         <TableCell className="font-medium truncate max-w-[200px]">
           <div className="min-w-0">
             <span className="privacy-sensitive block truncate font-medium leading-snug">{asset.name}</span>
+            {asset.ticker && asset.quantity != null && (
+              <span className="privacy-sensitive block font-mono text-xs text-muted-foreground">
+                {asset.quantity.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 8 })} {asset.ticker}
+              </span>
+            )}
             {asset.creator && (
               <div className="mt-1">
                 <Badge
@@ -115,6 +123,9 @@ export function AssetsCompactRow({ asset, deletingId, onDelete, onOpenDetail, in
               <AssetForm
                 asset={asset}
                 investmentAccounts={investmentAccounts}
+                cryptoPrices={cryptoPrices}
+                accountBalances={accountBalances}
+                exchangeRates={exchangeRates}
                 trigger={
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                     <Edit className="mr-2 h-4 w-4" />

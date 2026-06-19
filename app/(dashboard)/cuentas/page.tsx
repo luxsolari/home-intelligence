@@ -5,9 +5,14 @@ import { AccountForm } from "@/components/cuentas/account-form"
 import { AccountsList } from "@/components/cuentas/accounts-list"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
+import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 
 export default async function CuentasPage() {
-  const [result, profile] = await Promise.all([getAccountsWithBalances(), getCurrentProfile()])
+  const [result, profile, exchangeRatesResult] = await Promise.all([
+    getAccountsWithBalances(),
+    getCurrentProfile(),
+    getLatestExchangeRates(),
+  ])
 
   if (!result.success) {
     return (
@@ -25,28 +30,25 @@ export default async function CuentasPage() {
     )
   }
 
-  const { accounts, balances, assetTotals } = result
+  const { accounts, balances } = result
   const isAdmin = profile?.role === "admin"
   const isViewer = profile?.role === "viewer"
+  const exchangeRates = exchangeRatesResult.data ?? []
 
-  // Totales por moneda dentro del perímetro de balance.
-  // Las cuentas de legado se excluyen: son backfill histórico y distorsionarían los totales.
-  // Las cuentas de inversión se suman por separado usando el valor de los activos vinculados.
-  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy")
-  const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card" && a.type !== "investment")
+  // Solo cuentas líquidas dentro del perímetro de balance.
+  // Legado e inversión se excluyen: legado es backfill histórico, inversión se muestra en /activos.
+  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy" && a.type !== "investment")
+  const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card")
   const creditCardsARS = includedAccounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")
   const creditCardsUSD = includedAccounts.filter((a) => a.type === "credit_card" && a.currency === "USD")
-  const investmentAccounts = includedAccounts.filter((a) => a.type === "investment")
 
   const totalARS = liquidAccounts
     .filter((a) => a.currency === "ARS")
     .reduce((sum, a) => sum + (balances[a.id] ?? 0), 0)
-    + investmentAccounts.reduce((sum, a) => sum + (assetTotals[a.id]?.ars ?? 0), 0)
 
   const totalUSD = liquidAccounts
     .filter((a) => a.currency === "USD")
     .reduce((sum, a) => sum + (balances[a.id] ?? 0), 0)
-    + investmentAccounts.reduce((sum, a) => sum + (assetTotals[a.id]?.usd ?? 0), 0)
 
   const totalDebtARS = creditCardsARS.reduce((sum, a) => sum + Math.max(0, -(balances[a.id] ?? 0)), 0)
   const totalDebtUSD = creditCardsUSD.reduce((sum, a) => sum + Math.max(0, -(balances[a.id] ?? 0)), 0)
@@ -54,7 +56,7 @@ export default async function CuentasPage() {
   return (
     <div className="flex flex-col">
       <Header title="Cuentas" subtitle="Gestioná tus cuentas financieras">
-        {!isViewer && <AccountForm />}
+        {!isViewer && <AccountForm exchangeRates={exchangeRates} />}
       </Header>
 
       <div className="space-y-6 p-6">
@@ -98,7 +100,13 @@ export default async function CuentasPage() {
           </Card>
         </div>
 
-        <AccountsList accounts={accounts} isAdmin={isAdmin} isViewer={isViewer} balances={balances} assetTotals={assetTotals} />
+        <AccountsList
+          accounts={accounts}
+          isAdmin={isAdmin}
+          isViewer={isViewer}
+          balances={balances}
+          exchangeRates={exchangeRates}
+        />
       </div>
     </div>
   )

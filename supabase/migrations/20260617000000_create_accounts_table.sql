@@ -42,8 +42,8 @@ DROP POLICY IF EXISTS "accounts_delete_admin" ON public.accounts;
 CREATE POLICY "accounts_delete_admin" ON public.accounts
   FOR DELETE USING (is_admin());
 
--- Cuentas por defecto para migración de datos existentes.
--- UUIDs fijos para que la migración 20260617000001 pueda referenciarlos de forma determinista.
+-- Cuenta por defecto para migración de datos existentes.
+-- UUID fijo para que la migración 20260617000001 pueda referenciarla de forma determinista.
 INSERT INTO public.accounts (id, name, type, currency, initial_balance, initial_balance_date, color, icon, created_by)
 VALUES
   (
@@ -55,17 +55,6 @@ VALUES
     CURRENT_DATE,
     '#009EE3',
     'wallet',
-    (SELECT id FROM public.profiles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1)
-  ),
-  (
-    '00000000-0000-0000-0000-000000000002',
-    'Activos Generales',
-    'investment',
-    'ARS',
-    0,
-    CURRENT_DATE,
-    '#10B981',
-    'trending-up',
     (SELECT id FROM public.profiles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1)
   )
 ON CONFLICT (id) DO NOTHING;

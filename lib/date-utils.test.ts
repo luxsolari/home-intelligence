@@ -5,6 +5,7 @@ import {
   daysUntilDateOnly,
   formatDateOnlyCompactAR,
   formatDateTimeInTZ,
+  getDateOnlyInTZ,
   getLocalTimeFromDateTime,
   isDateOnlyString,
   naiveLocalTimeToUTCISO,
@@ -111,6 +112,12 @@ describe("date-utils", () => {
     // 2026-03-06T14:30:00Z = 11:30 in Buenos Aires (UTC-3)
     const result = formatDateTimeInTZ("2026-03-06T14:30:00Z", "America/Argentina/Buenos_Aires")
     expect(result).toBe("06 mar 2026 11:30")
+  })
+
+  it("derives date-only values from the configured timezone instead of UTC", () => {
+    const lateNightUtc = new Date("2026-06-20T01:30:00.000Z")
+
+    expect(getDateOnlyInTZ(lateNightUtc, "America/Argentina/Buenos_Aires")).toBe("2026-06-19")
   })
 
   it("formatDateTimeInTZ supports includeYear=false", () => {

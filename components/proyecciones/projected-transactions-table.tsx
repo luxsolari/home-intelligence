@@ -19,7 +19,7 @@ import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { useToast } from "@/hooks/use-toast"
-import type { Transaction, Category, Account } from "@/lib/types"
+import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
 import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
 
 type ProjectedTransactionWithRelations = Transaction & {
@@ -32,6 +32,7 @@ interface ProjectedTransactionsTableProps {
   transactions: ProjectedTransactionWithRelations[]
   categories: Category[]
   accounts?: Account[]
+  exchangeRates?: ExchangeRate[]
 }
 
 const TIPO_LABEL: Record<string, string> = {
@@ -44,7 +45,7 @@ function formatAmount(amount: number): string {
   return new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
 }
 
-export function ProjectedTransactionsTable({ transactions, categories, accounts = [] }: ProjectedTransactionsTableProps) {
+export function ProjectedTransactionsTable({ transactions, categories, accounts = [], exchangeRates }: ProjectedTransactionsTableProps) {
   const { toast } = useToast()
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
@@ -154,7 +155,7 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {/* Confirmar */}
-                      <ConfirmTransactionModal transaction={transaction} categories={categories} accounts={accounts} />
+                      <ConfirmTransactionModal transaction={transaction} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
 
                       {/* Eliminar */}
                       <Button

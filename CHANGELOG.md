@@ -12,6 +12,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] "Las Carteras" - 2026-06-19
+
+### Added
+- **Dedicated savings accounts** — New `savings` account type for liquid savings pots, separate from deployable investment portfolios.
+- **Strict savings/investment transfer pairs** — Separate built-in transfer categories constrain both origin and destination account types.
+- **Cash allocation slider** — Asset deployment now uses a native-currency slider plus manual input, with available and remaining cash shown live.
+- **Bidirectional multi-currency entry** — ARS, USD Oficial, and USD Crypto recalculate in every direction, support pinned manual overrides, and display effective rates.
+- **Portfolio strip in /activos** — Horizontal scrollable row of portfolio cards, each showing total value, cash vs. deployed breakdown, a proportional progress bar, and asset count. Cash balance is derived from the real account ledger balance.
+- **Portfolio management actions** — Every portfolio now has a `...` dropdown (in both the strip card and the list section header) with four actions: Edit portfolio, View movements, Close portfolio (`is_active = false`), and Delete portfolio (with confirmation dialog). Members follow the same pending-deletion workflow as other resources.
+- **Crypto auto-pricing** — Assets of type Crypto can be configured with a `ticker` (BTC, ETH, USDT, etc.) and `quantity`. USD and ARS values are calculated automatically from the latest `crypto_prices` rows at save time. The asset form shows a live preview of the computed value when a ticker+quantity are selected.
+- **`ticker` + `quantity` columns on `assets`** — New nullable columns added via migration `20260619000002_assets_quantity_ticker.sql`. Used by `resolveAssetAmounts()` to determine computed vs. manual amounts.
+- **`getTrackedCryptoOptions()` server action** — Replaces `getLatestCryptoPrices()`. Reads the user's `tracked_cryptos` and `custom_cryptos` settings directly instead of relying on sync history, so custom coins (e.g. USDT, DOGE added via /cotizaciones) appear in the asset form ticker dropdown immediately without requiring a sync run.
+- **Native quantity display on asset cards** — Asset cards, compact table rows, and the detail modal now prominently show ticker + native quantity (e.g. "362.47 USDT") alongside USD/ARS values.
+- **`COIN_META` expanded** — `lib/actions/crypto-prices.ts` now includes metadata for 16+ popular coins (USDT, USDC, BNB, DOGE, ADA, SOL, etc.) and accepts `coinMetaOverrides` so custom coins added via settings are correctly labeled during sync.
+
+### Changed
+- **Portfolio lifecycle is reversible** — Closed portfolios can be reopened through the same edit-approval workflow.
+- **Safe account conversion** — Savings can become investment accounts; investment accounts can become savings only after all positions are removed.
+- **Atomic deployment cap** — PostgreSQL locks the portfolio and rejects deployments above undeployed cash.
+- **Investment accounts moved from /cuentas to /activos** — Investment-type accounts no longer appear in the accounts list or dashboard widget. `/cuentas` now shows only liquid balances (cash, bank, digital wallet, credit cards).
+- **Deployment transactions are now expenses and immutable** — When an asset is linked to a portfolio, the system transaction is recorded as `expense` (was incorrectly `income`). The deployment cost is historical: it is only created/deleted when the linked account changes, never on value updates.
+- **Asset grouping defaults to by-account** — `/activos` now defaults to grouping assets by portfolio. Each section header shows portfolio actions.
+
+### Fixed
+- **Deployment transaction trigger semantics** — `validate_transaction_account_semantics` trigger now bypasses validation for `is_asset_deployment = true` rows, preventing silent failures when creating deployment transactions. Existing deployment transactions backfilled from `income` to `expense` type.
+- **PostgREST schema cache** — After applying Codex-session migrations, PostgREST schema cache was stale; required container restart to pick up new columns (`deployment_amount_native`, `links_to_destination_account_type`).
+
+### Migrations
+- `20260618000000` — Removes the `Activos Generales` seeded investment account from fresh installs.
+- `20260618000001` — Converts legacy savings transfer categories to internal-transfer semantics.
+- `20260619000000` — Seeds built-in savings and investment transfer categories with correct `links_to_account_type` and `links_to_destination_account_type` values.
+- `20260619000001` — Removes stale seeded categories superseded by the new built-in ones.
+- `20260619000002` — Adds `quantity NUMERIC` and `ticker TEXT` nullable columns to the `assets` table.
+- `20260619000003` — Patches `validate_transaction_account_semantics` to bypass validation for `is_asset_deployment` rows; backfills existing deployment transactions to `expense` type.
+- `20260619000004` — Adds `deployment_amount_native NUMERIC` to `assets`; adds atomic undeployed-cash enforcement trigger on the portfolio.
+- `20260619000005` — Adds `links_to_destination_account_type` to `categories`; seeds dedicated savings and investment transfer categories with both origin and destination account type constraints.
+
 ## [0.9.0] "El Contable" - 2026-06-17
 
 ### Added

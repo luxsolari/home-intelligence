@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "investment" | "legacy"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment" | "legacy"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -130,6 +130,7 @@ export interface Category {
   sort_order: number
   is_active: boolean
   links_to_account_type: string | null
+  links_to_destination_account_type: string | null
   created_by: string | null
   updated_by: string | null
   created_at: string
@@ -196,6 +197,8 @@ export interface Transaction {
   updated_at: string
   is_projected: boolean
   is_account_opening_balance?: boolean
+  is_asset_deployment?: boolean
+  asset_id?: string | null
 }
 
 export interface Subscription {
@@ -231,6 +234,9 @@ export interface Asset {
   asset_type: string | null
   platform: string | null
   notes: string | null
+  quantity: number | null
+  ticker: string | null
+  deployment_amount_native?: number | null
   last_updated: string
   account_id?: string | null
   account?: Account | null

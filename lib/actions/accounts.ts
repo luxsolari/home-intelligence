@@ -14,10 +14,11 @@ import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import type { Account, PermissionScope } from "@/lib/types"
+import { canConvertAccountType } from "@/lib/account-rules"
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(100, "El nombre es demasiado largo"),
-  type: z.enum(["cash", "bank", "digital_wallet", "credit_card", "investment"]),
+  type: z.enum(["cash", "bank", "digital_wallet", "credit_card", "savings", "investment"]),
   currency: z.enum(["ARS", "USD"]),
   initial_balance: z.number().finite("El saldo inicial no es válido"),
   initial_balance_date: z.string().refine(
@@ -140,25 +141,6 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
   }
 }
 
-// Suma el valor de los activos vinculados a cada cuenta, separado por moneda.
-// Las cuentas de inversión pueden tener activos en ARS y USD simultáneamente.
-async function getAssetTotalsByAccount(): Promise<Record<string, { ars: number; usd: number }>> {
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from("assets")
-    .select("account_id, amount_ars, amount_usd")
-    .not("account_id", "is", null)
-
-  const totals: Record<string, { ars: number; usd: number }> = {}
-  for (const asset of (data ?? [])) {
-    if (!asset.account_id) continue
-    totals[asset.account_id] ??= { ars: 0, usd: 0 }
-    totals[asset.account_id].ars += Number(asset.amount_ars ?? 0)
-    totals[asset.account_id].usd += Number(asset.amount_usd ?? 0)
-  }
-  return totals
-}
-
 export async function getAccountAssetTotal(accountId: string): Promise<{ ars: number; usd: number }> {
   const supabase = await createClient()
   const { data } = await supabase
@@ -179,23 +161,18 @@ export async function getAccountsWithBalances(): Promise<{
   success: boolean
   accounts: Account[]
   balances: Record<string, number>
-  assetTotals: Record<string, { ars: number; usd: number }>
   error?: string
 }> {
   const result = await getAccounts()
   if (!result.success || !result.data) {
-    return { success: false, accounts: [], balances: {}, assetTotals: {}, error: result.error ?? undefined }
+    return { success: false, accounts: [], balances: {}, error: result.error ?? undefined }
   }
 
-  const [balanceResult, assetTotals] = await Promise.all([
-    getAccountBalances(result.data),
-    getAssetTotalsByAccount(),
-  ])
+  const balanceResult = await getAccountBalances(result.data)
   return {
     success: balanceResult.success,
     accounts: result.data,
     balances: balanceResult.balances,
-    assetTotals,
     error: balanceResult.error,
   }
 }
@@ -259,6 +236,25 @@ export async function updateAccount(
       .eq("id", id)
       .single()
     if (originalError || !original) return { success: false, error: "Cuenta no encontrada" }
+
+    if (original.type !== parsed.data.type) {
+      const [{ count: linkedAssetCount }, { count: deploymentCount }] = await Promise.all([
+        supabase
+          .from("assets")
+          .select("*", { count: "exact", head: true })
+          .eq("account_id", id),
+        supabase
+          .from("transactions")
+          .select("*", { count: "exact", head: true })
+          .eq("account_id", id)
+          .eq("is_asset_deployment", true),
+      ])
+      const conversion = canConvertAccountType(original.type, parsed.data.type, {
+        linkedAssetCount: linkedAssetCount ?? 0,
+        deploymentCount: deploymentCount ?? 0,
+      })
+      if (!conversion.allowed) return { success: false, error: conversion.reason }
+    }
 
     const updateData = {
       ...parsed.data,

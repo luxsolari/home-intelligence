@@ -12,11 +12,89 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.0";
+export const APP_VERSION = "0.9.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.1",
+    date: "2026-06-19",
+    title: "Las Carteras",
+    description: "Las cuentas de inversión salen de /cuentas y pasan a vivir en /activos como carteras de inversión. /cuentas muestra solo el balance líquido; /activos centraliza la gestión completa de carteras y activos con valorización automática en cripto.",
+    changes: [
+      {
+        type: "new",
+        title: "Ahorro líquido separado de inversión",
+        description: "Las cuentas de Ahorro viven en /cuentas y conservan efectivo líquido, mientras las carteras de Inversión viven en /activos y permiten desplegar capital en posiciones.",
+      },
+      {
+        type: "new",
+        title: "Despliegue con slider y límite de efectivo",
+        description: "Al vincular un activo, el monto se elige con slider o carga manual hasta el efectivo disponible. La pantalla muestra disponible, a desplegar y restante, y la base de datos impide sobreasignaciones concurrentes.",
+      },
+      {
+        type: "new",
+        title: "Conversión multi-moneda bidireccional",
+        description: "ARS, USD Oficial y USD Crypto se completan en ambas direcciones. Los valores pueden fijarse manualmente y el sistema muestra la cotización efectiva resultante.",
+      },
+      {
+        type: "improved",
+        title: "Transferencias específicas para ahorro e inversión",
+        description: "Las transferencias a/desde Ahorros solo usan cuentas de ahorro; las nuevas transferencias a/desde Cuenta de Inversión solo usan carteras de inversión.",
+      },
+      {
+        type: "improved",
+        title: "Cierre reversible de carteras",
+        description: "Cerrar una cartera bloquea nuevos movimientos pero conserva el historial. Puede reabrirse usando el mismo flujo de permisos y aprobaciones.",
+      },
+      {
+        type: "new",
+        title: "Tira de carteras con resumen de portafolio",
+        description: "Nueva tira horizontal en /activos que muestra cada cartera de inversión como una tarjeta compacta con: total del portafolio, desglose efectivo vs. desplegado, barra de progreso proporcional y cantidad de activos. El balance de efectivo se calcula desde el saldo real de la cuenta.",
+      },
+      {
+        type: "new",
+        title: "Gestión de carteras desde /activos",
+        description: "Cada cartera ahora tiene un menú '...' con cuatro acciones: Editar cartera, Ver movimientos, Cerrar cartera (desactiva sin eliminar) y Eliminar cartera (con confirmación). El mismo menú aparece en la tira de tarjetas y en el encabezado de cada sección de la lista.",
+      },
+      {
+        type: "new",
+        title: "Precios automáticos para activos cripto",
+        description: "Los activos de tipo Crypto pueden configurarse con un ticker (BTC, ETH, USDT, etc.) y una cantidad. El valor en USD y ARS se calcula automáticamente desde las cotizaciones en tiempo real de Criptomonedas en Vivo, sin necesidad de ingresar montos manualmente.",
+      },
+      {
+        type: "new",
+        title: "Carteras de inversión en /activos",
+        description: "Las cuentas de inversión ya no aparecen en /cuentas. Ahora viven en /activos con botón 'Nueva Cartera' en el encabezado. Los activos se agrupan por cartera con subtotales ARS y USD por sección.",
+      },
+      {
+        type: "new",
+        title: "Cantidad nativa en tarjetas de activos",
+        description: "Las tarjetas de activos cripto ahora muestran ticker y cantidad nativa de forma prominente (ej. '362.47 USDT') junto al valor en USD/ARS. Visible en la vista de tarjetas, la tabla compacta y el modal de detalle.",
+      },
+      {
+        type: "improved",
+        title: "Selector de ticker incluye monedas personalizadas",
+        description: "El dropdown de ticker en el formulario de activos ahora lee directamente de las criptomonedas seguidas por el usuario (configuradas en /cotizaciones), incluyendo monedas personalizadas agregadas manualmente como USDT o DOGE, sin requerir que hayan pasado por una sincronización previa.",
+      },
+      {
+        type: "fixed",
+        title: "Transacciones de despliegue como gasto e inmutables",
+        description: "Al vincular un activo a una cartera, la transacción de despliegue ahora se registra como gasto (no ingreso), reflejando correctamente el costo de capital desplegado. El monto es histórico e inmutable: solo se recrea si el activo cambia de cartera.",
+      },
+      {
+        type: "improved",
+        title: "/cuentas muestra solo balance líquido",
+        description: "Las cuentas de inversión ya no aparecen en /cuentas ni en el widget del dashboard. Los totales ARS/USD en /cuentas reflejan únicamente efectivo, bancos, billeteras digitales y el saldo neto de tarjetas.",
+      },
+      {
+        type: "improved",
+        title: "Transferencias hacia carteras de inversión",
+        description: "Las carteras de inversión siguen siendo destinos válidos en el formulario de transferencias, permitiendo trazar el flujo de capital desde cuentas líquidas hacia la cartera.",
+      },
+    ],
+  },
   {
     version: "0.9.0",
     date: "2026-06-17",
@@ -57,6 +135,21 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "new",
         title: "Activos vinculados a cuentas de inversión",
         description: "El formulario de activos permite asociar cada activo a una cuenta de tipo inversión. La lista de activos se puede agrupar por cuenta (botón de agrupación en la barra de herramientas) con subtotales por cuenta en USD y ARS.",
+      },
+      {
+        type: "new",
+        title: "Transacciones de despliegue al vincular activos",
+        description: "Al vincular un activo a una cuenta de inversión se genera automáticamente una transacción de sistema de tipo ingreso (igual al patrón de conciliación inicial). Si el activo se actualiza, la transacción se ajusta; si se desvincula, se elimina. Estas transacciones están protegidas: no se pueden editar ni borrar directamente desde el libro mayor.",
+      },
+      {
+        type: "new",
+        title: "Cuentas de inversión con doble moneda",
+        description: "Las cuentas de inversión muestran el valor de sus activos en ARS y USD por separado, ya que los activos pueden tener montos en ambas monedas de forma independiente. La página de cuentas incluye estas dos cifras en el resumen total global.",
+      },
+      {
+        type: "improved",
+        title: "Cuentas Legado fuera de los totales",
+        description: "Las cuentas de tipo 'Legado' (preexistentes a la apertura de cuentas) no suman al balance ni al Movimiento neto por cuenta de los balances mensuales y anuales. No tienen menú de acciones ni muestran saldo para evitar confusión.",
       },
       {
         type: "new",

@@ -564,6 +564,20 @@ await supabase.from('profiles').delete()  // Mejor, usa RLS
 
 ## Migraciones y Defaults de Settings
 
+### Cuentas especiales y montos multi-moneda
+
+- `savings` representa ahorro líquido y vive en `/cuentas`; impacta el balance
+  por defecto y no admite activos.
+- `investment` representa efectivo desplegable más posiciones y vive en
+  `/activos`; queda fuera del balance por defecto.
+- Las categorías internas pueden restringir origen y destino mediante
+  `links_to_account_type` y `links_to_destination_account_type`.
+- Los formularios financieros deben reutilizar
+  `components/financial/multi-currency-amounts.tsx`. El último campo editado es
+  la fuente, los overrides quedan fijados y la UI muestra la tasa efectiva.
+- Los despliegues usan la moneda nativa de la cartera y deben validarse en
+  PostgreSQL bajo bloqueo de fila para impedir sobreasignación concurrente.
+
 ### Principios
 
 - Todo setting nuevo debe tener un `default` explícito en UI y lógica de lectura.

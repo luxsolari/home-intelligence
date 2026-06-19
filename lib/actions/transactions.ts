@@ -16,6 +16,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { matchesTransferCounterparty } from "@/lib/account-rules"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -51,7 +52,7 @@ export async function validateTransactionAccountSelection(
   const { data: category, error: categoryError } = categoryId
     ? await supabase
         .from("categories")
-        .select("type, is_internal_transfer, links_to_account_type")
+        .select("type, is_internal_transfer, links_to_account_type, links_to_destination_account_type")
         .eq("id", categoryId)
         .single()
     : { data: null, error: null }
@@ -133,6 +134,39 @@ export async function validateTransactionAccountSelection(
         destinationAccountId: normalizedDestinationId,
         isInternalTransfer,
         error: "La cuenta seleccionada no es compatible con la categoría",
+      }
+    }
+    if (
+      !category?.links_to_account_type
+      && !matchesTransferCounterparty(origin?.type as import("@/lib/types").AccountType, category?.links_to_destination_account_type)
+    ) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "La cuenta origen no es compatible con esta transferencia",
+      }
+    }
+    if (
+      category?.links_to_destination_account_type
+      && destination?.type !== category.links_to_destination_account_type
+    ) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "La cuenta de destino no es compatible con la categoría",
+      }
+    }
+    if (
+      !category?.links_to_destination_account_type
+      && !matchesTransferCounterparty(destination?.type as import("@/lib/types").AccountType, category?.links_to_account_type)
+    ) {
+      return {
+        accountId,
+        destinationAccountId: normalizedDestinationId,
+        isInternalTransfer,
+        error: "La cuenta destino no es compatible con esta transferencia",
       }
     }
     return {
@@ -299,6 +333,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       `)
       .eq("is_projected", false)
       .eq("is_account_opening_balance", false)
+      .eq("is_asset_deployment", false)
       .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
@@ -373,7 +408,7 @@ export async function createTransaction(formData: FormData) {
   if (!["expense", "income", "transfer"].includes(transactionType)) {
     return { success: false, error: "Tipo de transacción inválido" }
   }
-  const categoryId = (formData.get("category_id") as string) || null
+  const categoryId = ((formData.get("category_id") as string) || "").trim() || null
   const accountValidation = await validateTransactionAccountSelection(supabase, {
     transactionType,
     categoryId,
@@ -464,7 +499,7 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
   if (!["expense", "income", "transfer"].includes(transactionType)) {
     return { error: "Tipo de transacción inválido" as const }
   }
-  const categoryId = (formData.get("category_id") as string) || null
+  const categoryId = ((formData.get("category_id") as string) || "").trim() || null
   const accountValidation = await validateTransactionAccountSelection(supabase, {
     transactionType,
     categoryId,
@@ -544,11 +579,14 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 
   const { data: protectedTransaction } = await supabase
     .from("transactions")
-    .select("is_account_opening_balance")
+    .select("is_account_opening_balance, is_asset_deployment")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se modifica desde la cuenta" }
+  }
+  if (protectedTransaction?.is_asset_deployment) {
+    return { success: false, error: "El despliegue de activo se modifica desde la sección Activos" }
   }
 
   // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
@@ -620,11 +658,14 @@ export async function deleteTransaction(id: string): Promise<{
   const protectionClient = await createClient()
   const { data: protectedTransaction } = await protectionClient
     .from("transactions")
-    .select("is_account_opening_balance")
+    .select("is_account_opening_balance, is_asset_deployment")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se elimina junto con la cuenta" }
+  }
+  if (protectedTransaction?.is_asset_deployment) {
+    return { success: false, error: "El despliegue de activo se elimina desvinculando el activo" }
   }
 
   if (currentProfile.role === "member") {
@@ -683,6 +724,7 @@ export async function getMonthlyTotals(year: number, month: number) {
       account_id,
       destination_account_id,
       is_account_opening_balance,
+      is_asset_deployment,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -717,6 +759,7 @@ export async function getMonthlyTotals(year: number, month: number) {
     account_id: string | null
     destination_account_id: string | null
     is_account_opening_balance?: boolean | null
+    is_asset_deployment?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
@@ -747,6 +790,7 @@ export async function getYearlyTotals(year: number) {
       account_id,
       destination_account_id,
       is_account_opening_balance,
+      is_asset_deployment,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -780,6 +824,7 @@ export async function getYearlyTotals(year: number) {
     account_id: string | null
     destination_account_id: string | null
     is_account_opening_balance?: boolean | null
+    is_asset_deployment?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
@@ -873,6 +918,7 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
         category:categories(is_savings_transfer)
       `)
       .eq("is_projected", false)
+      .eq("is_asset_deployment", false)
 
     if (params?.upToDate) {
       query = query.lt("transaction_date", params.upToDate)
@@ -934,6 +980,7 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
         .from("transactions")
         .select("transaction_date")
         .eq("is_projected", false)
+        .eq("is_asset_deployment", false)
         .order("transaction_date", { ascending: true })
         .limit(1)
       if (scope === "mine") {

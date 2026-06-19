@@ -8,6 +8,7 @@ import { toLocalDateString } from "@/lib/utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import type { AccountType, CurrencyType } from "@/lib/types"
+import { matchesTransferCounterparty } from "@/lib/account-rules"
 
 export interface ImportRow {
   description: string
@@ -55,7 +56,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
   // Fetch all categories for name matching
   const { data: categories } = await supabase
     .from("categories")
-    .select("id, name, type, is_internal_transfer, links_to_account_type")
+    .select("id, name, type, is_internal_transfer, links_to_account_type, links_to_destination_account_type")
     .eq("is_active", true)
 
   const categoryMap = new Map(
@@ -75,7 +76,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
     return ["true", "1", "si", "sí", "yes"].includes(value.toLowerCase().trim())
   }
   const normalizeAccountType = (value: string | undefined): AccountType => {
-    return ["cash", "bank", "digital_wallet", "credit_card", "investment"].includes(value ?? "")
+    return ["cash", "bank", "digital_wallet", "credit_card", "savings", "investment"].includes(value ?? "")
       ? value as AccountType
       : "bank"
   }
@@ -209,6 +210,13 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
           errors.push({ row: rowIndex, message: "La cuenta no es compatible con la categoría" })
           continue
         }
+        if (
+          !selectedCategory?.links_to_account_type
+          && !matchesTransferCounterparty(origin.type, selectedCategory?.links_to_destination_account_type)
+        ) {
+          errors.push({ row: rowIndex, message: "La cuenta origen no es compatible con la categoría" })
+          continue
+        }
         const destination = isInternalTransfer
           ? await resolveAccount(
               row.destination_account_id,
@@ -218,6 +226,21 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
               row.destination_account_impacts_balance,
             )
           : null
+        if (
+          selectedCategory?.links_to_destination_account_type
+          && destination?.type !== selectedCategory.links_to_destination_account_type
+        ) {
+          errors.push({ row: rowIndex, message: "La cuenta destino no es compatible con la categoría" })
+          continue
+        }
+        if (
+          !selectedCategory?.links_to_destination_account_type
+          && destination
+          && !matchesTransferCounterparty(destination.type, selectedCategory?.links_to_account_type)
+        ) {
+          errors.push({ row: rowIndex, message: "La cuenta destino no es compatible con la categoría" })
+          continue
+        }
         if (destination && destination.id === origin.id) {
           errors.push({ row: rowIndex, message: "La cuenta de origen y destino deben ser diferentes" })
           continue
