@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
@@ -14,8 +15,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { clearAllData } from "@/lib/actions/settings"
-import { Loader2, Download, Trash2, Database, FileText, CreditCard, TrendingUp, Package, WalletCards } from "lucide-react"
+import {
+  Loader2, Download, Trash2, FileText, CreditCard,
+  TrendingUp, Package, WalletCards, Tag, AlertTriangle,
+  CheckCircle2, XCircle,
+} from "lucide-react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 interface SettingsDataProps {
   stats: Record<string, number>
@@ -23,28 +29,95 @@ interface SettingsDataProps {
 }
 
 const STAT_ITEMS = [
-  { key: "transactions", label: "Transacciones", icon: FileText },
-  { key: "categories", label: "Categorias", icon: Database },
+  { key: "transactions",  label: "Transacciones", icon: FileText   },
+  { key: "categories",    label: "Categorías",    icon: Tag        },
   { key: "subscriptions", label: "Suscripciones", icon: CreditCard },
-  { key: "exchange_rates", label: "Cotizaciones", icon: TrendingUp },
-  { key: "assets", label: "Activos", icon: Package },
-  { key: "accounts", label: "Cuentas", icon: WalletCards },
+  { key: "exchange_rates",label: "Cotizaciones",  icon: TrendingUp },
+  { key: "assets",        label: "Activos",       icon: Package    },
+  { key: "accounts",      label: "Cuentas",       icon: WalletCards},
 ]
+
+const EXPORTS = [
+  {
+    type: "transactions",
+    label: "Transacciones",
+    description: "Todas las transacciones con categoría, cuenta y montos en ARS/USD",
+  },
+  {
+    type: "accounts",
+    label: "Cuentas",
+    description: "Nombre, tipo, moneda, saldo inicial y estado de cada cuenta",
+  },
+  {
+    type: "categories",
+    label: "Categorías",
+    description: "Catálogo completo de categorías con tipo, color e ícono",
+  },
+]
+
+function HealthIndicator({
+  ok,
+  label,
+  detail,
+}: { ok: boolean; label: string; detail: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border px-4 py-3">
+      {ok
+        ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+        : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+      }
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
+      </div>
+      {!ok && (
+        <Badge variant="outline" className="ml-auto shrink-0 border-amber-500/40 text-amber-500">
+          Revisar
+        </Badge>
+      )}
+    </div>
+  )
+}
 
 export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
   const router = useRouter()
+  const [exporting, setExporting] = useState<string | null>(null)
   const [clearing, setClearing] = useState(false)
   const [confirmText, setConfirmText] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+
+  const handleExport = async (type: string) => {
+    setExporting(type)
+    try {
+      const res = await fetch(`/api/export?type=${type}`)
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        toast.error("Error al exportar", { description: body?.error ?? `HTTP ${res.status}` })
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      const date = new Date().toISOString().slice(0, 10)
+      a.download = `home-intelligence-${type}-${date}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error("Error al exportar", { description: "No se pudo conectar con el servidor" })
+    } finally {
+      setExporting(null)
+    }
+  }
 
   const handleClear = async () => {
     if (confirmText !== "CONFIRMAR") return
     setClearing(true)
-    setError(null)
     const result = await clearAllData()
     if (!result.success) {
-      setError(result.error || "Error al limpiar datos")
+      toast.error("Error al limpiar datos", { description: result.error })
     } else {
       setDialogOpen(false)
       setConfirmText("")
@@ -53,53 +126,92 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
     setClearing(false)
   }
 
+  const nullCatCount    = stats.null_category_transactions ?? 0
+  const inactiveAccCount = stats.inactive_accounts ?? 0
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Stats */}
       <div>
-        <h3 className="font-serif text-lg font-semibold">Datos</h3>
-        <p className="text-sm text-muted-foreground">Estadisticas, exportacion y mantenimiento de la base de datos</p>
+        <h3 className="mb-3 text-sm font-semibold">Resumen</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {STAT_ITEMS.map((item) => {
+            const Icon = item.icon
+            return (
+              <Card key={item.key} className="flex flex-col items-center gap-2 p-4">
+                <Icon className="h-5 w-5 text-muted-foreground" />
+                <span className="font-mono text-2xl font-bold">
+                  {(stats[item.key] ?? 0).toLocaleString("es-AR")}
+                </span>
+                <span className="text-xs text-muted-foreground">{item.label}</span>
+              </Card>
+            )
+          })}
+        </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {STAT_ITEMS.map((item) => {
-          const Icon = item.icon
-          return (
-            <Card key={item.key} className="flex flex-col items-center gap-2 p-4">
-              <Icon className="h-5 w-5 text-muted-foreground" />
-              <span className="font-mono text-2xl font-bold">{(stats[item.key] || 0).toLocaleString("es-AR")}</span>
-              <span className="text-xs text-muted-foreground">{item.label}</span>
-            </Card>
-          )
-        })}
+      {/* Data health */}
+      <div>
+        <h3 className="mb-3 text-sm font-semibold">Salud de datos</h3>
+        <div className="space-y-2">
+          <HealthIndicator
+            ok={nullCatCount === 0}
+            label="Transacciones sin categoría"
+            detail={
+              nullCatCount === 0
+                ? "Todas las transacciones tienen categoría asignada"
+                : `${nullCatCount.toLocaleString("es-AR")} transacción${nullCatCount !== 1 ? "es" : ""} sin categoría`
+            }
+          />
+          <HealthIndicator
+            ok={inactiveAccCount === 0}
+            label="Cuentas inactivas"
+            detail={
+              inactiveAccCount === 0
+                ? "Todas las cuentas están activas"
+                : `${inactiveAccCount} cuenta${inactiveAccCount !== 1 ? "s" : ""} marcada${inactiveAccCount !== 1 ? "s" : ""} como inactiva${inactiveAccCount !== 1 ? "s" : ""}`
+            }
+          />
+        </div>
       </div>
 
       {/* Export — admin only */}
       {isAdmin && (
-        <div className="space-y-3">
-          <h4 className="text-sm font-medium">Exportar datos</h4>
-          <div className="flex items-center justify-between rounded-lg border px-4 py-3">
-            <div>
-              <p className="text-sm font-medium">Descargar transacciones como CSV</p>
-              <p className="text-xs text-muted-foreground">Exporta todas las transacciones en formato compatible con el importador</p>
-            </div>
-            <Button variant="outline" size="sm" asChild>
-              <a href="/api/export" download>
-                <Download className="mr-2 h-4 w-4" />
-                Exportar CSV
-              </a>
-            </Button>
+        <div>
+          <h3 className="mb-3 text-sm font-semibold">Exportar datos</h3>
+          <div className="space-y-2">
+            {EXPORTS.map(({ type, label, description }) => (
+              <div key={type} className="flex items-center justify-between rounded-lg border px-4 py-3">
+                <div className="min-w-0 pr-4">
+                  <p className="text-sm font-medium">{label}</p>
+                  <p className="text-xs text-muted-foreground">{description}</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={exporting !== null}
+                  onClick={() => handleExport(type)}
+                >
+                  {exporting === type
+                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    : <Download className="mr-2 h-4 w-4" />
+                  }
+                  Exportar CSV
+                </Button>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
       {/* Danger zone — admin only */}
       {isAdmin && (
-        <div className="space-y-3">
-          <h4 className="text-sm font-medium text-destructive">Zona peligrosa</h4>
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-destructive">Zona peligrosa</h3>
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <p className="text-sm font-medium">Limpiar todos los datos</p>
                 <p className="text-xs text-muted-foreground">
                   Elimina cuentas, transacciones, cotizaciones, suscripciones y activos. Las categorías y configuraciones se mantienen.
@@ -107,31 +219,39 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
               </div>
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="destructive" size="sm">
+                  <Button variant="destructive" size="sm" className="shrink-0">
                     <Trash2 className="mr-2 h-4 w-4" />
                     Limpiar datos
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Limpiar todos los datos</DialogTitle>
+                    <DialogTitle className="flex items-center gap-2">
+                      <XCircle className="h-5 w-5 text-destructive" />
+                      Limpiar todos los datos
+                    </DialogTitle>
                     <DialogDescription>
-                      Esta acción eliminará permanentemente cuentas ({stats.accounts}), transacciones ({stats.transactions}), cotizaciones ({stats.exchange_rates}), suscripciones ({stats.subscriptions}) y activos ({stats.assets}). Las categorías y configuraciones se mantienen.
+                      Esta acción eliminará permanentemente{" "}
+                      <strong>{stats.accounts} cuentas</strong>,{" "}
+                      <strong>{stats.transactions} transacciones</strong>,{" "}
+                      <strong>{stats.exchange_rates} cotizaciones</strong>,{" "}
+                      <strong>{stats.subscriptions} suscripciones</strong> y{" "}
+                      <strong>{stats.assets} activos</strong>. Las categorías y configuraciones se mantienen.
                     </DialogDescription>
                   </DialogHeader>
-
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">Escribi CONFIRMAR para continuar:</p>
+                    <p className="text-sm font-medium">Escribí CONFIRMAR para continuar:</p>
                     <Input
                       value={confirmText}
                       onChange={(e) => setConfirmText(e.target.value)}
                       placeholder="CONFIRMAR"
                     />
-                    {error && <p className="text-sm text-destructive">{error}</p>}
                   </div>
-
                   <DialogFooter>
-                    <Button variant="outline" onClick={() => { setDialogOpen(false); setConfirmText("") }}>
+                    <Button
+                      variant="outline"
+                      onClick={() => { setDialogOpen(false); setConfirmText("") }}
+                    >
                       Cancelar
                     </Button>
                     <Button

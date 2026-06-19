@@ -182,5 +182,20 @@ export async function getDataStats(): Promise<Record<string, number>> {
     stats[key] = count || 0
   }
 
+  // Indicadores de salud de datos
+  const { count: nullCat } = await supabase
+    .from("transactions")
+    .select("*", { count: "exact", head: true })
+    .is("category_id", null)
+    .eq("is_account_opening_balance", false)
+    .eq("is_asset_deployment", false)
+  stats.null_category_transactions = nullCat || 0
+
+  const { count: inactiveAcc } = await supabase
+    .from("accounts")
+    .select("*", { count: "exact", head: true })
+    .eq("is_active", false)
+  stats.inactive_accounts = inactiveAcc || 0
+
   return stats
 }
