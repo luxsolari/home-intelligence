@@ -7,7 +7,7 @@
 
 Aplicación web moderna de gestión financiera familiar diseñada para el mercado argentino, con soporte multi-moneda (ARS, USD Oficial, USD Crypto) y seguimiento de activos.
 
-![Home Intelligence Dashboard](https://via.placeholder.com/800x400?text=Home Intelligence+Dashboard+Screenshot)
+<img width="1895" height="946" alt="image" src="https://github.com/user-attachments/assets/5d33847c-743c-430d-9e2f-7ed2ef30e835" />
 
 ## 🚀 Características
 
