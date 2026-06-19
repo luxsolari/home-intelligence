@@ -23,14 +23,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2, Layers, Tags, ExternalLink, Pencil } from "lucide-react"
+import { TrendingUp, LayoutList, LayoutGrid, MoreHorizontal, Edit, Trash2, Layers, Tags, ExternalLink, Pencil, Plus } from "lucide-react"
 import { deleteAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
-import type { Asset, Account } from "@/lib/types"
+import type { Asset, Account, CryptoPrice } from "@/lib/types"
 import { AssetForm, ASSET_TYPE_LABELS } from "./asset-form"
 import { AssetsCompactRow } from "./assets-compact-row"
 import { AssetDetailsModal } from "./asset-details-modal"
 import { PortfolioForm } from "./portfolio-form"
+import { PortfolioCard } from "./portfolio-card"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
@@ -118,9 +119,11 @@ interface AssetsListProps {
   assets: Asset[]
   isAdmin?: boolean
   investmentAccounts?: Account[]
+  accountBalances?: Record<string, number>
+  cryptoPrices?: CryptoPrice[]
 }
 
-export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps) {
+export function AssetsList({ assets, investmentAccounts = [], accountBalances = {}, cryptoPrices = [] }: AssetsListProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const router = useRouter()
@@ -168,7 +171,7 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
     }
   }
 
-  if (assets.length === 0) {
+  if (assets.length === 0 && investmentAccounts.length === 0) {
     return (
       <Card className="p-12 text-center">
         <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -192,6 +195,9 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
         )}
         {section.label}{" "}
         <span className="text-xs font-normal">({section.assets.length})</span>
+        {section.account && !section.account.impacts_balance && (
+          <span className="text-[10px] font-normal text-muted-foreground border rounded px-1 py-0.5">excluida del balance</span>
+        )}
       </h4>
       <div className="flex items-center gap-3 flex-wrap">
         {/* Subtotales de cartera */}
@@ -234,39 +240,92 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
     </div>
   )
 
-  const renderCompactSection = (section: Section) => (
-    <div key={section.key ?? "sin-tipo"}>
-      {renderSectionHeader(section)}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[100px]">Tipo</TableHead>
-            <TableHead>Nombre</TableHead>
-            <TableHead className="hidden sm:table-cell">Plataforma</TableHead>
-            <TableHead className="hidden md:table-cell">USD</TableHead>
-            <TableHead className="hidden lg:table-cell">ARS</TableHead>
-            <TableHead className="w-10" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {section.assets.map((asset) => (
-            <AssetsCompactRow
-              key={asset.id}
-              asset={asset}
-              deletingId={deletingId}
-              onDelete={handleDelete}
-              onOpenDetail={setDetailAsset}
+  const renderCompactSection = (section: Section) => {
+    const cashBalance = section.account ? (accountBalances[section.account.id] ?? 0) : null
+    const currency = section.account?.currency ?? "ARS"
+    return (
+      <div key={section.key ?? "sin-tipo"}>
+        {renderSectionHeader(section)}
+        {cashBalance !== null && cashBalance > 0 && (
+          <div className="mb-2 flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <span>💵</span>
+              <span>Efectivo disponible</span>
+              <span className="hidden sm:inline text-xs">· no desplegado</span>
+            </div>
+            <span className="privacy-sensitive font-mono font-medium">
+              {currency === "ARS"
+                ? `$${cashBalance.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS`
+                : `US$${cashBalance.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`}
+            </span>
+          </div>
+        )}
+        {section.assets.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[100px]">Tipo</TableHead>
+                <TableHead>Nombre</TableHead>
+                <TableHead className="hidden sm:table-cell">Plataforma</TableHead>
+                <TableHead className="hidden md:table-cell">USD</TableHead>
+                <TableHead className="hidden lg:table-cell">ARS</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {section.assets.map((asset) => (
+                <AssetsCompactRow
+                  key={asset.id}
+                  asset={asset}
+                  deletingId={deletingId}
+                  onDelete={handleDelete}
+                  onOpenDetail={setDetailAsset}
+                  investmentAccounts={investmentAccounts}
+                  cryptoPrices={cryptoPrices}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        ) : section.account ? (
+          <div className="flex items-center justify-between rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground">
+            <span>Sin activos desplegados</span>
+            <AssetForm
               investmentAccounts={investmentAccounts}
+              defaultAccountId={section.account.id}
+              cryptoPrices={cryptoPrices}
+              trigger={
+                <Button variant="ghost" size="sm" className="h-7 text-xs">
+                  <Plus className="mr-1 h-3 w-3" />
+                  Agregar activo
+                </Button>
+              }
             />
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  )
+          </div>
+        ) : null}
+      </div>
+    )
+  }
 
-  const renderCardSection = (section: Section) => (
+  const renderCardSection = (section: Section) => {
+    const cashBalance = section.account ? (accountBalances[section.account.id] ?? 0) : null
+    const currency = section.account?.currency ?? "ARS"
+    return (
     <div key={section.key ?? "sin-tipo"}>
       {renderSectionHeader(section)}
+      {cashBalance !== null && cashBalance > 0 && (
+        <div className="mb-3 flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <span>💵</span>
+            <span>Efectivo disponible · no desplegado</span>
+          </div>
+          <span className="privacy-sensitive font-mono font-medium">
+            {currency === "ARS"
+              ? `$${cashBalance.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS`
+              : `US$${cashBalance.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`}
+          </span>
+        </div>
+      )}
+      {section.assets.length > 0 ? (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {section.assets.map((asset) => (
           <Card
@@ -306,6 +365,7 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
                       <AssetForm
                         asset={asset}
                         investmentAccounts={investmentAccounts}
+                        cryptoPrices={cryptoPrices}
                         trigger={
                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                             <Edit className="mr-2 h-4 w-4" />
@@ -362,8 +422,25 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
           </Card>
         ))}
       </div>
+      ) : section.account ? (
+        <div className="flex items-center justify-between rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground">
+          <span>Sin activos desplegados</span>
+          <AssetForm
+            investmentAccounts={investmentAccounts}
+            defaultAccountId={section.account.id}
+            cryptoPrices={cryptoPrices}
+            trigger={
+              <Button variant="ghost" size="sm" className="h-7 text-xs">
+                <Plus className="mr-1 h-3 w-3" />
+                Agregar activo
+              </Button>
+            }
+          />
+        </div>
+      ) : null}
     </div>
-  )
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -418,6 +495,28 @@ export function AssetsList({ assets, investmentAccounts = [] }: AssetsListProps)
           </div>
         </div>
       </div>
+
+      {/* Portfolio strip */}
+      {investmentAccounts.length > 0 && (
+        <div className="flex gap-3 overflow-x-auto pb-1">
+          {investmentAccounts.map((account) => (
+            <PortfolioCard
+              key={account.id}
+              account={account}
+              cashBalance={accountBalances[account.id] ?? 0}
+              assets={assets.filter((a) => a.account_id === account.id)}
+            />
+          ))}
+          <PortfolioForm
+            trigger={
+              <div className="flex min-w-[140px] flex-shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-3 text-muted-foreground opacity-60 hover:opacity-90 transition-opacity">
+                <Plus className="h-5 w-5" />
+                <span className="text-xs">Nueva cartera</span>
+              </div>
+            }
+          />
+        </div>
+      )}
 
       <div className="space-y-8">
         {viewMode === "compact"

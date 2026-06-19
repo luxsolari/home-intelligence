@@ -20,6 +20,8 @@ const assetSchema = z.object({
   platform: z.string().trim().max(120).nullable(),
   notes: z.string().trim().max(2000).nullable(),
   account_id: z.string().uuid().nullable(),
+  quantity: z.number().positive("La cantidad debe ser positiva").nullable().optional(),
+  ticker: z.string().trim().toUpperCase().max(20).nullable().optional(),
 })
 
 type AssetMutationInput = z.infer<typeof assetSchema>
@@ -93,72 +95,84 @@ async function validateInvestmentAccount(
   return null
 }
 
-// Sincroniza la transacción de despliegue de un activo con su estado actual.
-// Se llama tras crear o actualizar un activo para reflejar la vinculación
-// con una cuenta de inversión en el libro mayor.
+// Sincroniza la transacción de despliegue de un activo.
+// Solo actúa cuando la cuenta cambia: borra la tx anterior y crea una nueva.
+// El costo de despliegue es histórico e inmutable — no se actualiza al cambiar el valor del activo.
 async function manageDeploymentTransaction(opts: {
   assetId: string
   assetName: string
   userId: string
   oldAccountId: string | null
   newAccountId: string | null
-  oldAmountArs: number
-  oldAmountUsd: number
   newAmountArs: number
   newAmountUsd: number
 }) {
-  const {
-    assetId, assetName, userId,
-    oldAccountId, newAccountId,
-    oldAmountArs, oldAmountUsd,
-    newAmountArs, newAmountUsd,
-  } = opts
+  const { assetId, assetName, userId, oldAccountId, newAccountId, newAmountArs, newAmountUsd } = opts
 
-  // Usar admin client para transacciones de sistema (bypass RLS)
+  if (oldAccountId === newAccountId) return
+
   const admin = createAdminClient()
   const today = new Date()
   const txDate = today.toISOString().split("T")[0]
   const month = today.getMonth() + 1
   const year = today.getFullYear()
 
-  if (oldAccountId !== newAccountId) {
-    // Cuenta cambió: borrar tx de despliegue anterior (si existe) y crear nueva
-    if (oldAccountId) {
-      await admin.from("transactions").delete()
-        .eq("asset_id", assetId)
-        .eq("is_asset_deployment", true)
-    }
-    if (newAccountId) {
-      await admin.from("transactions").insert({
-        asset_id:             assetId,
-        account_id:           newAccountId,
-        category_id:          CATEGORY_ASSET_LINKED,
-        transaction_type:     "income",
-        amount_ars:           newAmountArs,
-        amount_usd_oficial:   newAmountUsd,
-        amount_usd_crypto:    newAmountUsd,
-        is_balance_deducting: false,
-        is_projected:         false,
-        is_asset_deployment:  true,
-        transaction_date:     txDate,
-        month,
-        year,
-        description:          `Activo vinculado: ${assetName}`,
-        created_by:           userId,
-        updated_by:           userId,
-      })
-    }
-  } else if (newAccountId && (oldAmountArs !== newAmountArs || oldAmountUsd !== newAmountUsd)) {
-    // Misma cuenta, montos cambiaron: actualizar tx existente
-    await admin.from("transactions")
-      .update({
-        amount_ars:         newAmountArs,
-        amount_usd_oficial: newAmountUsd,
-        amount_usd_crypto:  newAmountUsd,
-        updated_by:         userId,
-      })
+  if (oldAccountId) {
+    await admin.from("transactions").delete()
       .eq("asset_id", assetId)
       .eq("is_asset_deployment", true)
+  }
+
+  if (newAccountId) {
+    await admin.from("transactions").insert({
+      asset_id:             assetId,
+      account_id:           newAccountId,
+      category_id:          CATEGORY_ASSET_LINKED,
+      transaction_type:     "expense",
+      amount_ars:           newAmountArs,
+      amount_usd_oficial:   newAmountUsd,
+      amount_usd_crypto:    newAmountUsd,
+      is_balance_deducting: false,
+      is_projected:         false,
+      is_asset_deployment:  true,
+      transaction_date:     txDate,
+      month,
+      year,
+      description:          `Activo vinculado: ${assetName}`,
+      created_by:           userId,
+      updated_by:           userId,
+    })
+  }
+}
+
+// Resuelve los montos finales para un activo: si tiene ticker + cantidad,
+// calcula desde el precio más reciente en crypto_prices; si no, usa los montos manuales.
+async function resolveAssetAmounts(opts: {
+  supabase: Awaited<ReturnType<typeof createClient>>
+  ticker: string | null | undefined
+  quantity: number | null | undefined
+  manualAmountUsd: number
+  manualAmountArs: number
+}): Promise<{ amount_usd: number; amount_ars: number }> {
+  const { supabase, ticker, quantity, manualAmountUsd, manualAmountArs } = opts
+
+  if (!ticker || !quantity || quantity <= 0) {
+    return { amount_usd: manualAmountUsd, amount_ars: manualAmountArs }
+  }
+
+  const { data: priceRow } = await supabase
+    .from("crypto_prices")
+    .select("price_usd, price_ars")
+    .ilike("symbol", ticker)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!priceRow) return { amount_usd: manualAmountUsd, amount_ars: manualAmountArs }
+
+  return {
+    amount_usd: quantity * priceRow.price_usd,
+    amount_ars: quantity * priceRow.price_ars,
   }
 }
 
@@ -180,12 +194,24 @@ export async function createAsset(asset: AssetMutationInput) {
     const accountError = await validateInvestmentAccount(parsed.data.account_id)
     if (accountError) return { success: false, error: accountError }
 
+    const { amount_usd, amount_ars } = await resolveAssetAmounts({
+      supabase,
+      ticker: parsed.data.ticker,
+      quantity: parsed.data.quantity,
+      manualAmountUsd: parsed.data.amount_usd,
+      manualAmountArs: parsed.data.amount_ars,
+    })
+
     const { data, error } = await supabase
       .from("assets")
       .insert({
         ...parsed.data,
+        amount_usd,
+        amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
+        ticker: parsed.data.ticker || null,
+        quantity: parsed.data.quantity ?? null,
         last_updated: new Date().toISOString(),
         created_by: user.id,
         updated_by: user.id,
@@ -205,10 +231,8 @@ export async function createAsset(asset: AssetMutationInput) {
         userId:       user.id,
         oldAccountId: null,
         newAccountId: parsed.data.account_id,
-        oldAmountArs: 0,
-        oldAmountUsd: 0,
-        newAmountArs: parsed.data.amount_ars,
-        newAmountUsd: parsed.data.amount_usd,
+        newAmountArs: amount_ars,
+        newAmountUsd: amount_usd,
       })
     }
 
@@ -241,13 +265,25 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     const accountError = await validateInvestmentAccount(parsed.data.account_id, existing.account_id)
     if (accountError) return { success: false, error: accountError }
 
+    const { amount_usd, amount_ars } = await resolveAssetAmounts({
+      supabase,
+      ticker: parsed.data.ticker,
+      quantity: parsed.data.quantity,
+      manualAmountUsd: parsed.data.amount_usd,
+      manualAmountArs: parsed.data.amount_ars,
+    })
+
     const mutationClient = profile.role === "member" ? createAdminClient() : supabase
     const { data, error } = await mutationClient
       .from("assets")
       .update({
         ...parsed.data,
+        amount_usd,
+        amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
+        ticker: parsed.data.ticker || null,
+        quantity: parsed.data.quantity ?? null,
         last_updated: new Date().toISOString(),
         updated_by: user.id,
       })
@@ -266,10 +302,8 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       userId:       user.id,
       oldAccountId: existing.account_id,
       newAccountId: parsed.data.account_id,
-      oldAmountArs: Number(existing.amount_ars),
-      oldAmountUsd: Number(existing.amount_usd),
-      newAmountArs: parsed.data.amount_ars,
-      newAmountUsd: parsed.data.amount_usd,
+      newAmountArs: amount_ars,
+      newAmountUsd: amount_usd,
     })
 
     revalidateAssetPaths()

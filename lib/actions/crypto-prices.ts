@@ -141,6 +141,41 @@ export async function syncCryptoPricesFromAPI(
   }
 }
 
+export async function getLatestCryptoPrices(): Promise<{
+  success: boolean
+  data: CryptoPrice[]
+  error?: string
+}> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("crypto_prices")
+      .select("*")
+      .order("symbol", { ascending: true })
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      logServerError("Error fetching latest crypto prices:", error)
+      return { success: false, data: [], error: error.message }
+    }
+
+    // Keep only the most recent row per symbol
+    const seen = new Set<string>()
+    const latest: CryptoPrice[] = []
+    for (const row of (data ?? []) as CryptoPrice[]) {
+      if (!seen.has(row.symbol)) {
+        seen.add(row.symbol)
+        latest.push(row)
+      }
+    }
+
+    return { success: true, data: latest }
+  } catch (error: unknown) {
+    logServerError("Exception fetching latest crypto prices:", error)
+    return { success: false, data: [], error: "Error inesperado al cargar precios" }
+  }
+}
+
 export async function getCryptoPriceHistory(
   limit = 120,
 ): Promise<{ success: boolean; data: CryptoPrice[]; error?: string }> {

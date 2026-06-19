@@ -233,6 +233,8 @@ export interface Asset {
   asset_type: string | null
   platform: string | null
   notes: string | null
+  quantity: number | null
+  ticker: string | null
   last_updated: string
   account_id?: string | null
   account?: Account | null

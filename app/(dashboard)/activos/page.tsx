@@ -1,7 +1,8 @@
 import { Header } from "@/components/layout/header"
 import { getAssets } from "@/lib/actions/assets"
-import { getAccounts } from "@/lib/actions/accounts"
+import { getAccounts, getAccountBalances } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getLatestCryptoPrices } from "@/lib/actions/crypto-prices"
 import { AssetForm } from "@/components/activos/asset-form"
 import { AssetsList } from "@/components/activos/assets-list"
 import { PortfolioForm } from "@/components/activos/portfolio-form"
@@ -9,7 +10,12 @@ import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 
 export default async function ActivosPage() {
-  const [result, profile, accountsResult] = await Promise.all([getAssets(), getCurrentProfile(), getAccounts()])
+  const [result, profile, accountsResult, cryptoPricesResult] = await Promise.all([
+    getAssets(),
+    getCurrentProfile(),
+    getAccounts(),
+    getLatestCryptoPrices(),
+  ])
 
   if (!result.success || !result.data) {
     return (
@@ -32,6 +38,10 @@ export default async function ActivosPage() {
   const isAdmin = profile?.role === "admin"
   const investmentAccounts = (accountsResult.data ?? []).filter((a) => a.type === "investment")
   const activeInvestmentAccounts = investmentAccounts.filter((a) => a.is_active)
+  const cryptoPrices = cryptoPricesResult.data ?? []
+
+  const balancesResult = await getAccountBalances(investmentAccounts)
+  const accountBalances = balancesResult.balances
 
   // Calculate totals
   const totalUSD = includedAssets.reduce((sum, a) => sum + a.amount_usd, 0)
@@ -44,7 +54,7 @@ export default async function ActivosPage() {
       <Header title="Activos" subtitle="Carteras de inversión y patrimonio">
         <div className="flex items-center gap-2">
           <PortfolioForm />
-          <AssetForm investmentAccounts={activeInvestmentAccounts} />
+          <AssetForm investmentAccounts={activeInvestmentAccounts} cryptoPrices={cryptoPrices} />
         </div>
       </Header>
 
@@ -85,7 +95,13 @@ export default async function ActivosPage() {
           </Card>
         </div>
 
-        <AssetsList assets={assets} isAdmin={isAdmin} investmentAccounts={investmentAccounts} />
+        <AssetsList
+          assets={assets}
+          isAdmin={isAdmin}
+          investmentAccounts={investmentAccounts}
+          accountBalances={accountBalances}
+          cryptoPrices={cryptoPrices}
+        />
       </div>
     </div>
   )
