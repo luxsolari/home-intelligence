@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { Header } from "@/components/layout/header"
 import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAccounts } from "@/lib/actions/accounts"
@@ -33,34 +34,33 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const exchangeRates = exchangeRatesResult.data ?? []
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Proyecciones</h1>
-        <p className="text-sm text-muted-foreground">Planificá tus transacciones futuras</p>
+    <div className="flex flex-col">
+      <Header title="Proyecciones" subtitle="Planificá tus transacciones futuras" />
+
+      <div className="space-y-6 p-6">
+        <Suspense fallback={null}>
+          <ProjectedMonthSelector
+            month={month}
+            year={year}
+            unconfirmedCount={transactions.length}
+          />
+        </Suspense>
+
+        <ProjectedKpiCards transactions={transactions} accounts={accounts} />
+
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
+          </p>
+          <ProjectedTransactionFormButton
+            categories={categories}
+            accounts={accounts}
+            exchangeRates={exchangeRates}
+          />
+        </div>
+
+        <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
       </div>
-
-      <Suspense fallback={null}>
-        <ProjectedMonthSelector
-          month={month}
-          year={year}
-          unconfirmedCount={transactions.length}
-        />
-      </Suspense>
-
-      <ProjectedKpiCards transactions={transactions} accounts={accounts} />
-
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
-        </p>
-        <ProjectedTransactionFormButton
-          categories={categories}
-          accounts={accounts}
-          exchangeRates={exchangeRates}
-        />
-      </div>
-
-      <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
     </div>
   )
 }
