@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] "Decimales Fluidos" - 2026-06-19
+
+### Fixed
+- **Direct decimal amount entry** — Multi-currency inputs now preserve intermediate text such as `256.` instead of coercing it immediately to numeric `256`. Users can type `256.12` or `256,12` continuously in ARS, USD Oficial, and USD Crypto fields while exchange-rate calculations continue using the numeric value.
+
 ## [0.9.2] "Cursor Fijo" - 2026-06-19
 
 ### Fixed

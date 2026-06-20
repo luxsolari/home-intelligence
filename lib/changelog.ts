@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.2";
+export const APP_VERSION = "0.9.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.3",
+    date: "2026-06-19",
+    title: "Decimales Fluidos",
+    changes: [
+      {
+        type: "fixed",
+        title: "Carga directa de montos decimales",
+        description: "Los campos ARS, USD Oficial y USD Crypto conservan el separador decimal mientras escribís, por lo que ahora podés ingresar valores como 256.12 o 256,12 de corrido.",
+      },
+    ],
+  },
   {
     version: "0.9.2",
     date: "2026-06-19",
