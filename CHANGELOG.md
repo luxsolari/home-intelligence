@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] "Cursor Fijo" - 2026-06-19
+
+### Fixed
+- **Amount input cursor position** — Inserting a decimal point mid-number (e.g. placing cursor between digits and typing `.`) no longer jumps the cursor to end-of-string. Rewrote `AmountInput` to pre-emptively set the DOM value before calling `onChange`, so React's reconciliation sees `node.value === stateValue` and skips the DOM write that was resetting the cursor.
+
 ## [0.9.1] "Las Carteras" - 2026-06-19
 
 ### Added
