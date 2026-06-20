@@ -140,7 +140,8 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
                   const next = v as Exclude<Account["type"], "legacy">
                   setSelectedType(next)
                   if (next === "investment") setImpactsBalance(false)
-                  if (next === "savings") setImpactsBalance(true)
+                  if (next === "savings") setImpactsBalance(false)
+                  if (next === "credit_card") setImpactsBalance(false)
                 }}
                 required
               >
