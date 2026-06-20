@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.1";
+export const APP_VERSION = "0.9.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.2",
+    date: "2026-06-19",
+    title: "Cursor Fijo",
+    changes: [
+      {
+        type: "fixed",
+        title: "Cursor en campos de monto",
+        description: "Al ingresar un decimal en el medio de un número (ej. convertir '25625' en '256.25' posicionando el cursor y tipeando '.'), el cursor ya no salta al final del campo.",
+      },
+    ],
+  },
   {
     version: "0.9.1",
     date: "2026-06-19",
