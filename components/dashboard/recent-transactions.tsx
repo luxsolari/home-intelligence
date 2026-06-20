@@ -114,12 +114,12 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                 className="flex cursor-pointer items-center justify-between rounded-md py-2 transition-colors hover:bg-muted/30"
                 onClick={() => handleOpenTransactionDetails(transaction.id)}
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-medium">{transaction.description}</span>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">{transaction.description}</span>
                     <div className="flex items-center gap-2">
-                      <Badge className={cn("truncate max-w-[160px] text-xs font-normal", getCategoryBadgeStyle())}>
-                        {transaction.category}
+                      <Badge className={cn("max-w-[160px] text-xs font-normal", getCategoryBadgeStyle())}>
+                        <span className="truncate">{transaction.category}</span>
                       </Badge>
                       <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
                       {transaction.creator && (
