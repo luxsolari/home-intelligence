@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   calculateEffectiveRates,
   recalculateCurrencyAmounts,
+  updateCurrencyAmountFromDraft,
   type CurrencyAmounts,
   type CurrencyPins,
 } from "./multi-currency-utils"
@@ -20,6 +21,21 @@ const unpinned: CurrencyPins = {
 }
 
 describe("multi-currency calculations", () => {
+  it("preserves an intermediate decimal separator while editing an amount", () => {
+    const result = updateCurrencyAmountFromDraft(
+      "ars",
+      "256.",
+      { ars: 256, usdOficial: 0, usdCrypto: 0 },
+      { ars: true, usdOficial: false, usdCrypto: false },
+      rates,
+    )
+
+    expect(result.drafts.ars).toBe("256.")
+    expect(result.values.ars).toBe(256)
+    expect(result.drafts.usdOficial).toBe(String(result.values.usdOficial))
+    expect(result.drafts.usdCrypto).toBe(String(result.values.usdCrypto))
+  })
+
   it("converts ARS into both USD fields using sell rates", () => {
     expect(recalculateCurrencyAmounts(
       "ars",

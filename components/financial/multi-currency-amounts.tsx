@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
   calculateEffectiveRates,
+  currencyAmountsToDrafts,
   recalculateCurrencyAmounts,
+  updateCurrencyAmountFromDraft,
   type CurrencyAmounts,
   type CurrencyField,
   type CurrencyPins,
@@ -45,6 +47,7 @@ export function MultiCurrencyAmounts({
     usdCrypto: Number(initialValues.usdCrypto ?? 0),
   }
   const [values, setValues] = useState<CurrencyAmounts>(initial)
+  const [drafts, setDrafts] = useState(() => currencyAmountsToDrafts(initial))
   const [pins, setPins] = useState<CurrencyPins>({
     ars: initial.ars > 0,
     usdOficial: initial.usdOficial > 0,
@@ -69,6 +72,7 @@ export function MultiCurrencyAmounts({
 
   function updateValues(next: CurrencyAmounts) {
     setValues(next)
+    setDrafts(currencyAmountsToDrafts(next))
     onValuesChange?.(next)
   }
 
@@ -78,6 +82,7 @@ export function MultiCurrencyAmounts({
     const next = recalculateCurrencyAmounts(authoritativeField, sourceValues, pins, marketRates)
     setLastSource(authoritativeField)
     setValues(next)
+    setDrafts(currencyAmountsToDrafts(next))
     onValuesChange?.(next)
   // Values and callbacks are intentionally excluded: the external authoritative
   // value is the only trigger, while local pins preserve user overrides.
@@ -85,11 +90,13 @@ export function MultiCurrencyAmounts({
   }, [authoritativeField, authoritativeValue, marketRates])
 
   function handleAmountChange(field: CurrencyField, raw: string) {
-    const sourceValues = { ...values, [field]: Number.parseFloat(raw) || 0 }
     const nextPins = { ...pins, [field]: true }
+    const next = updateCurrencyAmountFromDraft(field, raw, values, nextPins, marketRates)
     setPins(nextPins)
     setLastSource(field)
-    updateValues(recalculateCurrencyAmounts(field, sourceValues, nextPins, marketRates))
+    setValues(next.values)
+    setDrafts(next.drafts)
+    onValuesChange?.(next.values)
   }
 
   function togglePin(field: CurrencyField) {
@@ -127,7 +134,7 @@ export function MultiCurrencyAmounts({
             <AmountInput
               id={`currency-${field}`}
               name={names[field]}
-              value={values[field] || ""}
+              value={drafts[field]}
               onChange={(event) => handleAmountChange(field, event.target.value)}
               placeholder="0.00"
               className={pins[field] ? "" : "bg-muted/40 text-muted-foreground"}

@@ -6,6 +6,8 @@ export interface CurrencyAmounts {
   usdCrypto: number
 }
 
+export type CurrencyAmountDrafts = Record<CurrencyField, string>
+
 export interface CurrencyPins {
   ars: boolean
   usdOficial: boolean
@@ -20,6 +22,14 @@ export interface CurrencyMarketRates {
 }
 
 const round = (value: number) => Number(value.toFixed(6))
+
+export function currencyAmountsToDrafts(values: CurrencyAmounts): CurrencyAmountDrafts {
+  return {
+    ars: values.ars === 0 ? "" : String(values.ars),
+    usdOficial: values.usdOficial === 0 ? "" : String(values.usdOficial),
+    usdCrypto: values.usdCrypto === 0 ? "" : String(values.usdCrypto),
+  }
+}
 
 export function recalculateCurrencyAmounts(
   source: CurrencyField,
@@ -48,6 +58,25 @@ export function recalculateCurrencyAmounts(
   }
 
   return next
+}
+
+export function updateCurrencyAmountFromDraft(
+  source: CurrencyField,
+  draft: string,
+  values: CurrencyAmounts,
+  pins: CurrencyPins,
+  rates: CurrencyMarketRates,
+): { values: CurrencyAmounts; drafts: CurrencyAmountDrafts } {
+  const sourceValues = { ...values, [source]: Number.parseFloat(draft) || 0 }
+  const nextValues = recalculateCurrencyAmounts(source, sourceValues, pins, rates)
+
+  return {
+    values: nextValues,
+    drafts: {
+      ...currencyAmountsToDrafts(nextValues),
+      [source]: draft,
+    },
+  }
 }
 
 export function calculateEffectiveRates(values: CurrencyAmounts): {
