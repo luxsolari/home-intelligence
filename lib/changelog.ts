@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.3";
+export const APP_VERSION = "0.9.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.9.4",
+    date: "2026-06-23",
+    title: "Deuda Visible",
+    changes: [
+      {
+        type: "fixed",
+        title: "Totales de deuda de tarjetas no se mostraban",
+        description: "Los resúmenes 'Deuda tarjetas' y 'Deuda tarjetas USD' en /cuentas mostraban $0 aunque las tarjetas tuvieran deuda. El filtro tomaba las tarjetas del perímetro de balance (que las excluye intencionalmente), por lo que el resultado siempre era vacío. Ahora la deuda se calcula sobre todas las cuentas de tipo tarjeta de crédito, independientemente del flag impacts_balance.",
+      },
+    ],
+  },
   {
     version: "0.9.3",
     date: "2026-06-19",

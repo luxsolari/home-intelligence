@@ -39,8 +39,10 @@ export default async function CuentasPage() {
   // Legado e inversión se excluyen: legado es backfill histórico, inversión se muestra en /activos.
   const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy" && a.type !== "investment")
   const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card")
-  const creditCardsARS = includedAccounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")
-  const creditCardsUSD = includedAccounts.filter((a) => a.type === "credit_card" && a.currency === "USD")
+  // Las tarjetas de crédito se toman de todos los accounts (independientemente de impacts_balance)
+  // porque la deuda existe aunque la cuenta esté excluida del balance neto.
+  const creditCardsARS = accounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")
+  const creditCardsUSD = accounts.filter((a) => a.type === "credit_card" && a.currency === "USD")
 
   const totalARS = liquidAccounts
     .filter((a) => a.currency === "ARS")
