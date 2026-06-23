@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] "Deuda Visible" - 2026-06-23
+
+### Fixed
+- **Credit card debt totals always zero** — The "Deuda tarjetas" and "Deuda tarjetas USD" summary cards on /cuentas were sourcing credit card accounts from `includedAccounts`, which already filtered out any account with `impacts_balance = false`. Since credit cards are intentionally excluded from the net balance perimeter, the filter returned an empty list and the totals showed $0. Fixed by deriving the credit card lists directly from `accounts` (all accounts), since the debt exists independently of whether the card impacts the balance.
+
 ## [0.9.3] "Decimales Fluidos" - 2026-06-19
 
 ### Fixed
