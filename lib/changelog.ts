@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.10.0",
     date: "2026-06-24",
-    title: "Reservas",
+    title: "El Colchón",
     changes: [
       {
         type: "improved",

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.10.0] "Reservas" - 2026-06-24
+## [0.10.0] "El Colchón" - 2026-06-24
 
 ### Changed
 - **Cuentas de Ahorro renombradas a Reservas** — El tipo de cuenta `savings` ahora se muestra como "Reserva" / "Reservas" en toda la interfaz. Las categorías de transferencia "Transf. a Ahorros" y "Transf. desde Ahorros" pasan a llamarse "Transf. a Reservas" y "Transf. desde Reservas". Incluye migración de base de datos que renombra las categorías built-in (UUIDs 000008 y 000009) y cualquier variante sembrada con el nombre anterior.
