@@ -158,8 +158,8 @@ const CATEGORY_ALIASES: Record<string, string> = {
   extraordinarios: "Extraordinarios",
   "saldo mes anterior": "Saldo Mes Anterior",
   "transf. a otras cuentas": "Transf. a Otras Cuentas",
-  "transf. a ahorros": "Transf. a Ahorros",
-  "transf. desde ahorros": "Transf. desde Ahorros",
+  "transf. a ahorros": "Transf. a Reservas",
+  "transf. desde ahorros": "Transf. desde Reservas",
   // Rubros de La Libretita
   casa: "Alquiler",
   trabajo: "Sueldo",
@@ -421,7 +421,7 @@ export function parseSubscriptionSheet(headers: string[], rows: Record<string, s
 export const TEMPLATE_CSV = `description;amount_ars;amount_usd_oficial;amount_usd_crypto;transaction_type;transaction_date;category_name;notes;account_id;account_name;account_type;account_currency;account_impacts_balance;destination_account_id;destination_account_name;destination_account_type;destination_account_currency;destination_account_impacts_balance;is_balance_deducting;transfer_direction;is_projected
 Alquiler Enero;300000;209.79;200.09;expense;2025-01-15;Alquiler;Pago mensual;;Banco ARS;bank;ARS;true;;;;;;false;;false
 Sueldo Enero;2233828.27;1562.12;1489.91;income;2025-01-05;Sueldo;;;Banco ARS;bank;ARS;true;;;;;;false;;false
-Transferencia a ahorros;402512.52;281.48;268.47;transfer;2025-01-10;Transf. a ahorros;;;Banco ARS;bank;ARS;true;;;;;;true;salida;false
+Transferencia a reservas;402512.52;281.48;268.47;transfer;2025-01-10;Transf. a ahorros;;;Banco ARS;bank;ARS;true;;;;;;true;salida;false
 
 Tambien se aceptan formatos del sheet:
 Concepto;Rubro;Monto ARS;Monto USD;Tipo;Fecha

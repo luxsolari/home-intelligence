@@ -22,7 +22,7 @@ import type { CurrencyAmounts } from "@/lib/multi-currency-utils"
 export const ASSET_TYPE_LABELS: Record<string, string> = {
   crypto: "Crypto",
   stocks: "Acciones",
-  savings: "Ahorros",
+  savings: "Reservas",
   other: "Otro",
 }
 
@@ -218,7 +218,7 @@ export function AssetForm({
               <SelectContent>
                 <SelectItem value="crypto">Crypto</SelectItem>
                 <SelectItem value="stocks">Acciones</SelectItem>
-                <SelectItem value="savings">Ahorros</SelectItem>
+                <SelectItem value="savings">Reservas</SelectItem>
                 <SelectItem value="other">Otro</SelectItem>
               </SelectContent>
             </Select>

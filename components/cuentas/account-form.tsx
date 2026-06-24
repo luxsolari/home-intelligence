@@ -25,7 +25,7 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   bank:           "Cuenta Bancaria",
   digital_wallet: "Billetera Digital",
   credit_card:    "Tarjeta de Crédito",
-  savings:        "Cuenta de Ahorro",
+  savings:        "Reserva",
   investment:     "Cuenta de Inversión",
   legacy:         "Legado",
 }

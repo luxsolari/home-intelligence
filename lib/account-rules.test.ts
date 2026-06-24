@@ -30,7 +30,7 @@ describe("account rules", () => {
       deploymentCount: 1,
     })).toEqual({
       allowed: false,
-      reason: "Desvinculá todos los activos antes de convertir la cartera en ahorro",
+      reason: "Desvinculá todos los activos antes de convertir la cartera en reserva",
     })
   })
 

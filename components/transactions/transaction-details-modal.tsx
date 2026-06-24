@@ -197,7 +197,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                 )}
                 {transaction.category?.is_savings_transfer && (
                   <Badge variant="outline" className="privacy-sensitive text-xs">
-                    🏦 Ahorros
+                    🏦 Reservas
                   </Badge>
                 )}
               </div>

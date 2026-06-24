@@ -29,7 +29,7 @@ export function canConvertAccountType(
     if (context.linkedAssetCount > 0 || context.deploymentCount > 0) {
       return {
         allowed: false,
-        reason: "Desvinculá todos los activos antes de convertir la cartera en ahorro",
+        reason: "Desvinculá todos los activos antes de convertir la cartera en reserva",
       }
     }
     return { allowed: true }

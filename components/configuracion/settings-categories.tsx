@@ -179,7 +179,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                             id={`edit-savings-${cat.id}`}
                           />
                           <Label htmlFor={`edit-savings-${cat.id}`} className="text-xs cursor-pointer">
-                            Ahorros
+                            Reservas
                           </Label>
                         </div>
                         {!editSavingsTransfer && (
@@ -213,7 +213,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         <>
                           {cat.is_savings_transfer ? (
                             <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
-                              Transferencia a ahorros
+                              Transferencia a reservas
                             </Badge>
                           ) : (
                             <Badge className={cn("text-[10px] h-5", getCategoryBadgeStyle())}>
@@ -376,7 +376,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
         {newType === "transfer" && (
           <div className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
             <div className="w-48 space-y-2">
-              <Label htmlFor="new-savings-toggle">¿Es transferencia a ahorros?</Label>
+              <Label htmlFor="new-savings-toggle">¿Es transferencia a reservas?</Label>
               <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
                 <Switch
                   id="new-savings-toggle"
