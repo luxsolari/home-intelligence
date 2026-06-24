@@ -12,13 +12,13 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.0";
+export const APP_VERSION = "0.9.5";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
-    version: "0.10.0",
+    version: "0.9.5",
     date: "2026-06-24",
     title: "El Colchón",
     changes: [
