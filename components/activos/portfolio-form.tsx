@@ -131,7 +131,7 @@ export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="investment">Inversión</SelectItem>
-                    <SelectItem value="savings">Ahorro</SelectItem>
+                    <SelectItem value="savings">Reserva</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.4";
+export const APP_VERSION = "0.10.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.0",
+    date: "2026-06-24",
+    title: "El Colchón",
+    changes: [
+      {
+        type: "improved",
+        title: "Cuentas de Ahorro renombradas a Reservas",
+        description: "El tipo de cuenta 'Ahorro' ahora se muestra como 'Reserva' en toda la app. Las categorías de transferencia 'Transf. a Ahorros' y 'Transf. desde Ahorros' pasan a llamarse 'Transf. a Reservas' y 'Transf. desde Reservas' para reflejar mejor la función de estas cuentas como contenedores de fondos reservados.",
+      },
+    ],
+  },
   {
     version: "0.9.4",
     date: "2026-06-23",

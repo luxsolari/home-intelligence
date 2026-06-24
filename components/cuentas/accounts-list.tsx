@@ -44,7 +44,7 @@ const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
   cash:           "Efectivo",
   bank:           "Cuentas Bancarias",
   digital_wallet: "Billeteras Digitales",
-  savings:        "Cuentas de Ahorro",
+  savings:        "Reservas",
   credit_card:    "Tarjetas de Crédito",
   legacy:         "Cuentas de Legado",
 }
