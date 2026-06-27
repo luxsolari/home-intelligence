@@ -22,7 +22,9 @@ const assetSchema = z.object({
   account_id: z.string().uuid().nullable(),
   quantity: z.number().positive("La cantidad debe ser positiva").nullable().optional(),
   ticker: z.string().trim().toUpperCase().max(20).nullable().optional(),
-  deployment_amount_native: z.number().finite().nonnegative().nullable().optional(),
+  // Removed: deployment_amount_native (deprecated, DB field stays)
+  // Added: amountAndTicker for consolidated crypto input
+  amountAndTicker: z.string().trim().optional().describe("Format: '100 BTC' or '0.5 ETH' or plain number '50000'"),
 })
 
 type AssetMutationInput = z.infer<typeof assetSchema>
@@ -124,6 +126,32 @@ async function resolveAssetAmounts(opts: {
   }
 }
 
+// Calcula el saldo disponible para desplegar en una cuenta de inversión:
+// saldo inicial de la cuenta menos la suma de los activos ya desplegados (amount_usd).
+async function getAvailableBalance(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  accountId: string,
+): Promise<number> {
+  const { data: account, error: accountError } = await supabase
+    .from("accounts")
+    .select("initial_balance")
+    .eq("id", accountId)
+    .eq("type", "investment")
+    .maybeSingle()
+
+  if (accountError || !account) return 0
+
+  const { data: assets, error: assetsError } = await supabase
+    .from("assets")
+    .select("amount_usd")
+    .eq("account_id", accountId)
+
+  if (assetsError || !assets) return 0
+
+  const deployed = assets.reduce((sum, a) => sum + (a.amount_usd || 0), 0)
+  return Math.max(0, (account.initial_balance || 0) - deployed)
+}
+
 function revalidateAssetPaths() {
   revalidatePath("/activos")
   revalidatePath("/cuentas")
@@ -150,17 +178,28 @@ export async function createAsset(asset: AssetMutationInput) {
       manualAmountArs: parsed.data.amount_ars,
     })
 
+    // Validar que el despliegue no exceda el saldo disponible de la cuenta
+    if (parsed.data.account_id) {
+      const availableBalance = await getAvailableBalance(supabase, parsed.data.account_id)
+      if (amount_usd > availableBalance) {
+        return {
+          success: false,
+          error: `No hay suficiente saldo disponible. Tienes US$${availableBalance.toFixed(2)} disponibles pero intentas desplegar US$${amount_usd.toFixed(2)}.`,
+        }
+      }
+    }
+
+    const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const { data, error } = await supabase
       .from("assets")
       .insert({
-        ...parsed.data,
+        ...dbFields,
         amount_usd,
         amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
-        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         created_by: user.id,
         updated_by: user.id,
@@ -192,7 +231,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
     const { data: existing } = await supabase
       .from("assets")
-      .select("created_by, account_id")
+      .select("created_by, account_id, amount_usd")
       .eq("id", id)
       .maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
@@ -210,18 +249,31 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       manualAmountArs: parsed.data.amount_ars,
     })
 
+    // Validar que el despliegue no exceda el saldo disponible.
+    // Restamos el monto del activo previo, ya que lo estamos reemplazando.
+    if (parsed.data.account_id) {
+      const availableBalance = await getAvailableBalance(supabase, parsed.data.account_id)
+      const additionalDeployment = amount_usd - (existing.amount_usd || 0)
+      if (additionalDeployment > availableBalance) {
+        return {
+          success: false,
+          error: `No hay suficiente saldo disponible. Tienes US$${availableBalance.toFixed(2)} disponibles pero intentas desplegar US$${additionalDeployment.toFixed(2)} adicionales.`,
+        }
+      }
+    }
+
+    const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const mutationClient = profile.role === "member" ? createAdminClient() : supabase
     const { data, error } = await mutationClient
       .from("assets")
       .update({
-        ...parsed.data,
+        ...dbFields,
         amount_usd,
         amount_ars,
         platform: parsed.data.platform || null,
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
-        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         updated_by: user.id,
       })

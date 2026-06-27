@@ -13,7 +13,7 @@ import { calculateAccountBalances, type AccountBalanceTransaction } from "@/lib/
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
-import type { Account, PermissionScope } from "@/lib/types"
+import type { Account, Asset, PermissionScope } from "@/lib/types"
 import { canConvertAccountType } from "@/lib/account-rules"
 
 const accountSchema = z.object({
@@ -506,5 +506,301 @@ export async function getAccountBalance(accountId: string): Promise<{
     success: result.success,
     balance: result.balances[accountId] ?? Number(account.initial_balance),
     error: result.error,
+  }
+}
+
+export async function getPortfolioDetail(portfolioId: string): Promise<{
+  success: boolean
+  error?: string
+  data?: {
+    portfolio: Account
+    assets: Asset[]
+    portfolioBalance: number
+    deployedAmount: number
+  }
+}> {
+  try {
+    const supabase = await createClient()
+
+    // 1. Obtener la cartera (solo cuentas de tipo "investment")
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("*")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .single()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 2. Obtener los activos de la cartera respetando el alcance de datos
+    const scopeUserId = await getScopeUserId()
+
+    let assetsQuery = supabase
+      .from("assets")
+      .select(`
+        *,
+        creator:profiles!assets_created_by_fkey(full_name, avatar_color),
+        updater:profiles!assets_updated_by_fkey(full_name, avatar_color)
+      `)
+      .eq("account_id", portfolioId)
+
+    if (scopeUserId) assetsQuery = assetsQuery.eq("created_by", scopeUserId)
+
+    const { data: assets, error: assetsError } = await assetsQuery
+
+    if (assetsError) {
+      logServerError("Error fetching portfolio assets:", assetsError)
+      return { success: false, error: "Error al cargar activos" }
+    }
+
+    // 3. Calcular saldos
+    // TODO: El cálculo real debería sumar las transacciones de despliegue de activos;
+    //       esta es una versión simplificada usando la suma de amount_usd de cada activo.
+    const deployedAmount = (assets ?? []).reduce(
+      (sum, asset) => sum + Number(asset.amount_usd ?? 0),
+      0,
+    )
+    const portfolioBalance = Number(portfolio.initial_balance ?? 0)
+
+    return {
+      success: true,
+      data: {
+        portfolio: portfolio as Account,
+        assets: (assets ?? []) as Asset[],
+        portfolioBalance,
+        deployedAmount,
+      },
+    }
+  } catch (error: unknown) {
+    logServerError("Error fetching portfolio detail:", error)
+    return { success: false, error: "Error inesperado" }
+  }
+}
+
+export async function updatePortfolioBalance(
+  portfolioId: string,
+  newInitialBalance: number,
+): Promise<{ success: boolean; error?: string; data?: Account }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden modificar carteras" }
+    }
+
+    // 2. Validar el monto (debe ser un número finito mayor o igual a 0)
+    if (!Number.isFinite(newInitialBalance) || newInitialBalance < 0) {
+      return { success: false, error: "El saldo inicial no es válido" }
+    }
+
+    const supabase = await createClient()
+
+    // 3. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 4. Actualizar el saldo inicial (efectivo disponible para desplegar)
+    const { data, error } = await supabase
+      .from("accounts")
+      .update({
+        initial_balance: newInitialBalance,
+        updated_by: currentProfile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", portfolioId)
+      .select()
+      .single()
+
+    if (error) {
+      logServerError("Error updating portfolio balance:", error)
+      return { success: false, error: "Error al actualizar el saldo" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true, data: data as Account }
+  } catch (error: unknown) {
+    logServerError("Error updating portfolio balance:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
+
+export async function updateAssetAllocations(
+  portfolioId: string,
+  allocations: Record<string, number>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden modificar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, initial_balance")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Cargar los activos actuales de la cartera
+    const { data: assets, error: assetsError } = await supabase
+      .from("assets")
+      .select("id, amount_usd")
+      .eq("account_id", portfolioId)
+
+    if (assetsError || !assets) {
+      return { success: false, error: "Error al cargar activos" }
+    }
+
+    // 4. Calcular el monto desplegado (suma de activos desplegados).
+    //    El rebalanceo redistribuye SOLO el monto desplegado, no el saldo total
+    //    de la cartera (efectivo disponible + desplegado). De lo contrario se
+    //    sobredesplegaría más allá del saldo inicial.
+    const deployedAmount = assets.reduce(
+      (sum, asset) => sum + Number(asset.amount_usd ?? 0),
+      0,
+    )
+
+    // 5. Actualizar cada activo con el nuevo monto según su porcentaje asignado.
+    //    Se asume amount_ars = amount_usd * 40 (TODO: usar tipo de cambio real).
+    for (const [assetId, percent] of Object.entries(allocations)) {
+      const newAmountUsd = deployedAmount > 0 ? (deployedAmount * percent) / 100 : 0
+      const { error: updateError } = await supabase
+        .from("assets")
+        .update({
+          amount_usd: newAmountUsd,
+          amount_ars: newAmountUsd * 40,
+          updated_by: currentProfile.id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", assetId)
+        .eq("account_id", portfolioId)
+
+      if (updateError) {
+        logServerError("Error updating asset allocation:", updateError)
+        return { success: false, error: "Error al actualizar la asignación" }
+      }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error updating asset allocations:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
+
+// Cierra una cartera marcándola como inactiva (is_active = false). Esto deshabilita
+// la edición pero conserva todo el historial de la cartera y sus activos.
+export async function closePortfolio(
+  portfolioId: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden cerrar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Marcar la cartera como inactiva (conserva el historial)
+    const { error } = await supabase
+      .from("accounts")
+      .update({
+        is_active: false,
+        updated_by: currentProfile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", portfolioId)
+
+    if (error) {
+      logServerError("Error closing portfolio:", error)
+      return { success: false, error: "Error al cerrar la cartera" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error closing portfolio:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
+
+// Elimina una cartera de forma permanente. Solo los administradores pueden hacerlo.
+// La eliminación de los activos asociados se realiza en cascada vía la FK.
+export async function deletePortfolio(
+  portfolioId: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y rol de administrador
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role !== "admin") {
+      return { success: false, error: "Solo los administradores pueden eliminar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Eliminar la cartera (los activos se eliminan en cascada vía la FK)
+    const { error } = await supabase
+      .from("accounts")
+      .delete()
+      .eq("id", portfolioId)
+
+    if (error) {
+      logServerError("Error deleting portfolio:", error)
+      return { success: false, error: "Error al eliminar la cartera" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error deleting portfolio:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
   }
 }

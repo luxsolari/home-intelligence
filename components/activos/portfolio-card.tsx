@@ -52,59 +52,76 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
           </span>
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
-          {onAddAsset && (
+          {onToggleActive && (
             <Button
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              title="Agregar activo"
-              onClick={onAddAsset}
+              title={account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onToggleActive()
+              }}
             >
-              <Plus className="h-3 w-3" />
+              {account.is_active ? <PowerOff className="h-3 w-3" /> : <Power className="h-3 w-3" />}
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="Eliminar cartera"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onDelete()
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-6 w-6" title="Gestionar cartera">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <MoreHorizontal className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
               <PortfolioForm
                 account={account}
                 trigger={
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                  <DropdownMenuItem onSelect={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                  }}>
                     <Edit className="mr-2 h-3.5 w-3.5" />
                     Editar cartera
                   </DropdownMenuItem>
                 }
               />
-              <DropdownMenuItem asChild>
-                <Link href={`/cuentas/${account.id}`}>
+              <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
+                <Link href={`/cuentas/${account.id}`} onClick={(e) => e.stopPropagation()}>
                   <ArrowUpRight className="mr-2 h-3.5 w-3.5" />
                   Ver movimientos
                 </Link>
               </DropdownMenuItem>
-              {onToggleActive && (
+              {onAddAsset && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={onToggleActive}>
-                    {account.is_active
-                      ? <PowerOff className="mr-2 h-3.5 w-3.5" />
-                      : <Power className="mr-2 h-3.5 w-3.5" />}
-                    {account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
-                  </DropdownMenuItem>
-                </>
-              )}
-              {onDelete && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onSelect={onDelete}
-                  >
-                    <Trash2 className="mr-2 h-3.5 w-3.5" />
-                    Eliminar cartera
+                  <DropdownMenuItem onSelect={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onAddAsset()
+                  }}>
+                    <Plus className="mr-2 h-3.5 w-3.5" />
+                    Agregar activo
                   </DropdownMenuItem>
                 </>
               )}

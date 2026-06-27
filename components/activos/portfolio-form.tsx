@@ -68,6 +68,10 @@ export function PortfolioForm({ account, trigger }: PortfolioFormProps) {
       if (result.success) {
         const isPending = "pending" in result && result.pending
         setOpen(false)
+        if (!account && "data" in result && result.data?.id) {
+          const portfolioId = result.data.id
+          router.push(`/activos/${portfolioId}`)
+        }
         router.refresh()
         toast({
           title: isPending ? "Solicitud enviada" : account ? "Cartera actualizada" : "Cartera creada",

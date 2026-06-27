@@ -12,11 +12,48 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.9.5";
+export const APP_VERSION = "0.10.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.0",
+    date: "2026-06-27",
+    title: "La Cartera Perfecta",
+    changes: [
+      {
+        type: "new",
+        title: "Página de detalle de cartera",
+        description: "Las carteras ahora tienen su propia página de detalle con visualización de salud de la cartera (disponible vs. desplegado), listado de activos, y controles de gestión (rebalancear, cerrar, eliminar).",
+      },
+      {
+        type: "new",
+        title: "Edición de saldo inicial de cartera",
+        description: "Establecé el efectivo disponible para desplegar en una cartera después de su creación. El saldo se usa para calcular cuánto efectivo te queda disponible vs. cuánto está invertido en activos.",
+      },
+      {
+        type: "new",
+        title: "Rebalanceo con sliders",
+        description: "Rebalanceá rápidamente una cartera usando sliders para ajustar la asignación porcentual de cada activo. Todos los montos se actualizan atómicamente al guardar.",
+      },
+      {
+        type: "new",
+        title: "Valor personalizado para cryptos",
+        description: "Si un ticker de cripto no se encuentra en la lista de precios, o si compraste a un precio diferente al de mercado, podés establecer un valor USD/ARS personalizado en la forma de activos.",
+      },
+      {
+        type: "improved",
+        title: "Flujo de creación de cartera simplificado",
+        description: "Creación rápida en diálogo modal → página de detalle para completar la distribución inicial. Menos pasos, menos confusión.",
+      },
+      {
+        type: "improved",
+        title: "Formulario de activos consolidado",
+        description: "Entrada única 'Cantidad y Ticker' para cryptos (ej: '100 BTC') en lugar de múltiples campos. Los montos se resuelven automáticamente desde la base de datos de precios.",
+      },
+    ],
+  },
   {
     version: "0.9.5",
     date: "2026-06-24",

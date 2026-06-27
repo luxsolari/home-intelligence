@@ -614,14 +614,19 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
       {investmentAccounts.length > 0 && (
         <div className="flex gap-3 overflow-x-auto pb-1">
           {investmentAccounts.map((account) => (
-            <PortfolioCard
+            <div
               key={account.id}
-              account={account}
-              cashBalance={accountBalances[account.id] ?? 0}
-              assets={assets.filter((a) => a.account_id === account.id)}
-              onToggleActive={() => setPortfolioLifecycle(account)}
-              onDelete={() => setPortfolioToDelete(account)}
-            />
+              className="flex-shrink-0 cursor-pointer"
+              onClick={() => router.push(`/activos/${account.id}`)}
+            >
+              <PortfolioCard
+                account={account}
+                cashBalance={accountBalances[account.id] ?? 0}
+                assets={assets.filter((a) => a.account_id === account.id)}
+                onToggleActive={() => setPortfolioLifecycle(account)}
+                onDelete={() => setPortfolioToDelete(account)}
+              />
+            </div>
           ))}
           <PortfolioForm
             trigger={
