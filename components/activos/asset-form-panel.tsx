@@ -51,6 +51,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
   const [amountArs, setAmountArs] = useState("")
   const [platform, setPlatform] = useState("")
   const [notes, setNotes] = useState("")
+  const [cryptoManualUsd, setCryptoManualUsd] = useState("")
+  const [cryptoManualArs, setCryptoManualArs] = useState("")
 
   // Pre-llena (modo edición) o resetea (modo creación) los campos al abrir el panel.
   useEffect(() => {
@@ -62,6 +64,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
     setAmountArs(asset?.amount_ars != null ? String(asset.amount_ars) : "")
     setPlatform(asset?.platform ?? "")
     setNotes(asset?.notes ?? "")
+    setCryptoManualUsd("")
+    setCryptoManualArs("")
     // Reconstruye "cantidad ticker" desde los campos estructurados existentes.
     if (asset?.asset_type === "crypto" && asset.quantity != null && asset.ticker) {
       setAmountAndTicker(`${asset.quantity} ${asset.ticker}`)
@@ -105,6 +109,17 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
       }
       quantity = parsed.quantity
       resolvedTicker = parsed.ticker
+
+      // Check if user provided manual override values
+      const manualUsd = Number.parseFloat(cryptoManualUsd) || 0
+      const manualArs = Number.parseFloat(cryptoManualArs) || 0
+
+      if (manualUsd > 0) {
+        // Use manual override
+        resolvedAmountUsd = manualUsd
+        resolvedAmountArs = manualArs > 0 ? manualArs : manualUsd * 40
+      }
+      // Otherwise, server will auto-calculate from crypto_prices
     } else if (assetType === "stocks") {
       resolvedAmountUsd = Number.parseFloat(amountUsd) || 0
       resolvedTicker = ticker.trim() ? ticker.trim().toUpperCase() : null
@@ -203,17 +218,50 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
 
           {/* Campos condicionales por tipo */}
           {assetType === "crypto" && (
-            <div className="space-y-2">
-              <Label htmlFor="asset-amount-ticker">Cantidad y Ticker</Label>
-              <Input
-                id="asset-amount-ticker"
-                value={amountAndTicker}
-                onChange={(event) => setAmountAndTicker(event.target.value)}
-                placeholder="Ej: 100 BTC, 0.5 ETH, 1000 USDT"
-              />
-              <p className="text-xs text-muted-foreground">
-                Formato: cantidad seguida de ticker (ej. 100 BTC)
-              </p>
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="asset-amount-ticker">Cantidad y Ticker</Label>
+                <Input
+                  id="asset-amount-ticker"
+                  value={amountAndTicker}
+                  onChange={(event) => setAmountAndTicker(event.target.value)}
+                  placeholder="Ej: 100 BTC, 0.5 ETH, 1000 USDT"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Formato: cantidad seguida de ticker (ej. 100 BTC)
+                </p>
+              </div>
+
+              <details className="rounded-md border px-3 py-2">
+                <summary className="cursor-pointer select-none text-sm font-medium">
+                  Establecer valor personalizado (opcional)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Usá esto si el ticker no se encuentra en la lista de precios o si necesitás ajustar el valor (ej: compré a otro precio).
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-usd">Valor USD</Label>
+                      <AmountInput
+                        id="crypto-manual-usd"
+                        value={cryptoManualUsd}
+                        onChange={(event) => setCryptoManualUsd(event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-ars">Valor ARS (opcional)</Label>
+                      <AmountInput
+                        id="crypto-manual-ars"
+                        value={cryptoManualArs}
+                        onChange={(event) => setCryptoManualArs(event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
           )}
 
