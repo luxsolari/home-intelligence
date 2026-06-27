@@ -578,3 +578,59 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
     return { success: false, error: "Error inesperado" }
   }
 }
+
+export async function updatePortfolioBalance(
+  portfolioId: string,
+  newInitialBalance: number,
+): Promise<{ success: boolean; error?: string; data?: Account }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden modificar carteras" }
+    }
+
+    // 2. Validar el monto (debe ser un número finito mayor o igual a 0)
+    if (!Number.isFinite(newInitialBalance) || newInitialBalance < 0) {
+      return { success: false, error: "El saldo inicial no es válido" }
+    }
+
+    const supabase = await createClient()
+
+    // 3. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 4. Actualizar el saldo inicial (efectivo disponible para desplegar)
+    const { data, error } = await supabase
+      .from("accounts")
+      .update({
+        initial_balance: newInitialBalance,
+        updated_by: currentProfile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", portfolioId)
+      .select()
+      .single()
+
+    if (error) {
+      logServerError("Error updating portfolio balance:", error)
+      return { success: false, error: "Error al actualizar el saldo" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true, data: data as Account }
+  } catch (error: unknown) {
+    logServerError("Error updating portfolio balance:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
