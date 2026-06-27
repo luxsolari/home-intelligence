@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.3";
+export const APP_VERSION = "0.10.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.4",
+    date: "2026-06-27",
+    title: "El Margen Sin Datos",
+    changes: [
+      {
+        type: "fixed",
+        title: "Pantalla de Cotizaciones dejó de bloquear con error de JavaScript",
+        description: "Criptomonedas recién agregadas podían tener variación 24h o capitalización de mercado nulas en la base de datos. El panel las procesaba sin validar, provocando un TypeError que tumbaba la página entera. Ahora muestra '−' en lugar de intentar formatear un valor ausente.",
+      },
+    ],
+  },
   {
     version: "0.10.3",
     date: "2026-06-27",
