@@ -238,11 +238,11 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
                 </summary>
                 <div className="mt-3 space-y-3">
                   <p className="text-xs text-muted-foreground">
-                    Usá esto si el ticker no se encuentra en la lista de precios o si necesitás ajustar el valor (ej: compré a otro precio).
+                    Ingresá el valor TOTAL en USD para esta posición (ej: si compraste 5000 USDT a $1.02, ingresá 5100 USD). Si dejas ARS en blanco, se calcula automáticamente (USD × 40).
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <Label htmlFor="crypto-manual-usd">Valor USD</Label>
+                      <Label htmlFor="crypto-manual-usd">Valor Total en USD</Label>
                       <AmountInput
                         id="crypto-manual-usd"
                         value={cryptoManualUsd}
@@ -251,7 +251,7 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="crypto-manual-ars">Valor ARS (opcional)</Label>
+                      <Label htmlFor="crypto-manual-ars">Valor Total en ARS (opcional)</Label>
                       <AmountInput
                         id="crypto-manual-ars"
                         value={cryptoManualArs}
