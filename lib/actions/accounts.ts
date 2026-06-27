@@ -671,17 +671,19 @@ export async function updateAssetAllocations(
       return { success: false, error: "Error al cargar activos" }
     }
 
-    // 4. Calcular el valor total de la cartera (efectivo + suma de activos desplegados)
+    // 4. Calcular el monto desplegado (suma de activos desplegados).
+    //    El rebalanceo redistribuye SOLO el monto desplegado, no el saldo total
+    //    de la cartera (efectivo disponible + desplegado). De lo contrario se
+    //    sobredesplegaría más allá del saldo inicial.
     const deployedAmount = assets.reduce(
       (sum, asset) => sum + Number(asset.amount_usd ?? 0),
       0,
     )
-    const totalPortfolioValue = Number(portfolio.initial_balance ?? 0) + deployedAmount
 
     // 5. Actualizar cada activo con el nuevo monto según su porcentaje asignado.
     //    Se asume amount_ars = amount_usd * 40 (TODO: usar tipo de cambio real).
     for (const [assetId, percent] of Object.entries(allocations)) {
-      const newAmountUsd = (totalPortfolioValue * percent) / 100
+      const newAmountUsd = deployedAmount > 0 ? (deployedAmount * percent) / 100 : 0
       const { error: updateError } = await supabase
         .from("assets")
         .update({
