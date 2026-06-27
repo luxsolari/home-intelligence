@@ -181,7 +181,6 @@ export function PortfolioDetailClient({
         })
         setCloseDialogOpen(false)
         router.push("/activos")
-        router.refresh()
       } else {
         toast({
           title: "Error",
@@ -218,7 +217,6 @@ export function PortfolioDetailClient({
         })
         setDeleteDialogOpen(false)
         router.push("/activos")
-        router.refresh()
       } else {
         toast({
           title: "Error",
