@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] "La Cartera Perfecta" - 2026-06-27
+
+### Added
+- **Portfolio detail page** — Each portfolio now has its own `/activos/[id]` page displaying portfolio health (cash available vs. deployed), asset list with inline edit/delete, and portfolio controls (rebalance, close, delete).
+- **Portfolio initial balance editor** — Set or adjust the portfolio's initial cash balance after creation. The health card shows how much cash is available to deploy vs. how much is already invested in assets.
+- **Rebalance mode with sliders** — Adjust asset allocations as percentages using sliders. All asset amounts update atomically when saved, and total allocation is validated (≤100%).
+- **Manual crypto value override** — For cryptos not in the price database or bought at a custom price, set a manual USD/ARS value in the asset form. Overrides auto-calculated pricing.
+- **Simplified portfolio creation flow** — Two-step workflow: quick create dialog (name only) → detail page for distributing initial assets. Reduces friction and cognitive load.
+
+### Improved
+- **Consolidated crypto input** — Asset form now accepts a single "Quantity & Ticker" field for cryptos (e.g., "100 BTC" or "0.5 ETH") instead of separate quantity/ticker fields. Amounts auto-resolve from the crypto price database.
+- **Portfolio UX navigation** — Clicking a portfolio card now navigates to its detail page rather than staying on the list view.
+
 ## [0.9.5] "El Colchón" - 2026-06-24
 
 ### Changed
