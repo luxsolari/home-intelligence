@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
+import { getTrackedCryptoOptions } from "@/lib/actions/crypto-prices"
+import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
 import type { Asset, CryptoPrice, ExchangeRate } from "@/lib/types"
@@ -61,16 +63,28 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
   const [amountUsd, setAmountUsd] = useState("")
   const [amountArs, setAmountArs] = useState("")
 
+  // Fresh prices fetched from DB when the panel opens (so stale server props don't block newly-synced coins)
+  const [freshCryptoPrices, setFreshCryptoPrices] = useState<CryptoPrice[]>(cryptoPrices ?? [])
+  const [freshExchangeRates, setFreshExchangeRates] = useState<ExchangeRate[]>(exchangeRates ?? [])
+
+  useEffect(() => {
+    if (!open) return
+    Promise.all([getTrackedCryptoOptions(), getLatestExchangeRates()]).then(([pricesResult, ratesResult]) => {
+      if (pricesResult.success) setFreshCryptoPrices(pricesResult.data)
+      if (ratesResult.success && ratesResult.data) setFreshExchangeRates(ratesResult.data)
+    })
+  }, [open])
+
   // Derived — live price lookup (always up-to-date, no useEffect needed)
-  const livePrice = cryptoPrices?.find(
+  const livePrice = freshCryptoPrices.find(
     (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase() && p.price_usd > 0,
   ) ?? null
   // Tracked but not yet synced (price_usd = 0)
-  const trackedNoPrice = !livePrice && !!cryptoPrices?.find(
+  const trackedNoPrice = !livePrice && freshCryptoPrices.some(
     (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase(),
   )
   // Use our own crypto exchange rate (not CoinGecko's ARS, which uses the official rate)
-  const cryptoArsRate = exchangeRates?.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? null
+  const cryptoArsRate = freshExchangeRates.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? null
   const qty = parseFloat(cryptoQuantity) || 0
   const computedUsd = !isEdit && livePrice && qty > 0 ? qty * livePrice.price_usd : null
   const computedArs = !isEdit && computedUsd !== null && cryptoArsRate
