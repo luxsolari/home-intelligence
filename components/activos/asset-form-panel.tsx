@@ -16,6 +16,7 @@ import { AmountInput } from "@/components/ui/amount-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Slider } from "@/components/ui/slider"
 import { parseAmountAndTicker } from "@/lib/crypto-amount-parser"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
@@ -53,6 +54,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
   const [notes, setNotes] = useState("")
   const [cryptoManualUsd, setCryptoManualUsd] = useState("")
   const [cryptoManualArs, setCryptoManualArs] = useState("")
+  const [availableBalance, setAvailableBalance] = useState<number>(0)
+  const [loadingBalance, setLoadingBalance] = useState(false)
 
   // Pre-llena (modo edición) o resetea (modo creación) los campos al abrir el panel.
   useEffect(() => {
@@ -73,6 +76,28 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
       setAmountAndTicker("")
     }
   }, [open, asset])
+
+  // Carga el saldo disponible de la cartera para limitar el slider de despliegue.
+  useEffect(() => {
+    if (!open || !accountId) return
+
+    const fetchBalance = async () => {
+      setLoadingBalance(true)
+      try {
+        const response = await fetch(`/api/portfolio-balance?accountId=${accountId}`)
+        if (response.ok) {
+          const data = await response.json()
+          setAvailableBalance(data.available)
+        }
+      } catch (error) {
+        logClientError("Error fetching portfolio balance:", error)
+      } finally {
+        setLoadingBalance(false)
+      }
+    }
+
+    fetchBalance()
+  }, [open, accountId])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -236,30 +261,41 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
                 <summary className="cursor-pointer select-none text-sm font-medium">
                   Establecer valor personalizado (opcional)
                 </summary>
-                <div className="mt-3 space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    Ingresá el valor TOTAL en USD para esta posición (ej: si compraste 5000 USDT a $1.02, ingresá 5100 USD). Si dejas ARS en blanco, se calcula automáticamente (USD × 40).
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="crypto-manual-usd">Valor Total en USD</Label>
-                      <AmountInput
-                        id="crypto-manual-usd"
-                        value={cryptoManualUsd}
-                        onChange={(event) => setCryptoManualUsd(event.target.value)}
-                        placeholder="0.00"
-                      />
+                <div className="mt-3 space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label>Valor Total en USD</Label>
+                      <span className="font-mono text-sm">
+                        US${(Number.parseFloat(cryptoManualUsd) || 0).toFixed(2)}
+                      </span>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="crypto-manual-ars">Valor Total en ARS (opcional)</Label>
-                      <AmountInput
-                        id="crypto-manual-ars"
-                        value={cryptoManualArs}
-                        onChange={(event) => setCryptoManualArs(event.target.value)}
-                        placeholder="0.00"
-                      />
+                    <Slider
+                      value={[Number.parseFloat(cryptoManualUsd) || 0]}
+                      onValueChange={(value) => setCryptoManualUsd(String(value[0]))}
+                      max={availableBalance}
+                      step={0.01}
+                      className="w-full"
+                      disabled={loadingBalance || availableBalance <= 0}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>$0</span>
+                      <span>US${availableBalance.toFixed(2)} (disponible)</span>
                     </div>
                   </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="crypto-manual-ars">Valor Total en ARS (opcional)</Label>
+                    <AmountInput
+                      id="crypto-manual-ars"
+                      value={cryptoManualArs}
+                      onChange={(event) => setCryptoManualArs(event.target.value)}
+                      placeholder="0.00"
+                    />
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    Ingresá el valor TOTAL en USD (usá el slider). Si dejás ARS en blanco, se calcula automáticamente (USD × 40).
+                  </p>
                 </div>
               </details>
             </div>
