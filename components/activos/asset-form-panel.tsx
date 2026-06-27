@@ -54,8 +54,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
   const [notes, setNotes] = useState("")
   const [cryptoManualUsd, setCryptoManualUsd] = useState("")
   const [cryptoManualArs, setCryptoManualArs] = useState("")
-  const [priceFromDB, setPriceFromDB] = useState(false)
-  const [overrideOpen, setOverrideOpen] = useState(false)
+  const [pricePerUnit, setPricePerUnit] = useState<{ usd: number; ars: number } | null>(null)
+  const [manualOpen, setManualOpen] = useState(false)
 
   // Pre-llena (modo edición) o resetea (modo creación) los campos al abrir el panel.
   useEffect(() => {
@@ -67,19 +67,17 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
     setAmountArs(asset?.amount_ars != null ? String(asset.amount_ars) : "")
     setPlatform(asset?.platform ?? "")
     setNotes(asset?.notes ?? "")
-    setPriceFromDB(false)
-    // En edición, pre-llena los campos de override con los valores guardados y los muestra.
+    setPricePerUnit(null)
     if (asset?.asset_type === "crypto") {
       const hasStoredAmounts = (asset.amount_usd ?? 0) > 0
       setCryptoManualUsd(hasStoredAmounts ? String(asset.amount_usd) : "")
       setCryptoManualArs(hasStoredAmounts && (asset.amount_ars ?? 0) > 0 ? String(asset.amount_ars) : "")
-      setOverrideOpen(hasStoredAmounts)
+      setManualOpen(hasStoredAmounts)
     } else {
       setCryptoManualUsd("")
       setCryptoManualArs("")
-      setOverrideOpen(false)
+      setManualOpen(false)
     }
-    // Reconstruye "cantidad ticker" desde los campos estructurados existentes.
     if (asset?.asset_type === "crypto" && asset.quantity != null && asset.ticker) {
       setAmountAndTicker(`${asset.quantity} ${asset.ticker}`)
     } else {
@@ -92,19 +90,28 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
     if (assetType !== "crypto" || !cryptoPrices || isEdit) return
     const parsed = parseAmountAndTicker(amountAndTicker.trim())
     if (!parsed.parsed || parsed.ticker === null || parsed.quantity === null) {
-      setPriceFromDB(false)
+      setPricePerUnit(null)
       return
     }
     const price = cryptoPrices.find((p) => p.symbol.toUpperCase() === parsed.ticker!.toUpperCase())
-    if (!price) {
-      setPriceFromDB(false)
+    if (!price || price.price_usd <= 0) {
+      setPricePerUnit(null)
       return
     }
-    setCryptoManualUsd((parsed.quantity * price.price_usd).toFixed(2))
-    setCryptoManualArs((parsed.quantity * price.price_ars).toFixed(2))
-    setPriceFromDB(true)
-    setOverrideOpen(true)
+    const unitPrice = { usd: price.price_usd, ars: price.price_ars }
+    setPricePerUnit(unitPrice)
+    setCryptoManualUsd((parsed.quantity * unitPrice.usd).toFixed(2))
+    setCryptoManualArs((parsed.quantity * unitPrice.ars).toFixed(2))
   }, [amountAndTicker, assetType, cryptoPrices, isEdit])
+
+  function handleUsdChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const val = e.target.value
+    setCryptoManualUsd(val)
+    if (pricePerUnit && pricePerUnit.usd > 0) {
+      const usd = Number.parseFloat(val) || 0
+      setCryptoManualArs((usd * (pricePerUnit.ars / pricePerUnit.usd)).toFixed(2))
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -142,16 +149,13 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
       quantity = parsed.quantity
       resolvedTicker = parsed.ticker
 
-      // Check if user provided manual override values
       const manualUsd = Number.parseFloat(cryptoManualUsd) || 0
       const manualArs = Number.parseFloat(cryptoManualArs) || 0
 
       if (manualUsd > 0) {
-        // Use manual override
         resolvedAmountUsd = manualUsd
         resolvedAmountArs = manualArs > 0 ? manualArs : manualUsd * 40
       }
-      // Otherwise, server will auto-calculate from crypto_prices
     } else if (assetType === "stocks") {
       resolvedAmountUsd = Number.parseFloat(amountUsd) || 0
       resolvedTicker = ticker.trim() ? ticker.trim().toUpperCase() : null
@@ -264,42 +268,82 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                 </p>
               </div>
 
-              <details
-                className="rounded-md border px-3 py-2"
-                open={overrideOpen}
-                onToggle={(e) => setOverrideOpen(e.currentTarget.open)}
-              >
-                <summary className="cursor-pointer select-none text-sm font-medium">
-                  Establecer valor personalizado (opcional)
-                </summary>
-                <div className="mt-3 space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="crypto-manual-usd">Valor Total en USD</Label>
-                    <AmountInput
-                      id="crypto-manual-usd"
-                      value={cryptoManualUsd}
-                      onChange={(e) => { setCryptoManualUsd(e.target.value); setPriceFromDB(false) }}
-                      placeholder="0.00"
-                    />
+              {pricePerUnit ? (
+                <div className="space-y-3 rounded-md border bg-muted/30 px-3 py-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Cotización de mercado
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-muted-foreground">Precio por unidad</p>
+                      <p className="font-mono text-sm font-medium">
+                        US${pricePerUnit.usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                      </p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        ${pricePerUnit.ars.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="crypto-manual-ars">Valor Total en ARS (opcional)</Label>
-                    <AmountInput
-                      id="crypto-manual-ars"
-                      value={cryptoManualArs}
-                      onChange={(e) => { setCryptoManualArs(e.target.value); setPriceFromDB(false) }}
-                      placeholder="0.00"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-usd">Total USD</Label>
+                      <AmountInput
+                        id="crypto-manual-usd"
+                        value={cryptoManualUsd}
+                        onChange={handleUsdChange}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-ars">Total ARS</Label>
+                      <AmountInput
+                        id="crypto-manual-ars"
+                        value={cryptoManualArs}
+                        onChange={(e) => setCryptoManualArs(e.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
                   </div>
-
                   <p className="text-xs text-muted-foreground">
-                    {priceFromDB
-                      ? "Precio calculado desde la base de datos. Editá para personalizar."
-                      : "Dejá ARS en blanco para calcularlo automáticamente (USD × cotización actual)."}
+                    Editá el total en USD para recalcular ARS automáticamente.
                   </p>
                 </div>
-              </details>
+              ) : (
+                <details
+                  className="rounded-md border px-3 py-2"
+                  open={manualOpen}
+                  onToggle={(e) => setManualOpen(e.currentTarget.open)}
+                >
+                  <summary className="cursor-pointer select-none text-sm font-medium">
+                    {isEdit ? "Valores actuales" : "Establecer valor personalizado (opcional)"}
+                  </summary>
+                  <div className="mt-3 space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-usd">Valor Total en USD</Label>
+                      <AmountInput
+                        id="crypto-manual-usd"
+                        value={cryptoManualUsd}
+                        onChange={(e) => setCryptoManualUsd(e.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="crypto-manual-ars">Valor Total en ARS (opcional)</Label>
+                      <AmountInput
+                        id="crypto-manual-ars"
+                        value={cryptoManualArs}
+                        onChange={(e) => setCryptoManualArs(e.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    {!isEdit && (
+                      <p className="text-xs text-muted-foreground">
+                        Dejá ARS en blanco para calcularlo automáticamente (USD × cotización actual).
+                      </p>
+                    )}
+                  </div>
+                </details>
+              )}
             </div>
           )}
 
