@@ -290,7 +290,7 @@ export function PortfolioDetailClient({
         <AlertDialog
           open={closeDialogOpen}
           onOpenChange={(open) => {
-            if (!processingLifecycle) setCloseDialogOpen(open)
+            if (open) setCloseDialogOpen(true)
           }}
         >
           <AlertDialogContent>
@@ -302,7 +302,12 @@ export function PortfolioDetailClient({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={processingLifecycle}>Cancelar</AlertDialogCancel>
+              <AlertDialogCancel
+                disabled={processingLifecycle}
+                onClick={() => setCloseDialogOpen(false)}
+              >
+                Cancelar
+              </AlertDialogCancel>
               <AlertDialogAction
                 onClick={(event) => {
                   event.preventDefault()
@@ -319,7 +324,7 @@ export function PortfolioDetailClient({
         <AlertDialog
           open={deleteDialogOpen}
           onOpenChange={(open) => {
-            if (!processingLifecycle) setDeleteDialogOpen(open)
+            if (open) setDeleteDialogOpen(true)
           }}
         >
           <AlertDialogContent>
@@ -332,7 +337,12 @@ export function PortfolioDetailClient({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={processingLifecycle}>Cancelar</AlertDialogCancel>
+              <AlertDialogCancel
+                disabled={processingLifecycle}
+                onClick={() => setDeleteDialogOpen(false)}
+              >
+                Cancelar
+              </AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={(event) => {
