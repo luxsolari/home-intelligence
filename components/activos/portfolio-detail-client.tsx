@@ -89,8 +89,7 @@ export function PortfolioDetailClient({
   }
 
   // TODO: Implementar la actualización atómica de múltiples activos (updateAllAssets).
-  function handleRebalanceSave(allocations: Record<string, number>) {
-    logClientError("[v0] Rebalance pendiente de implementación", allocations)
+  function handleRebalanceSave(_allocations: Record<string, number>) {
     toast({
       title: "Próximamente",
       description: "El rebalanceo de la cartera todavía no está disponible.",

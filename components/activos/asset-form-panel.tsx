@@ -20,7 +20,6 @@ import { parseAmountAndTicker } from "@/lib/crypto-amount-parser"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
-import { useRouter } from "next/navigation"
 import type { Asset } from "@/lib/types"
 
 type AssetType = "crypto" | "stocks" | "savings" | "other"
@@ -40,7 +39,6 @@ interface AssetFormPanelProps {
 }
 
 export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFormPanelProps) {
-  const router = useRouter()
   const { toast } = useToast()
   const isEdit = Boolean(asset)
 
@@ -138,7 +136,6 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
             : "El activo se creó correctamente",
         })
         onOpenChange(false)
-        router.refresh()
       } else {
         toast({
           title: "Error",
