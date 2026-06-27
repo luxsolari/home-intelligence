@@ -13,7 +13,7 @@ import { AssetFormPanel } from "@/components/activos/asset-form-panel"
 import { RebalanceMode } from "@/components/activos/rebalance-mode"
 import { PortfolioDetailMenu } from "@/components/activos/portfolio-detail-menu"
 import { deleteAsset } from "@/lib/actions/assets"
-import { updatePortfolioBalance } from "@/lib/actions/accounts"
+import { updateAssetAllocations, updatePortfolioBalance } from "@/lib/actions/accounts"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
 import type { Account, Asset } from "@/lib/types"
@@ -142,12 +142,33 @@ export function PortfolioDetailClient({
     }
   }
 
-  // TODO: Implementar la actualización atómica de múltiples activos (updateAllAssets).
-  function handleRebalanceSave(_allocations: Record<string, number>) {
-    toast({
-      title: "Próximamente",
-      description: "El rebalanceo de la cartera todavía no está disponible.",
-    })
+  // Actualiza de forma atómica los montos de todos los activos según las
+  // nuevas asignaciones porcentuales definidas en el modo rebalanceo.
+  async function handleRebalanceSave(allocations: Record<string, number>) {
+    try {
+      const result = await updateAssetAllocations(portfolio.id, allocations)
+      if (result.success) {
+        toast({
+          title: "Portafolio rebalanceado",
+          description: "La distribución se actualizó correctamente.",
+        })
+        setRebalanceOpen(false)
+        router.refresh()
+      } else {
+        toast({
+          title: "Error",
+          description: result.error ?? "No se pudo rebalancear la cartera",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      logClientError("Error rebalancing portfolio:", error)
+      toast({
+        title: "Error",
+        description: "Ocurrió un error inesperado",
+        variant: "destructive",
+      })
+    }
   }
 
   // TODO: Implementar el cierre de la cartera (desactivar la cuenta y recargar).

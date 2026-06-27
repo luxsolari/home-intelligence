@@ -634,3 +634,75 @@ export async function updatePortfolioBalance(
     return { success: false, error: getErrorMessage(error, "Error inesperado") }
   }
 }
+
+export async function updateAssetAllocations(
+  portfolioId: string,
+  allocations: Record<string, number>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden modificar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, initial_balance")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Cargar los activos actuales de la cartera
+    const { data: assets, error: assetsError } = await supabase
+      .from("assets")
+      .select("id, amount_usd")
+      .eq("account_id", portfolioId)
+
+    if (assetsError || !assets) {
+      return { success: false, error: "Error al cargar activos" }
+    }
+
+    // 4. Calcular el valor total de la cartera (efectivo + suma de activos desplegados)
+    const deployedAmount = assets.reduce(
+      (sum, asset) => sum + Number(asset.amount_usd ?? 0),
+      0,
+    )
+    const totalPortfolioValue = Number(portfolio.initial_balance ?? 0) + deployedAmount
+
+    // 5. Actualizar cada activo con el nuevo monto según su porcentaje asignado.
+    //    Se asume amount_ars = amount_usd * 40 (TODO: usar tipo de cambio real).
+    for (const [assetId, percent] of Object.entries(allocations)) {
+      const newAmountUsd = (totalPortfolioValue * percent) / 100
+      const { error: updateError } = await supabase
+        .from("assets")
+        .update({
+          amount_usd: newAmountUsd,
+          amount_ars: newAmountUsd * 40,
+          updated_by: currentProfile.id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", assetId)
+        .eq("account_id", portfolioId)
+
+      if (updateError) {
+        logServerError("Error updating asset allocation:", updateError)
+        return { success: false, error: "Error al actualizar la asignación" }
+      }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error updating asset allocations:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
