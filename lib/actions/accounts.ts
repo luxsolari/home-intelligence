@@ -551,6 +551,7 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
     const { data: assets, error: assetsError } = await assetsQuery
 
     if (assetsError) {
+      logServerError("Error fetching portfolio assets:", assetsError)
       return { success: false, error: "Error al cargar activos" }
     }
 
