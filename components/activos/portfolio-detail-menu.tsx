@@ -29,12 +29,20 @@ export function PortfolioDetailMenu({ onRebalanceClick, onCloseClick, onDeleteCl
           Rebalancear
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onCloseClick}>
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.stopPropagation()
+            onCloseClick()
+          }}
+        >
           Cerrar Cartera
         </DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
-          onSelect={onDeleteClick}
+          onClick={(e) => {
+            e.stopPropagation()
+            onDeleteClick()
+          }}
         >
           Eliminar
         </DropdownMenuItem>
