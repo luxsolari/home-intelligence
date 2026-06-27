@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.0";
+export const APP_VERSION = "0.10.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.1",
+    date: "2026-06-27",
+    title: "El Rédito",
+    changes: [
+      {
+        type: "fixed",
+        title: "Ingresos y gastos directos en cuentas Reserva",
+        description: "Las cuentas de tipo Reserva (Mercadopago, caja de ahorro, etc.) ya permiten registrar Ingresos y Gastos directamente, sin necesidad de crear transferencias ficticias. Útil para intereses, rendimientos o cargos que se acreditan/debitan directamente en la reserva.",
+      },
+    ],
+  },
   {
     version: "0.10.0",
     date: "2026-06-27",
