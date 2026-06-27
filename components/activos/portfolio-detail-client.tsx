@@ -31,7 +31,7 @@ import {
 } from "@/lib/actions/accounts"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
-import type { Account, Asset } from "@/lib/types"
+import type { Account, Asset, CryptoPrice } from "@/lib/types"
 
 interface PortfolioDetailClientProps {
   portfolio: Account
@@ -39,6 +39,7 @@ interface PortfolioDetailClientProps {
   portfolioBalance: number
   deployedAmount: number
   exchangeRate?: number
+  cryptoPrices?: CryptoPrice[]
 }
 
 export function PortfolioDetailClient({
@@ -47,6 +48,7 @@ export function PortfolioDetailClient({
   portfolioBalance,
   deployedAmount,
   exchangeRate = 1,
+  cryptoPrices,
 }: PortfolioDetailClientProps) {
   const router = useRouter()
   const { toast } = useToast()
@@ -277,6 +279,7 @@ export function PortfolioDetailClient({
         accountId={portfolio.id}
         open={assetFormOpen}
         onOpenChange={handleFormClose}
+        cryptoPrices={cryptoPrices}
       />
 
         <RebalanceMode

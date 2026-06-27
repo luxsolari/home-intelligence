@@ -16,12 +16,11 @@ import { AmountInput } from "@/components/ui/amount-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Slider } from "@/components/ui/slider"
 import { parseAmountAndTicker } from "@/lib/crypto-amount-parser"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
-import type { Asset } from "@/lib/types"
+import type { Asset, CryptoPrice } from "@/lib/types"
 
 type AssetType = "crypto" | "stocks" | "savings" | "other"
 
@@ -37,9 +36,10 @@ interface AssetFormPanelProps {
   accountId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  cryptoPrices?: CryptoPrice[]
 }
 
-export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFormPanelProps) {
+export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPrices }: AssetFormPanelProps) {
   const { toast } = useToast()
   const isEdit = Boolean(asset)
 
@@ -54,8 +54,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
   const [notes, setNotes] = useState("")
   const [cryptoManualUsd, setCryptoManualUsd] = useState("")
   const [cryptoManualArs, setCryptoManualArs] = useState("")
-  const [availableBalance, setAvailableBalance] = useState<number>(0)
-  const [loadingBalance, setLoadingBalance] = useState(false)
+  const [priceFromDB, setPriceFromDB] = useState(false)
+  const [overrideOpen, setOverrideOpen] = useState(false)
 
   // Pre-llena (modo edición) o resetea (modo creación) los campos al abrir el panel.
   useEffect(() => {
@@ -67,8 +67,18 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
     setAmountArs(asset?.amount_ars != null ? String(asset.amount_ars) : "")
     setPlatform(asset?.platform ?? "")
     setNotes(asset?.notes ?? "")
-    setCryptoManualUsd("")
-    setCryptoManualArs("")
+    setPriceFromDB(false)
+    // En edición, pre-llena los campos de override con los valores guardados y los muestra.
+    if (asset?.asset_type === "crypto") {
+      const hasStoredAmounts = (asset.amount_usd ?? 0) > 0
+      setCryptoManualUsd(hasStoredAmounts ? String(asset.amount_usd) : "")
+      setCryptoManualArs(hasStoredAmounts && (asset.amount_ars ?? 0) > 0 ? String(asset.amount_ars) : "")
+      setOverrideOpen(hasStoredAmounts)
+    } else {
+      setCryptoManualUsd("")
+      setCryptoManualArs("")
+      setOverrideOpen(false)
+    }
     // Reconstruye "cantidad ticker" desde los campos estructurados existentes.
     if (asset?.asset_type === "crypto" && asset.quantity != null && asset.ticker) {
       setAmountAndTicker(`${asset.quantity} ${asset.ticker}`)
@@ -77,27 +87,24 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
     }
   }, [open, asset])
 
-  // Carga el saldo disponible de la cartera para limitar el slider de despliegue.
+  // Cuando cambia "cantidad ticker", busca el precio en la base de datos y auto-llena los campos.
   useEffect(() => {
-    if (!open || !accountId) return
-
-    const fetchBalance = async () => {
-      setLoadingBalance(true)
-      try {
-        const response = await fetch(`/api/portfolio-balance?accountId=${accountId}`)
-        if (response.ok) {
-          const data = await response.json()
-          setAvailableBalance(data.available)
-        }
-      } catch (error) {
-        logClientError("Error fetching portfolio balance:", error)
-      } finally {
-        setLoadingBalance(false)
-      }
+    if (assetType !== "crypto" || !cryptoPrices || isEdit) return
+    const parsed = parseAmountAndTicker(amountAndTicker.trim())
+    if (!parsed.parsed || parsed.ticker === null || parsed.quantity === null) {
+      setPriceFromDB(false)
+      return
     }
-
-    fetchBalance()
-  }, [open, accountId])
+    const price = cryptoPrices.find((p) => p.symbol.toUpperCase() === parsed.ticker!.toUpperCase())
+    if (!price) {
+      setPriceFromDB(false)
+      return
+    }
+    setCryptoManualUsd((parsed.quantity * price.price_usd).toFixed(2))
+    setCryptoManualArs((parsed.quantity * price.price_ars).toFixed(2))
+    setPriceFromDB(true)
+    setOverrideOpen(true)
+  }, [amountAndTicker, assetType, cryptoPrices, isEdit])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -257,30 +264,23 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
                 </p>
               </div>
 
-              <details className="rounded-md border px-3 py-2">
+              <details
+                className="rounded-md border px-3 py-2"
+                open={overrideOpen}
+                onToggle={(e) => setOverrideOpen(e.currentTarget.open)}
+              >
                 <summary className="cursor-pointer select-none text-sm font-medium">
                   Establecer valor personalizado (opcional)
                 </summary>
                 <div className="mt-3 space-y-4">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label>Valor Total en USD</Label>
-                      <span className="font-mono text-sm">
-                        US${(Number.parseFloat(cryptoManualUsd) || 0).toFixed(2)}
-                      </span>
-                    </div>
-                    <Slider
-                      value={[Number.parseFloat(cryptoManualUsd) || 0]}
-                      onValueChange={(value) => setCryptoManualUsd(String(value[0]))}
-                      max={availableBalance}
-                      step={0.01}
-                      className="w-full"
-                      disabled={loadingBalance || availableBalance <= 0}
+                    <Label htmlFor="crypto-manual-usd">Valor Total en USD</Label>
+                    <AmountInput
+                      id="crypto-manual-usd"
+                      value={cryptoManualUsd}
+                      onChange={(e) => { setCryptoManualUsd(e.target.value); setPriceFromDB(false) }}
+                      placeholder="0.00"
                     />
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>$0</span>
-                      <span>US${availableBalance.toFixed(2)} (disponible)</span>
-                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -288,13 +288,15 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange }: AssetFo
                     <AmountInput
                       id="crypto-manual-ars"
                       value={cryptoManualArs}
-                      onChange={(event) => setCryptoManualArs(event.target.value)}
+                      onChange={(e) => { setCryptoManualArs(e.target.value); setPriceFromDB(false) }}
                       placeholder="0.00"
                     />
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Ingresá el valor TOTAL en USD (usá el slider). Si dejás ARS en blanco, se calcula automáticamente (USD × 40).
+                    {priceFromDB
+                      ? "Precio calculado desde la base de datos. Editá para personalizar."
+                      : "Dejá ARS en blanco para calcularlo automáticamente (USD × cotización actual)."}
                   </p>
                 </div>
               </details>
