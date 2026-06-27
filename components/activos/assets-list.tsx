@@ -339,7 +339,12 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
   )
 
   const renderCompactSection = (section: Section) => {
-    const cashBalance = section.account ? (accountBalances[section.account.id] ?? 0) : null
+    const deployedInSection = section.assets.reduce(
+      (sum, a) => sum + (section.account?.currency === "USD" ? a.amount_usd : a.amount_ars), 0,
+    )
+    const cashBalance = section.account
+      ? Math.max(0, section.account.initial_balance - deployedInSection)
+      : null
     const currency = section.account?.currency ?? "ARS"
     return (
       <div key={section.key ?? "sin-tipo"}>
@@ -409,7 +414,12 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
   }
 
   const renderCardSection = (section: Section) => {
-    const cashBalance = section.account ? (accountBalances[section.account.id] ?? 0) : null
+    const deployedInSection = section.assets.reduce(
+      (sum, a) => sum + (section.account?.currency === "USD" ? a.amount_usd : a.amount_ars), 0,
+    )
+    const cashBalance = section.account
+      ? Math.max(0, section.account.initial_balance - deployedInSection)
+      : null
     const currency = section.account?.currency ?? "ARS"
     return (
     <div key={section.key ?? "sin-tipo"}>
@@ -621,7 +631,9 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
             >
               <PortfolioCard
                 account={account}
-                cashBalance={accountBalances[account.id] ?? 0}
+                cashBalance={Math.max(0, account.initial_balance - assets
+                  .filter((a) => a.account_id === account.id)
+                  .reduce((sum, a) => sum + (account.currency === "USD" ? a.amount_usd : a.amount_ars), 0))}
                 assets={assets.filter((a) => a.account_id === account.id)}
                 onToggleActive={() => setPortfolioLifecycle(account)}
                 onDelete={() => setPortfolioToDelete(account)}
