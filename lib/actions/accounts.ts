@@ -562,7 +562,7 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
       (sum, asset) => sum + Number(asset.amount_usd ?? 0),
       0,
     )
-    const portfolioBalance = Number(portfolio.initial_balance ?? 0) + deployedAmount
+    const portfolioBalance = Number(portfolio.initial_balance ?? 0)
 
     return {
       success: true,
