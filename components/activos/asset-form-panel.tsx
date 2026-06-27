@@ -19,7 +19,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
-import type { Asset, CryptoPrice } from "@/lib/types"
+import type { Asset, CryptoPrice, ExchangeRate } from "@/lib/types"
 
 type AssetType = "crypto" | "stocks" | "savings" | "other"
 
@@ -36,9 +36,10 @@ interface AssetFormPanelProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   cryptoPrices?: CryptoPrice[]
+  exchangeRates?: ExchangeRate[]
 }
 
-export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPrices }: AssetFormPanelProps) {
+export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPrices, exchangeRates }: AssetFormPanelProps) {
   const { toast } = useToast()
   const isEdit = Boolean(asset)
 
@@ -64,9 +65,17 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
   const livePrice = cryptoPrices?.find(
     (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase() && p.price_usd > 0,
   ) ?? null
+  // Tracked but not yet synced (price_usd = 0)
+  const trackedNoPrice = !livePrice && !!cryptoPrices?.find(
+    (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase(),
+  )
+  // Use our own crypto exchange rate (not CoinGecko's ARS, which uses the official rate)
+  const cryptoArsRate = exchangeRates?.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? null
   const qty = parseFloat(cryptoQuantity) || 0
   const computedUsd = !isEdit && livePrice && qty > 0 ? qty * livePrice.price_usd : null
-  const computedArs = !isEdit && livePrice && qty > 0 ? qty * livePrice.price_ars : null
+  const computedArs = !isEdit && computedUsd !== null && cryptoArsRate
+    ? computedUsd * cryptoArsRate
+    : null
 
   useEffect(() => {
     if (!open) return
@@ -106,9 +115,9 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
   function handleOverrideUsdChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value
     setOverrideUsd(val)
-    if (livePrice && livePrice.price_usd > 0 && livePrice.price_ars > 0) {
+    if (cryptoArsRate && cryptoArsRate > 0) {
       const usd = parseFloat(val) || 0
-      setOverrideArs((usd * (livePrice.price_ars / livePrice.price_usd)).toFixed(2))
+      setOverrideArs((usd * cryptoArsRate).toFixed(2))
     }
   }
 
@@ -259,10 +268,19 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                 <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                   <RefreshCw className="h-3 w-3 shrink-0" />
                   <span className="font-mono">
-                    1 {livePrice.symbol} = US${livePrice.price_usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} /{" "}
-                    ${livePrice.price_ars.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS
+                    1 {livePrice.symbol} = US${livePrice.price_usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                    {cryptoArsRate ? ` / $${(livePrice.price_usd * cryptoArsRate).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS` : ""}
                   </span>
                 </div>
+              )}
+
+              {/* Ticker rastreado pero sin precio sincronizado */}
+              {trackedNoPrice && cryptoTicker && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  Sin cotización para {cryptoTicker}. Sincronizá desde{" "}
+                  <a href="/cotizaciones" className="underline">Cotizaciones</a>{" "}
+                  o ingresá el valor manualmente.
+                </p>
               )}
 
               {/* Modo creación: valores calculados + override opcional */}
@@ -278,7 +296,9 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                     <div>
                       <p className="text-xs text-muted-foreground">Total ARS</p>
                       <p className="privacy-sensitive font-mono text-sm font-semibold">
-                        ${computedArs!.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                        {computedArs !== null
+                          ? `$${computedArs.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+                          : "—"}
                       </p>
                     </div>
                   </div>
@@ -305,7 +325,7 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                           id="override-ars"
                           value={overrideArs}
                           onChange={(e) => setOverrideArs(e.target.value)}
-                          placeholder={computedArs!.toFixed(0)}
+                          placeholder={computedArs !== null ? computedArs.toFixed(0) : "0"}
                         />
                       </div>
                     </div>
