@@ -40,7 +40,7 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
   const cashPct = 100 - deployedPct
 
   return (
-    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3 hover:bg-muted/50 transition-colors">
+    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -52,55 +52,21 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
           </span>
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
-          {onAddAsset && (
+          {onToggleActive && (
             <Button
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              title="Agregar activo"
+              title={account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
               onClick={(e) => {
                 e.preventDefault()
-                onAddAsset()
+                e.stopPropagation()
+                onToggleActive()
               }}
             >
-              <Plus className="h-3 w-3" />
+              {account.is_active ? <PowerOff className="h-3 w-3" /> : <Power className="h-3 w-3" />}
             </Button>
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-6 w-6" title="Gestionar cartera">
-                <MoreHorizontal className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <PortfolioForm
-                account={account}
-                trigger={
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <Edit className="mr-2 h-3.5 w-3.5" />
-                    Editar cartera
-                  </DropdownMenuItem>
-                }
-              />
-              <DropdownMenuItem asChild>
-                <Link href={`/cuentas/${account.id}`}>
-                  <ArrowUpRight className="mr-2 h-3.5 w-3.5" />
-                  Ver movimientos
-                </Link>
-              </DropdownMenuItem>
-              {onToggleActive && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={onToggleActive}>
-                    {account.is_active
-                      ? <PowerOff className="mr-2 h-3.5 w-3.5" />
-                      : <Power className="mr-2 h-3.5 w-3.5" />}
-                    {account.is_active ? "Cerrar cartera" : "Reabrir cartera"}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
           {onDelete && (
             <Button
               variant="ghost"
@@ -109,12 +75,58 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
               title="Eliminar cartera"
               onClick={(e) => {
                 e.preventDefault()
+                e.stopPropagation()
                 onDelete()
               }}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreHorizontal className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+              <PortfolioForm
+                account={account}
+                trigger={
+                  <DropdownMenuItem onSelect={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                  }}>
+                    <Edit className="mr-2 h-3.5 w-3.5" />
+                    Editar cartera
+                  </DropdownMenuItem>
+                }
+              />
+              <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
+                <Link href={`/cuentas/${account.id}`} onClick={(e) => e.stopPropagation()}>
+                  <ArrowUpRight className="mr-2 h-3.5 w-3.5" />
+                  Ver movimientos
+                </Link>
+              </DropdownMenuItem>
+              {onAddAsset && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onAddAsset()
+                  }}>
+                    <Plus className="mr-2 h-3.5 w-3.5" />
+                    Agregar activo
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
