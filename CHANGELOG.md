@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.10.2] "Billetera Cuadrada" - 2026-06-27
 
 ### Fixed
+- **Totales USD/ARS siempre en cero** — Los resúmenes "Total USD" y "Total ARS" de /activos filtraban los activos vinculados a carteras de inversión (`impacts_balance = false`), dejando los totales en $0. Ahora suman todos los activos del portafolio sin excepción.
 - **Efectivo disponible incorrecto en carteras** — La tira de carteras y la lista de activos mostraban el balance contable de la cuenta como "efectivo disponible" en lugar del capital no desplegado (saldo inicial − activos). Ahora coincide con el detalle de cartera.
 - **Slider de USD reemplazado por input** — El campo "Valor Total en USD" en el formulario de activos cripto era un slider difícil de usar. Ahora es un input de texto, igual que el campo ARS.
 

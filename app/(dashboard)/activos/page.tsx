@@ -36,7 +36,6 @@ export default async function ActivosPage() {
   }
 
   const assets = result.data
-  const includedAssets = assets.filter((asset) => asset.account?.impacts_balance !== false)
   const isAdmin = profile?.role === "admin"
   const investmentAccounts = (accountsResult.data ?? []).filter((a) => a.type === "investment")
   const activeInvestmentAccounts = investmentAccounts.filter((a) => a.is_active)
@@ -47,8 +46,8 @@ export default async function ActivosPage() {
   const accountBalances = balancesResult.balances
 
   // Calculate totals
-  const totalUSD = includedAssets.reduce((sum, a) => sum + a.amount_usd, 0)
-  const totalARS = includedAssets.reduce((sum, a) => sum + a.amount_ars, 0)
+  const totalUSD = assets.reduce((sum, a) => sum + a.amount_usd, 0)
+  const totalARS = assets.reduce((sum, a) => sum + a.amount_ars, 0)
   const assetCount = assets.length
   const portfolioCount = investmentAccounts.length
 

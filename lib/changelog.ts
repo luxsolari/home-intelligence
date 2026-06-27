@@ -24,6 +24,11 @@ export const CHANGELOG: ChangelogVersion[] = [
     changes: [
       {
         type: "fixed",
+        title: "Totales USD/ARS siempre en cero en /activos",
+        description: "Los resúmenes 'Total USD' y 'Total ARS' filtraban los activos ligados a carteras de inversión (que tienen impacts_balance=false) dejando los totales en $0. Ahora suman todos los activos del portafolio sin excepción.",
+      },
+      {
+        type: "fixed",
         title: "Efectivo disponible calculado correctamente en carteras",
         description: "El efectivo disponible en la tira de carteras y en la lista de activos ahora muestra el capital no desplegado (saldo inicial − activos), en lugar del balance contable de la cuenta. Elimina discrepancias entre la vista de detalle de cartera y la vista general de /activos.",
       },
