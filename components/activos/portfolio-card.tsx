@@ -40,7 +40,7 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
   const cashPct = 100 - deployedPct
 
   return (
-    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3">
+    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3 cursor-pointer hover:bg-muted/50 transition-colors">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
