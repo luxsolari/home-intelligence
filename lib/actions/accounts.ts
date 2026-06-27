@@ -706,3 +706,99 @@ export async function updateAssetAllocations(
     return { success: false, error: getErrorMessage(error, "Error inesperado") }
   }
 }
+
+// Cierra una cartera marcándola como inactiva (is_active = false). Esto deshabilita
+// la edición pero conserva todo el historial de la cartera y sus activos.
+export async function closePortfolio(
+  portfolioId: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y permisos
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden cerrar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Marcar la cartera como inactiva (conserva el historial)
+    const { error } = await supabase
+      .from("accounts")
+      .update({
+        is_active: false,
+        updated_by: currentProfile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", portfolioId)
+
+    if (error) {
+      logServerError("Error closing portfolio:", error)
+      return { success: false, error: "Error al cerrar la cartera" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error closing portfolio:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
+
+// Elimina una cartera de forma permanente. Solo los administradores pueden hacerlo.
+// La eliminación de los activos asociados se realiza en cascada vía la FK.
+export async function deletePortfolio(
+  portfolioId: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Verificar autenticación y rol de administrador
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role !== "admin") {
+      return { success: false, error: "Solo los administradores pueden eliminar carteras" }
+    }
+
+    const supabase = await createClient()
+
+    // 2. Verificar que la cartera exista y sea de tipo "investment"
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 3. Eliminar la cartera (los activos se eliminan en cascada vía la FK)
+    const { error } = await supabase
+      .from("accounts")
+      .delete()
+      .eq("id", portfolioId)
+
+    if (error) {
+      logServerError("Error deleting portfolio:", error)
+      return { success: false, error: "Error al eliminar la cartera" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error deleting portfolio:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}

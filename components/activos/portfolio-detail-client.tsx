@@ -6,6 +6,16 @@ import Link from "next/link"
 import { ArrowLeft, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Header } from "@/components/layout/header"
 import { PortfolioHealthCard } from "@/components/activos/portfolio-health-card"
 import { AssetsSection } from "@/components/activos/assets-section"
@@ -13,7 +23,12 @@ import { AssetFormPanel } from "@/components/activos/asset-form-panel"
 import { RebalanceMode } from "@/components/activos/rebalance-mode"
 import { PortfolioDetailMenu } from "@/components/activos/portfolio-detail-menu"
 import { deleteAsset } from "@/lib/actions/assets"
-import { updateAssetAllocations, updatePortfolioBalance } from "@/lib/actions/accounts"
+import {
+  closePortfolio,
+  deletePortfolio,
+  updateAssetAllocations,
+  updatePortfolioBalance,
+} from "@/lib/actions/accounts"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
 import type { Account, Asset } from "@/lib/types"
@@ -42,6 +57,9 @@ export function PortfolioDetailClient({
   const [editingBalance, setEditingBalance] = useState(false)
   const [newBalance, setNewBalance] = useState<string>("")
   const [savingBalance, setSavingBalance] = useState(false)
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [processingLifecycle, setProcessingLifecycle] = useState(false)
 
   // Abre el panel en modo creación.
   function handleAddAsset() {
@@ -171,20 +189,78 @@ export function PortfolioDetailClient({
     }
   }
 
-  // TODO: Implementar el cierre de la cartera (desactivar la cuenta y recargar).
+  // Abre el diálogo de confirmación para cerrar la cartera.
   function handleCloseClick() {
-    toast({
-      title: "Próximamente",
-      description: "Cerrar la cartera todavía no está disponible.",
-    })
+    setCloseDialogOpen(true)
   }
 
-  // TODO: Implementar la eliminación de la cartera y navegar de vuelta a /activos.
+  // Cierra la cartera (is_active = false): conserva el historial pero deshabilita la edición.
+  async function handleConfirmClose() {
+    setProcessingLifecycle(true)
+    try {
+      const result = await closePortfolio(portfolio.id)
+      if (result.success) {
+        toast({
+          title: "Cartera cerrada",
+          description: "La cartera se cerró correctamente. El historial se conserva.",
+        })
+        setCloseDialogOpen(false)
+        router.push("/activos")
+        router.refresh()
+      } else {
+        toast({
+          title: "Error",
+          description: result.error ?? "No se pudo cerrar la cartera",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      logClientError("Error closing portfolio:", error)
+      toast({
+        title: "Error",
+        description: "Ocurrió un error inesperado",
+        variant: "destructive",
+      })
+    } finally {
+      setProcessingLifecycle(false)
+    }
+  }
+
+  // Abre el diálogo de confirmación para eliminar la cartera.
   function handleDeleteClick() {
-    toast({
-      title: "Próximamente",
-      description: "Eliminar la cartera todavía no está disponible.",
-    })
+    setDeleteDialogOpen(true)
+  }
+
+  // Elimina la cartera de forma permanente y vuelve al listado de activos.
+  async function handleConfirmDelete() {
+    setProcessingLifecycle(true)
+    try {
+      const result = await deletePortfolio(portfolio.id)
+      if (result.success) {
+        toast({
+          title: "Cartera eliminada",
+          description: "La cartera se eliminó correctamente.",
+        })
+        setDeleteDialogOpen(false)
+        router.push("/activos")
+        router.refresh()
+      } else {
+        toast({
+          title: "Error",
+          description: result.error ?? "No se pudo eliminar la cartera",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      logClientError("Error deleting portfolio:", error)
+      toast({
+        title: "Error",
+        description: "Ocurrió un error inesperado",
+        variant: "destructive",
+      })
+    } finally {
+      setProcessingLifecycle(false)
+    }
   }
 
   return (
@@ -277,6 +353,66 @@ export function PortfolioDetailClient({
           onOpenChange={setRebalanceOpen}
           onSave={handleRebalanceSave}
         />
+
+        <AlertDialog
+          open={closeDialogOpen}
+          onOpenChange={(open) => {
+            if (!processingLifecycle) setCloseDialogOpen(open)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Cerrar cartera?</AlertDialogTitle>
+              <AlertDialogDescription>
+                La cartera <strong>{portfolio.name}</strong> conservará todo su historial,
+                pero dejará de aceptar nuevos movimientos.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={processingLifecycle}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(event) => {
+                  event.preventDefault()
+                  void handleConfirmClose()
+                }}
+                disabled={processingLifecycle}
+              >
+                {processingLifecycle ? "Cerrando..." : "Cerrar cartera"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog
+          open={deleteDialogOpen}
+          onOpenChange={(open) => {
+            if (!processingLifecycle) setDeleteDialogOpen(open)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Eliminar cartera?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta acción no se puede deshacer. Se eliminará permanentemente la cartera{" "}
+                <strong>{portfolio.name}</strong>. Los activos vinculados quedarán sin
+                cartera asignada.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={processingLifecycle}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={(event) => {
+                  event.preventDefault()
+                  void handleConfirmDelete()
+                }}
+                disabled={processingLifecycle}
+              >
+                {processingLifecycle ? "Eliminando..." : "Eliminar"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   )
