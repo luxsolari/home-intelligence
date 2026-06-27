@@ -54,9 +54,6 @@ export function PortfolioDetailClient({
   const [assetFormOpen, setAssetFormOpen] = useState(false)
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null)
   const [rebalanceOpen, setRebalanceOpen] = useState(false)
-  const [editingBalance, setEditingBalance] = useState(false)
-  const [newBalance, setNewBalance] = useState<string>("")
-  const [savingBalance, setSavingBalance] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [processingLifecycle, setProcessingLifecycle] = useState(false)
@@ -102,31 +99,11 @@ export function PortfolioDetailClient({
     }
   }
 
-  // Alterna el modo de edición del efectivo disponible, precargando el valor actual.
-  function handleToggleEditBalance() {
-    if (!editingBalance) {
-      setNewBalance(String(portfolio.initial_balance ?? 0))
-    }
-    setEditingBalance((previous) => !previous)
-  }
-
-  // Valida y guarda el nuevo efectivo disponible (initial_balance) de la cartera.
-  async function handleSaveBalance() {
-    const balance = Number.parseFloat(newBalance)
-    if (Number.isNaN(balance) || balance < 0) {
-      toast({
-        title: "Monto inválido",
-        description: "Ingresá un monto válido (mayor o igual a 0).",
-        variant: "destructive",
-      })
-      return
-    }
-
-    setSavingBalance(true)
+  // Guarda el nuevo efectivo disponible (initial_balance) de la cartera.
+  async function handleSaveBalance(balance: number) {
     try {
       const result = await updatePortfolioBalance(portfolio.id, balance)
       if (result.success) {
-        setEditingBalance(false)
         toast({
           title: "Saldo actualizado",
           description: "El efectivo disponible se actualizó correctamente.",
@@ -146,8 +123,6 @@ export function PortfolioDetailClient({
         description: "Ocurrió un error inesperado",
         variant: "destructive",
       })
-    } finally {
-      setSavingBalance(false)
     }
   }
 
@@ -286,48 +261,8 @@ export function PortfolioDetailClient({
         portfolioBalance={portfolioBalance}
         deployedAmount={deployedAmount}
         exchangeRate={exchangeRate}
+        onEditBalance={handleSaveBalance}
       />
-
-      <div className="space-y-3 rounded-lg border bg-card p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Efectivo disponible para desplegar
-          </h3>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleToggleEditBalance}
-            disabled={savingBalance}
-          >
-            {editingBalance ? "Cancelar" : "Editar"}
-          </Button>
-        </div>
-        {editingBalance ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="0.00"
-              value={newBalance}
-              onChange={(event) => setNewBalance(event.target.value)}
-              disabled={savingBalance}
-              className="flex-1 font-mono"
-            />
-            <Button onClick={handleSaveBalance} disabled={savingBalance} className="sm:flex-shrink-0">
-              {savingBalance ? "Guardando..." : "Guardar"}
-            </Button>
-          </div>
-        ) : (
-          <p className="font-mono text-2xl font-bold">
-            {(portfolio.initial_balance ?? 0).toLocaleString("es-AR", {
-              style: "currency",
-              currency: "USD",
-            })}
-          </p>
-        )}
-      </div>
 
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Activos</h2>
