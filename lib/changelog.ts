@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.10.1",
     date: "2026-06-27",
-    title: "Ingresos y Gastos en Reservas",
+    title: "El Rédito",
     changes: [
       {
         type: "fixed",

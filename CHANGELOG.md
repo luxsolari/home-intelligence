@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.10.1] - 2026-06-27
+## [0.10.1] "El Rédito" - 2026-06-27
 
 ### Fixed
 - **Ingresos y gastos directos en cuentas Reserva** — Las cuentas de tipo Reserva (Mercadopago, caja de ahorro, etc.) ahora permiten registrar Ingresos y Gastos directamente, sin necesidad de crear transferencias ficticias. Útil para intereses, rendimientos o cargos que se acreditan/debitan directamente en la reserva.
