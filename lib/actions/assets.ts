@@ -126,6 +126,32 @@ async function resolveAssetAmounts(opts: {
   }
 }
 
+// Calcula el saldo disponible para desplegar en una cuenta de inversión:
+// saldo inicial de la cuenta menos la suma de los activos ya desplegados (amount_usd).
+async function getAvailableBalance(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  accountId: string,
+): Promise<number> {
+  const { data: account, error: accountError } = await supabase
+    .from("accounts")
+    .select("initial_balance")
+    .eq("id", accountId)
+    .eq("type", "investment")
+    .maybeSingle()
+
+  if (accountError || !account) return 0
+
+  const { data: assets, error: assetsError } = await supabase
+    .from("assets")
+    .select("amount_usd")
+    .eq("account_id", accountId)
+
+  if (assetsError || !assets) return 0
+
+  const deployed = assets.reduce((sum, a) => sum + (a.amount_usd || 0), 0)
+  return Math.max(0, (account.initial_balance || 0) - deployed)
+}
+
 function revalidateAssetPaths() {
   revalidatePath("/activos")
   revalidatePath("/cuentas")
@@ -151,6 +177,17 @@ export async function createAsset(asset: AssetMutationInput) {
       manualAmountUsd: parsed.data.amount_usd,
       manualAmountArs: parsed.data.amount_ars,
     })
+
+    // Validar que el despliegue no exceda el saldo disponible de la cuenta
+    if (parsed.data.account_id) {
+      const availableBalance = await getAvailableBalance(supabase, parsed.data.account_id)
+      if (amount_usd > availableBalance) {
+        return {
+          success: false,
+          error: `No hay suficiente saldo disponible. Tienes US$${availableBalance.toFixed(2)} disponibles pero intentas desplegar US$${amount_usd.toFixed(2)}.`,
+        }
+      }
+    }
 
     const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const { data, error } = await supabase
@@ -194,7 +231,7 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message }
     const { data: existing } = await supabase
       .from("assets")
-      .select("created_by, account_id")
+      .select("created_by, account_id, amount_usd")
       .eq("id", id)
       .maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
@@ -211,6 +248,19 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       manualAmountUsd: parsed.data.amount_usd,
       manualAmountArs: parsed.data.amount_ars,
     })
+
+    // Validar que el despliegue no exceda el saldo disponible.
+    // Restamos el monto del activo previo, ya que lo estamos reemplazando.
+    if (parsed.data.account_id) {
+      const availableBalance = await getAvailableBalance(supabase, parsed.data.account_id)
+      const additionalDeployment = amount_usd - (existing.amount_usd || 0)
+      if (additionalDeployment > availableBalance) {
+        return {
+          success: false,
+          error: `No hay suficiente saldo disponible. Tienes US$${availableBalance.toFixed(2)} disponibles pero intentas desplegar US$${additionalDeployment.toFixed(2)} adicionales.`,
+        }
+      }
+    }
 
     const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const mutationClient = profile.role === "member" ? createAdminClient() : supabase
