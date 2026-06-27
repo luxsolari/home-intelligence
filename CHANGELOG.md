@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.3] "La Pizarra" - 2026-06-27
+
+### Improved
+- **Cotización por unidad en el formulario de activos cripto** — Al ingresar cantidad y ticker, aparece una tarjeta "Cotización de mercado" con el precio por unidad en USD y ARS, y los totales pre-calculados. Editar el total USD recalcula ARS automáticamente usando la tasa almacenada.
+
+### Fixed
+- **Tickers sin precio en DB ya no muestran cero** — Tickers registrados pero sin sincronizar (ej. USDT antes de una sincronización) ya no rellenan los campos con $0.00; el formulario cae al modo de entrada manual.
+
 ## [0.10.2] "Billetera Cuadrada" - 2026-06-27
 
 ### Fixed

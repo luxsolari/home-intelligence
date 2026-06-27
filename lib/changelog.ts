@@ -12,11 +12,28 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.2";
+export const APP_VERSION = "0.10.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.3",
+    date: "2026-06-27",
+    title: "La Pizarra",
+    changes: [
+      {
+        type: "improved",
+        title: "Cotización por unidad visible al cargar activos cripto",
+        description: "Al ingresar cantidad y ticker, el formulario muestra la cotización de mercado por unidad (USD y ARS) junto con los totales pre-calculados. Editando el total en USD se recalcula ARS automáticamente usando la tasa almacenada.",
+      },
+      {
+        type: "fixed",
+        title: "Activos sin precio en la base de datos ya no muestran cero",
+        description: "Tickers registrados pero sin sincronizar (como USDT antes de una sincronización) ya no rellenan los campos con $0.00. El formulario cae al modo de entrada manual en su lugar.",
+      },
+    ],
+  },
   {
     version: "0.10.2",
     date: "2026-06-27",
