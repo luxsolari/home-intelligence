@@ -25,9 +25,9 @@ interface CryptoPrice {
   color: string
   price_usd: number
   price_ars: number
-  market_cap_usd: number
-  change_24h_usd: number
-  change_24h_ars: number
+  market_cap_usd: number | null
+  change_24h_usd: number | null
+  change_24h_ars: number | null
   sparkline_usd?: number[]
   sparkline_ars?: number[]
 }
@@ -94,14 +94,16 @@ export function CryptoPricesPanel({
       maximumFractionDigits: 2,
     }).format(value)
 
-  const formatMarketCap = (value: number) => {
+  const formatMarketCap = (value: number | null) => {
+    if (value == null) return "-"
     if (value >= 1e12) return `$${(value / 1e12).toFixed(2)}T`
     if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`
     if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`
     return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
 
-  const formatChange = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
+  const formatChange = (value: number | null) =>
+    value == null ? "-" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
 
   const formatRange = (values: number[]) => {
     if (!values || values.length === 0) return null
@@ -247,7 +249,7 @@ export function CryptoPricesPanel({
               <tbody>
                 {prices.map((coin, idx) => {
                   const change = showArs ? coin.change_24h_ars : coin.change_24h_usd
-                  const isPositive = change >= 0
+                  const isPositive = (change ?? 0) >= 0
                   return (
                     <tr key={coin.id} className="border-b border-border/50 last:border-0">
                       <td className="py-3 text-xs text-muted-foreground">{idx + 1}</td>
@@ -356,7 +358,7 @@ export function CryptoPricesPanel({
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Market cap total: {formatMarketCap(prices.reduce((sum, p) => sum + p.market_cap_usd, 0))}
+              Market cap total: {formatMarketCap(prices.reduce((sum, p) => sum + (p.market_cap_usd ?? 0), 0))}
             </p>
           </div>
         )}

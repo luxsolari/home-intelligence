@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.4] "El Margen Sin Datos" - 2026-06-27
+
+### Fixed
+- **Crash en pantalla Cotizaciones con criptos recién agregadas** — Criptomonedas con variación 24h o capitalización de mercado nulas en la base de datos provocaban un `TypeError: can't access property "toFixed"` que tumbaba la página entera. Ahora muestra `−` en lugar de intentar formatear un valor nulo.
+
 ## [0.10.3] "La Pizarra" - 2026-06-27
 
 ### Improved
