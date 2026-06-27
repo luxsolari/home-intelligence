@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Loader2, RefreshCw } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Loader2, Plus, RefreshCw } from "lucide-react"
 import {
   Sheet,
   SheetContent,
@@ -17,7 +17,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { createAsset, updateAsset } from "@/lib/actions/assets"
-import { getTrackedCryptoOptions } from "@/lib/actions/crypto-prices"
+import {
+  getTrackedCryptoOptions,
+  addCryptoToTracked,
+} from "@/lib/actions/crypto-prices"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { logClientError } from "@/lib/server-error-utils"
 import { useToast } from "@/hooks/use-toast"
@@ -32,6 +35,12 @@ const ASSET_TYPE_OPTIONS: { value: AssetType; label: string }[] = [
   { value: "other", label: "Otro" },
 ]
 
+interface CandidateCoin {
+  id: string
+  symbol: string
+  name: string
+}
+
 interface AssetFormPanelProps {
   asset?: Asset
   accountId: string
@@ -41,7 +50,14 @@ interface AssetFormPanelProps {
   exchangeRates?: ExchangeRate[]
 }
 
-export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPrices, exchangeRates }: AssetFormPanelProps) {
+export function AssetFormPanel({
+  asset,
+  accountId,
+  open,
+  onOpenChange,
+  cryptoPrices,
+  exchangeRates,
+}: AssetFormPanelProps) {
   const { toast } = useToast()
   const isEdit = Boolean(asset)
 
@@ -51,74 +67,171 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
   const [platform, setPlatform] = useState("")
   const [notes, setNotes] = useState("")
 
-  // Crypto
+  // Crypto — ticker/quantity
   const [cryptoTicker, setCryptoTicker] = useState("")
   const [cryptoQuantity, setCryptoQuantity] = useState("")
+
+  // Crypto — rate inputs (create mode, pre-filled from live data; editable)
+  const [pricePerUnit, setPricePerUnit] = useState("")
+  const [arsRate, setArsRate] = useState("")
+
+  // Crypto — direct total inputs (edit mode OR manual override in create)
   const [overrideUsd, setOverrideUsd] = useState("")
   const [overrideArs, setOverrideArs] = useState("")
-  const [showOverride, setShowOverride] = useState(false)
 
   // Stocks / savings / other
   const [stocksTicker, setStocksTicker] = useState("")
   const [amountUsd, setAmountUsd] = useState("")
   const [amountArs, setAmountArs] = useState("")
 
-  // Fresh prices fetched from DB when the panel opens (so stale server props don't block newly-synced coins)
+  // Fresh prices fetched from DB when panel opens
   const [freshCryptoPrices, setFreshCryptoPrices] = useState<CryptoPrice[]>(cryptoPrices ?? [])
   const [freshExchangeRates, setFreshExchangeRates] = useState<ExchangeRate[]>(exchangeRates ?? [])
 
+  // "Offer to add" feature state
+  const [candidateCoin, setCandidateCoin] = useState<CandidateCoin | null>(null)
+  const [searchingCoin, setSearchingCoin] = useState(false)
+  const [addingCrypto, setAddingCrypto] = useState(false)
+
+  // Ref to abort in-flight searches when ticker changes
+  const searchAbortRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Fetch fresh data whenever panel opens
   useEffect(() => {
     if (!open) return
-    Promise.all([getTrackedCryptoOptions(), getLatestExchangeRates()]).then(([pricesResult, ratesResult]) => {
-      if (pricesResult.success) setFreshCryptoPrices(pricesResult.data)
-      if (ratesResult.success && ratesResult.data) setFreshExchangeRates(ratesResult.data)
-    })
+    Promise.all([getTrackedCryptoOptions(), getLatestExchangeRates()]).then(
+      ([pricesResult, ratesResult]) => {
+        if (pricesResult.success) setFreshCryptoPrices(pricesResult.data)
+        if (ratesResult.success && ratesResult.data) setFreshExchangeRates(ratesResult.data)
+      },
+    )
   }, [open])
 
-  // Derived — live price lookup (always up-to-date, no useEffect needed)
-  const livePrice = freshCryptoPrices.find(
-    (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase() && p.price_usd > 0,
-  ) ?? null
-  // Tracked but not yet synced (price_usd = 0)
-  const trackedNoPrice = !livePrice && freshCryptoPrices.some(
+  // ---------------------------------------------------------------------------
+  // Derived values (synchronous — no useEffect needed)
+  // ---------------------------------------------------------------------------
+
+  const livePrice =
+    freshCryptoPrices.find(
+      (p) =>
+        p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase() && p.price_usd > 0,
+    ) ?? null
+
+  const isTracked = freshCryptoPrices.some(
     (p) => p.symbol.toUpperCase() === cryptoTicker.trim().toUpperCase(),
   )
-  // Use our own crypto exchange rate (not CoinGecko's ARS, which uses the official rate)
-  const cryptoArsRate = freshExchangeRates.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? null
+
+  // USD→ARS crypto/blue rate from our exchange_rates table
+  const cryptoArsRate =
+    freshExchangeRates.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? null
+
+  // Effective values: user inputs take priority, then live data
+  const effectivePrice = parseFloat(pricePerUnit) || livePrice?.price_usd || 0
+  const effectiveRate = parseFloat(arsRate) || cryptoArsRate || 0
   const qty = parseFloat(cryptoQuantity) || 0
-  const computedUsd = !isEdit && livePrice && qty > 0 ? qty * livePrice.price_usd : null
-  const computedArs = !isEdit && computedUsd !== null && cryptoArsRate
-    ? computedUsd * cryptoArsRate
-    : null
+
+  // Auto-computed totals (create mode only)
+  const computedUsd = !isEdit && effectivePrice > 0 && qty > 0 ? qty * effectivePrice : null
+  const computedArs =
+    computedUsd !== null && effectiveRate > 0 ? computedUsd * effectiveRate : null
+
+  // ---------------------------------------------------------------------------
+  // Pre-fill rate fields when live data arrives (create mode only)
+  // ---------------------------------------------------------------------------
+
+  // Pre-fill pricePerUnit when live price becomes available for the entered ticker
+  useEffect(() => {
+    if (isEdit || !open) return
+    if (livePrice) {
+      setPricePerUnit((prev) => (prev ? prev : livePrice.price_usd.toString()))
+    }
+  }, [livePrice, isEdit, open])
+
+  // Pre-fill arsRate once when exchange rates load
+  useEffect(() => {
+    if (isEdit || !open || arsRate) return
+    if (cryptoArsRate) setArsRate(cryptoArsRate.toString())
+  }, [cryptoArsRate, isEdit, open, arsRate])
+
+  // ---------------------------------------------------------------------------
+  // Search for candidate coin when ticker is typed but not tracked
+  // ---------------------------------------------------------------------------
+
+  useEffect(() => {
+    const ticker = cryptoTicker.trim()
+
+    if (!ticker || isTracked || !open) {
+      setCandidateCoin(null)
+      if (searchAbortRef.current) clearTimeout(searchAbortRef.current)
+      return
+    }
+
+    if (searchAbortRef.current) clearTimeout(searchAbortRef.current)
+
+    searchAbortRef.current = setTimeout(async () => {
+      setSearchingCoin(true)
+      try {
+        const res = await fetch(
+          `/api/cotizaciones/crypto/search?query=${encodeURIComponent(ticker)}`,
+        )
+        const json = await res.json()
+        if (json.success && Array.isArray(json.data)) {
+          const exact = json.data.find(
+            (c: CandidateCoin) => c.symbol.toUpperCase() === ticker.toUpperCase(),
+          )
+          setCandidateCoin(exact ?? null)
+        }
+      } catch {
+        /* ignore search errors */
+      } finally {
+        setSearchingCoin(false)
+      }
+    }, 600)
+
+    return () => {
+      if (searchAbortRef.current) clearTimeout(searchAbortRef.current)
+    }
+  }, [cryptoTicker, isTracked, open])
+
+  // ---------------------------------------------------------------------------
+  // Reset form fields on open/close
+  // ---------------------------------------------------------------------------
 
   useEffect(() => {
     if (!open) return
+
     setName(asset?.name ?? "")
     setAssetType((asset?.asset_type as AssetType | null) ?? "crypto")
     setPlatform(asset?.platform ?? "")
     setNotes(asset?.notes ?? "")
+    setCandidateCoin(null)
 
     if (asset?.asset_type === "crypto") {
       setCryptoTicker(asset.ticker ?? "")
       setCryptoQuantity(asset.quantity != null ? String(asset.quantity) : "")
-      const hasAmounts = (asset.amount_usd ?? 0) > 0
-      setOverrideUsd(hasAmounts ? String(asset.amount_usd) : "")
-      setOverrideArs(hasAmounts && (asset.amount_ars ?? 0) > 0 ? String(asset.amount_ars) : "")
-      setShowOverride(hasAmounts)
+      // Edit mode: pre-fill stored amounts into override fields
+      setOverrideUsd(asset.amount_usd != null ? String(asset.amount_usd) : "")
+      setOverrideArs(asset.amount_ars != null ? String(asset.amount_ars) : "")
+      // Rate inputs not used in edit mode
+      setPricePerUnit("")
+      setArsRate("")
     } else {
       setCryptoTicker("")
       setCryptoQuantity("")
       setOverrideUsd("")
       setOverrideArs("")
-      setShowOverride(false)
+      setPricePerUnit("")
+      setArsRate("")
     }
 
     if (asset?.asset_type === "stocks") {
       setStocksTicker(asset.ticker ?? "")
       setAmountUsd(asset.amount_usd != null ? String(asset.amount_usd) : "")
+      setAmountArs("")
     } else if (asset?.asset_type === "savings" || asset?.asset_type === "other") {
       setAmountUsd(asset.amount_usd != null ? String(asset.amount_usd) : "")
       setAmountArs(asset.amount_ars != null ? String(asset.amount_ars) : "")
+      setStocksTicker("")
     } else if (!asset) {
       setStocksTicker("")
       setAmountUsd("")
@@ -126,21 +239,104 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
     }
   }, [open, asset])
 
+  // ---------------------------------------------------------------------------
+  // Handlers for create-mode cascades
+  // ---------------------------------------------------------------------------
+
+  function handleQuantityChange(val: string) {
+    setCryptoQuantity(val)
+    // Cascade is synchronous via derived values — no additional state needed
+  }
+
+  function handlePricePerUnitChange(val: string) {
+    setPricePerUnit(val)
+  }
+
+  function handleArsRateChange(val: string) {
+    setArsRate(val)
+    // In edit mode, update ARS from the new rate when USD is already set
+    if (isEdit) {
+      const rate = parseFloat(val) || 0
+      const usd = parseFloat(overrideUsd) || 0
+      if (rate > 0 && usd > 0) setOverrideArs((usd * rate).toFixed(2))
+    }
+  }
+
+  // Edit mode: cross-calc ARS when USD changes
   function handleOverrideUsdChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value
     setOverrideUsd(val)
-    if (cryptoArsRate && cryptoArsRate > 0) {
+    const rate = parseFloat(arsRate) || cryptoArsRate || 0
+    if (rate > 0) {
       const usd = parseFloat(val) || 0
-      setOverrideArs((usd * cryptoArsRate).toFixed(2))
+      setOverrideArs((usd * rate).toFixed(2))
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Add untracked coin to followed list + trigger sync
+  // ---------------------------------------------------------------------------
+
+  async function handleAddToTracked() {
+    if (!candidateCoin) return
+    setAddingCrypto(true)
+    try {
+      const result = await addCryptoToTracked(
+        candidateCoin.id,
+        candidateCoin.symbol,
+        candidateCoin.name,
+      )
+      if (!result.success) {
+        toast({
+          title: "Error",
+          description: result.error ?? "No se pudo agregar la cripto",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Trigger a forced sync so the new coin gets a price immediately
+      await fetch("/api/sync/all-prices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force: true }),
+      }).catch(() => null)
+
+      // Refresh local state
+      const [pricesResult, ratesResult] = await Promise.all([
+        getTrackedCryptoOptions(),
+        getLatestExchangeRates(),
+      ])
+      if (pricesResult.success) setFreshCryptoPrices(pricesResult.data)
+      if (ratesResult.success && ratesResult.data) setFreshExchangeRates(ratesResult.data)
+
+      setCandidateCoin(null)
+      toast({
+        title: `${candidateCoin.symbol} agregado`,
+        description: "La cotización se actualizó.",
+      })
+    } catch (error) {
+      logClientError("Error adding crypto to tracked:", error)
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
+    } finally {
+      setAddingCrypto(false)
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Submit
+  // ---------------------------------------------------------------------------
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const trimmedName = name.trim()
     if (!trimmedName) {
-      toast({ title: "Falta el nombre", description: "El nombre es obligatorio", variant: "destructive" })
+      toast({
+        title: "Falta el nombre",
+        description: "El nombre es obligatorio",
+        variant: "destructive",
+      })
       return
     }
 
@@ -151,21 +347,24 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
 
     if (assetType === "crypto") {
       if (!cryptoTicker.trim()) {
-        toast({ title: "Falta el ticker", description: "Ingresá el símbolo de la moneda (ej. BTC)", variant: "destructive" })
+        toast({
+          title: "Falta el ticker",
+          description: "Ingresá el símbolo de la moneda (ej. BTC)",
+          variant: "destructive",
+        })
         return
       }
       resolvedTicker = cryptoTicker.trim().toUpperCase()
       quantity = qty > 0 ? qty : null
 
-      const hasOverride = showOverride && parseFloat(overrideUsd) > 0
-      if (hasOverride) {
-        resolvedAmountUsd = parseFloat(overrideUsd)
+      if (isEdit) {
+        resolvedAmountUsd = parseFloat(overrideUsd) || 0
         resolvedAmountArs = parseFloat(overrideArs) || 0
-      } else if (computedUsd !== null) {
-        resolvedAmountUsd = computedUsd
+      } else {
+        // Use computed values; fall back to 0 (server may auto-calc from crypto_prices)
+        resolvedAmountUsd = computedUsd ?? 0
         resolvedAmountArs = computedArs ?? 0
       }
-      // If neither, leave at 0 — server will auto-calculate from crypto_prices
     } else if (assetType === "stocks") {
       resolvedAmountUsd = parseFloat(amountUsd) || 0
       resolvedTicker = stocksTicker.trim() ? stocksTicker.trim().toUpperCase() : null
@@ -192,11 +391,17 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
       if (result.success) {
         toast({
           title: isEdit ? "Activo actualizado" : "Activo creado",
-          description: isEdit ? "El activo se actualizó correctamente" : "El activo se creó correctamente",
+          description: isEdit
+            ? "El activo se actualizó correctamente"
+            : "El activo se creó correctamente",
         })
         onOpenChange(false)
       } else {
-        toast({ title: "Error", description: result.error ?? "No se pudo guardar el activo", variant: "destructive" })
+        toast({
+          title: "Error",
+          description: result.error ?? "No se pudo guardar el activo",
+          variant: "destructive",
+        })
       }
     } catch (error) {
       logClientError("Error submitting asset form panel:", error)
@@ -206,13 +411,19 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{isEdit ? "Editar activo" : "Nuevo activo"}</SheetTitle>
           <SheetDescription>
-            {isEdit ? "Actualizá los datos del activo." : "Cargá los datos del nuevo activo de la cartera."}
+            {isEdit
+              ? "Actualizá los datos del activo."
+              : "Cargá los datos del nuevo activo de la cartera."}
           </SheetDescription>
         </SheetHeader>
 
@@ -250,9 +461,13 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
             </RadioGroup>
           </div>
 
-          {/* Crypto */}
+          {/* ------------------------------------------------------------------ */}
+          {/* Crypto                                                              */}
+          {/* ------------------------------------------------------------------ */}
           {assetType === "crypto" && (
             <div className="space-y-3">
+
+              {/* Ticker + Cantidad */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="crypto-ticker">Ticker</Label>
@@ -261,6 +476,8 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                     value={cryptoTicker}
                     onChange={(e) => setCryptoTicker(e.target.value.toUpperCase())}
                     placeholder="BTC"
+                    readOnly={isEdit}
+                    className={isEdit ? "opacity-60" : ""}
                   />
                 </div>
                 <div className="space-y-2">
@@ -271,104 +488,172 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
                     step="any"
                     min="0"
                     value={cryptoQuantity}
-                    onChange={(e) => setCryptoQuantity(e.target.value)}
+                    onChange={(e) => handleQuantityChange(e.target.value)}
                     placeholder="0.00"
                   />
                 </div>
               </div>
 
-              {/* Precio de mercado de referencia */}
+              {/* Chip: ticker found in live data */}
               {livePrice && (
-                <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
                   <RefreshCw className="h-3 w-3 shrink-0" />
                   <span className="font-mono">
-                    1 {livePrice.symbol} = US${livePrice.price_usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                    {cryptoArsRate ? ` / $${(livePrice.price_usd * cryptoArsRate).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS` : ""}
+                    1 {livePrice.symbol} ={" "}
+                    US${livePrice.price_usd.toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 6,
+                    })}
                   </span>
                 </div>
               )}
 
-              {/* Ticker rastreado pero sin precio sincronizado */}
-              {trackedNoPrice && cryptoTicker && (
+              {/* Chip: tracked but not yet synced */}
+              {!livePrice && isTracked && cryptoTicker && (
                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Sin cotización para {cryptoTicker}. Sincronizá desde{" "}
-                  <a href="/cotizaciones" className="underline">Cotizaciones</a>{" "}
-                  o ingresá el valor manualmente.
+                  Sin cotización para {cryptoTicker}. Ingresá el precio manualmente o sincronizá
+                  desde{" "}
+                  <a href="/cotizaciones" className="underline">
+                    Cotizaciones
+                  </a>
+                  .
                 </p>
               )}
 
-              {/* Modo creación: valores calculados + override opcional */}
-              {!isEdit && computedUsd !== null ? (
+              {/* Chip: offer to add untracked coin */}
+              {!isTracked && cryptoTicker && (
+                <div className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-800 dark:bg-amber-950/30">
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
+                    {searchingCoin ? (
+                      <span className="flex items-center gap-1.5">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Buscando {cryptoTicker}...
+                      </span>
+                    ) : candidateCoin ? (
+                      <>
+                        <strong>{candidateCoin.name}</strong> no está en tu lista de seguimiento.
+                      </>
+                    ) : (
+                      <>{cryptoTicker} no está en tu lista de seguimiento.</>
+                    )}
+                  </p>
+                  {candidateCoin && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 border-amber-300 text-xs"
+                      onClick={handleAddToTracked}
+                      disabled={addingCrypto}
+                    >
+                      {addingCrypto ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Plus className="h-3 w-3" />
+                      )}
+                      <span className="ml-1">Agregar</span>
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* ---- CREATE MODE: rate inputs + computed totals ---- */}
+              {!isEdit && (
                 <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="price-per-unit" className="text-xs">
+                        Precio por unidad (USD)
+                      </Label>
+                      <AmountInput
+                        id="price-per-unit"
+                        value={pricePerUnit}
+                        onChange={(e) => handlePricePerUnitChange(e.target.value)}
+                        placeholder={livePrice ? livePrice.price_usd.toFixed(4) : "0.00"}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ars-rate" className="text-xs">
+                        Tasa USD/ARS
+                      </Label>
+                      <AmountInput
+                        id="ars-rate"
+                        value={arsRate}
+                        onChange={(e) => handleArsRateChange(e.target.value)}
+                        placeholder={cryptoArsRate ? cryptoArsRate.toFixed(0) : "0"}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Computed totals */}
                   <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/30 p-3">
                     <div>
                       <p className="text-xs text-muted-foreground">Total USD</p>
                       <p className="privacy-sensitive font-mono text-sm font-semibold">
-                        US${computedUsd.toFixed(2)}
+                        {computedUsd !== null
+                          ? `US$${computedUsd.toLocaleString("en-US", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}`
+                          : "—"}
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Total ARS</p>
                       <p className="privacy-sensitive font-mono text-sm font-semibold">
                         {computedArs !== null
-                          ? `$${computedArs.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+                          ? `$${computedArs.toLocaleString("es-AR", {
+                              minimumFractionDigits: 0,
+                              maximumFractionDigits: 0,
+                            })}`
                           : "—"}
                       </p>
                     </div>
                   </div>
-
-                  <details
-                    className="rounded-md border px-3 py-2"
-                    open={showOverride}
-                    onToggle={(e) => setShowOverride(e.currentTarget.open)}
-                  >
-                    <summary className="cursor-pointer select-none text-sm">Personalizar valores</summary>
-                    <div className="mt-3 grid grid-cols-2 gap-3">
-                      <div className="space-y-2">
-                        <Label htmlFor="override-usd">Total USD</Label>
-                        <AmountInput
-                          id="override-usd"
-                          value={overrideUsd}
-                          onChange={handleOverrideUsdChange}
-                          placeholder={computedUsd.toFixed(2)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="override-ars">Total ARS</Label>
-                        <AmountInput
-                          id="override-ars"
-                          value={overrideArs}
-                          onChange={(e) => setOverrideArs(e.target.value)}
-                          placeholder={computedArs !== null ? computedArs.toFixed(0) : "0"}
-                        />
-                      </div>
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Editá USD para recalcular ARS automáticamente.
-                    </p>
-                  </details>
                 </div>
-              ) : (
-                /* Modo edición o sin precio en DB: campos manuales directos */
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="override-usd">Total USD</Label>
-                    <AmountInput
-                      id="override-usd"
-                      value={overrideUsd}
-                      onChange={handleOverrideUsdChange}
-                      placeholder="0.00"
-                    />
+              )}
+
+              {/* ---- EDIT MODE: direct amount inputs ---- */}
+              {isEdit && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="override-usd" className="text-xs">
+                        Total USD
+                      </Label>
+                      <AmountInput
+                        id="override-usd"
+                        value={overrideUsd}
+                        onChange={handleOverrideUsdChange}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="override-ars" className="text-xs">
+                        Total ARS
+                      </Label>
+                      <AmountInput
+                        id="override-ars"
+                        value={overrideArs}
+                        onChange={(e) => setOverrideArs(e.target.value)}
+                        placeholder="0"
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="override-ars">Total ARS</Label>
-                    <AmountInput
-                      id="override-ars"
-                      value={overrideArs}
-                      onChange={(e) => setOverrideArs(e.target.value)}
-                      placeholder="0.00"
-                    />
-                  </div>
+                  {cryptoArsRate && (
+                    <p className="text-xs text-muted-foreground">
+                      Tasa cripto/blue vigente:{" "}
+                      <span className="font-mono">
+                        $
+                        {cryptoArsRate.toLocaleString("es-AR", {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 0,
+                        })}{" "}
+                        ARS/USD
+                      </span>{" "}
+                      — editá Total USD para recalcular ARS.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -424,7 +709,9 @@ export function AssetFormPanel({ asset, accountId, open, onOpenChange, cryptoPri
 
           {/* Detalles adicionales */}
           <details className="rounded-md border px-3 py-2">
-            <summary className="cursor-pointer select-none text-sm font-medium">Detalles adicionales</summary>
+            <summary className="cursor-pointer select-none text-sm font-medium">
+              Detalles adicionales
+            </summary>
             <div className="mt-3 space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="asset-platform">Plataforma</Label>

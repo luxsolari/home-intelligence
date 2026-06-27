@@ -12,11 +12,28 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.4";
+export const APP_VERSION = "0.10.5";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.5",
+    date: "2026-06-27",
+    title: "La Ronda de Precios",
+    changes: [
+      {
+        type: "improved",
+        title: "Formulario de activos cripto completamente rediseñado",
+        description: "Al cargar un activo cripto se muestran ahora el precio por unidad (USD) y la tasa USD/ARS en campos editables. Los totales se calculan automáticamente al escribir. Si el ticker no está en seguimiento, el sistema lo busca en CoinGecko y ofrece agregarlo con un clic.",
+      },
+      {
+        type: "new",
+        title: "Agregar cripto desconocida directamente desde el formulario de activos",
+        description: "Al tipear un ticker que no está en la lista de seguimiento, el formulario lo busca en CoinGecko y muestra un botón para agregarlo a Cotizaciones y sincronizarlo de inmediato, sin salir del panel.",
+      },
+    ],
+  },
   {
     version: "0.10.4",
     date: "2026-06-27",
