@@ -22,7 +22,9 @@ const assetSchema = z.object({
   account_id: z.string().uuid().nullable(),
   quantity: z.number().positive("La cantidad debe ser positiva").nullable().optional(),
   ticker: z.string().trim().toUpperCase().max(20).nullable().optional(),
-  deployment_amount_native: z.number().finite().nonnegative().nullable().optional(),
+  // Removed: deployment_amount_native (deprecated, DB field stays)
+  // Added: amountAndTicker for consolidated crypto input
+  amountAndTicker: z.string().trim().optional().describe("Format: '100 BTC' or '0.5 ETH' or plain number '50000'"),
 })
 
 type AssetMutationInput = z.infer<typeof assetSchema>
@@ -160,7 +162,6 @@ export async function createAsset(asset: AssetMutationInput) {
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
-        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         created_by: user.id,
         updated_by: user.id,
@@ -221,7 +222,6 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
         notes: parsed.data.notes || null,
         ticker: parsed.data.ticker || null,
         quantity: parsed.data.quantity ?? null,
-        deployment_amount_native: parsed.data.deployment_amount_native ?? null,
         last_updated: new Date().toISOString(),
         updated_by: user.id,
       })
