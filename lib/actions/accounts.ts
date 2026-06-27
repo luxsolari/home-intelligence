@@ -13,7 +13,7 @@ import { calculateAccountBalances, type AccountBalanceTransaction } from "@/lib/
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
-import type { Account, PermissionScope } from "@/lib/types"
+import type { Account, Asset, PermissionScope } from "@/lib/types"
 import { canConvertAccountType } from "@/lib/account-rules"
 
 const accountSchema = z.object({
@@ -506,5 +506,74 @@ export async function getAccountBalance(accountId: string): Promise<{
     success: result.success,
     balance: result.balances[accountId] ?? Number(account.initial_balance),
     error: result.error,
+  }
+}
+
+export async function getPortfolioDetail(portfolioId: string): Promise<{
+  success: boolean
+  error?: string
+  data?: {
+    portfolio: Account
+    assets: Asset[]
+    portfolioBalance: number
+    deployedAmount: number
+  }
+}> {
+  try {
+    const supabase = await createClient()
+
+    // 1. Obtener la cartera (solo cuentas de tipo "investment")
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("*")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .single()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    // 2. Obtener los activos de la cartera respetando el alcance de datos
+    const scopeUserId = await getScopeUserId()
+
+    let assetsQuery = supabase
+      .from("assets")
+      .select(`
+        *,
+        creator:profiles!assets_created_by_fkey(full_name, avatar_color),
+        updater:profiles!assets_updated_by_fkey(full_name, avatar_color)
+      `)
+      .eq("account_id", portfolioId)
+
+    if (scopeUserId) assetsQuery = assetsQuery.eq("created_by", scopeUserId)
+
+    const { data: assets, error: assetsError } = await assetsQuery
+
+    if (assetsError) {
+      return { success: false, error: "Error al cargar activos" }
+    }
+
+    // 3. Calcular saldos
+    // TODO: El cálculo real debería sumar las transacciones de despliegue de activos;
+    //       esta es una versión simplificada usando la suma de amount_usd de cada activo.
+    const deployedAmount = (assets ?? []).reduce(
+      (sum, asset) => sum + Number(asset.amount_usd ?? 0),
+      0,
+    )
+    const portfolioBalance = Number(portfolio.initial_balance ?? 0) + deployedAmount
+
+    return {
+      success: true,
+      data: {
+        portfolio: portfolio as Account,
+        assets: (assets ?? []) as Asset[],
+        portfolioBalance,
+        deployedAmount,
+      },
+    }
+  } catch (error: unknown) {
+    logServerError("Error fetching portfolio detail:", error)
+    return { success: false, error: "Error inesperado" }
   }
 }
