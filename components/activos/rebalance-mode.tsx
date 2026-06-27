@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useCallback } from "react"
 import {
   Dialog,
   DialogContent,
@@ -48,12 +48,17 @@ export function RebalanceMode({
     initAllocations(assets, portfolioTotal),
   )
 
-  // Reinicializar cuando cambia la lista de activos o el total
-  useEffect(() => {
+  // Reinicializar las asignaciones cada vez que el modal se abre.
+  // Patrón recomendado de React: ajustar estado durante el render al
+  // detectar el cambio de `open`, en lugar de usar un efecto (evita el
+  // setState sincrónico dentro de useEffect).
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       setAllocations(initAllocations(assets, portfolioTotal))
     }
-  }, [assets, portfolioTotal, open])
+  }
 
   const totalAsignado = Object.values(allocations).reduce((sum, v) => sum + v, 0)
   const disponible = 100 - totalAsignado
