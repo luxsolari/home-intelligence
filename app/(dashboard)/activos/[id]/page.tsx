@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { PortfolioDetailClient } from "@/components/activos/portfolio-detail-client"
 import { getPortfolioDetail } from "@/lib/actions/accounts"
+import { getTrackedCryptoOptions } from "@/lib/actions/crypto-prices"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -12,7 +13,10 @@ interface PageProps {
 
 export default async function PortfolioDetailPage({ params }: PageProps) {
   const { id } = await params
-  const result = await getPortfolioDetail(id)
+  const [result, cryptoResult] = await Promise.all([
+    getPortfolioDetail(id),
+    getTrackedCryptoOptions(),
+  ])
 
   // Estado de error: cartera no encontrada o fallo al cargar.
   if (!result.success || !result.data) {
@@ -48,6 +52,7 @@ export default async function PortfolioDetailPage({ params }: PageProps) {
       assets={assets}
       portfolioBalance={portfolioBalance}
       deployedAmount={deployedAmount}
+      cryptoPrices={cryptoResult.data}
     />
   )
 }

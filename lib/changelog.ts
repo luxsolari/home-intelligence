@@ -12,11 +12,33 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.1";
+export const APP_VERSION = "0.10.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.10.2",
+    date: "2026-06-27",
+    title: "Billetera Cuadrada",
+    changes: [
+      {
+        type: "fixed",
+        title: "Totales USD/ARS siempre en cero en /activos",
+        description: "Los resúmenes 'Total USD' y 'Total ARS' filtraban los activos ligados a carteras de inversión (que tienen impacts_balance=false) dejando los totales en $0. Ahora suman todos los activos del portafolio sin excepción.",
+      },
+      {
+        type: "fixed",
+        title: "Efectivo disponible calculado correctamente en carteras",
+        description: "El efectivo disponible en la tira de carteras y en la lista de activos ahora muestra el capital no desplegado (saldo inicial − activos), en lugar del balance contable de la cuenta. Elimina discrepancias entre la vista de detalle de cartera y la vista general de /activos.",
+      },
+      {
+        type: "improved",
+        title: "Precio auto-calculado al agregar activos cripto",
+        description: "Al tipear 'cantidad ticker' (ej. 100 BTC), el formulario de activos busca el precio en la base de datos y pre-llena automáticamente los campos USD y ARS. El campo USD ahora es un input de texto en lugar de un slider.",
+      },
+    ],
+  },
   {
     version: "0.10.1",
     date: "2026-06-27",
