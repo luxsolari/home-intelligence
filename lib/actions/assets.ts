@@ -152,10 +152,11 @@ export async function createAsset(asset: AssetMutationInput) {
       manualAmountArs: parsed.data.amount_ars,
     })
 
+    const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const { data, error } = await supabase
       .from("assets")
       .insert({
-        ...parsed.data,
+        ...dbFields,
         amount_usd,
         amount_ars,
         platform: parsed.data.platform || null,
@@ -211,11 +212,12 @@ export async function updateAsset(id: string, asset: AssetMutationInput) {
       manualAmountArs: parsed.data.amount_ars,
     })
 
+    const { amountAndTicker: _amountAndTicker, ...dbFields } = parsed.data
     const mutationClient = profile.role === "member" ? createAdminClient() : supabase
     const { data, error } = await mutationClient
       .from("assets")
       .update({
-        ...parsed.data,
+        ...dbFields,
         amount_usd,
         amount_ars,
         platform: parsed.data.platform || null,
