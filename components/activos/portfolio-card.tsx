@@ -58,7 +58,10 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
               size="icon"
               className="h-6 w-6"
               title="Agregar activo"
-              onClick={onAddAsset}
+              onClick={(e) => {
+                e.preventDefault()
+                onAddAsset()
+              }}
             >
               <Plus className="h-3 w-3" />
             </Button>
@@ -96,20 +99,22 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
                   </DropdownMenuItem>
                 </>
               )}
-              {onDelete && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onSelect={onDelete}
-                  >
-                    <Trash2 className="mr-2 h-3.5 w-3.5" />
-                    Eliminar cartera
-                  </DropdownMenuItem>
-                </>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="Eliminar cartera"
+              onClick={(e) => {
+                e.preventDefault()
+                onDelete()
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 
