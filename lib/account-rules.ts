@@ -1,7 +1,9 @@
 import type { AccountType } from "@/lib/types"
 
 export function getAccountTypeDefaults(type: AccountType): { impactsBalance: boolean } {
-  return { impactsBalance: type !== "legacy" }
+  // Investment carteras and legacy backfill accounts are excluded from the
+  // global balance by default (like reservas/credit cards behaviourally).
+  return { impactsBalance: type !== "legacy" && type !== "investment" }
 }
 
 export function matchesRequiredAccountType(

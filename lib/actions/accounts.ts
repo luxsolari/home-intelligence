@@ -18,7 +18,7 @@ import { canConvertAccountType } from "@/lib/account-rules"
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(100, "El nombre es demasiado largo"),
-  type: z.enum(["cash", "bank", "digital_wallet", "credit_card", "savings"]),
+  type: z.enum(["cash", "bank", "digital_wallet", "credit_card", "savings", "investment"]),
   currency: z.enum(["ARS", "USD"]),
   initial_balance: z.number().finite("El saldo inicial no es válido"),
   initial_balance_date: z.string().refine(

@@ -14,6 +14,7 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   subscription: "Suscripción",
   category: "Categoría",
   account: "Cuenta",
+  asset: "Activo",
 }
 
 interface PendingRequestsProps {

@@ -14,7 +14,7 @@ interface AccountsSummaryWidgetProps {
 }
 
 export function AccountsSummaryWidget({ accounts }: AccountsSummaryWidgetProps) {
-  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy")
+  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy" && a.type !== "investment")
   if (includedAccounts.length === 0) return null
 
   return (

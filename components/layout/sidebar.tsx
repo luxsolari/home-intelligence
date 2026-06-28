@@ -16,6 +16,7 @@ import {
   CreditCard,
   DollarSign,
   Wallet,
+  LineChart,
   Settings,
   Shield,
   Info,
@@ -32,6 +33,7 @@ const navigation = [
   { name: "Suscripciones", href: "/suscripciones", icon: CreditCard },
   { name: "Cotizaciones", href: "/cotizaciones", icon: DollarSign },
   { name: "Cuentas", href: "/cuentas", icon: Wallet },
+  { name: "Activos", href: "/activos", icon: LineChart },
 ]
 
 const secondaryNavigation = [

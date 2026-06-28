@@ -13,6 +13,8 @@ const STATUS_CONFIG = {
 const RESOURCE_LABELS: Record<string, string> = {
   transaction:  "Transacción",
   subscription: "Suscripción",
+  account: "Cuenta",
+  asset: "Activo",
 }
 
 function RequestRow({ request }: { request: MyRequest }) {

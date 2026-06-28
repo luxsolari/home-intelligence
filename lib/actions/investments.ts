@@ -1,0 +1,861 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getDataScope } from "@/lib/actions/data-scope"
+import { getCurrentProfile } from "@/lib/actions/profiles"
+import { requestDeletion } from "@/lib/actions/pending-deletions"
+import { addCryptoToTracked } from "@/lib/actions/crypto-prices"
+import { logServerError } from "@/lib/server-error-utils"
+import { normalizeDateOnly } from "@/lib/date-utils"
+import type {
+  Account,
+  Asset,
+  AssetType,
+  AssetView,
+  CryptoPrice,
+  ExchangeRate,
+  InvestmentAccountDetail,
+  InvestmentAccountSummary,
+  InvestmentHistoryEntry,
+  InvestmentOverview,
+  InvestmentRates,
+} from "@/lib/types"
+
+// Categorías de sistema para transferencias de inversión (migración 20260629000000)
+const INVESTMENT_CATEGORY = {
+  deposit: "00000000-0000-0000-0000-000000000010", // Transf. a Cta. Inversión
+  withdraw: "00000000-0000-0000-0000-000000000011", // Transf. desde Cta. Inversión
+  between: "00000000-0000-0000-0000-000000000012", // Transf. entre carteras
+} as const
+
+const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci"]
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message
+    if (typeof message === "string" && message.trim()) return message
+  }
+  return fallback
+}
+
+function revalidateInvestmentPaths() {
+  revalidatePath("/activos")
+  revalidatePath("/cuentas")
+  revalidatePath("/transacciones")
+  revalidatePath("/")
+}
+
+async function getScopeUserId(): Promise<string | null> {
+  if ((await getDataScope()) !== "mine") return null
+  const profile = await getCurrentProfile()
+  return profile?.id ?? null
+}
+
+function getMonthYear(dateStr: string) {
+  const [y, m] = dateStr.split("-")
+  return { year: Number.parseInt(y, 10), month: Number.parseInt(m, 10) }
+}
+
+// ─── FX & prices ─────────────────────────────────────────────────────────────
+
+/** ARS-per-USD rates (sell side) for client-side display normalization. */
+async function getInvestmentRates(): Promise<InvestmentRates> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("exchange_rates")
+    .select("rate_type, buy_rate, sell_rate, recorded_at, created_at")
+    .order("recorded_at", { ascending: false })
+    .order("created_at", { ascending: false })
+
+  const latest = new Map<string, ExchangeRate>()
+  for (const row of (data ?? []) as ExchangeRate[]) {
+    if (!latest.has(row.rate_type)) latest.set(row.rate_type, row)
+  }
+  const pick = (type: string): number => {
+    const r = latest.get(type)
+    const v = Number(r?.sell_rate ?? r?.buy_rate ?? 0)
+    return v > 0 ? v : 0
+  }
+  const oficial = pick("usd_oficial") || 1
+  const crypto = pick("usd_crypto") || oficial
+  const mep = pick("usd_mep") || oficial
+  return { oficial, crypto, mep }
+}
+
+type CryptoPriceMaps = {
+  byCoinId: Map<string, CryptoPrice>
+  bySymbol: Map<string, CryptoPrice>
+}
+
+async function getCryptoPriceMaps(): Promise<CryptoPriceMaps> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("crypto_prices")
+    .select("*")
+    .order("created_at", { ascending: false })
+
+  const byCoinId = new Map<string, CryptoPrice>()
+  const bySymbol = new Map<string, CryptoPrice>()
+  for (const row of (data ?? []) as CryptoPrice[]) {
+    if (!byCoinId.has(row.coin_id)) byCoinId.set(row.coin_id, row)
+    const sym = row.symbol?.toUpperCase()
+    if (sym && !bySymbol.has(sym)) bySymbol.set(sym, row)
+  }
+  return { byCoinId, bySymbol }
+}
+
+/** Current value of an open position, placed in its native currency bucket. */
+function computeAssetCurrentValue(
+  asset: Asset,
+  prices: CryptoPriceMaps,
+): { value_ars: number; value_usd: number } {
+  const qty = Number(asset.quantity ?? 0)
+
+  if (asset.type === "crypto") {
+    const price =
+      (asset.coin_id ? prices.byCoinId.get(asset.coin_id) : undefined) ??
+      (asset.ticker ? prices.bySymbol.get(asset.ticker.toUpperCase()) : undefined)
+    if (price && qty) {
+      return { value_ars: 0, value_usd: Number(price.price_usd) * qty }
+    }
+    // Sin precio aún: usar costo como fallback.
+    return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+  }
+
+  if (asset.type === "real_estate" || asset.type === "hard_asset") {
+    const ars = Number(asset.stated_value_ars ?? 0)
+    const usd = Number(asset.stated_value_usd ?? 0)
+    if (ars || usd) return { value_ars: ars, value_usd: usd }
+    return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+  }
+
+  // stock / cedear / fci / bond → quantity × manual unit price
+  const unitUsd = Number(asset.current_unit_price_usd ?? 0)
+  const unitArs = Number(asset.current_unit_price_ars ?? 0)
+  if (unitUsd && qty) return { value_ars: 0, value_usd: unitUsd * qty }
+  if (unitArs && qty) return { value_ars: unitArs * qty, value_usd: 0 }
+  return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+}
+
+function emptyBuckets() {
+  return { cash_ars: 0, cash_usd: 0, cost_ars: 0, cost_usd: 0, value_ars: 0, value_usd: 0 }
+}
+
+// ─── Core derivation ─────────────────────────────────────────────────────────
+
+type DerivedData = {
+  accounts: Account[]
+  summaries: Map<string, InvestmentAccountSummary>
+  assetsByAccount: Map<string, AssetView[]>
+  closedByAccount: Map<string, AssetView[]>
+  prices: CryptoPriceMaps
+  rates: InvestmentRates
+}
+
+async function deriveInvestmentData(): Promise<DerivedData | { error: string }> {
+  const supabase = await createClient()
+  const scopeUserId = await getScopeUserId()
+
+  let accountsQuery = supabase
+    .from("accounts")
+    .select(`*, creator:profiles!accounts_created_by_fkey(full_name, avatar_color)`)
+    .eq("type", "investment")
+    .order("name", { ascending: true })
+  if (scopeUserId) accountsQuery = accountsQuery.eq("created_by", scopeUserId)
+
+  const { data: accountsData, error: accountsError } = await accountsQuery
+  if (accountsError) return { error: accountsError.message }
+
+  const accounts = (accountsData ?? []) as Account[]
+  const accountIds = accounts.map((a) => a.id)
+  const idSet = new Set(accountIds)
+
+  const summaries = new Map<string, InvestmentAccountSummary>()
+  const assetsByAccount = new Map<string, AssetView[]>()
+  const closedByAccount = new Map<string, AssetView[]>()
+  for (const account of accounts) {
+    summaries.set(account.id, { account, ...emptyBuckets(), asset_count: 0 })
+    assetsByAccount.set(account.id, [])
+    closedByAccount.set(account.id, [])
+  }
+
+  const [prices, rates] = await Promise.all([getCryptoPriceMaps(), getInvestmentRates()])
+
+  if (accountIds.length === 0) {
+    return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
+  }
+
+  // Movements (incl. opening) → cash deltas
+  const { data: movements, error: movError } = await supabase
+    .from("investment_movements")
+    .select("account_id, amount_ars, amount_usd")
+    .in("account_id", accountIds)
+  if (movError) return { error: movError.message }
+  for (const m of movements ?? []) {
+    const s = summaries.get(m.account_id as string)
+    if (!s) continue
+    s.cash_ars += Number(m.amount_ars ?? 0)
+    s.cash_usd += Number(m.amount_usd ?? 0)
+  }
+
+  // Transfers touching an investment account → cash deltas (single-currency)
+  const { data: transfers, error: txError } = await supabase
+    .from("transactions")
+    .select("account_id, destination_account_id, amount_ars, amount_usd_oficial")
+    .eq("transaction_type", "transfer")
+    .eq("is_projected", false)
+    .or(
+      `account_id.in.(${accountIds.join(",")}),destination_account_id.in.(${accountIds.join(",")})`,
+    )
+  if (txError) return { error: txError.message }
+  for (const t of transfers ?? []) {
+    const ars = Number(t.amount_ars ?? 0)
+    const usd = Number(t.amount_usd_oficial ?? 0)
+    if (t.destination_account_id && idSet.has(t.destination_account_id as string)) {
+      const s = summaries.get(t.destination_account_id as string)
+      if (s) { s.cash_ars += ars; s.cash_usd += usd }
+    }
+    if (t.account_id && idSet.has(t.account_id as string)) {
+      const s = summaries.get(t.account_id as string)
+      if (s) { s.cash_ars -= ars; s.cash_usd -= usd }
+    }
+  }
+
+  // Assets → cost (deployed) + current value buckets
+  const { data: assetsData, error: assetsError } = await supabase
+    .from("assets")
+    .select(`*, creator:profiles!assets_created_by_fkey(full_name, avatar_color)`)
+    .in("account_id", accountIds)
+    .order("created_at", { ascending: true })
+  if (assetsError) return { error: assetsError.message }
+
+  for (const raw of (assetsData ?? []) as Asset[]) {
+    const value = computeAssetCurrentValue(raw, prices)
+    const view: AssetView = { ...raw, current_value_ars: value.value_ars, current_value_usd: value.value_usd }
+    if (raw.status === "closed") {
+      closedByAccount.get(raw.account_id)?.push(view)
+      continue
+    }
+    assetsByAccount.get(raw.account_id)?.push(view)
+    const s = summaries.get(raw.account_id)
+    if (!s) continue
+    s.cost_ars += Number(raw.cost_basis_ars)
+    s.cost_usd += Number(raw.cost_basis_usd)
+    s.value_ars += value.value_ars
+    s.value_usd += value.value_usd
+    s.asset_count += 1
+  }
+
+  return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
+}
+
+// ─── Reads ───────────────────────────────────────────────────────────────────
+
+export async function getInvestmentOverview(): Promise<{
+  success: boolean
+  data?: InvestmentOverview
+  error?: string
+}> {
+  try {
+    const derived = await deriveInvestmentData()
+    if ("error" in derived) return { success: false, error: derived.error }
+
+    const summaries = derived.accounts.map((a) => derived.summaries.get(a.id)!)
+    const total = emptyBuckets()
+    let assetCount = 0
+    const assets: AssetView[] = []
+    for (const s of summaries) {
+      total.cash_ars += s.cash_ars
+      total.cash_usd += s.cash_usd
+      total.cost_ars += s.cost_ars
+      total.cost_usd += s.cost_usd
+      total.value_ars += s.value_ars
+      total.value_usd += s.value_usd
+      assetCount += s.asset_count
+      assets.push(...(derived.assetsByAccount.get(s.account.id) ?? []))
+    }
+
+    return {
+      success: true,
+      data: {
+        accounts: summaries,
+        assets,
+        total,
+        asset_count: assetCount,
+        account_count: summaries.length,
+        rates: derived.rates,
+      },
+    }
+  } catch (error: unknown) {
+    logServerError("Error building investment overview:", error)
+    return { success: false, error: getErrorMessage(error, "Error al cargar inversiones") }
+  }
+}
+
+export async function getInvestmentAccountDetail(accountId: string): Promise<{
+  success: boolean
+  data?: InvestmentAccountDetail
+  error?: string
+}> {
+  try {
+    const derived = await deriveInvestmentData()
+    if ("error" in derived) return { success: false, error: derived.error }
+
+    const summary = derived.summaries.get(accountId)
+    if (!summary) return { success: false, error: "Cartera no encontrada" }
+
+    const supabase = await createClient()
+    const history: InvestmentHistoryEntry[] = []
+
+    // Internal movements
+    const { data: movements } = await supabase
+      .from("investment_movements")
+      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, notes, asset_id")
+      .eq("account_id", accountId)
+      .order("movement_date", { ascending: false })
+
+    const assetNameById = new Map<string, string>()
+    for (const a of [...(derived.assetsByAccount.get(accountId) ?? []), ...(derived.closedByAccount.get(accountId) ?? [])]) {
+      assetNameById.set(a.id, a.name)
+    }
+    for (const m of movements ?? []) {
+      history.push({
+        id: `mov-${m.id}`,
+        kind: "movement",
+        type: m.type as string,
+        date: m.movement_date as string,
+        occurred_at: (m.occurred_at as string) ?? null,
+        amount_ars: Number(m.amount_ars ?? 0),
+        amount_usd: Number(m.amount_usd ?? 0),
+        description: (m.notes as string) ?? null,
+        asset_name: m.asset_id ? assetNameById.get(m.asset_id as string) ?? null : null,
+      })
+    }
+
+    // Deposits / withdrawals (transfers)
+    const { data: transfers } = await supabase
+      .from("transactions")
+      .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, description")
+      .eq("transaction_type", "transfer")
+      .eq("is_projected", false)
+      .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
+      .order("transaction_date", { ascending: false })
+
+    for (const t of transfers ?? []) {
+      const incoming = t.destination_account_id === accountId
+      const sign = incoming ? 1 : -1
+      history.push({
+        id: `tx-${t.id}`,
+        kind: "transfer",
+        type: incoming ? "deposit" : "withdraw",
+        date: t.transaction_date as string,
+        occurred_at: (t.transaction_occurred_at as string) ?? null,
+        amount_ars: sign * Number(t.amount_ars ?? 0),
+        amount_usd: sign * Number(t.amount_usd_oficial ?? 0),
+        description: (t.description as string) ?? null,
+        asset_name: null,
+      })
+    }
+
+    history.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+
+    return {
+      success: true,
+      data: {
+        summary,
+        assets: derived.assetsByAccount.get(accountId) ?? [],
+        closed_assets: derived.closedByAccount.get(accountId) ?? [],
+        history,
+        rates: derived.rates,
+      },
+    }
+  } catch (error: unknown) {
+    logServerError("Error building investment account detail:", error)
+    return { success: false, error: getErrorMessage(error, "Error al cargar la cartera") }
+  }
+}
+
+/** Single-account cash for validation (sufficient funds on buy/withdraw). */
+async function getAccountCash(accountId: string): Promise<{ ars: number; usd: number }> {
+  const supabase = await createClient()
+  const ars = { v: 0 }
+  const usd = { v: 0 }
+
+  const { data: movements } = await supabase
+    .from("investment_movements")
+    .select("amount_ars, amount_usd")
+    .eq("account_id", accountId)
+  for (const m of movements ?? []) {
+    ars.v += Number(m.amount_ars ?? 0)
+    usd.v += Number(m.amount_usd ?? 0)
+  }
+
+  const { data: transfers } = await supabase
+    .from("transactions")
+    .select("account_id, destination_account_id, amount_ars, amount_usd_oficial")
+    .eq("transaction_type", "transfer")
+    .eq("is_projected", false)
+    .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
+  for (const t of transfers ?? []) {
+    const sign = t.destination_account_id === accountId ? 1 : -1
+    ars.v += sign * Number(t.amount_ars ?? 0)
+    usd.v += sign * Number(t.amount_usd_oficial ?? 0)
+  }
+  return { ars: ars.v, usd: usd.v }
+}
+
+// ─── Cash-flow mutations ─────────────────────────────────────────────────────
+
+const cashTransferSchema = z.object({
+  investmentAccountId: z.string().uuid(),
+  counterpartyAccountId: z.string().uuid(),
+  currency: z.enum(["ARS", "USD"]),
+  amount: z.number().positive("El monto debe ser mayor a cero"),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+async function createTransferTransaction(params: {
+  categoryId: string
+  originId: string
+  destinationId: string
+  currency: "ARS" | "USD"
+  amount: number
+  date: string
+  notes: string | null
+  userId: string
+}): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+  const { month, year } = getMonthYear(params.date)
+  const { error } = await supabase.from("transactions").insert({
+    category_id: params.categoryId,
+    description: params.notes,
+    amount_ars: params.currency === "ARS" ? params.amount : 0,
+    amount_usd_oficial: params.currency === "USD" ? params.amount : 0,
+    amount_usd_crypto: 0,
+    transaction_type: "transfer",
+    is_balance_deducting: false,
+    transaction_date: params.date,
+    month,
+    year,
+    notes: params.notes,
+    account_id: params.originId,
+    destination_account_id: params.destinationId,
+    created_by: params.userId,
+    updated_by: params.userId,
+  })
+  if (error) return { success: false, error: error.message }
+  return { success: true }
+}
+
+export async function depositToInvestment(
+  input: z.infer<typeof cashTransferSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = cashTransferSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+
+    const result = await createTransferTransaction({
+      categoryId: INVESTMENT_CATEGORY.deposit,
+      originId: parsed.data.counterpartyAccountId,
+      destinationId: parsed.data.investmentAccountId,
+      currency: parsed.data.currency,
+      amount: parsed.data.amount,
+      date: parsed.data.date,
+      notes: parsed.data.notes ?? null,
+      userId: profile.id,
+    })
+    if (!result.success) return result
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error depositing to investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el depósito") }
+  }
+}
+
+export async function withdrawFromInvestment(
+  input: z.infer<typeof cashTransferSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = cashTransferSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+
+    const cash = await getAccountCash(parsed.data.investmentAccountId)
+    const available = parsed.data.currency === "ARS" ? cash.ars : cash.usd
+    if (parsed.data.amount > available + 1e-6) {
+      return { success: false, error: `Efectivo insuficiente en la cartera (${parsed.data.currency})` }
+    }
+
+    const result = await createTransferTransaction({
+      categoryId: INVESTMENT_CATEGORY.withdraw,
+      originId: parsed.data.investmentAccountId,
+      destinationId: parsed.data.counterpartyAccountId,
+      currency: parsed.data.currency,
+      amount: parsed.data.amount,
+      date: parsed.data.date,
+      notes: parsed.data.notes ?? null,
+      userId: profile.id,
+    })
+    if (!result.success) return result
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error withdrawing from investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el retiro") }
+  }
+}
+
+// ─── Opening cash ────────────────────────────────────────────────────────────
+
+export async function setInvestmentOpeningCash(params: {
+  accountId: string
+  amountArs: number
+  amountUsd: number
+  date?: string
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+
+    const supabase = await createClient()
+    const { data: existing } = await supabase
+      .from("investment_movements")
+      .select("id")
+      .eq("account_id", params.accountId)
+      .eq("type", "opening")
+      .maybeSingle()
+
+    const payload = {
+      account_id: params.accountId,
+      type: "opening" as const,
+      amount_ars: params.amountArs,
+      amount_usd: params.amountUsd,
+      movement_date: params.date && normalizeDateOnly(params.date) === params.date ? params.date : undefined,
+      created_by: profile.id,
+    }
+
+    if (existing) {
+      const { error } = await supabase
+        .from("investment_movements")
+        .update({ amount_ars: params.amountArs, amount_usd: params.amountUsd })
+        .eq("id", existing.id)
+      if (error) return { success: false, error: error.message }
+    } else if (params.amountArs !== 0 || params.amountUsd !== 0) {
+      const { error } = await supabase.from("investment_movements").insert(payload)
+      if (error) return { success: false, error: error.message }
+    }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error setting opening cash:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el efectivo inicial") }
+  }
+}
+
+// ─── Asset mutations ─────────────────────────────────────────────────────────
+
+const assetBaseSchema = z.object({
+  accountId: z.string().uuid(),
+  type: z.enum(["crypto", "stock", "cedear", "bond", "fci", "real_estate", "hard_asset"]),
+  name: z.string().trim().min(1, "El nombre es obligatorio").max(120),
+  ticker: z.string().trim().max(30).nullable().optional(),
+  coinId: z.string().trim().max(80).nullable().optional(),
+  coinSymbol: z.string().trim().max(30).nullable().optional(),
+  coinName: z.string().trim().max(120).nullable().optional(),
+  quantity: z.number().nonnegative().nullable().optional(),
+  costCurrency: z.enum(["ARS", "USD"]),
+  costAmount: z.number().nonnegative(),
+  currentUnitPriceArs: z.number().nonnegative().nullable().optional(),
+  currentUnitPriceUsd: z.number().nonnegative().nullable().optional(),
+  statedValueArs: z.number().nonnegative().nullable().optional(),
+  statedValueUsd: z.number().nonnegative().nullable().optional(),
+  cedearRatio: z.number().positive().nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  openedAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  funding: z.enum(["cash", "external"]),
+})
+
+export async function createAsset(
+  input: z.infer<typeof assetBaseSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = assetBaseSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
+    const costUsd = d.costCurrency === "USD" ? d.costAmount : 0
+
+    // Validar efectivo suficiente para compras financiadas con caja.
+    if (d.funding === "cash") {
+      const cash = await getAccountCash(d.accountId)
+      const available = d.costCurrency === "ARS" ? cash.ars : cash.usd
+      if (d.costAmount > available + 1e-6) {
+        return { success: false, error: `Efectivo insuficiente en la cartera (${d.costCurrency})` }
+      }
+    }
+
+    // Auto-tracking de cripto desconocida.
+    if (d.type === "crypto" && d.coinId && d.coinSymbol) {
+      await addCryptoToTracked(d.coinId, d.coinSymbol, d.coinName ?? d.coinSymbol)
+    }
+
+    const supabase = await createClient()
+
+    // Promedio ponderado: fusionar en una posición abierta existente del mismo activo.
+    let mergeTarget: Asset | null = null
+    if (QUANTITY_ASSET_TYPES.includes(d.type)) {
+      let mergeQuery = supabase
+        .from("assets")
+        .select("*")
+        .eq("account_id", d.accountId)
+        .eq("type", d.type)
+        .eq("status", "open")
+        .limit(1)
+      mergeQuery = d.type === "crypto" && d.coinId
+        ? mergeQuery.eq("coin_id", d.coinId)
+        : mergeQuery.eq("ticker", d.ticker ?? "")
+      const { data: found } = await mergeQuery.maybeSingle()
+      mergeTarget = (found as Asset) ?? null
+    }
+
+    const movement = d.funding === "cash"
+      ? {
+          account_id: d.accountId,
+          type: "buy",
+          amount_ars: d.costCurrency === "ARS" ? -costArs : 0,
+          amount_usd: d.costCurrency === "USD" ? -costUsd : 0,
+          quantity_delta: d.quantity ?? null,
+          movement_date: d.openedAt,
+          created_by: profile.id,
+        }
+      : null
+
+    let assetPayload: Record<string, unknown>
+    if (mergeTarget) {
+      assetPayload = {
+        id: mergeTarget.id,
+        quantity: Number(mergeTarget.quantity ?? 0) + Number(d.quantity ?? 0),
+        cost_basis_ars: Number(mergeTarget.cost_basis_ars) + costArs,
+        cost_basis_usd: Number(mergeTarget.cost_basis_usd) + costUsd,
+        current_unit_price_ars: d.currentUnitPriceArs ?? null,
+        current_unit_price_usd: d.currentUnitPriceUsd ?? null,
+        updated_by: profile.id,
+      }
+    } else {
+      assetPayload = {
+        account_id: d.accountId,
+        type: d.type,
+        name: d.name,
+        ticker: d.ticker ?? null,
+        coin_id: d.coinId ?? null,
+        quantity: d.quantity ?? null,
+        cost_basis_ars: costArs,
+        cost_basis_usd: costUsd,
+        stated_value_ars: d.statedValueArs ?? null,
+        stated_value_usd: d.statedValueUsd ?? null,
+        current_unit_price_ars: d.currentUnitPriceArs ?? null,
+        current_unit_price_usd: d.currentUnitPriceUsd ?? null,
+        cedear_ratio: d.cedearRatio ?? null,
+        status: "open",
+        notes: d.notes ?? null,
+        opened_at: d.openedAt,
+        created_by: profile.id,
+      }
+    }
+
+    const { error } = await supabase.rpc("apply_asset_change", {
+      p_asset: assetPayload,
+      p_movement: movement,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error creating asset:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el activo") }
+  }
+}
+
+const sellSchema = z.object({
+  assetId: z.string().uuid(),
+  quantitySold: z.number().positive().nullable().optional(),
+  proceedsCurrency: z.enum(["ARS", "USD"]),
+  proceedsAmount: z.number().nonnegative(),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+export async function sellAsset(
+  input: z.infer<typeof sellSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = sellSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const supabase = await createClient()
+    const { data: asset } = await supabase.from("assets").select("*").eq("id", d.assetId).maybeSingle()
+    if (!asset) return { success: false, error: "Activo no encontrado" }
+    if ((asset as Asset).status === "closed") return { success: false, error: "La posición ya está cerrada" }
+
+    const a = asset as Asset
+    const hasQuantity = a.quantity !== null && QUANTITY_ASSET_TYPES.includes(a.type)
+    const totalQty = Number(a.quantity ?? 0)
+    const qtySold = hasQuantity ? Number(d.quantitySold ?? totalQty) : totalQty
+
+    if (hasQuantity && qtySold > totalQty + 1e-9) {
+      return { success: false, error: "No podés vender más cantidad de la que tenés" }
+    }
+
+    const fraction = hasQuantity && totalQty > 0 ? Math.min(1, qtySold / totalQty) : 1
+    const costRemovedArs = Number(a.cost_basis_ars) * fraction
+    const costRemovedUsd = Number(a.cost_basis_usd) * fraction
+    const close = !hasQuantity || fraction >= 1 - 1e-9
+    const newQty = hasQuantity ? Math.max(0, totalQty - qtySold) : 0
+
+    const assetPayload = {
+      id: a.id,
+      quantity: close ? 0 : newQty,
+      cost_basis_ars: close ? 0 : Number(a.cost_basis_ars) - costRemovedArs,
+      cost_basis_usd: close ? 0 : Number(a.cost_basis_usd) - costRemovedUsd,
+      status: close ? "closed" : "open",
+      closed_at: close ? d.date : null,
+      updated_by: profile.id,
+    }
+
+    const movement = {
+      account_id: a.account_id,
+      type: "sell",
+      amount_ars: d.proceedsCurrency === "ARS" ? d.proceedsAmount : 0,
+      amount_usd: d.proceedsCurrency === "USD" ? d.proceedsAmount : 0,
+      quantity_delta: hasQuantity ? -qtySold : null,
+      cost_basis_removed_ars: costRemovedArs,
+      cost_basis_removed_usd: costRemovedUsd,
+      movement_date: d.date,
+      notes: d.notes ?? null,
+      created_by: profile.id,
+    }
+
+    const { error } = await supabase.rpc("apply_asset_change", {
+      p_asset: assetPayload,
+      p_movement: movement,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error selling asset:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar la venta") }
+  }
+}
+
+export async function revalueAsset(params: {
+  assetId: string
+  currentUnitPriceArs?: number | null
+  currentUnitPriceUsd?: number | null
+  statedValueArs?: number | null
+  statedValueUsd?: number | null
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+
+    const supabase = await createClient()
+    const { error } = await supabase
+      .from("assets")
+      .update({
+        current_unit_price_ars: params.currentUnitPriceArs ?? null,
+        current_unit_price_usd: params.currentUnitPriceUsd ?? null,
+        stated_value_ars: params.statedValueArs ?? null,
+        stated_value_usd: params.statedValueUsd ?? null,
+        updated_by: profile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", params.assetId)
+    if (error) return { success: false, error: error.message }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error revaluing asset:", error)
+    return { success: false, error: getErrorMessage(error, "Error al revaluar el activo") }
+  }
+}
+
+export async function updateAsset(params: {
+  assetId: string
+  name?: string
+  ticker?: string | null
+  notes?: string | null
+  cedearRatio?: number | null
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+
+    const supabase = await createClient()
+    const update: Record<string, unknown> = { updated_by: profile.id, updated_at: new Date().toISOString() }
+    if (params.name !== undefined) update.name = params.name
+    if (params.ticker !== undefined) update.ticker = params.ticker
+    if (params.notes !== undefined) update.notes = params.notes
+    if (params.cedearRatio !== undefined) update.cedear_ratio = params.cedearRatio
+
+    const { error } = await supabase.from("assets").update(update).eq("id", params.assetId)
+    if (error) return { success: false, error: error.message }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error updating asset:", error)
+    return { success: false, error: getErrorMessage(error, "Error al actualizar el activo") }
+  }
+}
+
+export async function deleteAsset(id: string): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
+
+    if (profile.role === "member") {
+      // requestDeletion enforces the member permission flow internally.
+      const result = await requestDeletion("asset", id)
+      if (!result.success) return result
+      revalidateInvestmentPaths()
+      return { success: true, pending: true }
+    }
+
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("assets").delete().eq("id", id)
+    if (error) return { success: false, error: error.message }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error deleting asset:", error)
+    return { success: false, error: getErrorMessage(error, "Error al eliminar el activo") }
+  }
+}
