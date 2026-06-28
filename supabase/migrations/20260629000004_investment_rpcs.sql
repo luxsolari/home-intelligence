@@ -9,6 +9,83 @@ SET client_encoding = 'UTF8';
 -- See docs/16-investments-module-design.md §6.4.
 -- ═══════════════════════════════════════════════════════════════════
 
+CREATE OR REPLACE FUNCTION public._assert_investment_rpc_actor(p_actor UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user UUID := auth.uid();
+  v_is_admin BOOLEAN;
+BEGIN
+  IF v_user IS NULL OR p_actor IS DISTINCT FROM v_user THEN
+    RAISE EXCEPTION 'No autorizado';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles WHERE id = v_user AND role = 'admin'
+  ) INTO v_is_admin;
+  RETURN v_is_admin;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public._assert_can_mutate_investment_account(
+  p_account_id UUID,
+  p_is_admin BOOLEAN
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_type TEXT;
+  v_created_by UUID;
+BEGIN
+  SELECT type, created_by INTO v_type, v_created_by
+  FROM public.accounts
+  WHERE id = p_account_id;
+
+  IF v_type IS DISTINCT FROM 'investment' THEN
+    RAISE EXCEPTION 'Cartera de inversión no encontrada';
+  END IF;
+
+  IF NOT p_is_admin
+    AND v_created_by IS DISTINCT FROM auth.uid()
+    AND p_account_id IS DISTINCT FROM '00000000-0000-0000-0000-000000000099'::uuid THEN
+    RAISE EXCEPTION 'No autorizado para operar esta cartera';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public._assert_can_mutate_asset(
+  p_asset_id UUID,
+  p_is_admin BOOLEAN
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_account_id UUID;
+  v_created_by UUID;
+BEGIN
+  SELECT account_id, created_by INTO v_account_id, v_created_by
+  FROM public.assets
+  WHERE id = p_asset_id;
+
+  IF v_account_id IS NULL THEN
+    RAISE EXCEPTION 'Activo no encontrado';
+  END IF;
+  IF NOT p_is_admin AND v_created_by IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'No autorizado para operar este activo';
+  END IF;
+  RETURN v_account_id;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.apply_asset_change(
   p_asset JSONB,
   p_movement JSONB
@@ -20,8 +97,20 @@ SET search_path = public
 AS $$
 DECLARE
   v_id UUID;
+  v_is_admin BOOLEAN;
+  v_account_id UUID;
 BEGIN
+  v_is_admin := public._assert_investment_rpc_actor(
+    COALESCE(
+      (p_asset->>'created_by')::uuid,
+      (p_asset->>'updated_by')::uuid,
+      (p_movement->>'created_by')::uuid
+    )
+  );
+
   IF (p_asset->>'id') IS NULL THEN
+    v_account_id := (p_asset->>'account_id')::uuid;
+    PERFORM public._assert_can_mutate_investment_account(v_account_id, v_is_admin);
     -- Create a new position.
     INSERT INTO public.assets (
       account_id, type, name, ticker, coin_id, quantity,
@@ -53,6 +142,8 @@ BEGIN
   ELSE
     -- Update an existing position to the new absolute state computed by the action.
     v_id := (p_asset->>'id')::uuid;
+    v_account_id := public._assert_can_mutate_asset(v_id, v_is_admin);
+    PERFORM public._assert_can_mutate_investment_account(v_account_id, v_is_admin);
     UPDATE public.assets SET
       quantity               = COALESCE((p_asset->>'quantity')::numeric, quantity),
       cost_basis_ars         = COALESCE((p_asset->>'cost_basis_ars')::numeric, cost_basis_ars),
@@ -75,6 +166,10 @@ BEGIN
   END IF;
 
   IF p_movement IS NOT NULL AND p_movement <> 'null'::jsonb THEN
+    IF (p_movement->>'created_by')::uuid IS DISTINCT FROM auth.uid() THEN
+      RAISE EXCEPTION 'No autorizado';
+    END IF;
+    PERFORM public._assert_can_mutate_investment_account((p_movement->>'account_id')::uuid, v_is_admin);
     INSERT INTO public.investment_movements (
       account_id, type, asset_id, amount_ars, amount_usd,
       quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd,

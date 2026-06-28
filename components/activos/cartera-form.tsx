@@ -78,7 +78,11 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
       const ars = Number.parseFloat(cashArs) || 0
       const usd = Number.parseFloat(cashUsd) || 0
       if (accountId && (cartera || ars !== 0 || usd !== 0)) {
-        await setInvestmentOpeningCash({ accountId, amountArs: ars, amountUsd: usd })
+        const openingResult = await setInvestmentOpeningCash({ accountId, amountArs: ars, amountUsd: usd })
+        if (!openingResult.success) {
+          toast({ title: "Error", description: openingResult.error, variant: "destructive" })
+          return
+        }
       }
 
       setOpen(false)

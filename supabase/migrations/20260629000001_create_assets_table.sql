@@ -45,12 +45,24 @@ CREATE POLICY "assets_select_all" ON public.assets
   FOR SELECT USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "assets_insert_auth" ON public.assets;
-CREATE POLICY "assets_insert_auth" ON public.assets
-  FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "assets_insert_owned" ON public.assets;
+CREATE POLICY "assets_insert_owned" ON public.assets
+  FOR INSERT WITH CHECK (
+    can_write()
+    AND created_by = auth.uid()
+    AND EXISTS (
+      SELECT 1
+      FROM public.accounts a
+      WHERE a.id = account_id
+        AND a.type = 'investment'
+        AND (a.created_by = auth.uid() OR is_admin() OR a.id = '00000000-0000-0000-0000-000000000099'::uuid)
+    )
+  );
 
 DROP POLICY IF EXISTS "assets_update_own_or_admin" ON public.assets;
 CREATE POLICY "assets_update_own_or_admin" ON public.assets
-  FOR UPDATE USING (auth.uid() = created_by OR is_admin());
+  FOR UPDATE USING (auth.uid() = created_by OR is_admin())
+  WITH CHECK (auth.uid() = created_by OR is_admin());
 
 DROP POLICY IF EXISTS "assets_delete_admin" ON public.assets;
 CREATE POLICY "assets_delete_admin" ON public.assets

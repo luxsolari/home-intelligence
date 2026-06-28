@@ -101,7 +101,17 @@ SET search_path = public
 AS $$
 DECLARE
   v_to_id UUID;
+  v_is_admin BOOLEAN;
 BEGIN
+  v_is_admin := public._assert_investment_rpc_actor((p_movement->>'created_by')::uuid);
+  PERFORM public._assert_can_mutate_asset((p_from->>'id')::uuid, v_is_admin);
+  PERFORM public._assert_can_mutate_investment_account((p_from->>'account_id')::uuid, v_is_admin);
+  IF (p_to->>'id') IS NULL THEN
+    PERFORM public._assert_can_mutate_investment_account((p_to->>'account_id')::uuid, v_is_admin);
+  ELSE
+    PERFORM public._assert_can_mutate_asset((p_to->>'id')::uuid, v_is_admin);
+  END IF;
+
   PERFORM public._reduce_source_asset(p_from);
   v_to_id := public._upsert_target_asset(p_to);
 
@@ -145,7 +155,16 @@ DECLARE
   v_date DATE := COALESCE((p_move->>'movement_date')::date, CURRENT_DATE);
   v_by UUID := (p_move->>'created_by')::uuid;
   v_notes TEXT := NULLIF(p_move->>'notes', '');
+  v_is_admin BOOLEAN;
 BEGIN
+  v_is_admin := public._assert_investment_rpc_actor(v_by);
+  PERFORM public._assert_can_mutate_asset((p_from->>'id')::uuid, v_is_admin);
+  PERFORM public._assert_can_mutate_investment_account((p_from->>'account_id')::uuid, v_is_admin);
+  PERFORM public._assert_can_mutate_investment_account((p_to->>'account_id')::uuid, v_is_admin);
+  IF (p_to->>'id') IS NOT NULL THEN
+    PERFORM public._assert_can_mutate_asset((p_to->>'id')::uuid, v_is_admin);
+  END IF;
+
   PERFORM public._reduce_source_asset(p_from);
   v_to_id := public._upsert_target_asset(p_to);
 
@@ -161,5 +180,10 @@ $$;
 
 REVOKE ALL ON FUNCTION public.apply_asset_swap(JSONB, JSONB, JSONB) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.apply_asset_move(JSONB, JSONB, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._upsert_target_asset(JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._reduce_source_asset(JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._assert_investment_rpc_actor(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._assert_can_mutate_investment_account(UUID, BOOLEAN) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._assert_can_mutate_asset(UUID, BOOLEAN) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.apply_asset_swap(JSONB, JSONB, JSONB) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.apply_asset_move(JSONB, JSONB, JSONB) TO authenticated, service_role;

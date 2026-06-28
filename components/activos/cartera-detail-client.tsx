@@ -135,7 +135,12 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
               <TransferBetweenDialog investmentAccounts={investmentAccounts} defaultFromId={account.id}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
             )}
-            <CarteraForm cartera={account} trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>} />
+            <CarteraForm
+              cartera={account}
+              openingArs={summary.cash_ars}
+              openingUsd={summary.cash_usd}
+              trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
+            />
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">

@@ -5,9 +5,11 @@ import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { addCryptoToTracked } from "@/lib/actions/crypto-prices"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
@@ -23,6 +25,7 @@ import type {
   InvestmentHistoryEntry,
   InvestmentOverview,
   InvestmentRates,
+  PermissionScope,
 } from "@/lib/types"
 
 // Categorías de sistema para transferencias de inversión (migración 20260629000000)
@@ -32,7 +35,7 @@ const INVESTMENT_CATEGORY = {
   between: "00000000-0000-0000-0000-000000000012", // Transf. entre carteras
 } as const
 
-const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci"]
+const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci", "bond"]
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -70,6 +73,55 @@ function memberOwnsOrAdmin(
   createdBy: string | null | undefined,
 ): boolean {
   return profile.role === "admin" || createdBy === profile.id
+}
+
+async function canDirectlyMutateAsset(
+  profile: { id: string; role: string },
+  createdBy: string | null | undefined,
+): Promise<{ allowed: boolean; error?: string }> {
+  if (profile.role === "admin") return { allowed: true }
+  if (profile.role === "viewer") return { allowed: false, error: "Sin permisos" }
+
+  const ownerProfile = createdBy ? await getProfileById(createdBy) : null
+  const scope: PermissionScope = createdBy === profile.id
+    ? "own"
+    : ownerProfile?.role === "admin"
+      ? "others_admin"
+      : "others_member"
+  const permissions = (await getMemberPermissions()).data ?? []
+  const mode = resolveEditMode(profile.id, "asset", permissions, scope)
+
+  if (mode === "allow") return { allowed: true }
+  if (mode === "request") {
+    return { allowed: false, error: "Esta modificación de activo requiere aprobación del administrador" }
+  }
+  return { allowed: false, error: "No tenés permiso para modificar este activo" }
+}
+
+async function canMutateInvestmentAccount(
+  accountId: string,
+  profile: { id: string; role: string },
+  options: { allowPatrimonio?: boolean } = {},
+): Promise<{ allowed: boolean; error?: string }> {
+  if (options.allowPatrimonio && accountId === PATRIMONIO_ACCOUNT_ID) {
+    return { allowed: true }
+  }
+
+  const supabase = await createClient()
+  const { data: account, error } = await supabase
+    .from("accounts")
+    .select("type, created_by")
+    .eq("id", accountId)
+    .maybeSingle()
+
+  if (error) return { allowed: false, error: error.message }
+  if (!account || account.type !== "investment") {
+    return { allowed: false, error: "Cartera de inversión no encontrada" }
+  }
+  if (!memberOwnsOrAdmin(profile, account.created_by as string | null)) {
+    return { allowed: false, error: "No tenés permiso para operar esta cartera" }
+  }
+  return { allowed: true }
 }
 
 /** Provisiona (idempotente) la cartera "Patrimonio" para activos sin plataforma. */
@@ -512,6 +564,9 @@ export async function depositToInvestment(
     const parsed = cashTransferSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
 
+    const permission = await canMutateInvestmentAccount(parsed.data.investmentAccountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
+
     const result = await createTransferTransaction({
       categoryId: INVESTMENT_CATEGORY.deposit,
       originId: parsed.data.counterpartyAccountId,
@@ -540,6 +595,9 @@ export async function withdrawFromInvestment(
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = cashTransferSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+
+    const permission = await canMutateInvestmentAccount(parsed.data.investmentAccountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
 
     const cash = await getAccountCash(parsed.data.investmentAccountId)
     const available = parsed.data.currency === "ARS" ? cash.ars : cash.usd
@@ -589,6 +647,13 @@ export async function transferBetweenInvestmentAccounts(
       return { success: false, error: "Elegí carteras de origen y destino distintas" }
     }
 
+    const [fromPermission, toPermission] = await Promise.all([
+      canMutateInvestmentAccount(d.fromAccountId, profile),
+      canMutateInvestmentAccount(d.toAccountId, profile),
+    ])
+    if (!fromPermission.allowed) return { success: false, error: fromPermission.error }
+    if (!toPermission.allowed) return { success: false, error: toPermission.error }
+
     const cash = await getAccountCash(d.fromAccountId)
     const available = d.currency === "ARS" ? cash.ars : cash.usd
     if (d.amount > available + 1e-6) {
@@ -617,6 +682,13 @@ export async function transferBetweenInvestmentAccounts(
 
 // ─── Opening cash ────────────────────────────────────────────────────────────
 
+const openingCashSchema = z.object({
+  accountId: z.string().uuid(),
+  amountArs: z.number().finite().nonnegative("El efectivo ARS no puede ser negativo"),
+  amountUsd: z.number().finite().nonnegative("El efectivo USD no puede ser negativo"),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida").optional(),
+})
+
 export async function setInvestmentOpeningCash(params: {
   accountId: string
   amountArs: number
@@ -628,30 +700,37 @@ export async function setInvestmentOpeningCash(params: {
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
+    const parsed = openingCashSchema.safeParse(params)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const permission = await canMutateInvestmentAccount(d.accountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
+
     const supabase = await createClient()
     const { data: existing } = await supabase
       .from("investment_movements")
       .select("id")
-      .eq("account_id", params.accountId)
+      .eq("account_id", d.accountId)
       .eq("type", "opening")
       .maybeSingle()
 
     const payload = {
-      account_id: params.accountId,
+      account_id: d.accountId,
       type: "opening" as const,
-      amount_ars: params.amountArs,
-      amount_usd: params.amountUsd,
-      movement_date: params.date && normalizeDateOnly(params.date) === params.date ? params.date : undefined,
+      amount_ars: d.amountArs,
+      amount_usd: d.amountUsd,
+      movement_date: d.date,
       created_by: profile.id,
     }
 
     if (existing) {
       const { error } = await supabase
         .from("investment_movements")
-        .update({ amount_ars: params.amountArs, amount_usd: params.amountUsd })
+        .update({ amount_ars: d.amountArs, amount_usd: d.amountUsd })
         .eq("id", existing.id)
       if (error) return { success: false, error: error.message }
-    } else if (params.amountArs !== 0 || params.amountUsd !== 0) {
+    } else if (d.amountArs !== 0 || d.amountUsd !== 0) {
       const { error } = await supabase.from("investment_movements").insert(payload)
       if (error) return { success: false, error: error.message }
     }
@@ -701,6 +780,9 @@ export async function createAsset(
     if (d.accountId === PATRIMONIO_ACCOUNT_ID) {
       await ensurePatrimonioAccount(profile.id)
     }
+
+    const permission = await canMutateInvestmentAccount(d.accountId, profile, { allowPatrimonio: true })
+    if (!permission.allowed) return { success: false, error: permission.error }
 
     const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
     const costUsd = d.costCurrency === "USD" ? d.costAmount : 0
@@ -825,9 +907,8 @@ export async function sellAsset(
     if ((asset as Asset).status === "closed") return { success: false, error: "La posición ya está cerrada" }
 
     const a = asset as Asset
-    if (!memberOwnsOrAdmin(profile, a.created_by)) {
-      return { success: false, error: "No tenés permiso para modificar este activo" }
-    }
+    const assetPermission = await canDirectlyMutateAsset(profile, a.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
     const hasQuantity = a.quantity !== null && QUANTITY_ASSET_TYPES.includes(a.type)
     const totalQty = Number(a.quantity ?? 0)
     const qtySold = hasQuantity ? Number(d.quantitySold ?? totalQty) : totalQty
@@ -894,9 +975,8 @@ export async function revalueAsset(params: {
     const supabase = await createClient()
     const { data: existing } = await supabase.from("assets").select("created_by, account_id").eq("id", params.assetId).maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
-    if (!memberOwnsOrAdmin(profile, existing.created_by as string | null)) {
-      return { success: false, error: "No tenés permiso para modificar este activo" }
-    }
+    const assetPermission = await canDirectlyMutateAsset(profile, existing.created_by as string | null)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
 
     const { error } = await supabase
       .from("assets")
@@ -950,9 +1030,8 @@ export async function updateAsset(params: {
     const supabase = await createClient()
     const { data: existing } = await supabase.from("assets").select("created_by").eq("id", params.assetId).maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
-    if (!memberOwnsOrAdmin(profile, existing.created_by as string | null)) {
-      return { success: false, error: "No tenés permiso para modificar este activo" }
-    }
+    const assetPermission = await canDirectlyMutateAsset(profile, existing.created_by as string | null)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
 
     const update: Record<string, unknown> = { updated_by: profile.id, updated_at: new Date().toISOString() }
     if (params.name !== undefined) update.name = params.name
@@ -995,6 +1074,9 @@ export async function convertCash(
     if (d.fromCurrency === d.toCurrency) {
       return { success: false, error: "Las monedas de origen y destino deben ser distintas" }
     }
+
+    const permission = await canMutateInvestmentAccount(d.accountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
 
     const cash = await getAccountCash(d.accountId)
     const available = d.fromCurrency === "ARS" ? cash.ars : cash.usd
@@ -1093,9 +1175,8 @@ export async function swapAsset(
     const { data: fromRaw } = await supabase.from("assets").select("*").eq("id", d.fromAssetId).maybeSingle()
     if (!fromRaw) return { success: false, error: "Activo de origen no encontrado" }
     const from = fromRaw as Asset
-    if (!memberOwnsOrAdmin(profile, from.created_by)) {
-      return { success: false, error: "No tenés permiso para modificar este activo" }
-    }
+    const assetPermission = await canDirectlyMutateAsset(profile, from.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
     if (from.status === "closed") return { success: false, error: "La posición de origen está cerrada" }
 
     const totalQty = Number(from.quantity ?? 0)
@@ -1179,15 +1260,17 @@ export async function moveAssetBetweenAccounts(
     const { data: fromRaw } = await supabase.from("assets").select("*").eq("id", d.fromAssetId).maybeSingle()
     if (!fromRaw) return { success: false, error: "Activo de origen no encontrado" }
     const from = fromRaw as Asset
-    if (!memberOwnsOrAdmin(profile, from.created_by)) {
-      return { success: false, error: "No tenés permiso para modificar este activo" }
-    }
+    const assetPermission = await canDirectlyMutateAsset(profile, from.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
     if (from.status === "closed") return { success: false, error: "La posición está cerrada" }
     if (d.toAccountId === from.account_id) return { success: false, error: "Elegí una cartera de destino distinta" }
 
-    const { data: destAccount } = await supabase.from("accounts").select("type").eq("id", d.toAccountId).maybeSingle()
+    const { data: destAccount } = await supabase.from("accounts").select("type, created_by").eq("id", d.toAccountId).maybeSingle()
     if (!destAccount || destAccount.type !== "investment") {
       return { success: false, error: "La cuenta de destino debe ser una cartera de inversión" }
+    }
+    if (!memberOwnsOrAdmin(profile, destAccount.created_by as string | null)) {
+      return { success: false, error: "No tenés permiso para operar la cartera de destino" }
     }
 
     const totalQty = Number(from.quantity ?? 0)

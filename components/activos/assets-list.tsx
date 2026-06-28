@@ -61,7 +61,19 @@ export function AssetsList({ assets, accountNames, investmentAccounts, currentUs
                   {items.map((asset) => {
                     const valueArs = asset.current_value_ars > 0 ? asset.current_value_ars : asset.current_value_usd * rate
                     return (
-                      <TableRow key={asset.id} className="cursor-pointer" onClick={() => onSelect(asset)}>
+                      <TableRow
+                        key={asset.id}
+                        className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelect(asset)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault()
+                            onSelect(asset)
+                          }
+                        }}
+                      >
                         <TableCell>
                           <Badge className={cn("text-[10px]", ASSET_TYPE_BADGE[asset.type])}>{ASSET_TYPE_LABELS[asset.type]}</Badge>
                         </TableCell>

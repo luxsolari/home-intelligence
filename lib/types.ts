@@ -288,6 +288,7 @@ export type InvestmentMovementType =
   | "buy"
   | "sell"
   | "swap"
+  | "move"
   | "valuation"
 
 export interface Asset {

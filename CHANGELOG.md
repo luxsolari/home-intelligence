@@ -12,6 +12,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] "El Patrimonio" - 2026-06-28
+
+Ground-up rebuild of the Activos (investments) module on a "derive, never store"
+architecture — no state-maintaining triggers; all balances computed in server
+actions. See `docs/16-investments-module-design.md`.
+
+### Added
+- **Carteras de inversión multi-moneda** — investment account type re-added; each cartera holds ARS and USD cash simultaneously (derived from transfers + movements). Create with opening cash, edit, delete (cascades positions/movements; deposit/withdraw transfers nulled via `ON DELETE SET NULL`). Excluded from the global balance and the `/cuentas` list.
+- **`assets` table** — positions with weighted-average cost basis; types: crypto, stock, cedear, bond, fci, real_estate, hard_asset. Crypto auto-tracking via the Cotizaciones search. Illiquid/physical assets (real estate, gold, collectibles) attach to a lazily-provisioned "Patrimonio" holder cartera, addable without a platform.
+- **`investment_movements` ledger** — `opening`/`buy`/`sell`/`conversion`/`swap`/`move`/`valuation`; cash reshuffles internal to a cartera. Atomic compound writes via `SECURITY DEFINER` RPCs (`apply_asset_change`, `apply_asset_swap`, `apply_asset_move`) — not triggers.
+- **Cash & asset operations** — deposit/withdraw (single-currency, currency derived from the bank account), cartera↔cartera transfers, ARS↔USD conversion, buy/sell (realized-P&L data captured), crypto-to-crypto swaps, and cross-account asset moves.
+- **P&L overlay & net worth** — unrealized (value vs cost, %) and realized (sells) P&L with configurable FX (crypto/oficial/MEP); "Patrimonio neto" card = liquid balance + investments value. Valuation history via `valuation` movements.
+- **Module integration** — sidebar entry, owner badges on carteras/assets, member permissions (members operate only on their own assets; deletes route through the request/approve matrix so members can't touch admin records), `pending_deletions`/`pending_edits` + notifications + data-stats wiring.
+
+### Changed
+- `matchesTransferCounterparty` now gates investment carteras like savings reservas (cartera↔cartera must use the dedicated "entre carteras" category); investment accounts are only selectable in the main transactions form for transfers, never direct expense/income.
+- The semantics trigger supports multi-currency investment accounts (single-currency transfer invariant) without affecting other account types.
+
 ## [0.14.0] "La Pizarra en Blanco" - 2026-06-28
 
 ### Removed

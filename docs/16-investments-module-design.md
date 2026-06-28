@@ -551,15 +551,18 @@ Forward-only, additive migrations (no triggers for derived state):
    `accounts_type_check`; rewrite the semantics trigger per §3.3 (all four
    per-currency checks relaxed for investment sides + single-currency
    enforcement + re-add `investment` to the type-compat branches); re-seed the
-   two internal-transfer categories.
+   three internal-transfer categories (hacia inversión, desde inversión y entre
+   carteras).
 2. `..._create_assets_table.sql` — `assets` (incl. `current_unit_price_*`,
    `cedear_ratio`, `stated_value_*`) + indexes + RLS.
 3. `..._create_investment_movements.sql` — `investment_movements` (incl.
    `cost_basis_removed_*`, `counter_quantity_delta`, `group_id`) + indexes + RLS.
-4. `..._asset_permissions_plumbing.sql` — `member_permissions` seed for
-   `'asset'`; any DB-side `resource_type` constraints for pending tables.
-5. `..._investment_rpcs.sql` — `buy_asset` / `sell_asset` `SECURITY DEFINER`
-   transactional functions (§6.4). Plain functions, no triggers.
+4. `..._asset_permissions_plumbing.sql` — DB-side `resource_type` constraints
+   for `asset` in `member_permissions` and `pending_edits`.
+5. `..._investment_rpcs.sql` — `apply_asset_change` `SECURITY DEFINER`
+   transactional function (§6.4), plus DB-side actor/account/asset guards.
+6. `..._investment_phase2_rpcs.sql` — `apply_asset_swap` and
+   `apply_asset_move` transactional functions for swaps and cross-cartera moves.
 
 Each is independently reversible by a later additive migration. The DB
 constraints carry **no business logic beyond shape validation** — all

@@ -57,7 +57,7 @@ export default async function ActivosPage() {
           accounts={accounts}
           currentUserId={profile?.id ?? null}
           liquidArs={liquid.ars}
-          liquidUsd={liquid.usd_oficial}
+          liquidUsd={liquid.usd_oficial + liquid.usd_crypto}
           isAdmin={isAdmin}
           isViewer={isViewer}
         />
