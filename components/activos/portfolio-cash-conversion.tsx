@@ -123,7 +123,7 @@ export function PortfolioCashConversion({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-6 space-y-5 px-4 pb-6 overflow-y-auto">
           {/* Selector de dirección */}
           <div className="flex rounded-lg border overflow-hidden">
             <button

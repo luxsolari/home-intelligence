@@ -12,11 +12,28 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.0";
+export const APP_VERSION = "0.13.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.1",
+    date: "2026-06-27",
+    title: "El Saldo Perdido",
+    changes: [
+      {
+        type: "fixed",
+        title: "Transferencia ARS→cartera USD ya acredita el pool correcto",
+        description: "Al transferir pesos desde una cuenta bancaria a una cartera de inversión en dólares (ej. Nexo), el sistema ahora acredita el pool de pesos (Efectivo ARS) en lugar del pool de dólares. El usuario convierte manualmente usando el botón 'Convertir Efectivo'. Antes, el pool de pesos quedaba en $0 y la cartera no reflejaba el depósito.",
+      },
+      {
+        type: "fixed",
+        title: "Panel 'Convertir Efectivo' sin márgenes internos",
+        description: "El panel lateral de conversión de efectivo mostraba los campos pegados al borde izquierdo sin relleno horizontal. Ahora tiene el espaciado correcto.",
+      },
+    ],
+  },
   {
     version: "0.13.0",
     date: "2026-06-27",

@@ -490,7 +490,20 @@ export async function createTransaction(formData: FormData) {
 
       if (destAcc?.type === "investment") {
         const destCurrency = accountValidation.destinationCurrency
-        if (destCurrency === "USD") {
+        const originCurrency = accountValidation.originCurrency
+
+        if (destCurrency === "USD" && originCurrency === "ARS") {
+          // Transferencia cruzada ARS→inversión USD: el pesos se acredita en el pool ARS.
+          // El usuario convierte a dólares manualmente con "Convertir Efectivo".
+          const add = Math.abs(amountArs)
+          if (add > 0) {
+            await adminClient.from("accounts").update({
+              cash_ars: Number(destAcc.cash_ars) + add,
+              updated_at: new Date().toISOString(),
+            }).eq("id", accountValidation.destinationAccountId)
+          }
+        } else if (destCurrency === "USD") {
+          // Transferencia USD→inversión USD: acreditar pool de dólares
           const add = Math.abs(amountUsdOficial)
           if (add > 0) {
             await adminClient.from("accounts").update({
@@ -508,6 +521,7 @@ export async function createTransaction(formData: FormData) {
           }
         }
         revalidatePath("/activos")
+        revalidatePath(`/activos/${accountValidation.destinationAccountId}`)
       }
     }
 
@@ -539,6 +553,7 @@ export async function createTransaction(formData: FormData) {
           }
         }
         revalidatePath("/activos")
+        revalidatePath(`/activos/${accountValidation.accountId}`)
       }
     }
   }
