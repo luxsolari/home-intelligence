@@ -34,6 +34,14 @@ being removed. Every bug traced back to the same two root causes:
 | **DB triggers maintained derived state** (`initial_balance` USD pool + `cash_ars` ARS pool) on insert/update/delete | Ordering bugs (BEFORE vs AFTER DELETE), FK-cascade races, double-counting | **Derive, never store.** No trigger maintains a running balance. All balances are computed in server actions from immutable source rows. |
 | **Auto-generated `is_asset_deployment` transactions** kept in sync with `assets` rows via triggers | Deployment rows out of sync with positions; had to be filtered from every query | **No trigger-generated rows.** A server action writes every row it needs explicitly, in one call. The only cross-row coupling is an FK, never a trigger. |
 
+> **Functions are not triggers.** The prohibition is specifically on *triggers
+> that maintain derived state* and on *trigger-generated rows* — not on stored
+> functions. Compound writes that must be atomic (an `assets` row **and** its
+> `buy` movement, a sell that closes a position **and** records proceeds) run
+> inside an explicit `SECURITY DEFINER` RPC that the server action calls. Such an
+> RPC stores no derived state and generates nothing on its own; it only gives two
+> related inserts one transaction so a partial failure can't orphan a row. See §6.4.
+
 Three additional principles:
 
 3. **Multi-currency is contained.** Only investment accounts are
@@ -84,6 +92,14 @@ The `accounts.currency` column becomes a **display-primary-currency hint** for
 investment accounts (which balance to show first on the card). It keeps its
 single-currency meaning for every other account type.
 
+**Single-currency transfers only (key invariant).** A transfer whose origin or
+destination is an investment account moves **exactly one currency** — exactly
+one of `amount_ars` / `amount_usd` is non-zero. Changing currency on a platform
+is never a cross-currency transfer; it is an explicit `conversion` movement
+(§5). This keeps the credited bucket unambiguous (so §3.2's sums are provably
+correct) and mirrors the real workflow: *send ARS to the platform, then convert
+to USD/USDT there.* The app enforces it; the trigger (§3.3) allows it.
+
 ### 3.3 The one schema collision: the semantics trigger
 
 `validate_transaction_account_semantics()` currently enforces, for internal
@@ -95,10 +111,19 @@ IF destination_currency = 'USD' AND ABS(COALESCE(NEW.amount_usd_oficial,0)) = 0 
 ```
 
 For a multi-currency investment account this is wrong — depositing ARS into a
-`currency='USD'` investment account would fail. **Surgical fix:** when the
-origin or destination account is type `investment`, skip the per-currency
-requirement and instead require only that *some* amount is present. Every other
-account type keeps the strict check. This is the only change to the trigger.
+`currency='USD'` investment account would fail. **Fix (scoped to investment
+accounts):**
+
+- Replace **all four** per-currency amount checks (origin ARS, origin USD,
+  destination ARS, destination USD) so that, when the relevant side is an
+  `investment` account, the rule becomes "require *some* non-zero amount" and
+  "require *exactly one* currency non-zero" (the single-currency invariant of
+  §3.2). Non-investment sides keep the strict per-currency check unchanged.
+- Re-add `'investment'` to the origin/destination type-compatibility branches
+  (the removal migration narrowed them to `'savings'` only).
+
+Every other account type behaves exactly as today. Conversions are **not**
+transfers (no main `transactions` row), so the trigger never sees them.
 
 ---
 
@@ -123,6 +148,8 @@ One row per position (open or closed).
 | `cost_basis_usd` | decimal(14,2) | what was paid, USD side (0 if bought in ARS) |
 | `stated_value_ars` | decimal(14,2) null | manual valuation (real_estate/hard_asset) |
 | `stated_value_usd` | decimal(14,2) null | manual valuation |
+| `current_unit_price_ars` | decimal(20,8) null | manual unit price for quantity-based manual assets (stock/cedear/fci/bond); value = quantity × price |
+| `current_unit_price_usd` | decimal(20,8) null | manual unit price, USD side |
 | `cedear_ratio` | decimal(10,4) null | CEDEAR→underlying ratio |
 | `metadata` | jsonb null | address, coupon, maturity, category, etc. |
 | `status` | varchar CHECK | `open`, `closed` |
@@ -132,12 +159,19 @@ One row per position (open or closed).
 | `created_by` / `updated_by` | uuid FK → profiles | |
 | `created_at` / `updated_at` | timestamptz | |
 
+**One row per (account, asset) — weighted average.** Buying more of an asset you
+already hold blends into the existing row: `quantity` and `cost_basis_*` both
+increase, so the stored cost basis is always the weighted average. No tax-lot
+tracking in Phase 1 (see §13). A partial sell removes a proportional slice of
+`quantity` and `cost_basis_*`.
+
 **Market value (display only, never stored):**
-- `crypto` → `crypto_prices` latest row for the ticker × quantity
-- `stock`/`cedear`/`fci` → manual current price (a `metadata.current_price`,
-  refreshed by the user; Phase 3 may add feeds)
-- `bond` → manual valuation
+- `crypto` → `crypto_prices` latest row for the ticker × `quantity`
+- `stock`/`cedear`/`fci`/`bond` → `current_unit_price_*` × `quantity`
+  (manually refreshed; Phase 3 may add feeds)
 - `real_estate`/`hard_asset` → `stated_value_*`
+
+All cross-currency aggregation of these values uses the FX convention in §5.1.
 
 ### 4.2 `investment_movements` — append-only internal ledger
 
@@ -150,10 +184,14 @@ The single source of truth for cash reshuffles *inside* an account that do
 | `account_id` | uuid FK → accounts | |
 | `type` | varchar CHECK | `opening`, `conversion`, `buy`, `sell`, `swap`, `valuation` |
 | `asset_id` | uuid FK → assets null | set for buy/sell/swap/valuation |
-| `counter_asset_id` | uuid FK → assets null | the "to" asset in a swap |
+| `counter_asset_id` | uuid FK → assets null | the "to" asset (Phase 2 swap / cross-account move) |
 | `amount_ars` | decimal(14,2) | signed cash delta, ARS side |
 | `amount_usd` | decimal(14,2) | signed cash delta, USD side |
-| `quantity_delta` | decimal(28,8) null | position change for buy/sell/swap |
+| `quantity_delta` | decimal(28,8) null | position change for `asset_id` (buy/sell/swap) |
+| `counter_quantity_delta` | decimal(28,8) null | position change for `counter_asset_id` (Phase 2) |
+| `cost_basis_removed_ars` | decimal(14,2) null | on `sell`: cost basis of the sold slice, ARS side (for realized P&L) |
+| `cost_basis_removed_usd` | decimal(14,2) null | on `sell`: cost basis of the sold slice, USD side |
+| `group_id` | uuid null | links the paired rows of a cross-account asset move (Phase 2) |
 | `occurred_at` | timestamptz | DateTime contract |
 | `movement_date` | date | DateOnly contract (for monthly grouping) |
 | `notes` | text null | |
@@ -165,6 +203,18 @@ The single source of truth for cash reshuffles *inside* an account that do
 > balance must change. This table only holds movements internal to one
 > investment account.
 
+**Realized P&L (captured Phase 1, displayed Phase 3).** A `sell` records both
+the cash received (`amount_*`) and the cost basis removed (`cost_basis_removed_*`),
+so realized P&L = proceeds − cost basis removed is computable from movement
+history without re-deriving anything. The data is captured from day one even
+though the P&L *view* is Phase 3.
+
+**Phase 2 shapes (not built in Phase 1):** asset-to-asset `swap` (one account,
+uses `counter_asset_id` + `counter_quantity_delta`) and cross-account asset
+`move` (two paired rows linked by `group_id`, one per account). Their exact
+encoding is finalized when Phase 2 is designed; the columns are reserved now so
+the table is forward-compatible.
+
 ---
 
 ## 5. Operation → storage mapping
@@ -172,31 +222,63 @@ The single source of truth for cash reshuffles *inside* an account that do
 Every user operation reduces to plain row writes done by one server action.
 **No triggers, no auto-generated rows.**
 
-| Operation | Main `transactions` | `investment_movements` | `assets` |
-|---|---|---|---|
-| **Open account** with pre-existing free cash | — | `opening` (starting ars/usd) | — |
-| **Add existing holding** (already held / external) | — | — | insert position with cost basis; **no `buy`** (cash untouched) |
-| **Deposit** ARS/USD from bank → platform | `transfer` (bank → investment) | — | — |
-| **Withdraw** ARS/USD platform → bank | `transfer` (investment → bank) | — | — |
-| **Convert** ARS↔USD inside platform | — | `conversion` (−ars / +usd or vice-versa) | — |
-| **Buy** asset with platform cash | — | `buy` (−cash) | insert/increase position, add cost basis |
-| **Sell** asset for platform cash | — | `sell` (+cash) | decrease/close position, realize P&L |
-| **Swap** asset → asset (USDT→BTC) | — | `swap` (cash ≈ 0) | decrease A, increase/open B |
-| **Revalue** stated-value asset | — | `valuation` (optional audit) | update `stated_value_*` |
+| Operation | Phase | Main `transactions` | `investment_movements` | `assets` |
+|---|---|---|---|---|
+| **Open account** with pre-existing free cash | 1 | — | `opening` (starting ars/usd) | — |
+| **Add existing holding** (already held / external) | 1 | — | — | insert position + cost basis; **no `buy`** |
+| **Deposit** one currency, account → platform | 1 | `transfer` (origin → investment) | — | — |
+| **Withdraw** one currency, platform → account | 1 | `transfer` (investment → dest) | — | — |
+| **Buy** asset with platform cash | 1 | — | `buy` (−cash, +qty) | insert/increase position, add cost basis |
+| **Sell** asset for platform cash | 1 | — | `sell` (+cash, −qty, cost basis removed) | decrease/close position |
+| **Revalue** an asset | 1 | — | — | update `stated_value_*` / `current_unit_price_*` |
+| **Convert** ARS↔USD inside platform | 2 | — | `conversion` (−ars / +usd) | — |
+| **Swap** asset → asset, same platform (USDT→BTC) | 2 | — | `swap` (two qty deltas) | decrease A, increase/open B |
+| **Move asset** between platforms (USDT Binance→Nexo) | 2 | — | paired `move` rows (`group_id`) | decrease in A, increase/open in B; same cost basis |
+
+> A cash transfer **between two investment accounts** (e.g. moving USD from
+> Binance to Nexo) is the same `transfer` mechanism as deposit/withdraw — origin
+> and destination are both investment accounts. No special case.
 
 The **buy** vs **add existing holding** distinction is the *funding source* of an
 acquisition, chosen at creation time: funded-from-cash writes a `buy` movement
 (and validates sufficient derived cash); already-held/external writes no
 movement. It is not stored on the asset — afterwards the rows are identical.
 
+**Global-balance interaction (intended, already handled by existing logic).**
+Because investment accounts have `impacts_balance = false`, a deposit from a
+bank (`impacts_balance = true`) **reduces** the global balance and a withdrawal
+**increases** it — exactly like moving money to/from a reserva. This falls out
+of the existing perimeter-transfer factor; no new code. It is the intended
+behavior, not a bug.
+
 Derived numbers for a card (all in one read action, pure arithmetic):
 
 ```
-cash_ars  = initial_ars + Σ(transfer ars deltas) + Σ(movement amount_ars)
-cash_usd  = initial_usd + Σ(transfer usd deltas) + Σ(movement amount_usd)
-deployed  = Σ(open positions: cost_basis_ars converted + cost_basis_usd)
-total_valued = cash + Σ(open positions: market value)   ← display overlay
+cash_ars  = Σ(transfer ars deltas) + Σ(movement amount_ars)   ← opening cash is a movement
+cash_usd  = Σ(transfer usd deltas) + Σ(movement amount_usd)
+deployed  = Σ(open positions, cost basis, normalized to display currency via §5.1)
+total_valued = cash + Σ(open positions: market value)         ← display overlay, FX via §5.1
 ```
+
+### 5.1 Valuation & FX convention
+
+Cost basis and cash are stored in the currency they actually occurred in
+(`*_ars` / `*_usd` columns) and are **never re-converted at rest**. Conversion
+happens **only at display time**, when aggregating a single headline number
+(e.g. "Total valorizado en USD", or ARS cash shown inside a USD total).
+
+- **Configurable rate, default `crypto`.** A per-view toggle picks the rate used
+  for ARS↔USD display aggregation: `crypto` (default — the rate a crypto
+  investor actually realizes in Argentina), `oficial`, or `mep`. Sourced from
+  the latest `exchange_rates` row of that kind.
+- **Crypto ARS values** come from `crypto_prices.price_ars` directly (already
+  the market ARS price); only non-crypto ARS↔USD aggregation uses the toggle.
+- The chosen rate is a **display preference**, persisted like other view prefs
+  (a `settings` key, e.g. `investments_display_rate`); it changes no stored data
+  and no accounting.
+
+Because nothing derived is stored, switching the rate re-renders instantly and
+can never desync.
 
 ---
 
@@ -205,35 +287,76 @@ total_valued = cash + Σ(open positions: market value)   ← display overlay
 Follows the standard pattern (auth → role check → Zod → mutate → revalidate →
 `{ success, error?, data? }`).
 
-**Reads**
-- `getInvestmentAccounts()` → accounts of type `investment` with derived
-  `cash_ars`, `cash_usd`, `deployed`, `total_valued`, `asset_count`
-- `getInvestmentAccountDetail(accountId)` → account + positions + movement history
-- `getInvestmentOverview()` → totals for the dashboard cards (Total USD / Total ARS / # assets / # accounts)
+> **Every read respects `getDataScope()` and privacy mode**, exactly like the
+> other modules: `"mine"` filters by `created_by` (with the admin orphaned-record
+> rule), `"all"` shows household data; sensitive figures carry
+> `privacy-sensitive` classes. This is not optional plumbing — it is part of each
+> read's contract.
 
-**Account mutations** — reuse `lib/actions/accounts.ts` (`createAccount`,
-`updateAccount`) with `type='investment'`. No new account action needed.
+### 6.1 Reads
+- `getInvestmentAccounts()` → investment accounts with derived `cash_ars`,
+  `cash_usd`, `deployed`, `total_valued`, `asset_count` (scope-filtered)
+- `getInvestmentAccountDetail(accountId)` → account + open/closed positions +
+  **unified history** (see below)
+- `getInvestmentOverview()` → dashboard totals (Total USD / Total ARS / # assets / # accounts)
 
-**Cash flow**
-- `depositToInvestment({ fromAccountId, investmentAccountId, amountArs, amountUsd, date })`
-  → creates a `transfer` transaction (reuses `createTransaction` semantics)
-- `withdrawFromInvestment({ investmentAccountId, toAccountId, amountArs, amountUsd, date })`
-- `convertCash({ accountId, fromCurrency, toCurrency, amountFrom, amountTo, date })`
-  → one `conversion` movement
+> **Unified history.** A platform's activity lives in *two* sources: deposits and
+> withdrawals are `transactions` (transfers touching the account); conversions,
+> buys, sells live in `investment_movements`. The detail read **unions both** and
+> sorts chronologically into one timeline. The card derivations sum both sources.
 
-**Assets**
-- `createAsset(...)` (buy): insert `assets` row + `buy` movement; if crypto and
-  ticker untracked, call the cotizaciones tracking path (§7)
-- `updateAsset(...)`, `revalueAsset(...)`, `sellAsset(...)`, `swapAsset(...)`
-- `deleteAsset(...)`: admin direct; member → `requestDeletion('asset', id)`
+### 6.2 Mutations — Phase 1
+- Account create/edit → reuse `lib/actions/accounts.ts` (`createAccount`,
+  `updateAccount`) with `type='investment'`. The create form also captures
+  opening cash → written as the `opening` movement (§10).
+- `depositToInvestment({ fromAccountId, investmentAccountId, currency, amount, date })`
+  → one single-currency `transfer` transaction (reuses `createTransaction`
+  semantics). Validates the single-currency invariant (§3.2).
+- `withdrawFromInvestment({ investmentAccountId, toAccountId, currency, amount, date })`
+  → validates the platform holds enough of that currency (derived).
+- `createAsset(...)` → **buy** (funded from cash) or **add existing holding**
+  (external). Buy runs the atomic RPC (§6.4) and validates sufficient cash; if
+  crypto with an untracked ticker, runs the cotizaciones tracking path (§7).
+- `updateAsset(...)`, `revalueAsset(...)` (updates valuation columns only),
+  `sellAsset(...)` (atomic RPC: mutate position + write `sell` with
+  `cost_basis_removed_*`).
+- `deleteAsset(...)` / `deleteInvestmentAccount(...)`: admin direct; member →
+  `requestDeletion('asset' | 'account', id)`.
+
+### 6.3 Mutations — Phase 2
+- `convertCash(...)` → one `conversion` movement
+- `swapAsset(...)` → asset-to-asset within one platform
+- `moveAssetBetweenAccounts(...)` → paired `move` rows (`group_id`)
+
+### 6.4 Atomicity (RPC)
+Compound operations that must not half-apply use one `SECURITY DEFINER` RPC each
+(`buy_asset`, `sell_asset`, later `swap_asset`, `move_asset`). Each does its two
+inserts/updates inside a single DB transaction and returns the new state. These
+are **plain transactional functions, not triggers** — they store no derived
+state and fire nothing on their own (§2). Single-row operations
+(deposit/withdraw/convert/revalue) need no RPC.
+
+### 6.5 Account deletion semantics
+Deleting an investment account:
+- **Cascades** its `assets` and `investment_movements` (FK `ON DELETE CASCADE`) —
+  and because balances are derived, this cleanly removes their contribution.
+- **Deposits/withdrawals** are normal `transactions`; they follow the existing
+  account-deletion behavior (the same rules any account uses for its referencing
+  transactions). An account with movement history is admin-deletable only, and
+  the UI warns about the positions/history that will be removed.
 
 ---
 
 ## 7. Crypto auto-tracking (leverage Cotizaciones)
 
-When an asset is created with `type='crypto'` and a ticker not present in
-`crypto_prices`, the action resolves the coin and calls the **existing**
-tracking path used by the Cotizaciones page:
+When a crypto asset is created with a ticker not yet in `crypto_prices`:
+
+1. **Resolve ticker → `coin_id`.** A ticker (`BTC`) is not a CoinGecko id
+   (`bitcoin`). The form uses the existing search route
+   (`/api/cotizaciones/crypto/search`) so the user **picks the exact coin** from
+   suggestions (disambiguating tickers shared by multiple coins). The chosen
+   `{ coin_id, symbol, name }` is what gets stored on the asset and tracked.
+2. **Track it** via the existing path used by the Cotizaciones page:
 
 ```
 addCryptoToTracked(coinId, symbol, name)   // lib/actions/crypto-prices.ts
@@ -242,8 +365,8 @@ addCryptoToTracked(coinId, symbol, name)   // lib/actions/crypto-prices.ts
 ```
 
 The existing sync job (`/api/sync/crypto-prices`) then picks it up on its next
-run. No new pricing infrastructure. The form surfaces a "this coin will be added
-to your tracked list" hint when the ticker is unknown.
+run. No new pricing infrastructure. Until the first sync lands a price, the
+asset shows its cost basis with market value pending.
 
 ---
 
@@ -268,24 +391,29 @@ Assets section (grouped list, collapsible per account):
   view toggles: by-tag / by-account, table / card density (kept from old UI)
 
 Modals (shadcn Dialog, established pattern):
-  - Nueva/Editar Cartera (reuse account-form fields)
-  - Nuevo/Editar Activo (type-aware fields)
-  - Depósito / Retiro / Conversión (cash operations)
-  - Comprar / Vender / Swap (asset operations)
-  - Detalle de Activo / Detalle de Cartera
+  - Nueva/Editar Cartera (reuse account-form fields + opening cash ARS/USD)   [P1]
+  - Nuevo/Editar Activo (type-aware fields; account selector; funding source)  [P1]
+  - Depósito / Retiro (cash operations, single-currency)                       [P1]
+  - Comprar / Vender (asset operations)                                        [P1]
+  - Detalle de Activo / Detalle de Cartera (unified history)                   [P1]
+  - Conversión / Swap / Mover activo                                           [P2]
 ```
 
 The dashboard view from the screenshot is the target layout — kept, but
-reconstructed on standard components.
+reconstructed on standard components. The FX toggle (§5.1) lives in the header
+near the privacy toggle.
 
 ---
 
 ## 9. Cross-cutting integration
 
-- **`pending_deletions`**: re-add `'asset'` to `resource_type` (TS union + the
-  notifications label map + `pending-deletions.ts`).
-- **Member permissions**: assets participate in the `resource_type='asset'`
-  permission/edit flow (mirror how accounts/transactions do it).
+- **`pending_deletions` + `pending_edits`**: re-add `'asset'` to **both**
+  `resource_type` unions (TS) + the notifications label/route maps +
+  `pending-deletions.ts` / `pending-edits.ts`. Member edits and deletes on assets
+  flow through the same request/approve machinery as transactions.
+- **Member permissions**: add `'asset'` to the `member_permissions.resource_type`
+  set (DB seed + the permission-config UI), so assets get their own
+  own/others edit-mode rules like accounts and transactions.
 - **Internal-transfer categories**: re-seed `Transf. a Cta. Inversión` /
   `Transf. desde Cta. Inversión` (or generalize) so deposits/withdrawals route
   correctly under the semantics trigger.
@@ -356,15 +484,22 @@ every later buy/sell keeps the two in lockstep.
 Forward-only, additive migrations (no triggers for derived state):
 
 1. `..._readd_investment_account_type.sql` — add `investment` back to
-   `accounts_type_check`; relax the semantics trigger for investment accounts
-   (§3.3); re-seed the two internal-transfer categories.
-2. `..._create_assets_table.sql` — `assets` table + indexes + RLS.
-3. `..._create_investment_movements.sql` — `investment_movements` + indexes + RLS.
-4. `..._readd_asset_pending_deletions.sql` — permission/label plumbing.
+   `accounts_type_check`; rewrite the semantics trigger per §3.3 (all four
+   per-currency checks relaxed for investment sides + single-currency
+   enforcement + re-add `investment` to the type-compat branches); re-seed the
+   two internal-transfer categories.
+2. `..._create_assets_table.sql` — `assets` (incl. `current_unit_price_*`,
+   `cedear_ratio`, `stated_value_*`) + indexes + RLS.
+3. `..._create_investment_movements.sql` — `investment_movements` (incl.
+   `cost_basis_removed_*`, `counter_quantity_delta`, `group_id`) + indexes + RLS.
+4. `..._asset_permissions_plumbing.sql` — `member_permissions` seed for
+   `'asset'`; any DB-side `resource_type` constraints for pending tables.
+5. `..._investment_rpcs.sql` — `buy_asset` / `sell_asset` `SECURITY DEFINER`
+   transactional functions (§6.4). Plain functions, no triggers.
 
 Each is independently reversible by a later additive migration. The DB
 constraints carry **no business logic beyond shape validation** — all
-accounting lives in server actions.
+accounting lives in server actions and the thin transactional RPCs.
 
 ---
 
@@ -381,15 +516,16 @@ opening cash via `opening` movement + already-held assets with no buy movement.*
 Derived cash & deployed. Delivers a usable module on solid ground.
 
 **Phase 2 — Internal movements.**
-Explicit `convertCash` (ARS↔USD), standalone buy/sell with realized P&L,
-asset-to-asset swaps, movement history view per account. Fulfils the
-explicit-conversion requirement.
+Explicit `convertCash` (ARS↔USD inside a platform), asset-to-asset swaps
+(USDT→BTC), and cross-account asset moves (USDT Binance→Nexo). Fulfils the
+explicit-conversion requirement and the asset-mobility workflows. (Buy/sell and
+their realized-P&L *data* already landed in Phase 1; the P&L *view* is Phase 3.)
 
 **Phase 3 — Valuation & Net Worth.**
-Market-value overlay and P&L (cost basis vs. current), manual valuation history
-for illiquid assets, opt-in `impacts_balance` for investment accounts, and the
-**Net Worth** dashboard card (separate feature request — tracked here for
-continuity).
+Market-value/P&L overlay (cost basis vs. current, realized + unrealized),
+manual valuation history for illiquid assets, opt-in `impacts_balance` for
+investment accounts, and the **Net Worth** dashboard card (separate feature
+request — tracked here for continuity).
 
 ---
 
@@ -402,7 +538,17 @@ continuity).
    Phase 1. No underlying-instrument link in Phase 1.
 3. **Movement granularity in Phase 1** → **Build `investment_movements` in
    Phase 1** and write `buy`/`sell` rows from day one, so cash-vs-deployed
-   derivation is correct immediately. `conversion`/`swap` land in Phase 2.
+   derivation is correct immediately. `conversion`/`swap`/`move` land in Phase 2.
 4. **Net Worth card** → **Phase 3.** Out of scope until then; tracked here for
    continuity.
-```
+5. **Cost-basis method** → **Weighted average** (one row per account+asset). No
+   tax-lot/FIFO tracking; a partial sell removes a proportional slice of
+   quantity and cost basis.
+6. **Display FX rate** → **Configurable per view, default `crypto`.** Toggle
+   `crypto` / `oficial` / `mep`; a display preference only, stored in `settings`,
+   affecting no accounting (§5.1).
+7. **Asset-mobility ops** (cross-account move + same-platform swap) → **Phase 2.**
+8. **Investment transfers are single-currency** (§3.2); currency changes are
+   explicit `conversion` movements, never cross-currency transfers.
+9. **Atomicity** → compound writes use `SECURITY DEFINER` **RPCs**, not triggers
+   (§2, §6.4).
