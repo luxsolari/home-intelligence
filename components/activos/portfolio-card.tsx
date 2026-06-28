@@ -49,7 +49,7 @@ export function PortfolioCard({ account, cashArs = 0, arsPerUsd = 0, assets, onA
   const cashPct = 100 - deployedPct
 
   return (
-    <Card className="flex min-w-[200px] flex-shrink-0 flex-col gap-2 p-3">
+    <Card className="flex min-w-[240px] flex-shrink-0 flex-col gap-2 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -149,20 +149,36 @@ export function PortfolioCard({ account, cashArs = 0, arsPerUsd = 0, assets, onA
         </Badge>
       )}
 
-      <div className="privacy-sensitive font-mono text-lg font-semibold leading-tight">
-        {formatAmount(total, account.currency)}
+      <div className="space-y-0.5">
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          Total valorizado en {account.currency}
+        </p>
+        <div className="privacy-sensitive font-mono text-lg font-semibold leading-tight">
+          {formatAmount(total, account.currency)}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
-        <span className="text-muted-foreground">Efectivo</span>
+        <span className="text-muted-foreground">Total efectivo</span>
         <span className="privacy-sensitive text-right font-mono">
           {formatAmount(effectiveCash, account.currency)}
         </span>
-        {cashArs > 0 && account.currency === "USD" && (
+        <span className="text-muted-foreground">Efectivo USD</span>
+        <span className="privacy-sensitive text-right font-mono">
+          {account.currency === "USD" ? formatAmount(summary.cashNative, "USD") : "—"}
+        </span>
+        {account.currency === "USD" ? (
           <>
             <span className="text-muted-foreground">Efectivo ARS</span>
             <span className="privacy-sensitive text-right font-mono">
               {formatAmount(cashArs, "ARS")}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground">Efectivo ARS</span>
+            <span className="privacy-sensitive text-right font-mono">
+              {formatAmount(summary.cashNative, "ARS")}
             </span>
           </>
         )}
@@ -171,6 +187,12 @@ export function PortfolioCard({ account, cashArs = 0, arsPerUsd = 0, assets, onA
           {deployed > 0 ? formatAmount(deployed, account.currency) : "—"}
         </span>
       </div>
+
+      {account.currency === "USD" && cashArs > 0 && (
+        <p className="text-[10px] leading-tight text-muted-foreground">
+          Total efectivo incluye ARS convertido a USD.
+        </p>
+      )}
 
       <div className="h-1 overflow-hidden rounded-full bg-border">
         <div

@@ -133,6 +133,52 @@ describe("calculateAccountBalances", () => {
     expect(balances.usd).toBe(20)
   })
 
+  it("does not double-count internal transfers into investment cash pools", () => {
+    const balances = calculateAccountBalances(
+      [
+        account({ id: "bank", currency: "USD", initial_balance: 500 }),
+        account({ id: "portfolio", type: "investment", currency: "USD", initial_balance: 100 }),
+      ],
+      [
+        {
+          transaction_type: "transfer",
+          transaction_date: "2026-02-01",
+          account_id: "bank",
+          destination_account_id: "portfolio",
+          amount_ars: 0,
+          amount_usd_oficial: 100,
+          category: { is_internal_transfer: true },
+        },
+      ],
+    )
+
+    expect(balances.bank).toBe(400)
+    expect(balances.portfolio).toBe(100)
+  })
+
+  it("does not double-count internal transfers out of investment cash pools", () => {
+    const balances = calculateAccountBalances(
+      [
+        account({ id: "portfolio", type: "investment", currency: "USD", initial_balance: 100 }),
+        account({ id: "bank", currency: "USD", initial_balance: 0 }),
+      ],
+      [
+        {
+          transaction_type: "transfer",
+          transaction_date: "2026-02-01",
+          account_id: "portfolio",
+          destination_account_id: "bank",
+          amount_ars: 0,
+          amount_usd_oficial: 50,
+          category: { is_internal_transfer: true },
+        },
+      ],
+    )
+
+    expect(balances.portfolio).toBe(100)
+    expect(balances.bank).toBe(50)
+  })
+
   it("ignores movements before each account opening date", () => {
     const balances = calculateAccountBalances(
       [account({ initial_balance: 500, initial_balance_date: "2026-03-01" })],

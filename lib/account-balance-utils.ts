@@ -11,7 +11,7 @@ export interface AccountBalanceTransaction {
   is_asset_deployment?: boolean | null
   amount_usd_crypto?: number | null
   is_balance_deducting?: boolean | null
-  category?: { is_savings_transfer?: boolean | null } | null
+  category?: { is_savings_transfer?: boolean | null; is_internal_transfer?: boolean | null } | null
 }
 
 export interface GlobalTotals {
@@ -37,7 +37,7 @@ const emptyCurrencyTotals = (): CurrencyTotals => ({
 
 type BalanceAccount = Pick<
   Account,
-  "id" | "currency" | "initial_balance" | "initial_balance_date" | "impacts_balance"
+  "id" | "type" | "currency" | "initial_balance" | "initial_balance_date" | "impacts_balance"
 >
 
 function getAmountForAccount(
@@ -56,6 +56,15 @@ function isOnOrAfterOpeningDate(
   return transaction.transaction_date >= account.initial_balance_date
 }
 
+function isInvestmentCashPoolTransfer(
+  transaction: AccountBalanceTransaction,
+  account: BalanceAccount,
+): boolean {
+  return account.type === "investment"
+    && transaction.transaction_type === "transfer"
+    && Boolean(transaction.category?.is_internal_transfer)
+}
+
 export function calculateAccountBalances(
   accounts: BalanceAccount[],
   transactions: AccountBalanceTransaction[],
@@ -71,8 +80,10 @@ export function calculateAccountBalances(
     if (transaction.account_id) {
       const origin = accountMap.get(transaction.account_id)
       if (origin && isOnOrAfterOpeningDate(transaction, origin)) {
-        const amount = getAmountForAccount(transaction, origin)
-        balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
+        if (!isInvestmentCashPoolTransfer(transaction, origin)) {
+          const amount = getAmountForAccount(transaction, origin)
+          balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
+        }
       }
     }
 
@@ -82,7 +93,9 @@ export function calculateAccountBalances(
     ) {
       const destination = accountMap.get(transaction.destination_account_id)
       if (destination && isOnOrAfterOpeningDate(transaction, destination)) {
-        balances[destination.id] += getAmountForAccount(transaction, destination)
+        if (!isInvestmentCashPoolTransfer(transaction, destination)) {
+          balances[destination.id] += getAmountForAccount(transaction, destination)
+        }
       }
     }
   }
