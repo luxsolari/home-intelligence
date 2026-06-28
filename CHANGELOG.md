@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] "La Posición Completa" - 2026-06-28
+
+### Fixed
+- **Patrimonio neto sin doble conteo de dólares** — La tarjeta de Dashboard calcula el patrimonio neto desde saldos nativos: cuentas bancarias, billeteras, reservas, tarjetas de crédito como pasivos y carteras/activos desde el módulo Activos. Los equivalentes USD de transacciones ya no se agregan como si fueran dólares reales.
+
+### Improved
+- **Tooltip de composición del patrimonio** — La tarjeta de patrimonio se muestra en el Dashboard y explica sus componentes: cuentas ARS convertidas una vez, cuentas USD reales, carteras/activos ARS y carteras/activos USD.
+
 ## [0.15.0] "El Patrimonio" - 2026-06-28
 
 Ground-up rebuild of the Activos (investments) module on a "derive, never store"

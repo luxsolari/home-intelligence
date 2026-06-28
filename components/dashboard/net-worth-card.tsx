@@ -35,12 +35,12 @@ export function NetWorthCard({ breakdown }: NetWorthCardProps) {
                 <TooltipContent side="top" sideOffset={6} className="max-w-80 text-[11px] leading-relaxed">
                   <div className="space-y-2">
                     <p>
-                      Se calcula como saldo líquido más inversiones, normalizado a USD con la cotización Cripto.
+                      Se calcula como cuentas bancarias, billeteras, reservas, tarjetas e inversiones, normalizado a USD con la cotización Cripto. Las tarjetas se incluyen como deuda si su saldo es negativo.
                     </p>
                     <div className="space-y-1 font-mono">
-                      <p>Líquido ARS: {formatArs(breakdown.liquidArs)} ÷ {formatArs(breakdown.rate)} = {formatUsd(breakdown.liquidArsUsd)}</p>
-                      <p>Líquido USD: {formatUsd(breakdown.liquidDirectUsd)}</p>
-                      <p>Inversiones ARS: {formatArs(breakdown.investmentArs)} ÷ {formatArs(breakdown.rate)} = {formatUsd(breakdown.investmentArsUsd)}</p>
+                      <p>Cuentas ARS: {formatArs(breakdown.liquidArs)} ÷ {formatArs(breakdown.rate)} = {formatUsd(breakdown.liquidArsUsd)}</p>
+                      <p>Cuentas USD reales: {formatUsd(breakdown.liquidDirectUsd)}</p>
+                      <p>Inversiones/Carteras ARS: {formatArs(breakdown.investmentArs)} ÷ {formatArs(breakdown.rate)} = {formatUsd(breakdown.investmentArsUsd)}</p>
                       <p>Inversiones USD: {formatUsd(breakdown.investmentDirectUsd)}</p>
                     </div>
                   </div>
@@ -48,19 +48,19 @@ export function NetWorthCard({ breakdown }: NetWorthCardProps) {
               </Tooltip>
             </div>
             <p className="privacy-sensitive font-serif text-3xl font-bold tracking-tight">{formatUsd(breakdown.totalUsd)}</p>
-            <p className="text-xs text-muted-foreground">saldo líquido + valor de inversiones</p>
+            <p className="text-xs text-muted-foreground">cuentas + reservas + tarjetas + inversiones</p>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[34rem]">
             <div className="rounded-md border border-border p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Saldo líquido</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Cuentas y tarjetas</p>
               <p className="privacy-sensitive font-mono text-sm font-semibold">{formatUsd(breakdown.liquidUsd)}</p>
               <p className="privacy-sensitive mt-1 text-[11px] text-muted-foreground">
                 {formatArs(breakdown.liquidArs)} + {formatUsd(breakdown.liquidDirectUsd)}
               </p>
             </div>
             <div className="rounded-md border border-border p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Inversiones</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Carteras / Activos</p>
               <p className="privacy-sensitive font-mono text-sm font-semibold">{formatUsd(breakdown.investmentsUsd)}</p>
               <p className="privacy-sensitive mt-1 text-[11px] text-muted-foreground">
                 {formatArs(breakdown.investmentArs)} + {formatUsd(breakdown.investmentDirectUsd)}

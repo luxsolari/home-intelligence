@@ -12,11 +12,30 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.0";
+export const APP_VERSION = "0.15.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.1",
+    date: "2026-06-28",
+    title: "La Posición Completa",
+    changes: [
+      {
+        type: "fixed",
+        title: "Patrimonio neto sin doble conteo de dólares",
+        description:
+          "La tarjeta de Dashboard ahora calcula el patrimonio neto desde saldos nativos de cuentas: bancos, billeteras, reservas, tarjetas como pasivos e inversiones/carteras por su valorización de Activos. Los equivalentes USD de transacciones ya no se suman como si fueran dólares reales, evitando duplicar ARS convertidos.",
+      },
+      {
+        type: "improved",
+        title: "Explicación clara de componentes del patrimonio",
+        description:
+          "La tarjeta de patrimonio se mudó al Dashboard y su tooltip detalla cómo se compone: cuentas ARS convertidas una vez, cuentas USD reales, carteras/activos ARS y carteras/activos USD.",
+      },
+    ],
+  },
   {
     version: "0.15.0",
     date: "2026-06-28",
