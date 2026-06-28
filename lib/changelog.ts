@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.3";
+export const APP_VERSION = "0.13.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.4",
+    date: "2026-06-27",
+    title: "El Dólar Duplicado",
+    changes: [
+      {
+        type: "fixed",
+        title: "Transferencias USD a cartera no duplican efectivo disponible",
+        description: "Los saldos calculados para carteras de inversión ya no vuelven a sumar las transferencias internas USD que la base de datos ya aplicó al pool de efectivo. Esto evita que el formulario de activos y otras vistas basadas en saldos muestren el doble de efectivo disponible después de mover dólares a una cartera.",
+      },
+    ],
+  },
   {
     version: "0.13.3",
     date: "2026-06-27",

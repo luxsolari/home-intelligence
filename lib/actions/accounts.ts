@@ -115,7 +115,8 @@ export async function getAccountBalances(accounts: Account[]): Promise<{
         destination_account_id,
         amount_ars,
         amount_usd_oficial,
-        is_account_opening_balance
+        is_account_opening_balance,
+        category:categories(is_internal_transfer)
       `)
       .eq("is_projected", false)
 

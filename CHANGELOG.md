@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.4] "El Dólar Duplicado" - 2026-06-27
+
+### Fixed
+- **Transferencias USD a cartera no duplican efectivo disponible** — Los saldos calculados para carteras de inversión ya no vuelven a sumar las transferencias internas USD que el trigger de Supabase ya aplicó a `initial_balance`. Esto evita que el formulario de activos y otras vistas basadas en `getAccountBalances` muestren el doble de efectivo disponible después de mover dólares a una cartera.
+
 ## [0.13.3] "La Tarjeta Enterada" - 2026-06-27
 
 ### Fixed
