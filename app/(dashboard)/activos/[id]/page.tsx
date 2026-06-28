@@ -49,6 +49,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
         <CarteraDetailClient
           detail={detailResult.data}
           accounts={accounts}
+          currentUserId={profile?.id ?? null}
           isAdmin={profile?.role === "admin"}
           isViewer={profile?.role === "viewer"}
         />

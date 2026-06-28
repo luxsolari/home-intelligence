@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast"
 import { createAsset } from "@/lib/actions/investments"
 import { ASSET_TYPE_LABELS, ASSET_TYPE_ORDER, todayDateOnly } from "./constants"
+import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type { Account, AssetType } from "@/lib/types"
 
 interface AssetFormProps {
@@ -35,8 +36,16 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  const [accountId, setAccountId] = useState(defaultAccountId ?? accounts[0]?.id ?? "")
+  const [accountId, setAccountId] = useState(defaultAccountId ?? accounts[0]?.id ?? PATRIMONIO_ACCOUNT_ID)
   const [type, setType] = useState<AssetType>("crypto")
+
+  // Carteras + opción Patrimonio para activos sin plataforma.
+  const accountOptions = [
+    ...accounts.map((a) => ({ id: a.id, name: a.name })),
+    ...(accounts.some((a) => a.id === PATRIMONIO_ACCOUNT_ID)
+      ? []
+      : [{ id: PATRIMONIO_ACCOUNT_ID, name: "Patrimonio (sin plataforma)" }]),
+  ]
   const [name, setName] = useState("")
   const [ticker, setTicker] = useState("")
   const [coin, setCoin] = useState<CoinResult | null>(null)
@@ -150,7 +159,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
               <Select value={accountId} onValueChange={setAccountId}>
                 <SelectTrigger><SelectValue placeholder="Elegí una cartera" /></SelectTrigger>
                 <SelectContent>
-                  {accounts.map((a) => (
+                  {accountOptions.map((a) => (
                     <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
                   ))}
                 </SelectContent>
@@ -158,7 +167,15 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
             </div>
             <div className="space-y-2">
               <Label>Tipo</Label>
-              <Select value={type} onValueChange={(v) => setType(v as AssetType)}>
+              <Select
+                value={type}
+                onValueChange={(v) => {
+                  const t = v as AssetType
+                  setType(t)
+                  // Inmuebles / físicos no requieren plataforma: van a Patrimonio.
+                  if (t === "real_estate" || t === "hard_asset") setAccountId(PATRIMONIO_ACCOUNT_ID)
+                }}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ASSET_TYPE_ORDER.map((t) => (

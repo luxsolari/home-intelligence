@@ -43,13 +43,13 @@ export default async function ActivosPage() {
         {!isViewer && (
           <div className="flex gap-2">
             <CarteraForm />
-            {investmentAccounts.length > 0 && <AssetForm accounts={investmentAccounts} />}
+            <AssetForm accounts={investmentAccounts} />
           </div>
         )}
       </Header>
 
       <div className="space-y-6 p-6">
-        <ActivosClient overview={overviewResult.data} accounts={accounts} isAdmin={isAdmin} isViewer={isViewer} />
+        <ActivosClient overview={overviewResult.data} accounts={accounts} currentUserId={profile?.id ?? null} isAdmin={isAdmin} isViewer={isViewer} />
       </div>
     </div>
   )

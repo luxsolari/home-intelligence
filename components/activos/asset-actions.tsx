@@ -43,11 +43,13 @@ export function AssetActions({
   asset,
   isAdmin,
   isViewer,
+  canMutate,
   investmentAccounts,
 }: {
   asset: AssetView
   isAdmin: boolean
   isViewer: boolean
+  canMutate: boolean
   investmentAccounts: Account[]
 }) {
   const router = useRouter()
@@ -193,15 +195,19 @@ export function AssetActions({
           <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-          <DropdownMenuItem onSelect={() => setSellOpen(true)}><TrendingDown className="mr-2 h-4 w-4" /> Vender</DropdownMenuItem>
-          {asset.type === "crypto" && hasQuantity && (
-            <DropdownMenuItem onSelect={() => setSwapOpen(true)}><ArrowLeftRight className="mr-2 h-4 w-4" /> Swap a otra cripto</DropdownMenuItem>
+          {canMutate && (
+            <>
+              <DropdownMenuItem onSelect={() => setSellOpen(true)}><TrendingDown className="mr-2 h-4 w-4" /> Vender</DropdownMenuItem>
+              {asset.type === "crypto" && hasQuantity && (
+                <DropdownMenuItem onSelect={() => setSwapOpen(true)}><ArrowLeftRight className="mr-2 h-4 w-4" /> Swap a otra cripto</DropdownMenuItem>
+              )}
+              {hasQuantity && otherCarteras.length > 0 && (
+                <DropdownMenuItem onSelect={() => setMoveOpen(true)}><ArrowRightLeft className="mr-2 h-4 w-4" /> Mover a otra cartera</DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setRevalueOpen(true)}><RefreshCw className="mr-2 h-4 w-4" /> Revaluar</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
           )}
-          {hasQuantity && otherCarteras.length > 0 && (
-            <DropdownMenuItem onSelect={() => setMoveOpen(true)}><ArrowRightLeft className="mr-2 h-4 w-4" /> Mover a otra cartera</DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => setRevalueOpen(true)}><RefreshCw className="mr-2 h-4 w-4" /> Revaluar</DropdownMenuItem>
-          <DropdownMenuSeparator />
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={(e) => e.preventDefault()}>

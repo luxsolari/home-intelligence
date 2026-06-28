@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { AssetActions } from "./asset-actions"
+import { OwnerBadge } from "./owner-badge"
 import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtUsd, toUsd } from "./constants"
 import type { Account, AssetView } from "@/lib/types"
 
@@ -11,13 +12,14 @@ interface AssetsListProps {
   assets: AssetView[]
   accountNames: Record<string, string>
   investmentAccounts: Account[]
+  currentUserId: string | null
   rate: number
   isAdmin: boolean
   isViewer: boolean
   onSelect: (asset: AssetView) => void
 }
 
-export function AssetsList({ assets, accountNames, investmentAccounts, rate, isAdmin, isViewer, onSelect }: AssetsListProps) {
+export function AssetsList({ assets, accountNames, investmentAccounts, currentUserId, rate, isAdmin, isViewer, onSelect }: AssetsListProps) {
   if (assets.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -64,7 +66,10 @@ export function AssetsList({ assets, accountNames, investmentAccounts, rate, isA
                           <Badge className={cn("text-[10px]", ASSET_TYPE_BADGE[asset.type])}>{ASSET_TYPE_LABELS[asset.type]}</Badge>
                         </TableCell>
                         <TableCell>
-                          <div className="privacy-sensitive font-medium">{asset.name}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="privacy-sensitive font-medium">{asset.name}</span>
+                            <OwnerBadge creator={asset.creator} className="hidden md:inline-flex" />
+                          </div>
                           {asset.quantity != null && asset.ticker && (
                             <div className="privacy-sensitive font-mono text-xs text-muted-foreground">{asset.quantity} {asset.ticker}</div>
                           )}
@@ -72,7 +77,13 @@ export function AssetsList({ assets, accountNames, investmentAccounts, rate, isA
                         <TableCell className="privacy-sensitive text-right font-mono">{fmtUsd(asset.current_value_usd || toUsd(asset.current_value_ars, 0, rate))}</TableCell>
                         <TableCell className="privacy-sensitive hidden text-right font-mono sm:table-cell">{fmtArs(valueArs)}</TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
-                          <AssetActions asset={asset} isAdmin={isAdmin} isViewer={isViewer} investmentAccounts={investmentAccounts} />
+                          <AssetActions
+                            asset={asset}
+                            isAdmin={isAdmin}
+                            isViewer={isViewer}
+                            canMutate={isAdmin || (currentUserId != null && asset.created_by === currentUserId)}
+                            investmentAccounts={investmentAccounts}
+                          />
                         </TableCell>
                       </TableRow>
                     )

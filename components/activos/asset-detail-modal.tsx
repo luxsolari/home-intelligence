@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
+import { OwnerBadge } from "./owner-badge"
 import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtUsd } from "./constants"
 import type { AssetView } from "@/lib/types"
 
@@ -31,10 +32,11 @@ export function AssetDetailModal({ asset, open, onOpenChange }: AssetDetailModal
         </DialogHeader>
 
         <div className="space-y-5">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge className={cn("text-xs", ASSET_TYPE_BADGE[asset.type])}>{ASSET_TYPE_LABELS[asset.type]}</Badge>
             {asset.ticker && <Badge variant="outline" className="text-xs font-mono">{asset.ticker}</Badge>}
             {asset.status === "closed" && <Badge variant="secondary" className="text-xs">Cerrada</Badge>}
+            <OwnerBadge creator={asset.creator} />
           </div>
 
           <div className="border-t pt-4 space-y-1 text-sm">

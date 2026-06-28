@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { OwnerBadge } from "./owner-badge"
 import { fmtArs, fmtUsd, toUsd } from "./constants"
 import type { InvestmentAccountSummary } from "@/lib/types"
 
@@ -25,6 +26,10 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
             <Badge variant="secondary" className="shrink-0 text-[9px]">excluida del balance</Badge>
           )}
         </div>
+
+        {account.creator && (
+          <div className="mt-2"><OwnerBadge creator={account.creator} /></div>
+        )}
 
         <p className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">Total valorizado en USD</p>
         <p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p>

@@ -19,11 +19,12 @@ const RATE_STORAGE_KEY = "investments_display_rate"
 interface ActivosClientProps {
   overview: InvestmentOverview
   accounts: Account[]
+  currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
 }
 
-export function ActivosClient({ overview, accounts, isAdmin, isViewer }: ActivosClientProps) {
+export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer }: ActivosClientProps) {
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -143,6 +144,7 @@ export function ActivosClient({ overview, accounts, isAdmin, isViewer }: Activos
             assets={overview.assets}
             accountNames={accountNames}
             investmentAccounts={investmentAccounts}
+            currentUserId={currentUserId}
             rate={rate}
             isAdmin={isAdmin}
             isViewer={isViewer}

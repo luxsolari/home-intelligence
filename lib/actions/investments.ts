@@ -10,6 +10,7 @@ import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { addCryptoToTracked } from "@/lib/actions/crypto-prices"
 import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
+import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type {
   Account,
   Asset,
@@ -57,6 +58,40 @@ async function getScopeUserId(): Promise<string | null> {
 function getMonthYear(dateStr: string) {
   const [y, m] = dateStr.split("-")
   return { year: Number.parseInt(y, 10), month: Number.parseInt(m, 10) }
+}
+
+/**
+ * Permiso para mutar directamente un activo (vender/swap/mover/revaluar/editar).
+ * Admin: todo. Member: sólo lo propio. Viewer: nada (se bloquea antes).
+ * Las eliminaciones usan requestDeletion, que aplica la matriz completa de permisos.
+ */
+function memberOwnsOrAdmin(
+  profile: { id: string; role: string },
+  createdBy: string | null | undefined,
+): boolean {
+  return profile.role === "admin" || createdBy === profile.id
+}
+
+/** Provisiona (idempotente) la cartera "Patrimonio" para activos sin plataforma. */
+async function ensurePatrimonioAccount(userId: string): Promise<void> {
+  const supabase = await createClient()
+  await supabase.from("accounts").upsert(
+    {
+      id: PATRIMONIO_ACCOUNT_ID,
+      name: "Patrimonio",
+      type: "investment",
+      currency: "USD",
+      initial_balance: 0,
+      initial_balance_date: new Date().toLocaleDateString("en-CA"),
+      impacts_balance: false,
+      color: "#64748B",
+      icon: "gem",
+      is_active: true,
+      created_by: userId,
+      updated_by: userId,
+    },
+    { onConflict: "id", ignoreDuplicates: true },
+  )
 }
 
 // ─── FX & prices ─────────────────────────────────────────────────────────────
@@ -597,6 +632,11 @@ export async function createAsset(
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
     const d = parsed.data
 
+    // Activos sin plataforma (inmuebles, físicos, coleccionables) → cartera Patrimonio.
+    if (d.accountId === PATRIMONIO_ACCOUNT_ID) {
+      await ensurePatrimonioAccount(profile.id)
+    }
+
     const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
     const costUsd = d.costCurrency === "USD" ? d.costAmount : 0
 
@@ -631,6 +671,8 @@ export async function createAsset(
         : mergeQuery.eq("ticker", d.ticker ?? "")
       const { data: found } = await mergeQuery.maybeSingle()
       mergeTarget = (found as Asset) ?? null
+      // No fusionar en una posición ajena: crear una nueva propia.
+      if (mergeTarget && !memberOwnsOrAdmin(profile, mergeTarget.created_by)) mergeTarget = null
     }
 
     const movement = d.funding === "cash"
@@ -718,6 +760,9 @@ export async function sellAsset(
     if ((asset as Asset).status === "closed") return { success: false, error: "La posición ya está cerrada" }
 
     const a = asset as Asset
+    if (!memberOwnsOrAdmin(profile, a.created_by)) {
+      return { success: false, error: "No tenés permiso para modificar este activo" }
+    }
     const hasQuantity = a.quantity !== null && QUANTITY_ASSET_TYPES.includes(a.type)
     const totalQty = Number(a.quantity ?? 0)
     const qtySold = hasQuantity ? Number(d.quantitySold ?? totalQty) : totalQty
@@ -782,6 +827,12 @@ export async function revalueAsset(params: {
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
     const supabase = await createClient()
+    const { data: existing } = await supabase.from("assets").select("created_by").eq("id", params.assetId).maybeSingle()
+    if (!existing) return { success: false, error: "Activo no encontrado" }
+    if (!memberOwnsOrAdmin(profile, existing.created_by as string | null)) {
+      return { success: false, error: "No tenés permiso para modificar este activo" }
+    }
+
     const { error } = await supabase
       .from("assets")
       .update({
@@ -815,6 +866,12 @@ export async function updateAsset(params: {
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
     const supabase = await createClient()
+    const { data: existing } = await supabase.from("assets").select("created_by").eq("id", params.assetId).maybeSingle()
+    if (!existing) return { success: false, error: "Activo no encontrado" }
+    if (!memberOwnsOrAdmin(profile, existing.created_by as string | null)) {
+      return { success: false, error: "No tenés permiso para modificar este activo" }
+    }
+
     const update: Record<string, unknown> = { updated_by: profile.id, updated_at: new Date().toISOString() }
     if (params.name !== undefined) update.name = params.name
     if (params.ticker !== undefined) update.ticker = params.ticker
@@ -954,6 +1011,9 @@ export async function swapAsset(
     const { data: fromRaw } = await supabase.from("assets").select("*").eq("id", d.fromAssetId).maybeSingle()
     if (!fromRaw) return { success: false, error: "Activo de origen no encontrado" }
     const from = fromRaw as Asset
+    if (!memberOwnsOrAdmin(profile, from.created_by)) {
+      return { success: false, error: "No tenés permiso para modificar este activo" }
+    }
     if (from.status === "closed") return { success: false, error: "La posición de origen está cerrada" }
 
     const totalQty = Number(from.quantity ?? 0)
@@ -968,7 +1028,8 @@ export async function swapAsset(
       await addCryptoToTracked(d.toCoinId, d.toCoinSymbol, d.toCoinName ?? d.toCoinSymbol)
     }
 
-    const target = await findOpenAsset(supabase, from.account_id, d.toType, d.toCoinId ?? null, d.toTicker ?? null)
+    const foundTarget = await findOpenAsset(supabase, from.account_id, d.toType, d.toCoinId ?? null, d.toTicker ?? null)
+    const target = foundTarget && memberOwnsOrAdmin(profile, foundTarget.created_by) ? foundTarget : null
     const toPayload = target
       ? {
           id: target.id,
@@ -1036,6 +1097,9 @@ export async function moveAssetBetweenAccounts(
     const { data: fromRaw } = await supabase.from("assets").select("*").eq("id", d.fromAssetId).maybeSingle()
     if (!fromRaw) return { success: false, error: "Activo de origen no encontrado" }
     const from = fromRaw as Asset
+    if (!memberOwnsOrAdmin(profile, from.created_by)) {
+      return { success: false, error: "No tenés permiso para modificar este activo" }
+    }
     if (from.status === "closed") return { success: false, error: "La posición está cerrada" }
     if (d.toAccountId === from.account_id) return { success: false, error: "Elegí una cartera de destino distinta" }
 
@@ -1052,7 +1116,8 @@ export async function moveAssetBetweenAccounts(
     const costMovedArs = Number(from.cost_basis_ars) * fraction
     const costMovedUsd = Number(from.cost_basis_usd) * fraction
 
-    const target = await findOpenAsset(supabase, d.toAccountId, from.type, from.coin_id, from.ticker)
+    const foundTarget = await findOpenAsset(supabase, d.toAccountId, from.type, from.coin_id, from.ticker)
+    const target = foundTarget && memberOwnsOrAdmin(profile, foundTarget.created_by) ? foundTarget : null
     const toPayload = target
       ? {
           id: target.id,
@@ -1088,6 +1153,36 @@ export async function moveAssetBetweenAccounts(
   } catch (error: unknown) {
     logServerError("Error moving asset:", error)
     return { success: false, error: getErrorMessage(error, "Error al mover el activo") }
+  }
+}
+
+export async function deleteInvestmentAccount(id: string): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
+
+    if (profile.role === "member") {
+      const result = await requestDeletion("account", id)
+      if (!result.success) return result
+      revalidateInvestmentPaths()
+      return { success: true, pending: true }
+    }
+
+    // Admin: borra directo. Cascada elimina assets + movimientos; los traspasos
+    // (transactions) quedan con account_id NULL (FK ON DELETE SET NULL).
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("accounts").delete().eq("id", id)
+    if (error) return { success: false, error: error.message }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error deleting investment account:", error)
+    return { success: false, error: getErrorMessage(error, "Error al eliminar la cartera") }
   }
 }
 

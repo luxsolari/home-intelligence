@@ -17,8 +17,14 @@ export function matchesTransferCounterparty(
   accountType: AccountType,
   specialEndpointType: string | null | undefined,
 ): boolean {
-  if (specialEndpointType !== "savings") return true
-  return accountType !== "savings"
+  // For directional transfers into/out of a special account type (savings
+  // reservas or investment carteras), the counterparty must NOT itself be that
+  // same type — that combination has its own dedicated category (e.g. "Transf.
+  // entre carteras" for cartera↔cartera). Everything else is allowed.
+  if (specialEndpointType === "savings" || specialEndpointType === "investment") {
+    return accountType !== specialEndpointType
+  }
+  return true
 }
 
 export function canConvertAccountType(

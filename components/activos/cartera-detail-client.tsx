@@ -1,11 +1,25 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Pencil } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Pencil, Trash2, Loader2 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useToast } from "@/hooks/use-toast"
+import { deleteInvestmentAccount } from "@/lib/actions/investments"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
@@ -13,6 +27,7 @@ import { AssetForm } from "./asset-form"
 import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
+import { OwnerBadge } from "./owner-badge"
 import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
 
@@ -32,17 +47,40 @@ const HISTORY_LABELS: Record<string, string> = {
 interface Props {
   detail: InvestmentAccountDetail
   accounts: Account[]
+  currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
 }
 
-export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Props) {
+export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, isViewer }: Props) {
+  const router = useRouter()
+  const { toast } = useToast()
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
     return saved === "crypto" || saved === "oficial" || saved === "mep" ? saved : "crypto"
   })
   const [selected, setSelected] = useState<AssetView | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  async function handleDeleteCartera() {
+    setDeleting(true)
+    try {
+      const result = await deleteInvestmentAccount(detail.summary.account.id)
+      if (result.success && result.pending) {
+        toast({ title: "Solicitud enviada", description: "Pendiente de aprobación del administrador." })
+        return
+      }
+      if (result.success) {
+        toast({ title: "Cartera eliminada" })
+        router.push("/activos")
+        return
+      }
+      toast({ title: "Error", description: result.error, variant: "destructive" })
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const rate = rateValue(detail.rates, rateKey)
   const { summary } = detail
@@ -83,6 +121,30 @@ export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Pro
             <ConversionDialog investmentAccounts={investmentAccounts} defaultInvestmentId={account.id}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
             <CarteraForm cartera={account} trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>} />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
+                  <Trash2 className="h-4 w-4" /> {isAdmin ? "Eliminar" : "Solicitar baja"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{isAdmin ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {isAdmin
+                      ? `Se eliminará "${account.name}" junto con todas sus posiciones y movimientos. Los depósitos/retiros quedarán sin cartera asociada. Esta acción no se puede deshacer.`
+                      : "Se enviará una solicitud de eliminación al administrador."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteCartera} disabled={deleting} className="gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {isAdmin ? "Eliminar" : "Enviar solicitud"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         )}
       </div>
@@ -93,6 +155,7 @@ export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Pro
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
           <h2 className="font-serif text-lg font-semibold">{account.name}</h2>
           {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
+          <OwnerBadge creator={account.creator} />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-4">
           <div><p className="text-[10px] uppercase text-muted-foreground">Total valorizado</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
@@ -105,7 +168,7 @@ export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Pro
       {/* Posiciones abiertas */}
       <div>
         <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
-        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={investmentAccounts} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
+        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={investmentAccounts} currentUserId={currentUserId} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
       </div>
 
       {/* Posiciones cerradas */}
