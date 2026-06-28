@@ -22,14 +22,11 @@ interface ActivosClientProps {
   overview: InvestmentOverview
   accounts: Account[]
   currentUserId: string | null
-  /** Saldo líquido global (excluye inversiones) para el patrimonio neto. */
-  liquidArs: number
-  liquidUsd: number
   isAdmin: boolean
   isViewer: boolean
 }
 
-export function ActivosClient({ overview, accounts, currentUserId, liquidArs, liquidUsd, isAdmin, isViewer }: ActivosClientProps) {
+export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer }: ActivosClientProps) {
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -64,7 +61,6 @@ export function ActivosClient({ overview, accounts, currentUserId, liquidArs, li
     overview.total.cash_usd + overview.total.value_usd,
     rate,
   )
-  const netWorthUsd = toUsd(liquidArs, liquidUsd, rate) + totalValueUsd
   const unrealized = pnl(overview.total.value_ars, overview.total.value_usd, overview.total.cost_ars, overview.total.cost_usd, rate)
   const hasDeployed = overview.total.cost_ars + overview.total.cost_usd > 0
 
@@ -116,12 +112,7 @@ export function ActivosClient({ overview, accounts, currentUserId, liquidArs, li
       </div>
 
       {/* Resumen */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Patrimonio neto</p>
-          <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(netWorthUsd)}</p>
-          <p className="text-[11px] text-muted-foreground">líquido + inversiones</p>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm text-muted-foreground">Total inversiones</p>
           <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(totalValueUsd)}</p>

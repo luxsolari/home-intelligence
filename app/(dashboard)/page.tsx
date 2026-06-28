@@ -6,13 +6,16 @@ import { TopTransactions } from "@/components/dashboard/top-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-widget"
+import { NetWorthCard } from "@/components/dashboard/net-worth-card"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
 import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transactions"
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
+import { getInvestmentOverview } from "@/lib/actions/investments"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
+import { calculateNetWorthUsd } from "@/lib/net-worth-utils"
 import {
   calculateExpenseRate,
   calculateMonthOverMonthChange,
@@ -347,6 +350,7 @@ export default async function DashboardPage() {
     trackedCryptosSetting,
     customCryptosSetting,
     userTimezoneSetting,
+    investmentOverviewResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getTopTransactionsByAmount({
@@ -374,6 +378,7 @@ export default async function DashboardPage() {
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
     getSetting("user_timezone"),
+    getInvestmentOverview(),
   ])
 
   const exchangeRatesResult = initialExchangeRatesResult
@@ -501,6 +506,16 @@ export default async function DashboardPage() {
   const cumulativeBalance = cumulativeResult.success && cumulativeResult.data
     ? cumulativeResult.data
     : null
+  const investmentOverview = investmentOverviewResult.success ? investmentOverviewResult.data : null
+  const investmentTotal = investmentOverview?.total
+  const netWorthBreakdown = calculateNetWorthUsd({
+    liquid: cumulativeBalance?.balance ?? { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+    investments: {
+      ars: (investmentTotal?.cash_ars ?? 0) + (investmentTotal?.value_ars ?? 0),
+      usd: (investmentTotal?.cash_usd ?? 0) + (investmentTotal?.value_usd ?? 0),
+    },
+    rate: investmentOverview?.rates.crypto || 1,
+  })
 
   // "Mes anterior" = net del mes anterior + net del mes en curso (los últimos dos meses)
   const lastMonthNet = {
@@ -684,6 +699,8 @@ export default async function DashboardPage() {
       <div className="space-y-6 p-6">
         {/* Veraz Alert */}
         <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+
+        <NetWorthCard breakdown={netWorthBreakdown} />
 
         {/* KPI Cards */}
         <KPICards
