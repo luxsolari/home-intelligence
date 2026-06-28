@@ -92,6 +92,7 @@ export function AssetFormPanel({
   const [candidateCoin, setCandidateCoin] = useState<CandidateCoin | null>(null)
   const [searchingCoin, setSearchingCoin] = useState(false)
   const [addingCrypto, setAddingCrypto] = useState(false)
+  const [syncing, setSyncing] = useState(false)
 
   // Ref to abort in-flight searches when ticker changes
   const searchAbortRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -147,11 +148,11 @@ export function AssetFormPanel({
     }
   }, [livePrice, isEdit, open])
 
-  // Pre-fill arsRate once when exchange rates load
+  // Pre-fill arsRate once when exchange rates load (both create and edit mode)
   useEffect(() => {
-    if (isEdit || !open || arsRate) return
+    if (!open || arsRate) return
     if (cryptoArsRate) setArsRate(cryptoArsRate.toString())
-  }, [cryptoArsRate, isEdit, open, arsRate])
+  }, [cryptoArsRate, open, arsRate])
 
   // ---------------------------------------------------------------------------
   // Search for candidate coin when ticker is typed but not tracked
@@ -320,6 +321,32 @@ export function AssetFormPanel({
       toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     } finally {
       setAddingCrypto(false)
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sync from within the form (for tracked-but-unsynced coins)
+  // ---------------------------------------------------------------------------
+
+  async function handleSyncNow() {
+    setSyncing(true)
+    try {
+      await fetch("/api/sync/all-prices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force: true }),
+      }).catch(() => null)
+
+      const [pricesResult, ratesResult] = await Promise.all([
+        getTrackedCryptoOptions(),
+        getLatestExchangeRates(),
+      ])
+      if (pricesResult.success) setFreshCryptoPrices(pricesResult.data)
+      if (ratesResult.success && ratesResult.data) setFreshExchangeRates(ratesResult.data)
+    } catch (error) {
+      logClientError("Error syncing prices from form:", error)
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -508,16 +535,29 @@ export function AssetFormPanel({
                 </div>
               )}
 
-              {/* Chip: tracked but not yet synced */}
+              {/* Chip: tracked but not yet synced — offer in-form sync */}
               {!livePrice && isTracked && cryptoTicker && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Sin cotización para {cryptoTicker}. Ingresá el precio manualmente o sincronizá
-                  desde{" "}
-                  <a href="/cotizaciones" className="underline">
-                    Cotizaciones
-                  </a>
-                  .
-                </p>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-800 dark:bg-amber-950/30">
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
+                    {cryptoTicker} está en seguimiento pero sin cotización. Ingresá el precio
+                    manualmente o sincronizá.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 border-amber-300 text-xs"
+                    onClick={handleSyncNow}
+                    disabled={syncing}
+                  >
+                    {syncing ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3 w-3" />
+                    )}
+                    <span className="ml-1">Sincronizar</span>
+                  </Button>
+                </div>
               )}
 
               {/* Chip: offer to add untracked coin */}
@@ -557,7 +597,7 @@ export function AssetFormPanel({
                 </div>
               )}
 
-              {/* ---- CREATE MODE: rate inputs + computed totals ---- */}
+              {/* ---- CREATE MODE: price/rate inputs + computed totals ---- */}
               {!isEdit && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
@@ -613,9 +653,27 @@ export function AssetFormPanel({
                 </div>
               )}
 
-              {/* ---- EDIT MODE: direct amount inputs ---- */}
+              {/* ---- EDIT MODE: direct amount inputs + editable rate ---- */}
               {isEdit && (
                 <div className="space-y-3">
+                  {/* Tasa USD/ARS — visible and editable in edit mode too */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ars-rate-edit" className="text-xs">
+                      Tasa USD/ARS
+                    </Label>
+                    <AmountInput
+                      id="ars-rate-edit"
+                      value={arsRate}
+                      onChange={(e) => handleArsRateChange(e.target.value)}
+                      placeholder={cryptoArsRate ? cryptoArsRate.toFixed(0) : "0"}
+                    />
+                    {cryptoArsRate && !arsRate && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Tasa vigente: ${cryptoArsRate.toLocaleString("es-AR", { maximumFractionDigits: 0 })} ARS/USD
+                      </p>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="override-usd" className="text-xs">
@@ -640,20 +698,9 @@ export function AssetFormPanel({
                       />
                     </div>
                   </div>
-                  {cryptoArsRate && (
-                    <p className="text-xs text-muted-foreground">
-                      Tasa cripto/blue vigente:{" "}
-                      <span className="font-mono">
-                        $
-                        {cryptoArsRate.toLocaleString("es-AR", {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}{" "}
-                        ARS/USD
-                      </span>{" "}
-                      — editá Total USD para recalcular ARS.
-                    </p>
-                  )}
+                  <p className="text-[11px] text-muted-foreground">
+                    Editá Total USD para recalcular ARS usando la tasa.
+                  </p>
                 </div>
               )}
             </div>
