@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] "La Firma del Dueño" - 2026-06-27
+
+### New
+- **Badge de propietario en tarjetas de cuenta y cartera** — En vista General, cada tarjeta de cuenta (bancaria, reserva, billetera, tarjeta de crédito) muestra el nombre del titular con un badge de color único por usuario. Las carteras de inversión muestran el mismo badge debajo del nombre de la cartera. Elimina la ambigüedad al ver cuentas del mismo banco/nombre pertenecientes a distintos miembros del hogar.
+
 ## [0.11.1] "La Memoria de las Tasas" - 2026-06-27
 
 ### Fixed
