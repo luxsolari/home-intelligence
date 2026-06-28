@@ -475,88 +475,16 @@ export async function createTransaction(formData: FormData) {
     return { success: false, error: error.message }
   }
 
-  // Sincronizar pools de efectivo en carteras de inversión cuando la transferencia
-  // tiene una cartera como origen o destino. Se usa admin client para evitar bloqueos RLS.
-  if (accountValidation.isInternalTransfer) {
-    const adminClient = createAdminClient()
-
-    // Depósito: el destino es una cartera de inversión → acreditar pool de efectivo
-    if (accountValidation.destinationAccountId) {
-      const { data: destAcc } = await adminClient
-        .from("accounts")
-        .select("type, initial_balance, cash_ars")
-        .eq("id", accountValidation.destinationAccountId)
-        .single()
-
-      if (destAcc?.type === "investment") {
-        const destCurrency = accountValidation.destinationCurrency
-        const originCurrency = accountValidation.originCurrency
-
-        if (destCurrency === "USD" && originCurrency === "ARS") {
-          // Transferencia cruzada ARS→inversión USD: el pesos se acredita en el pool ARS.
-          // El usuario convierte a dólares manualmente con "Convertir Efectivo".
-          const add = Math.abs(amountArs)
-          if (add > 0) {
-            await adminClient.from("accounts").update({
-              cash_ars: Number(destAcc.cash_ars) + add,
-              updated_at: new Date().toISOString(),
-            }).eq("id", accountValidation.destinationAccountId)
-          }
-        } else if (destCurrency === "USD") {
-          // Transferencia USD→inversión USD: acreditar pool de dólares
-          const add = Math.abs(amountUsdOficial)
-          if (add > 0) {
-            await adminClient.from("accounts").update({
-              initial_balance: Number(destAcc.initial_balance) + add,
-              updated_at: new Date().toISOString(),
-            }).eq("id", accountValidation.destinationAccountId)
-          }
-        } else if (destCurrency === "ARS") {
-          const add = Math.abs(amountArs)
-          if (add > 0) {
-            await adminClient.from("accounts").update({
-              cash_ars: Number(destAcc.cash_ars) + add,
-              updated_at: new Date().toISOString(),
-            }).eq("id", accountValidation.destinationAccountId)
-          }
-        }
-        revalidatePath("/activos")
-        revalidatePath(`/activos/${accountValidation.destinationAccountId}`)
-      }
-    }
-
-    // Retiro: el origen es una cartera de inversión → descontar pool de efectivo
-    if (accountValidation.accountId) {
-      const { data: srcAcc } = await adminClient
-        .from("accounts")
-        .select("type, initial_balance, cash_ars")
-        .eq("id", accountValidation.accountId)
-        .single()
-
-      if (srcAcc?.type === "investment") {
-        const originCurrency = accountValidation.originCurrency
-        if (originCurrency === "USD") {
-          const sub = Math.abs(amountUsdOficial)
-          if (sub > 0) {
-            await adminClient.from("accounts").update({
-              initial_balance: Math.max(0, Number(srcAcc.initial_balance) - sub),
-              updated_at: new Date().toISOString(),
-            }).eq("id", accountValidation.accountId)
-          }
-        } else if (originCurrency === "ARS") {
-          const sub = Math.abs(amountArs)
-          if (sub > 0) {
-            await adminClient.from("accounts").update({
-              cash_ars: Math.max(0, Number(srcAcc.cash_ars) - sub),
-              updated_at: new Date().toISOString(),
-            }).eq("id", accountValidation.accountId)
-          }
-        }
-        revalidatePath("/activos")
-        revalidatePath(`/activos/${accountValidation.accountId}`)
-      }
-    }
+  // Los pools de efectivo de carteras de inversión se sincronizan en la base
+  // mediante trigger transaccional. Hacerlo acá con un segundo UPDATE podía
+  // fallar silenciosamente después de insertar la transacción.
+  if (accountValidation.destinationAccountId) {
+    revalidatePath(`/activos/${accountValidation.destinationAccountId}`)
   }
+  if (accountValidation.accountId) {
+    revalidatePath(`/activos/${accountValidation.accountId}`)
+  }
+  revalidatePath("/activos")
 
   revalidatePath("/")
   revalidatePath("/transacciones")
@@ -662,7 +590,7 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 
   const { data: protectedTransaction } = await supabase
     .from("transactions")
-    .select("is_account_opening_balance, is_asset_deployment")
+    .select("is_account_opening_balance, is_asset_deployment, account_id, destination_account_id")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
@@ -711,6 +639,11 @@ export async function updateTransaction(id: string, formData: FormData): Promise
       const adminClient = createAdminClient()
       const { error } = await adminClient.from("transactions").update(updateData).eq("id", id)
       if (error) return { success: false, error: error.message }
+      if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
+      if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
+      if (updateData.account_id) revalidatePath(`/activos/${updateData.account_id}`)
+      if (updateData.destination_account_id) revalidatePath(`/activos/${updateData.destination_account_id}`)
+      revalidatePath("/activos")
       revalidatePath("/")
       revalidatePath("/transacciones")
       return { success: true }
@@ -722,6 +655,11 @@ export async function updateTransaction(id: string, formData: FormData): Promise
   const { error } = await mutationClient.from("transactions").update(updateData).eq("id", id)
   if (error) return { success: false, error: error.message }
 
+  if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
+  if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
+  if (updateData.account_id) revalidatePath(`/activos/${updateData.account_id}`)
+  if (updateData.destination_account_id) revalidatePath(`/activos/${updateData.destination_account_id}`)
+  revalidatePath("/activos")
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }
@@ -741,7 +679,7 @@ export async function deleteTransaction(id: string): Promise<{
   const protectionClient = await createClient()
   const { data: protectedTransaction } = await protectionClient
     .from("transactions")
-    .select("is_account_opening_balance, is_asset_deployment")
+    .select("is_account_opening_balance, is_asset_deployment, account_id, destination_account_id")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
@@ -786,6 +724,9 @@ export async function deleteTransaction(id: string): Promise<{
   const { error } = await adminClient.from("transactions").delete().eq("id", id)
   if (error) return { success: false, error: error.message }
 
+  if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
+  if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
+  revalidatePath("/activos")
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }

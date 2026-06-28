@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] "El Guardián del Saldo" - 2026-06-27
+
+### Fixed
+- **Pools de cartera sincronizados transaccionalmente** — Las transferencias hacia o desde carteras de inversión ahora actualizan `cash_ars` / `initial_balance` desde un trigger en Supabase. El saldo disponible queda atado a la inserción, edición o eliminación real de la transacción y deja de depender de un segundo UPDATE desde Server Actions que podía fallar o saltearse sin reflejarse en la UI.
+
 ## [0.13.1] "El Saldo Perdido" - 2026-06-27
 
 ### Fixed

@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.1";
+export const APP_VERSION = "0.13.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.2",
+    date: "2026-06-27",
+    title: "El Guardián del Saldo",
+    changes: [
+      {
+        type: "fixed",
+        title: "Pools de cartera sincronizados desde la base de datos",
+        description: "Las transferencias hacia o desde carteras de inversión ahora actualizan los pools de efectivo con un trigger transaccional en Supabase. Así el Efectivo ARS/USD queda ligado al alta, edición o eliminación real de la transacción y ya no depende de un segundo UPDATE desde la aplicación que podía saltearse sin avisar.",
+      },
+    ],
+  },
   {
     version: "0.13.1",
     date: "2026-06-27",
