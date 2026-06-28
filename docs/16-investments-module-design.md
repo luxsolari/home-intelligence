@@ -67,10 +67,9 @@ An investment account holds **both ARS and USD cash simultaneously**. We do
 **not** add balance columns. Both balances are derived:
 
 ```
-account.cash_ars = initial_balance_ars
-                 + Σ(amount_ars of transfers INTO this account)
+account.cash_ars = Σ(amount_ars of transfers INTO this account)
                  − Σ(amount_ars of transfers OUT of this account)
-                 + Σ(amount_ars deltas from investment_movements)
+                 + Σ(amount_ars deltas from investment_movements)   ← includes the `opening` movement
 
 account.cash_usd = (same, with amount_usd_oficial)
 ```
@@ -78,6 +77,8 @@ account.cash_usd = (same, with amount_usd_oficial)
 The existing `transactions` table **already stores `amount_ars` AND
 `amount_usd_oficial` on every row** — so a transfer carries whichever currency
 actually moved. The dual balance is just two sums over data we already record.
+`accounts.initial_balance` stays `0`/unused for investment accounts; their
+opening cash lives in a single `opening` movement (see §10).
 
 The `accounts.currency` column becomes a **display-primary-currency hint** for
 investment accounts (which balance to show first on the card). It keeps its
@@ -147,7 +148,7 @@ The single source of truth for cash reshuffles *inside* an account that do
 |---|---|---|
 | `id` | uuid PK | |
 | `account_id` | uuid FK → accounts | |
-| `type` | varchar CHECK | `conversion`, `buy`, `sell`, `swap`, `valuation` |
+| `type` | varchar CHECK | `opening`, `conversion`, `buy`, `sell`, `swap`, `valuation` |
 | `asset_id` | uuid FK → assets null | set for buy/sell/swap/valuation |
 | `counter_asset_id` | uuid FK → assets null | the "to" asset in a swap |
 | `amount_ars` | decimal(14,2) | signed cash delta, ARS side |
@@ -173,6 +174,8 @@ Every user operation reduces to plain row writes done by one server action.
 
 | Operation | Main `transactions` | `investment_movements` | `assets` |
 |---|---|---|---|
+| **Open account** with pre-existing free cash | — | `opening` (starting ars/usd) | — |
+| **Add existing holding** (already held / external) | — | — | insert position with cost basis; **no `buy`** (cash untouched) |
 | **Deposit** ARS/USD from bank → platform | `transfer` (bank → investment) | — | — |
 | **Withdraw** ARS/USD platform → bank | `transfer` (investment → bank) | — | — |
 | **Convert** ARS↔USD inside platform | — | `conversion` (−ars / +usd or vice-versa) | — |
@@ -180,6 +183,11 @@ Every user operation reduces to plain row writes done by one server action.
 | **Sell** asset for platform cash | — | `sell` (+cash) | decrease/close position, realize P&L |
 | **Swap** asset → asset (USDT→BTC) | — | `swap` (cash ≈ 0) | decrease A, increase/open B |
 | **Revalue** stated-value asset | — | `valuation` (optional audit) | update `stated_value_*` |
+
+The **buy** vs **add existing holding** distinction is the *funding source* of an
+acquisition, chosen at creation time: funded-from-cash writes a `buy` movement
+(and validates sufficient derived cash); already-held/external writes no
+movement. It is not stored on the asset — afterwards the rows are identical.
 
 Derived numbers for a card (all in one read action, pure arithmetic):
 
@@ -287,7 +295,63 @@ reconstructed on standard components.
 
 ---
 
-## 10. Migration plan
+## 10. Initialization & onboarding of pre-existing holdings
+
+The hardest case the v1 module never handled cleanly: you already hold cash and
+positions on a platform before tracking begins. That state never flowed through
+a tracked transaction, so it must be **declared**, not reconstructed as fake
+flows. Modeling pre-existing USDT as a "buy" would deduct cash that was never in
+the tracked balance — the v1 double-counting bug.
+
+### 10.1 The unifying idea — funding source, not a special path
+
+Onboarding needs no wizard or special table. It falls out of one permanent
+property of *every* asset acquisition: its **funding source**.
+
+- **Funded from this account's cash** → writes a `buy` movement that deducts
+  cost basis from derived cash (and validates cash is sufficient). Normal case.
+- **Already held / external** → establishes the position with its cost basis and
+  **no movement** (cash untouched). Covers pre-existing holdings, in-kind
+  transfers from another platform, gifts, and airdrops alike.
+
+Because the funding source is a creation-time decision (write a `buy` row or
+don't), it is **not stored on the asset** — a bought position and an
+externally-acquired one are identical rows afterward. Provenance, if ever
+needed, is readable from movement history.
+
+### 10.2 Opening cash
+
+Free cash already sitting on the platform is recorded as a single **`opening`
+movement** carrying `amount_ars` + `amount_usd`. It is a movement, not a
+transfer, because it has no tracked source account. `accounts.initial_balance`
+stays `0` for investment accounts. Editing the opening cash later = editing that
+one movement (the action enforces at most one `opening` movement per account).
+
+### 10.3 Cost basis for opening positions
+
+- **Default = current market value** at the tracking-start date (auto-filled
+  from `crypto_prices` for crypto; manual for everything else). P&L is then
+  measured from tracking-start, which is the honest default when original
+  purchase records are unavailable.
+- **Override** with the real historical cost when known, for accurate
+  lifetime P&L.
+
+### 10.4 The onboarding flow (no special UI)
+
+Two ordinary steps using the standard forms:
+
+1. **Create the investment account** (e.g. "Binance") and enter its opening free
+   cash (ARS + USD) → writes the `opening` movement.
+2. **Add each existing holding** as an asset with funding source = *already
+   held* → inserts the position with its cost basis, no `buy` movement.
+
+The invariant `total_at_cost = cash + deployed` holds from the first moment:
+opening cash establishes `cash`, opening positions establish `deployed`, and
+every later buy/sell keeps the two in lockstep.
+
+---
+
+## 11. Migration plan
 
 Forward-only, additive migrations (no triggers for derived state):
 
@@ -304,14 +368,16 @@ accounting lives in server actions.
 
 ---
 
-## 11. Phased rollout
+## 12. Phased rollout
 
 Methodical, each phase shippable on its own.
 
 **Phase 1 — Foundation (MVP).**
-Investment account type, `assets` table, dashboard (cards + grouped list),
-asset CRUD for all 7 types, crypto auto-pricing, deposits/withdrawals as
-regular transfers, buy/sell baked into asset create/close (writes a movement).
+Investment account type, `assets` + `investment_movements` tables, dashboard
+(cards + grouped list), asset CRUD for all 7 types, crypto auto-pricing,
+deposits/withdrawals as regular transfers, buy/sell baked into asset
+create/close (writes a movement). **Onboarding of pre-existing holdings (§10):
+opening cash via `opening` movement + already-held assets with no buy movement.**
 Derived cash & deployed. Delivers a usable module on solid ground.
 
 **Phase 2 — Internal movements.**
@@ -327,7 +393,7 @@ continuity).
 
 ---
 
-## 12. Decisions (locked)
+## 13. Decisions (locked)
 
 1. **Asset close vs. delete** → **Keep as `status='closed'`.** Fully-sold
    positions are retained to preserve realized P&L and holding history; the
