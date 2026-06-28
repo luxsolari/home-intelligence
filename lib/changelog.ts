@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.4";
+export const APP_VERSION = "0.13.5";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.5",
+    date: "2026-06-27",
+    title: "La Reversa del Borrado",
+    changes: [
+      {
+        type: "fixed",
+        title: "Eliminar transferencias revierte efectivo de carteras",
+        description: "La reversa del pool de efectivo ahora corre antes de borrar la transacción, cuando el registro de sincronización todavía existe. Al eliminar una transferencia hacia o desde una cartera de inversión, el saldo disponible vuelve a descontarse correctamente en cash_ars o initial_balance.",
+      },
+    ],
+  },
   {
     version: "0.13.4",
     date: "2026-06-27",
