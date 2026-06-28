@@ -8,7 +8,6 @@ export interface AccountBalanceTransaction {
   amount_ars: number | null
   amount_usd_oficial: number | null
   is_account_opening_balance?: boolean | null
-  is_asset_deployment?: boolean | null
   amount_usd_crypto?: number | null
   is_balance_deducting?: boolean | null
   category?: { is_savings_transfer?: boolean | null; is_internal_transfer?: boolean | null } | null
@@ -56,15 +55,6 @@ function isOnOrAfterOpeningDate(
   return transaction.transaction_date >= account.initial_balance_date
 }
 
-function isInvestmentCashPoolTransfer(
-  transaction: AccountBalanceTransaction,
-  account: BalanceAccount,
-): boolean {
-  return account.type === "investment"
-    && transaction.transaction_type === "transfer"
-    && Boolean(transaction.category?.is_internal_transfer)
-}
-
 export function calculateAccountBalances(
   accounts: BalanceAccount[],
   transactions: AccountBalanceTransaction[],
@@ -80,10 +70,8 @@ export function calculateAccountBalances(
     if (transaction.account_id) {
       const origin = accountMap.get(transaction.account_id)
       if (origin && isOnOrAfterOpeningDate(transaction, origin)) {
-        if (!isInvestmentCashPoolTransfer(transaction, origin)) {
-          const amount = getAmountForAccount(transaction, origin)
-          balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
-        }
+        const amount = getAmountForAccount(transaction, origin)
+        balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
       }
     }
 
@@ -93,9 +81,7 @@ export function calculateAccountBalances(
     ) {
       const destination = accountMap.get(transaction.destination_account_id)
       if (destination && isOnOrAfterOpeningDate(transaction, destination)) {
-        if (!isInvestmentCashPoolTransfer(transaction, destination)) {
-          balances[destination.id] += getAmountForAccount(transaction, destination)
-        }
+        balances[destination.id] += getAmountForAccount(transaction, destination)
       }
     }
   }
@@ -154,9 +140,7 @@ export function aggregateGlobalTotals(
   transactions: AccountBalanceTransaction[],
   impactsBalanceByAccount: Map<string, boolean>,
 ): GlobalTotals {
-  const globalTransactions = transactions.filter(
-    (transaction) => !transaction.is_asset_deployment,
-  )
+  const globalTransactions = transactions
   const totals: GlobalTotals = {
     income: emptyCurrencyTotals(),
     expense: emptyCurrencyTotals(),

@@ -26,7 +26,7 @@ export async function getPendingDeletions(): Promise<{
 
     const rows = (data || []) as Array<{
       id: string
-      resource_type: "transaction" | "subscription" | "asset" | "category" | "account"
+      resource_type: "transaction" | "subscription" | "category" | "account"
       resource_id: string
       requested_by: string
       requested_at: string
@@ -52,19 +52,15 @@ export async function getPendingDeletions(): Promise<{
     // Batch-fetch resource labels grouped by type
     const txIds = rows.filter((r) => r.resource_type === "transaction").map((r) => r.resource_id)
     const subIds = rows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
-    const assetIds = rows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
     const categoryIds = rows.filter((r) => r.resource_type === "category").map((r) => r.resource_id)
     const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
 
-    const [txRes, subRes, assetRes, categoryRes, accountRes] = await Promise.all([
+    const [txRes, subRes, categoryRes, accountRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
       subIds.length > 0
         ? supabase.from("subscriptions").select("id, service_name").in("id", subIds)
-        : { data: [], error: null },
-      assetIds.length > 0
-        ? supabase.from("assets").select("id, name").in("id", assetIds)
         : { data: [], error: null },
       categoryIds.length > 0
         ? supabase.from("categories").select("id, name").in("id", categoryIds)
@@ -76,7 +72,6 @@ export async function getPendingDeletions(): Promise<{
 
     const txMap = new Map((txRes.data || []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
     const subMap = new Map((subRes.data || []).map((r: { id: string; service_name: string }) => [r.id, r]))
-    const assetMap = new Map((assetRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const categoryMap = new Map((categoryRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const accountMap = new Map((accountRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
 
@@ -88,9 +83,6 @@ export async function getPendingDeletions(): Promise<{
       } else if (row.resource_type === "subscription") {
         const sub = subMap.get(row.resource_id) as { service_name: string } | undefined
         if (sub) resource_label = sub.service_name
-      } else if (row.resource_type === "asset") {
-        const asset = assetMap.get(row.resource_id) as { name: string } | undefined
-        if (asset) resource_label = asset.name
       } else if (row.resource_type === "category") {
         const cat = categoryMap.get(row.resource_id) as { name: string } | undefined
         if (cat) resource_label = cat.name
@@ -109,7 +101,7 @@ export async function getPendingDeletions(): Promise<{
 }
 
 export async function requestDeletion(
-  resourceType: "transaction" | "subscription" | "asset" | "category" | "account",
+  resourceType: "transaction" | "subscription" | "category" | "account",
   resourceId: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -124,7 +116,6 @@ export async function requestDeletion(
     const tableByResource = {
       transaction: "transactions",
       subscription: "subscriptions",
-      asset: "assets",
       category: "categories",
       account: "accounts",
     } as const
@@ -137,9 +128,6 @@ export async function requestDeletion(
     if (!resource) return { success: false, error: "El registro no existe" }
 
     if (currentProfile.role === "member" && resource.created_by !== currentProfile.id) {
-      if (resourceType === "asset") {
-        return { success: false, error: "Solo podés eliminar tus propios activos" }
-      }
       const ownerProfile = resource.created_by ? await getProfileById(resource.created_by) : null
       const scope: PermissionScope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
       const permissions = (await getMemberPermissions()).data ?? []
@@ -228,7 +216,6 @@ export async function resolveDeletion(
         transaction: "transactions",
         subscription: "subscriptions",
         category: "categories",
-        asset: "assets",
         account: "accounts",
       } as const
       const table = tableByResource[request.resource_type as keyof typeof tableByResource]
@@ -252,7 +239,6 @@ export async function resolveDeletion(
 
     revalidatePath("/configuracion")
     revalidatePath("/transacciones")
-    revalidatePath("/activos")
     revalidatePath("/suscripciones")
     revalidatePath("/cuentas")
     revalidatePath("/balances")

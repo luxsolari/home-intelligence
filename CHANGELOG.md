@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] "La Pizarra en Blanco" - 2026-06-28
+
+### Removed
+- **Módulo Activos eliminado para reconstrucción** — El módulo completo de gestión de inversiones fue removido: páginas `/activos`, componentes de cartera y activos, server actions `assets.ts`, utilidades `portfolio-utils.ts`, trigger de despliegue atómico, triggers y funciones de sincronización de pools de efectivo, tabla `assets`, tabla `investment_cash_pool_transaction_syncs`, columnas `is_asset_deployment`/`asset_id` en `transactions`, columna `cash_ars` en `accounts`, y el tipo de cuenta `investment`. Las cuentas de tipo inversión existentes fueron migradas automáticamente a tipo `savings`.
+
 ## [0.13.5] "La Reversa del Borrado" - 2026-06-27
 
 ### Fixed

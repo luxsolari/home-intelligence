@@ -220,8 +220,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
-  // Investment accounts are managed from /activos — only render liquid + legacy here
-  const visibleAccounts = accounts.filter((a) => a.type !== "investment")
+  const visibleAccounts = accounts
   const grouped = ACCOUNT_TYPE_ORDER.reduce<Record<string, Account[]>>((acc, type) => {
     const filtered = visibleAccounts.filter((a) => a.type === type)
     if (filtered.length > 0) acc[type] = filtered

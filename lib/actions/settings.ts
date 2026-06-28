@@ -154,7 +154,7 @@ export async function clearAllData(): Promise<{ success: boolean; error?: string
   const supabase = await createClient()
 
   // Accounts go first so their trigger can remove protected opening rows.
-  const tables = ["accounts", "transactions", "exchange_rates", "subscriptions", "assets"]
+  const tables = ["accounts", "transactions", "exchange_rates", "subscriptions"]
   for (const table of tables) {
     const { error } = await supabase.from(table).delete().gte("created_at", "1900-01-01")
     if (error) return { success: false, error: `Error limpiando ${table}: ${error.message}` }
@@ -173,7 +173,6 @@ export async function getDataStats(): Promise<Record<string, number>> {
     { key: "categories", table: "categories" },
     { key: "subscriptions", table: "subscriptions" },
     { key: "exchange_rates", table: "exchange_rates" },
-    { key: "assets", table: "assets" },
     { key: "accounts", table: "accounts" },
   ]
 
@@ -188,7 +187,6 @@ export async function getDataStats(): Promise<Record<string, number>> {
     .select("*", { count: "exact", head: true })
     .is("category_id", null)
     .eq("is_account_opening_balance", false)
-    .eq("is_asset_deployment", false)
   stats.null_category_transactions = nullCat || 0
 
   const { count: inactiveAcc } = await supabase

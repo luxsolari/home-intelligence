@@ -79,7 +79,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     : accounts.filter((a) => {
         const isActiveOrExisting = a.is_active || a.id === transaction?.account_id
         if (!matchesTransferCounterparty(a.type, linkedDestinationAccountType)) return false
-        if (a.type === "investment") return isActiveOrExisting && selectedType === "transfer"
         return isActiveOrExisting
       })
 

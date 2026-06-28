@@ -5,14 +5,12 @@ import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TopTransactions } from "@/components/dashboard/top-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
-import { AssetsSummary } from "@/components/dashboard/assets-summary"
 import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-widget"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
 import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transactions"
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
-import { getAssets } from "@/lib/actions/assets"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
 import {
@@ -335,7 +333,6 @@ export default async function DashboardPage() {
     initialExchangeRatesResult,
     exchangeHistoryResult,
     cryptoHistoryResult,
-    assetsResult,
     accountsResult,
     cumulativeResult,
     lastVerazCheck,
@@ -363,7 +360,6 @@ export default async function DashboardPage() {
     getLatestExchangeRates(),
     getExchangeRateHistory(5000),
     getCryptoPriceHistory(5000),
-    getAssets(),
     getAccountsWithBalances(),
     getCumulativeBalance(),
     getSetting("ultimo_veraz"),
@@ -413,7 +409,6 @@ export default async function DashboardPage() {
   const exchangeRates = exchangeRatesResult.success ? exchangeRatesResult.data : []
   const exchangeHistory = exchangeHistoryResult.success ? exchangeHistoryResult.data : []
   const cryptoHistory = cryptoHistoryResult.success ? cryptoHistoryResult.data : []
-  const assets = assetsResult.success && assetsResult.data ? assetsResult.data : []
 
   // Calculate KPI data
   const currentIncome = currentMonthTotals?.income.ars || 0
@@ -591,15 +586,6 @@ export default async function DashboardPage() {
     balanceUsed,
   }
 
-  // Format assets for component
-  const formattedAssets = assets
-    .filter((asset) => asset.account?.impacts_balance !== false)
-    .map((a) => ({
-    name: a.name,
-    amountUsd: a.amount_usd,
-    amountArs: a.amount_ars,
-    }))
-
   // Calculate days until next Veraz check using configured interval
   let daysUntilNext = verazInterval
   let formattedLastVerazCheck = lastVerazCheck || "No registrado"
@@ -730,7 +716,6 @@ export default async function DashboardPage() {
               trackedCoinIds={trackedCoinIds}
             />
             <AccountsSummaryWidget accounts={dashboardAccounts} />
-            <AssetsSummary assets={formattedAssets} />
           </div>
         </div>
       </div>

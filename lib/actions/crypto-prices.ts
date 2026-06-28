@@ -143,7 +143,6 @@ export async function syncCryptoPricesFromAPI(
 
     revalidatePath("/")
     revalidatePath("/cotizaciones")
-    revalidatePath("/activos")
 
     return {
       success: true,
@@ -357,7 +356,6 @@ export async function addCryptoToTracked(
     if (!r2.success) return { success: false, error: r2.error }
 
     revalidatePath("/cotizaciones")
-    revalidatePath("/activos")
 
     return { success: true }
   } catch (error: unknown) {

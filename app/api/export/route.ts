@@ -30,8 +30,6 @@ async function exportTransactions() {
       is_balance_deducting,
       transfer_direction,
       is_projected,
-      is_asset_deployment,
-      deployment_amount_native,
       categories(name),
       account:accounts!transactions_account_id_fkey(name, type, currency),
       destination_account:accounts!transactions_destination_account_id_fkey(name, type, currency)
@@ -60,8 +58,6 @@ async function exportTransactions() {
     "is_balance_deducting",
     "transfer_direction",
     "is_projected",
-    "is_asset_deployment",
-    "deployment_amount_native",
   ]
 
   const rows = (data ?? []).map((t) => {
@@ -87,8 +83,6 @@ async function exportTransactions() {
       t.is_balance_deducting ? "true" : "false",
       t.transfer_direction ?? "",
       t.is_projected ? "true" : "false",
-      t.is_asset_deployment ? "true" : "false",
-      t.deployment_amount_native ?? "",
     ]
   })
 

@@ -333,7 +333,6 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       `)
       .eq("is_projected", false)
       .eq("is_account_opening_balance", false)
-      .eq("is_asset_deployment", false)
       .or("transaction_type.neq.transfer,is_balance_deducting.eq.true")
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
@@ -475,17 +474,6 @@ export async function createTransaction(formData: FormData) {
     return { success: false, error: error.message }
   }
 
-  // Los pools de efectivo de carteras de inversión se sincronizan en la base
-  // mediante trigger transaccional. Hacerlo acá con un segundo UPDATE podía
-  // fallar silenciosamente después de insertar la transacción.
-  if (accountValidation.destinationAccountId) {
-    revalidatePath(`/activos/${accountValidation.destinationAccountId}`)
-  }
-  if (accountValidation.accountId) {
-    revalidatePath(`/activos/${accountValidation.accountId}`)
-  }
-  revalidatePath("/activos")
-
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }
@@ -590,14 +578,11 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 
   const { data: protectedTransaction } = await supabase
     .from("transactions")
-    .select("is_account_opening_balance, is_asset_deployment, account_id, destination_account_id")
+    .select("is_account_opening_balance, account_id, destination_account_id")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se modifica desde la cuenta" }
-  }
-  if (protectedTransaction?.is_asset_deployment) {
-    return { success: false, error: "El despliegue de activo se modifica desde la sección Activos" }
   }
 
   // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
@@ -639,11 +624,6 @@ export async function updateTransaction(id: string, formData: FormData): Promise
       const adminClient = createAdminClient()
       const { error } = await adminClient.from("transactions").update(updateData).eq("id", id)
       if (error) return { success: false, error: error.message }
-      if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
-      if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
-      if (updateData.account_id) revalidatePath(`/activos/${updateData.account_id}`)
-      if (updateData.destination_account_id) revalidatePath(`/activos/${updateData.destination_account_id}`)
-      revalidatePath("/activos")
       revalidatePath("/")
       revalidatePath("/transacciones")
       return { success: true }
@@ -655,11 +635,6 @@ export async function updateTransaction(id: string, formData: FormData): Promise
   const { error } = await mutationClient.from("transactions").update(updateData).eq("id", id)
   if (error) return { success: false, error: error.message }
 
-  if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
-  if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
-  if (updateData.account_id) revalidatePath(`/activos/${updateData.account_id}`)
-  if (updateData.destination_account_id) revalidatePath(`/activos/${updateData.destination_account_id}`)
-  revalidatePath("/activos")
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }
@@ -679,14 +654,11 @@ export async function deleteTransaction(id: string): Promise<{
   const protectionClient = await createClient()
   const { data: protectedTransaction } = await protectionClient
     .from("transactions")
-    .select("is_account_opening_balance, is_asset_deployment, account_id, destination_account_id")
+    .select("is_account_opening_balance, account_id, destination_account_id")
     .eq("id", id)
     .single()
   if (protectedTransaction?.is_account_opening_balance) {
     return { success: false, error: "La conciliación inicial se elimina junto con la cuenta" }
-  }
-  if (protectedTransaction?.is_asset_deployment) {
-    return { success: false, error: "El despliegue de activo se elimina desvinculando el activo" }
   }
 
   if (currentProfile.role === "member") {
@@ -724,9 +696,6 @@ export async function deleteTransaction(id: string): Promise<{
   const { error } = await adminClient.from("transactions").delete().eq("id", id)
   if (error) return { success: false, error: error.message }
 
-  if (protectedTransaction?.account_id) revalidatePath(`/activos/${protectedTransaction.account_id}`)
-  if (protectedTransaction?.destination_account_id) revalidatePath(`/activos/${protectedTransaction.destination_account_id}`)
-  revalidatePath("/activos")
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }
@@ -748,7 +717,6 @@ export async function getMonthlyTotals(year: number, month: number) {
       account_id,
       destination_account_id,
       is_account_opening_balance,
-      is_asset_deployment,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -783,7 +751,6 @@ export async function getMonthlyTotals(year: number, month: number) {
     account_id: string | null
     destination_account_id: string | null
     is_account_opening_balance?: boolean | null
-    is_asset_deployment?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
@@ -814,7 +781,6 @@ export async function getYearlyTotals(year: number) {
       account_id,
       destination_account_id,
       is_account_opening_balance,
-      is_asset_deployment,
       category:categories(is_savings_transfer)
     `)
     .eq("is_projected", false)
@@ -848,7 +814,6 @@ export async function getYearlyTotals(year: number) {
     account_id: string | null
     destination_account_id: string | null
     is_account_opening_balance?: boolean | null
-    is_asset_deployment?: boolean | null
     category: { is_savings_transfer: boolean } | null
   }>
 
@@ -942,7 +907,6 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
         category:categories(is_savings_transfer)
       `)
       .eq("is_projected", false)
-      .eq("is_asset_deployment", false)
 
     if (params?.upToDate) {
       query = query.lt("transaction_date", params.upToDate)
@@ -1004,7 +968,6 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
         .from("transactions")
         .select("transaction_date")
         .eq("is_projected", false)
-        .eq("is_asset_deployment", false)
         .order("transaction_date", { ascending: true })
         .limit(1)
       if (scope === "mine") {

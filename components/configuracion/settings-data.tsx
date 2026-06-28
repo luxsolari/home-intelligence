@@ -17,7 +17,7 @@ import {
 import { clearAllData } from "@/lib/actions/settings"
 import {
   Loader2, Download, Trash2, FileText, CreditCard,
-  TrendingUp, Package, WalletCards, Tag, AlertTriangle,
+  TrendingUp, WalletCards, Tag, AlertTriangle,
   CheckCircle2, XCircle,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -33,7 +33,6 @@ const STAT_ITEMS = [
   { key: "categories",    label: "Categorías",    icon: Tag        },
   { key: "subscriptions", label: "Suscripciones", icon: CreditCard },
   { key: "exchange_rates",label: "Cotizaciones",  icon: TrendingUp },
-  { key: "assets",        label: "Activos",       icon: Package    },
   { key: "accounts",      label: "Cuentas",       icon: WalletCards},
 ]
 
@@ -214,7 +213,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
               <div className="min-w-0">
                 <p className="text-sm font-medium">Limpiar todos los datos</p>
                 <p className="text-xs text-muted-foreground">
-                  Elimina cuentas, transacciones, cotizaciones, suscripciones y activos. Las categorías y configuraciones se mantienen.
+                  Elimina cuentas, transacciones, cotizaciones y suscripciones. Las categorías y configuraciones se mantienen.
                 </p>
               </div>
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -234,9 +233,8 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                       Esta acción eliminará permanentemente{" "}
                       <strong>{stats.accounts} cuentas</strong>,{" "}
                       <strong>{stats.transactions} transacciones</strong>,{" "}
-                      <strong>{stats.exchange_rates} cotizaciones</strong>,{" "}
-                      <strong>{stats.subscriptions} suscripciones</strong> y{" "}
-                      <strong>{stats.assets} activos</strong>. Las categorías y configuraciones se mantienen.
+                      <strong>{stats.exchange_rates} cotizaciones</strong> y{" "}
+                      <strong>{stats.subscriptions} suscripciones</strong>. Las categorías y configuraciones se mantienen.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-2">

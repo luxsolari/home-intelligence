@@ -76,7 +76,7 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
     return ["true", "1", "si", "sí", "yes"].includes(value.toLowerCase().trim())
   }
   const normalizeAccountType = (value: string | undefined): AccountType => {
-    return ["cash", "bank", "digital_wallet", "credit_card", "savings", "investment"].includes(value ?? "")
+    return ["cash", "bank", "digital_wallet", "credit_card", "savings"].includes(value ?? "")
       ? value as AccountType
       : "bank"
   }

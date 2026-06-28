@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment" | "legacy"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "legacy"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -48,7 +48,6 @@ export interface Account {
   icon: string
   is_active: boolean
   notes: string | null
-  cash_ars: number
   created_by: string | null
   updated_by: string | null
   created_at: string
@@ -59,7 +58,7 @@ export interface Account {
 
 export interface PendingDeletion {
   id: string
-  resource_type: "transaction" | "subscription" | "asset" | "category" | "account"
+  resource_type: "transaction" | "subscription" | "category" | "account"
   resource_id: string
   requested_by: string
   requested_at: string
@@ -198,8 +197,6 @@ export interface Transaction {
   updated_at: string
   is_projected: boolean
   is_account_opening_balance?: boolean
-  is_asset_deployment?: boolean
-  asset_id?: string | null
 }
 
 export interface Subscription {
@@ -225,28 +222,6 @@ export interface Subscription {
   updated_at: string
   creator?: { full_name: string; avatar_color: string } | null
   updater?: { full_name: string; avatar_color: string } | null
-}
-
-export interface Asset {
-  id: string
-  name: string
-  amount_usd: number
-  amount_ars: number
-  asset_type: string | null
-  platform: string | null
-  notes: string | null
-  quantity: number | null
-  ticker: string | null
-  deployment_amount_native?: number | null
-  last_updated: string
-  account_id?: string | null
-  account?: Account | null
-  created_by: string | null
-  updated_by: string | null
-  created_at: string
-  updated_at: string
-  creator?: { full_name: string; avatar_color: string | null } | null
-  updater?: { full_name: string; avatar_color: string | null } | null
 }
 
 export interface Setting {

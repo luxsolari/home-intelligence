@@ -14,8 +14,7 @@ interface AccountsSummaryWidgetProps {
 }
 
 export function AccountsSummaryWidget({ accounts }: AccountsSummaryWidgetProps) {
-  // Inversión se muestra en /activos — solo mostrar cuentas líquidas aquí
-  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "investment" && a.type !== "legacy")
+  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy")
   if (includedAccounts.length === 0) return null
 
   return (
