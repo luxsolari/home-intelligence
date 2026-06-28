@@ -12,11 +12,28 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.11.0";
+export const APP_VERSION = "0.11.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.11.1",
+    date: "2026-06-27",
+    title: "La Memoria de las Tasas",
+    changes: [
+      {
+        type: "fixed",
+        title: "Monto destino ya no queda en cero al editar transferencias cruzadas",
+        description: "Al abrir una transferencia ARS→USD para editarla, el monto destino aparecía en cero si el registro original usaba amount_usd_crypto en lugar de amount_usd_oficial. Ahora el formulario lee ambos campos y muestra el importe correcto.",
+      },
+      {
+        type: "improved",
+        title: "Persistencia de montos por cotización en transferencias cruzadas",
+        description: "Al cambiar entre Oficial, Crypto, MEP o Tarjeta, cada tasa recuerda el monto que se calculó o que se ingresó manualmente. Volver a una tasa ya visitada restaura el importe anterior en lugar de recalcularlo desde cero. Modificar el monto origen reinicia todos los valores.",
+      },
+    ],
+  },
   {
     version: "0.11.0",
     date: "2026-06-28",
@@ -36,9 +53,6 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "improved",
         title: "Tarjeta de salud del portafolio rediseñada",
         description: "La tarjeta ahora muestra tres columnas: Efectivo USD, Efectivo ARS y Distribuido en activos. El total del portafolio combina ambas monedas usando el tipo de cambio vigente.",
-      },
-    ],
-  },
   {
     version: "0.10.5",
     date: "2026-06-27",
