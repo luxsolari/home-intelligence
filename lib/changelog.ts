@@ -27,6 +27,11 @@ export const CHANGELOG: ChangelogVersion[] = [
         title: "Transferencias USD a cartera no duplican efectivo disponible",
         description: "Los saldos calculados para carteras de inversión ya no vuelven a sumar las transferencias internas USD que la base de datos ya aplicó al pool de efectivo. Esto evita que el formulario de activos y otras vistas basadas en saldos muestren el doble de efectivo disponible después de mover dólares a una cartera.",
       },
+      {
+        type: "fixed",
+        title: "Tarjetas de cartera aclaran efectivo y valorización total",
+        description: "Las tarjetas de Activos ahora etiquetan el número principal como Total valorizado y separan Total efectivo, Efectivo USD y Efectivo ARS. En carteras USD, el total de efectivo deja explícito que incluye el pool ARS convertido a dólares.",
+      },
     ],
   },
   {
