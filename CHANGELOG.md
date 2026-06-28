@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.5] "La Reversa del Borrado" - 2026-06-27
+
+### Fixed
+- **Eliminar transferencias revierte efectivo de carteras** — La reversa del pool de efectivo ahora corre antes de borrar la transacción, cuando el registro de sincronización todavía existe. Al eliminar una transferencia hacia o desde una cartera de inversión, el saldo disponible vuelve a descontarse correctamente en `cash_ars` o `initial_balance`.
+
 ## [0.13.4] "El Dólar Duplicado" - 2026-06-27
 
 ### Fixed
