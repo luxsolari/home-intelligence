@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.2";
+export const APP_VERSION = "0.13.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.3",
+    date: "2026-06-27",
+    title: "La Tarjeta Enterada",
+    changes: [
+      {
+        type: "fixed",
+        title: "Tarjetas de cartera muestran efectivo ARS no desplegado",
+        description: "La vista general de Activos ahora incluye el pool de Efectivo ARS de las carteras USD al calcular el total, el efectivo disponible y el porcentaje no desplegado. El detalle de cartera ya mostraba el saldo correcto; ahora la tarjeta resumen queda sincronizada con ese valor.",
+      },
+    ],
+  },
   {
     version: "0.13.2",
     date: "2026-06-27",

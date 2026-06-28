@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.3] "La Tarjeta Enterada" - 2026-06-27
+
+### Fixed
+- **Tarjetas de cartera incluyen Efectivo ARS** — La vista general de Activos ahora incorpora `cash_ars` al calcular el total, el efectivo disponible y el porcentaje no desplegado de una cartera USD. El detalle de cartera ya mostraba el saldo correcto; ahora la tarjeta resumen y las filas agrupadas quedan alineadas con ese valor.
+
 ## [0.13.2] "El Guardián del Saldo" - 2026-06-27
 
 ### Fixed
