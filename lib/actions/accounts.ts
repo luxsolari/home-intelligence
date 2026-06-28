@@ -516,6 +516,7 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
     portfolio: Account
     assets: Asset[]
     portfolioBalance: number
+    cashArs: number
     deployedAmount: number
   }
 }> {
@@ -555,14 +556,16 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
       return { success: false, error: "Error al cargar activos" }
     }
 
-    // 3. Calcular saldos
-    // TODO: El cálculo real debería sumar las transacciones de despliegue de activos;
-    //       esta es una versión simplificada usando la suma de amount_usd de cada activo.
+    // 3. Calcular saldos.
+    // initial_balance = presupuesto total en USD (efectivo disponible + desplegado en activos).
+    // cash_ars = efectivo disponible en pesos (pool separado).
+    // deployedAmount = suma de activos en USD (desplegado real).
     const deployedAmount = (assets ?? []).reduce(
       (sum, asset) => sum + Number(asset.amount_usd ?? 0),
       0,
     )
     const portfolioBalance = Number(portfolio.initial_balance ?? 0)
+    const cashArs = Number(portfolio.cash_ars ?? 0)
 
     return {
       success: true,
@@ -570,6 +573,7 @@ export async function getPortfolioDetail(portfolioId: string): Promise<{
         portfolio: portfolio as Account,
         assets: (assets ?? []) as Asset[],
         portfolioBalance,
+        cashArs,
         deployedAmount,
       },
     }
@@ -755,6 +759,85 @@ export async function closePortfolio(
     return { success: true }
   } catch (error: unknown) {
     logServerError("Error closing portfolio:", error)
+    return { success: false, error: getErrorMessage(error, "Error inesperado") }
+  }
+}
+
+// Convierte efectivo entre el pool ARS y el pool USD dentro de una cartera de inversión.
+// ARS→USD: descuenta `amount` de cash_ars, acredita `amount / rate` en initial_balance.
+// USD→ARS: descuenta `amount` de initial_balance, acredita `amount * rate` en cash_ars.
+// `rate` es el tipo de cambio ARS por 1 USD.
+export async function convertPortfolioCash(
+  portfolioId: string,
+  fromCurrency: "ARS" | "USD",
+  amount: number,
+  rate: number,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) return { success: false, error: "No autenticado" }
+    if (currentProfile.role === "viewer") {
+      return { success: false, error: "Los espectadores no pueden modificar carteras" }
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { success: false, error: "El monto debe ser mayor a cero" }
+    }
+    if (!Number.isFinite(rate) || rate <= 0) {
+      return { success: false, error: "El tipo de cambio no es válido" }
+    }
+
+    const supabase = await createClient()
+    const { data: portfolio, error: portfolioError } = await supabase
+      .from("accounts")
+      .select("id, type, initial_balance, cash_ars")
+      .eq("id", portfolioId)
+      .eq("type", "investment")
+      .maybeSingle()
+
+    if (portfolioError || !portfolio) {
+      return { success: false, error: "Cartera no encontrada" }
+    }
+
+    const currentCashUsd = Number(portfolio.initial_balance ?? 0)
+    const currentCashArs = Number(portfolio.cash_ars ?? 0)
+    let newCashUsd: number
+    let newCashArs: number
+
+    if (fromCurrency === "ARS") {
+      if (currentCashArs < amount) {
+        return { success: false, error: `Saldo ARS insuficiente (disponible: $${currentCashArs.toFixed(2)})` }
+      }
+      const usdGained = amount / rate
+      newCashArs = Number((currentCashArs - amount).toFixed(4))
+      newCashUsd = Number((currentCashUsd + usdGained).toFixed(4))
+    } else {
+      if (currentCashUsd < amount) {
+        return { success: false, error: `Saldo USD insuficiente (disponible: US$${currentCashUsd.toFixed(2)})` }
+      }
+      const arsGained = amount * rate
+      newCashUsd = Number((currentCashUsd - amount).toFixed(4))
+      newCashArs = Number((currentCashArs + arsGained).toFixed(4))
+    }
+
+    const { error } = await supabase
+      .from("accounts")
+      .update({
+        initial_balance: newCashUsd,
+        cash_ars: newCashArs,
+        updated_by: currentProfile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", portfolioId)
+
+    if (error) {
+      logServerError("Error converting portfolio cash:", error)
+      return { success: false, error: "Error al registrar la conversión" }
+    }
+
+    revalidateAccountPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error converting portfolio cash:", error)
     return { success: false, error: getErrorMessage(error, "Error inesperado") }
   }
 }

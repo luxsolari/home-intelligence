@@ -107,7 +107,10 @@ export async function syncCryptoPricesFromAPI(
 
     const resolvedMeta = { ...COIN_META, ...(options?.coinMetaOverrides ?? {}) }
 
+    // Skip coins with no valid USD price; guard all fields against undefined
+    // (CoinGecko may omit ars/market_cap/change for some coins — price_ars is NOT NULL in schema)
     const pricesToSave = Object.entries(data)
+      .filter(([, prices]) => prices.usd != null && prices.usd > 0)
       .map(([coinId, prices]) => {
         const meta = resolvedMeta[coinId] || {
           symbol: toFallbackSymbol(coinId),
@@ -118,10 +121,10 @@ export async function syncCryptoPricesFromAPI(
           symbol: meta.symbol,
           name: meta.name,
           price_usd: prices.usd,
-          price_ars: prices.ars,
-          market_cap_usd: prices.usd_market_cap,
-          change_24h_usd: prices.usd_24h_change,
-          change_24h_ars: prices.ars_24h_change,
+          price_ars: prices.ars ?? 0,
+          market_cap_usd: prices.usd_market_cap ?? null,
+          change_24h_usd: prices.usd_24h_change ?? null,
+          change_24h_ars: prices.ars_24h_change ?? null,
           recorded_at: today,
           sync_run_id: options?.syncRunId ?? null,
         }

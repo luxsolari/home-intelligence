@@ -46,13 +46,14 @@ export default async function PortfolioDetailPage({ params }: PageProps) {
     )
   }
 
-  const { portfolio, assets, portfolioBalance, deployedAmount } = result.data
+  const { portfolio, assets, portfolioBalance, cashArs, deployedAmount } = result.data
 
   return (
     <PortfolioDetailClient
       portfolio={portfolio}
       assets={assets}
       portfolioBalance={portfolioBalance}
+      cashArs={cashArs}
       deployedAmount={deployedAmount}
       cryptoPrices={cryptoResult.data}
       exchangeRates={ratesResult.data ?? []}

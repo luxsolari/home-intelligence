@@ -48,6 +48,7 @@ export interface Account {
   icon: string
   is_active: boolean
   notes: string | null
+  cash_ars: number
   created_by: string | null
   updated_by: string | null
   created_at: string

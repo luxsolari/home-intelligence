@@ -12,11 +12,33 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.10.5";
+export const APP_VERSION = "0.11.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.11.0",
+    date: "2026-06-28",
+    title: "La Doble Divisa",
+    changes: [
+      {
+        type: "new",
+        title: "Cartera de inversión con doble pool de efectivo (ARS y USD)",
+        description: "Las carteras de inversión ahora rastrean el efectivo en pesos y en dólares por separado. Al registrar una 'Transf. a Cta. Inversión', el saldo del pool correspondiente se actualiza automáticamente según la moneda de origen. Al retirar con 'Transf. desde Cta. Inversión', el pool se descuenta de igual manera.",
+      },
+      {
+        type: "new",
+        title: "Conversión de efectivo dentro de la cartera",
+        description: "Nuevo panel 'Convertir' en la cartera de inversión para mover fondos entre el pool ARS y el pool USD al tipo de cambio cripto del momento (editable). Permite hacer ARS → USD o USD → ARS sin salir de la cartera.",
+      },
+      {
+        type: "improved",
+        title: "Tarjeta de salud del portafolio rediseñada",
+        description: "La tarjeta ahora muestra tres columnas: Efectivo USD, Efectivo ARS y Distribuido en activos. El total del portafolio combina ambas monedas usando el tipo de cambio vigente.",
+      },
+    ],
+  },
   {
     version: "0.10.5",
     date: "2026-06-27",
