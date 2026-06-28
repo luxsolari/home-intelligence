@@ -69,6 +69,10 @@ Three additional principles:
 `/cuentas` liquid totals and the dashboard accounts widget (same exclusions the
 old code had for `legacy`).
 
+Investment accounts **do not appear in the `/cuentas` account list at all** —
+their home is `/activos`. `/cuentas` filters them out of both the list and the
+totals (`a.type !== "investment"`), exactly as the old code did.
+
 ### 3.2 Multi-currency: derived, not stored
 
 An investment account holds **both ARS and USD cash simultaneously**. We do
@@ -87,6 +91,13 @@ The existing `transactions` table **already stores `amount_ars` AND
 actually moved. The dual balance is just two sums over data we already record.
 `accounts.initial_balance` stays `0`/unused for investment accounts; their
 opening cash lives in a single `opening` movement (see §10).
+
+> **Do not reuse `calculateAccountBalances`.** That shared helper computes a
+> *single* balance in `account.currency` (it picks `amount_usd` *or* `amount_ars`
+> by the account's one currency). Run over a multi-currency investment account it
+> would silently drop the other currency. Investment cash uses a **dedicated
+> dual-currency derivation** (the two sums above), separate from the single-
+> currency helper the rest of the app uses.
 
 The `accounts.currency` column becomes a **display-primary-currency hint** for
 investment accounts (which balance to show first on the card). It keeps its
@@ -114,13 +125,20 @@ For a multi-currency investment account this is wrong — depositing ARS into a
 `currency='USD'` investment account would fail. **Fix (scoped to investment
 accounts):**
 
-- Replace **all four** per-currency amount checks (origin ARS, origin USD,
+- **Per-currency amount checks.** Replace **all four** (origin ARS, origin USD,
   destination ARS, destination USD) so that, when the relevant side is an
   `investment` account, the rule becomes "require *some* non-zero amount" and
   "require *exactly one* currency non-zero" (the single-currency invariant of
   §3.2). Non-investment sides keep the strict per-currency check unchanged.
-- Re-add `'investment'` to the origin/destination type-compatibility branches
-  (the removal migration narrowed them to `'savings'` only).
+- **Link-validation branches.** Re-add `'investment'` as a permitted value in the
+  link CHECK constraints and the link-match checks (`origin_type <>
+  category_origin_link` etc.), so a category can require an investment endpoint.
+- **The savings-mislabel guard stays as-is** (the branch that fires only when a
+  category link `IS NULL`). Do **not** add `'investment'` to it — that would
+  reject legitimate investment→investment transfers. Instead, the dedicated
+  transfer categories (§9) carry **explicit** links, so the guard (null-link only)
+  never fires for them. This is the precise distinction P1 of the second review
+  flagged.
 
 Every other account type behaves exactly as today. Conversions are **not**
 transfers (no main `transactions` row), so the trigger never sees them.
@@ -165,13 +183,22 @@ increase, so the stored cost basis is always the weighted average. No tax-lot
 tracking in Phase 1 (see §13). A partial sell removes a proportional slice of
 `quantity` and `cost_basis_*`.
 
-**Market value (display only, never stored):**
+**Current value (display, never stored) — available from Phase 1:**
 - `crypto` → `crypto_prices` latest row for the ticker × `quantity`
 - `stock`/`cedear`/`fci`/`bond` → `current_unit_price_*` × `quantity`
   (manually refreshed; Phase 3 may add feeds)
 - `real_estate`/`hard_asset` → `stated_value_*`
+- **Fallback:** when no price/valuation is set, current value = cost basis.
 
-All cross-currency aggregation of these values uses the FX convention in §5.1.
+The *valuation itself* is shown from Phase 1 (we already have crypto prices and
+manual prices). What lands in **Phase 3** is the **P&L overlay** — comparing
+current value to cost basis (unrealized) and proceeds to cost removed (realized),
+with % returns and history. All cross-currency aggregation uses the FX
+convention in §5.1.
+
+> `bond`/`fci` precision is loose in Phase 1: `quantity` = nominal/cuotapartes,
+> `current_unit_price_*` = price per unit. Bond coupon/maturity live in
+> `metadata` and are informational only (no accrual math in Phase 1).
 
 ### 4.2 `investment_movements` — append-only internal ledger
 
@@ -209,11 +236,25 @@ so realized P&L = proceeds − cost basis removed is computable from movement
 history without re-deriving anything. The data is captured from day one even
 though the P&L *view* is Phase 3.
 
+**Movement types by phase.** Phase 1 writes `opening`, `buy`, `sell`. Phase 2
+writes `conversion`, `swap`, and `move` (the last via paired rows / `group_id`).
+`valuation` is reserved for Phase 3 (valuation history) — Phase 1 `revalue`
+updates the `assets` valuation columns directly and writes **no** movement. The
+CHECK lists all types up front so later phases need no schema change.
+
 **Phase 2 shapes (not built in Phase 1):** asset-to-asset `swap` (one account,
 uses `counter_asset_id` + `counter_quantity_delta`) and cross-account asset
 `move` (two paired rows linked by `group_id`, one per account). Their exact
 encoding is finalized when Phase 2 is designed; the columns are reserved now so
 the table is forward-compatible.
+
+**Deletion & integrity.** `amount_ars`/`amount_usd` are `NOT NULL DEFAULT 0`.
+`asset_id` is `ON DELETE CASCADE`: deleting an asset removes its `buy`/`sell`
+rows, and because cash is *derived*, their contribution simply disappears and the
+balance re-derives correctly. The ledger is therefore append-only **in normal
+operation** but not immutable — an admin asset/account deletion prunes the
+related rows by design (deletes are rare and admin-only; closed positions are
+kept for history per §13).
 
 ---
 
@@ -236,8 +277,11 @@ Every user operation reduces to plain row writes done by one server action.
 | **Move asset** between platforms (USDT Binance→Nexo) | 2 | — | paired `move` rows (`group_id`) | decrease in A, increase/open in B; same cost basis |
 
 > A cash transfer **between two investment accounts** (e.g. moving USD from
-> Binance to Nexo) is the same `transfer` mechanism as deposit/withdraw — origin
-> and destination are both investment accounts. No special case.
+> Binance to Nexo) is the same `transfer` mechanism as deposit/withdraw, but it
+> must use the dedicated **"Transf. entre carteras"** category (§9) whose origin
+> *and* destination links are both `investment`. Those explicit links satisfy the
+> trigger's link checks and bypass the savings-mislabel guard (which fires only on
+> null-link categories) — see §3.3. Single-currency invariant still applies.
 
 The **buy** vs **add existing holding** distinction is the *funding source* of an
 acquisition, chosen at creation time: funded-from-cash writes a `buy` movement
@@ -254,11 +298,18 @@ behavior, not a bug.
 Derived numbers for a card (all in one read action, pure arithmetic):
 
 ```
-cash_ars  = Σ(transfer ars deltas) + Σ(movement amount_ars)   ← opening cash is a movement
-cash_usd  = Σ(transfer usd deltas) + Σ(movement amount_usd)
-deployed  = Σ(open positions, cost basis, normalized to display currency via §5.1)
-total_valued = cash + Σ(open positions: market value)         ← display overlay, FX via §5.1
+cash_ars       = Σ(transfer ars deltas) + Σ(movement amount_ars)   ← opening cash is a movement
+cash_usd       = Σ(transfer usd deltas) + Σ(movement amount_usd)
+deployed       = Σ(open positions: cost basis)        ← capital deployed; stable; FX-normalized via §5.1
+total_value    = cash + Σ(open positions: current value)  ← Phase-1 headline ("Total valorizado"); §4.1
+unrealized_pnl = total_value − (cash + deployed)      ← = Σ(current value − cost basis); Phase-3 overlay
 ```
+
+`deployed` (cost) and `total_value` (cash + current value) are **distinct**:
+they coincide only while prices haven't moved (as in the reference screenshot).
+The gap between them is unrealized P&L — surfaced as an explicit overlay in
+Phase 3, but visible implicitly from Phase 1 as the difference between the two
+numbers.
 
 ### 5.1 Valuation & FX convention
 
@@ -295,7 +346,7 @@ Follows the standard pattern (auth → role check → Zod → mutate → revalid
 
 ### 6.1 Reads
 - `getInvestmentAccounts()` → investment accounts with derived `cash_ars`,
-  `cash_usd`, `deployed`, `total_valued`, `asset_count` (scope-filtered)
+  `cash_usd`, `deployed`, `total_value`, `asset_count` (scope-filtered)
 - `getInvestmentAccountDetail(accountId)` → account + open/closed positions +
   **unified history** (see below)
 - `getInvestmentOverview()` → dashboard totals (Total USD / Total ARS / # assets / # accounts)
@@ -341,9 +392,12 @@ Deleting an investment account:
 - **Cascades** its `assets` and `investment_movements` (FK `ON DELETE CASCADE`) —
   and because balances are derived, this cleanly removes their contribution.
 - **Deposits/withdrawals** are normal `transactions`; they follow the existing
-  account-deletion behavior (the same rules any account uses for its referencing
-  transactions). An account with movement history is admin-deletable only, and
-  the UI warns about the positions/history that will be removed.
+  account-deletion behavior — **confirm at build time** whether that path blocks
+  deletion while transfers reference the account or nulls `account_id`. If it
+  nulls, the orphaned transfers stop contributing to the (now-deleted) account's
+  derivation, which is correct; the counterpart account is unaffected. An account
+  with movement history is admin-deletable only, and the UI warns about the
+  positions/history that will be removed.
 
 ---
 
@@ -388,7 +442,7 @@ Account cards (grid, like /suscripciones items):
 Assets section (grouped list, collapsible per account):
   per account → "Efectivo disponible" row + asset rows
   (Tipo · Nombre/cantidad · Plataforma · USD · ARS · ⋯ menu)
-  view toggles: by-tag / by-account, table / card density (kept from old UI)
+  view toggles: by-type / by-account, table / card density (kept from old UI)
 
 Modals (shadcn Dialog, established pattern):
   - Nueva/Editar Cartera (reuse account-form fields + opening cash ARS/USD)   [P1]
@@ -410,16 +464,24 @@ near the privacy toggle.
 - **`pending_deletions` + `pending_edits`**: re-add `'asset'` to **both**
   `resource_type` unions (TS) + the notifications label/route maps +
   `pending-deletions.ts` / `pending-edits.ts`. Member edits and deletes on assets
-  flow through the same request/approve machinery as transactions.
+  flow through the same request/approve machinery as transactions. **Verify at
+  build** whether these tables (and `member_permissions`) constrain
+  `resource_type` with a DB CHECK; if so, alter it to include `'asset'`.
 - **Member permissions**: add `'asset'` to the `member_permissions.resource_type`
   set (DB seed + the permission-config UI), so assets get their own
   own/others edit-mode rules like accounts and transactions.
-- **Internal-transfer categories**: re-seed `Transf. a Cta. Inversión` /
-  `Transf. desde Cta. Inversión` (or generalize) so deposits/withdrawals route
-  correctly under the semantics trigger.
+- **Transfer categories** (re-seed three, all `is_internal_transfer = true`):
+  - `Transf. a Cta. Inversión` — `links_to_destination_account_type='investment'`
+    (deposit: any → investment)
+  - `Transf. desde Cta. Inversión` — `links_to_account_type='investment'`
+    (withdraw: investment → any)
+  - `Transf. entre carteras` — **both** links `='investment'` (move between two
+    investment accounts; explicit links bypass the savings-mislabel guard, §3.3)
 - **Export**: add assets + movements to `/api/export`.
 - **Sidebar**: re-add the `Activos` nav entry.
-- **Settings / data stats**: re-add assets count and include in `clearAllData`.
+- **Settings / data stats**: re-add assets count; include `assets` **and**
+  `investment_movements` in `clearAllData` (delete movements → assets → accounts,
+  or rely on FK cascade ordering).
 
 ---
 
@@ -453,7 +515,9 @@ Free cash already sitting on the platform is recorded as a single **`opening`
 movement** carrying `amount_ars` + `amount_usd`. It is a movement, not a
 transfer, because it has no tracked source account. `accounts.initial_balance`
 stays `0` for investment accounts. Editing the opening cash later = editing that
-one movement (the action enforces at most one `opening` movement per account).
+one movement. "At most one `opening` per account" is enforced by a **partial
+unique index** on `investment_movements (account_id) WHERE type = 'opening'` (a
+plain constraint, not a trigger).
 
 ### 10.3 Cost basis for opening positions
 
@@ -510,10 +574,11 @@ Methodical, each phase shippable on its own.
 **Phase 1 — Foundation (MVP).**
 Investment account type, `assets` + `investment_movements` tables, dashboard
 (cards + grouped list), asset CRUD for all 7 types, crypto auto-pricing,
-deposits/withdrawals as regular transfers, buy/sell baked into asset
-create/close (writes a movement). **Onboarding of pre-existing holdings (§10):
-opening cash via `opening` movement + already-held assets with no buy movement.**
-Derived cash & deployed. Delivers a usable module on solid ground.
+deposits/withdrawals as regular transfers, buy (create/increase) and sell
+(decrease/close) writing movements, current-value display (crypto live + manual
+prices, cost fallback). **Onboarding of pre-existing holdings (§10): opening cash
+via `opening` movement + already-held assets with no buy movement.** Derived
+cash, deployed (cost) & total value. Delivers a usable module on solid ground.
 
 **Phase 2 — Internal movements.**
 Explicit `convertCash` (ARS↔USD inside a platform), asset-to-asset swaps
@@ -521,11 +586,13 @@ Explicit `convertCash` (ARS↔USD inside a platform), asset-to-asset swaps
 explicit-conversion requirement and the asset-mobility workflows. (Buy/sell and
 their realized-P&L *data* already landed in Phase 1; the P&L *view* is Phase 3.)
 
-**Phase 3 — Valuation & Net Worth.**
-Market-value/P&L overlay (cost basis vs. current, realized + unrealized),
-manual valuation history for illiquid assets, opt-in `impacts_balance` for
-investment accounts, and the **Net Worth** dashboard card (separate feature
-request — tracked here for continuity).
+**Phase 3 — P&L & Net Worth.**
+The **P&L overlay** (current value vs. cost basis — unrealized; proceeds vs. cost
+removed — realized; % returns), valuation **history** for illiquid assets, opt-in
+`impacts_balance` for investment accounts, and the **Net Worth** dashboard card
+(separate feature request — tracked here for continuity). Note: the *current
+value itself* is already shown from Phase 1 (§4.1); Phase 3 adds the
+gain/loss comparison, not the valuation.
 
 ---
 
@@ -552,3 +619,10 @@ request — tracked here for continuity).
    explicit `conversion` movements, never cross-currency transfers.
 9. **Atomicity** → compound writes use `SECURITY DEFINER` **RPCs**, not triggers
    (§2, §6.4).
+10. **Headline value** → `deployed` = Σ cost basis (capital deployed, stable);
+    `total_value` = cash + Σ current value (shown from Phase 1, FX-normalized).
+    Their difference is unrealized P&L, surfaced as an explicit overlay in
+    Phase 3.
+11. **Investment↔investment transfers** → allowed, routed through a dedicated
+    `Transf. entre carteras` category with both links `='investment'`; the
+    semantics-trigger savings-mislabel guard is **not** modified (§3.3, §9).
