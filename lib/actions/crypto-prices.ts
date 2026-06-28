@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache"
 import type { CryptoPrice } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { toLocalDateString } from "@/lib/utils"
-import { getSettingsMap } from "@/lib/actions/settings"
+import { getSettingsMap, upsertSetting } from "@/lib/actions/settings"
 
 interface CoinGeckoPrice {
   usd: number
@@ -316,5 +316,49 @@ export async function getCryptoPriceHistory(
   } catch (error: unknown) {
     logServerError("Exception fetching crypto price history:", error)
     return { success: false, data: [], error: "Error inesperado al cargar historial de criptos" }
+  }
+}
+
+export async function addCryptoToTracked(
+  coinId: string,
+  symbol: string,
+  name: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const settingsMap = await getSettingsMap()
+    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+    const current = (settingsMap.tracked_cryptos || defaultCoins)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    if (current.includes(coinId)) return { success: true }
+
+    const newTracked = [...current, coinId].join(",")
+
+    let customCryptos: Array<{ id: string; symbol: string; name: string }> = []
+    try {
+      customCryptos = JSON.parse(settingsMap.custom_cryptos || "[]")
+    } catch { /* ignore */ }
+
+    const isBuiltIn = !!COIN_META[coinId]
+    if (!isBuiltIn && !customCryptos.some((c) => c.id === coinId)) {
+      customCryptos = [...customCryptos, { id: coinId, symbol: symbol.toUpperCase(), name }]
+    }
+
+    const [r1, r2] = await Promise.all([
+      upsertSetting("tracked_cryptos", newTracked),
+      upsertSetting("custom_cryptos", JSON.stringify(customCryptos)),
+    ])
+    if (!r1.success) return { success: false, error: r1.error }
+    if (!r2.success) return { success: false, error: r2.error }
+
+    revalidatePath("/cotizaciones")
+    revalidatePath("/activos")
+
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error adding crypto to tracked:", error)
+    return { success: false, error: "Error al agregar la cripto al seguimiento" }
   }
 }

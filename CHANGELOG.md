@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.5] "La Ronda de Precios" - 2026-06-27
+
+### New
+- **Agregar cripto desde el formulario de activos** — Al escribir un ticker desconocido, el formulario busca en CoinGecko y muestra un botón para agregarlo a Cotizaciones + disparar sync inmediato, sin salir del panel.
+
+### Improved
+- **Formulario de activos cripto rediseñado** — Dos campos editables: "Precio por unidad (USD)" (pre-llenado desde cotizaciones) y "Tasa USD/ARS" (pre-llenada desde la tasa cripto/blue). Los totales USD y ARS se computan en tiempo real al tipear cantidad, precio o tasa. Modo edición mantiene inputs directos de totales.
+
 ## [0.10.4] "El Margen Sin Datos" - 2026-06-27
 
 ### Fixed

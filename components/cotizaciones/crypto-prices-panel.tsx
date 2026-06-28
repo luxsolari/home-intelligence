@@ -350,11 +350,11 @@ export function CryptoPricesPanel({
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <TrendingUp className="h-3 w-3 text-income" />
-                {prices.filter((p) => p.change_24h_usd >= 0).length} en alza
+                {prices.filter((p) => (p.change_24h_usd ?? 0) >= 0).length} en alza
               </span>
               <span className="flex items-center gap-1">
                 <TrendingDown className="h-3 w-3 text-expense" />
-                {prices.filter((p) => p.change_24h_usd < 0).length} en baja
+                {prices.filter((p) => (p.change_24h_usd ?? 0) < 0).length} en baja
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground">
