@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] "El Saldo Perdido" - 2026-06-27
+
+### Fixed
+- **Transferencia ARS→cartera USD acredita el pool de pesos** — Depositar pesos desde una cuenta bancaria en una cartera de inversión en USD (ej. Nexo) ahora incrementa el `Efectivo ARS` de la cartera. El sistema dejaba el pool ARS en $0 y sumaba erróneamente el equivalente en `USD Oficial` al `initial_balance`. El flujo correcto es: depositar pesos → `cash_ars` sube → el usuario convierte con "Convertir Efectivo" → `cash_ars` baja, `initial_balance` sube.
+- **Panel "Convertir Efectivo" con relleno horizontal** — El panel lateral (Sheet) carecía de `padding-x` en su cuerpo, mostrando los campos pegados al borde izquierdo.
+- **Revalidación del detalle de cartera tras depósito/retiro** — `revalidatePath` ahora también invalida la ruta dinámica `/activos/[id]` correspondiente, evitando que el usuario vea datos cacheados después de una transferencia.
+
 ## [0.13.0] "El Desdoblamiento" - 2026-06-27
 
 ### New
