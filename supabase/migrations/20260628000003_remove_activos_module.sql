@@ -30,6 +30,7 @@ DROP INDEX IF EXISTS public.idx_transactions_one_asset_deployment;
 
 -- 6. Eliminar las categorías de sistema relacionadas a activos
 ALTER TABLE public.categories DISABLE TRIGGER protect_system_category_update;
+ALTER TABLE public.categories DISABLE TRIGGER protect_system_category_delete;
 DELETE FROM public.categories
 WHERE id IN (
   '00000000-0000-0000-0000-000000000006', -- Activo vinculado
@@ -37,6 +38,7 @@ WHERE id IN (
   '00000000-0000-0000-0000-000000000010', -- Transf. a Cta. Inversión
   '00000000-0000-0000-0000-000000000011'  -- Transf. desde Cta. Inversión
 );
+ALTER TABLE public.categories ENABLE TRIGGER protect_system_category_delete;
 ALTER TABLE public.categories ENABLE TRIGGER protect_system_category_update;
 
 -- 7. Eliminar transacciones de despliegue antes de borrar la FK
