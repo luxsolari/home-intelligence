@@ -15,7 +15,7 @@ import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investments"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
-import { calculateNetWorthUsd } from "@/lib/net-worth-utils"
+import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
 import {
   calculateExpenseRate,
   calculateMonthOverMonthChange,
@@ -508,8 +508,9 @@ export default async function DashboardPage() {
     : null
   const investmentOverview = investmentOverviewResult.success ? investmentOverviewResult.data : null
   const investmentTotal = investmentOverview?.total
+  const liquidNetWorth = calculateLiquidNetWorthFromAccounts(dashboardAccounts)
   const netWorthBreakdown = calculateNetWorthUsd({
-    liquid: cumulativeBalance?.balance ?? { ars: 0, usd_oficial: 0, usd_crypto: 0 },
+    liquid: liquidNetWorth,
     investments: {
       ars: (investmentTotal?.cash_ars ?? 0) + (investmentTotal?.value_ars ?? 0),
       usd: (investmentTotal?.cash_usd ?? 0) + (investmentTotal?.value_usd ?? 0),

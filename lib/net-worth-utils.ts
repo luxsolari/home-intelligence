@@ -1,8 +1,13 @@
+type NetWorthAccount = {
+  type: string
+  currency: "ARS" | "USD"
+  balance: number
+}
+
 interface CalculateNetWorthInput {
   liquid: {
     ars: number
-    usd_oficial: number
-    usd_crypto: number
+    usd: number
   }
   investments: {
     ars: number
@@ -37,16 +42,30 @@ function arsToUsd(ars: number, rate: number): number {
   return safeNumber(ars) / normalizedRate
 }
 
+export function calculateLiquidNetWorthFromAccounts(accounts: NetWorthAccount[]) {
+  return accounts.reduce(
+    (total, account) => {
+      if (account.type === "investment" || account.type === "legacy") return total
+
+      if (account.currency === "USD") {
+        total.usd += safeNumber(account.balance)
+      } else {
+        total.ars += safeNumber(account.balance)
+      }
+      return total
+    },
+    { ars: 0, usd: 0 },
+  )
+}
+
 export function calculateNetWorthUsd(input: CalculateNetWorthInput): NetWorthBreakdown {
   const rate = safeNumber(input.rate)
   const liquidArs = safeNumber(input.liquid.ars)
-  const liquidUsdOficial = safeNumber(input.liquid.usd_oficial)
-  const liquidUsdCrypto = safeNumber(input.liquid.usd_crypto)
+  const liquidDirectUsd = safeNumber(input.liquid.usd)
   const investmentArs = safeNumber(input.investments.ars)
   const investmentUsd = safeNumber(input.investments.usd)
 
   const liquidArsUsd = arsToUsd(liquidArs, rate)
-  const liquidDirectUsd = liquidUsdOficial + liquidUsdCrypto
   const liquidUsd = liquidArsUsd + liquidDirectUsd
   const investmentArsUsd = arsToUsd(investmentArs, rate)
   const investmentDirectUsd = investmentUsd
@@ -54,8 +73,8 @@ export function calculateNetWorthUsd(input: CalculateNetWorthInput): NetWorthBre
 
   return {
     liquidArs,
-    liquidUsdOficial,
-    liquidUsdCrypto,
+    liquidUsdOficial: liquidDirectUsd,
+    liquidUsdCrypto: 0,
     liquidArsUsd,
     liquidDirectUsd,
     liquidUsd,
