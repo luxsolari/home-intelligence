@@ -5,18 +5,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { AssetActions } from "./asset-actions"
 import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtUsd, toUsd } from "./constants"
-import type { AssetView } from "@/lib/types"
+import type { Account, AssetView } from "@/lib/types"
 
 interface AssetsListProps {
   assets: AssetView[]
   accountNames: Record<string, string>
+  investmentAccounts: Account[]
   rate: number
   isAdmin: boolean
   isViewer: boolean
   onSelect: (asset: AssetView) => void
 }
 
-export function AssetsList({ assets, accountNames, rate, isAdmin, isViewer, onSelect }: AssetsListProps) {
+export function AssetsList({ assets, accountNames, investmentAccounts, rate, isAdmin, isViewer, onSelect }: AssetsListProps) {
   if (assets.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -71,7 +72,7 @@ export function AssetsList({ assets, accountNames, rate, isAdmin, isViewer, onSe
                         <TableCell className="privacy-sensitive text-right font-mono">{fmtUsd(asset.current_value_usd || toUsd(asset.current_value_ars, 0, rate))}</TableCell>
                         <TableCell className="privacy-sensitive hidden text-right font-mono sm:table-cell">{fmtArs(valueArs)}</TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
-                          <AssetActions asset={asset} isAdmin={isAdmin} isViewer={isViewer} />
+                          <AssetActions asset={asset} isAdmin={isAdmin} isViewer={isViewer} investmentAccounts={investmentAccounts} />
                         </TableCell>
                       </TableRow>
                     )

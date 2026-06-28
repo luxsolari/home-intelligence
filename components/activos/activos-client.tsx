@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -10,6 +10,7 @@ import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
 import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
+import { ConversionDialog } from "./conversion-dialog"
 import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toArs, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentOverview } from "@/lib/types"
 
@@ -87,6 +88,10 @@ export function ActivosClient({ overview, accounts, isAdmin, isViewer }: Activos
               counterpartyAccounts={counterpartyAccounts}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
             />
+            <ConversionDialog
+              investmentAccounts={investmentAccounts}
+              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
+            />
           </div>
         )}
       </div>
@@ -137,6 +142,7 @@ export function ActivosClient({ overview, accounts, isAdmin, isViewer }: Activos
           <AssetsList
             assets={overview.assets}
             accountNames={accountNames}
+            investmentAccounts={investmentAccounts}
             rate={rate}
             isAdmin={isAdmin}
             isViewer={isViewer}

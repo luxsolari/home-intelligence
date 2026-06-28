@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, Pencil } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Pencil } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +12,7 @@ import { AssetDetailModal } from "./asset-detail-modal"
 import { AssetForm } from "./asset-form"
 import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
+import { ConversionDialog } from "./conversion-dialog"
 import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
 
@@ -25,6 +26,7 @@ const HISTORY_LABELS: Record<string, string> = {
   sell: "Venta",
   conversion: "Conversión",
   swap: "Swap",
+  move: "Movimiento entre carteras",
 }
 
 interface Props {
@@ -78,6 +80,8 @@ export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Pro
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>} />
               </>
             )}
+            <ConversionDialog investmentAccounts={investmentAccounts} defaultInvestmentId={account.id}
+              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
             <CarteraForm cartera={account} trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>} />
           </div>
         )}
@@ -101,7 +105,7 @@ export function CarteraDetailClient({ detail, accounts, isAdmin, isViewer }: Pro
       {/* Posiciones abiertas */}
       <div>
         <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
-        <AssetsList assets={detail.assets} accountNames={accountNames} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
+        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={investmentAccounts} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
       </div>
 
       {/* Posiciones cerradas */}

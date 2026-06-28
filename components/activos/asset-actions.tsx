@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, Loader2, TrendingDown, RefreshCw, Trash2 } from "lucide-react"
+import { MoreHorizontal, Loader2, TrendingDown, RefreshCw, Trash2, ArrowLeftRight, ArrowRightLeft, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,16 +33,34 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { sellAsset, revalueAsset, deleteAsset } from "@/lib/actions/investments"
+import { sellAsset, revalueAsset, deleteAsset, swapAsset, moveAssetBetweenAccounts } from "@/lib/actions/investments"
 import { QUANTITY_ASSET_TYPES, todayDateOnly } from "./constants"
-import type { AssetView } from "@/lib/types"
+import type { Account, AssetView } from "@/lib/types"
 
-export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; isAdmin: boolean; isViewer: boolean }) {
+type CoinResult = { id: string; symbol: string; name: string }
+
+export function AssetActions({
+  asset,
+  isAdmin,
+  isViewer,
+  investmentAccounts,
+}: {
+  asset: AssetView
+  isAdmin: boolean
+  isViewer: boolean
+  investmentAccounts: Account[]
+}) {
   const router = useRouter()
   const { toast } = useToast()
   const [sellOpen, setSellOpen] = useState(false)
   const [revalueOpen, setRevalueOpen] = useState(false)
+  const [swapOpen, setSwapOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  const hasQuantity = QUANTITY_ASSET_TYPES.includes(asset.type) && asset.quantity != null
+  const isStated = asset.type === "real_estate" || asset.type === "hard_asset"
+  const otherCarteras = investmentAccounts.filter((a) => a.id !== asset.account_id)
 
   // Vender
   const [qtySold, setQtySold] = useState(asset.quantity != null ? String(asset.quantity) : "")
@@ -51,13 +69,38 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
   const [sellDate, setSellDate] = useState(todayDateOnly())
 
   // Revaluar
-  const isStated = asset.type === "real_estate" || asset.type === "hard_asset"
   const [unitPriceCurrency, setUnitPriceCurrency] = useState<"ARS" | "USD">("ARS")
   const [unitPrice, setUnitPrice] = useState("")
   const [statedUsd, setStatedUsd] = useState(asset.stated_value_usd != null ? String(asset.stated_value_usd) : "")
   const [statedArs, setStatedArs] = useState(asset.stated_value_ars != null ? String(asset.stated_value_ars) : "")
 
-  const hasQuantity = QUANTITY_ASSET_TYPES.includes(asset.type) && asset.quantity != null
+  // Swap
+  const [swapQtyFrom, setSwapQtyFrom] = useState("")
+  const [swapQtyTo, setSwapQtyTo] = useState("")
+  const [swapToName, setSwapToName] = useState("")
+  const [swapCoin, setSwapCoin] = useState<CoinResult | null>(null)
+  const [swapQuery, setSwapQuery] = useState("")
+  const [swapResults, setSwapResults] = useState<CoinResult[]>([])
+  const [searching, setSearching] = useState(false)
+
+  // Mover
+  const [moveQty, setMoveQty] = useState("")
+  const [moveTarget, setMoveTarget] = useState(otherCarteras[0]?.id ?? "")
+  const [moveDate, setMoveDate] = useState(todayDateOnly())
+
+  async function searchCoin() {
+    if (swapQuery.trim().length < 2) return
+    setSearching(true)
+    try {
+      const res = await fetch(`/api/cotizaciones/crypto/search?query=${encodeURIComponent(swapQuery.trim())}`)
+      const json = await res.json()
+      setSwapResults(json.success ? (json.data as CoinResult[]) : [])
+    } catch {
+      setSwapResults([])
+    } finally {
+      setSearching(false)
+    }
+  }
 
   async function handleSell(e: React.FormEvent) {
     e.preventDefault()
@@ -92,6 +135,44 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
     } finally { setBusy(false) }
   }
 
+  async function handleSwap(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const result = await swapAsset({
+        fromAssetId: asset.id,
+        quantityFrom: Number.parseFloat(swapQtyFrom) || 0,
+        toType: "crypto",
+        toName: swapToName.trim() || (swapCoin ? `${swapCoin.symbol} en spot` : ""),
+        toTicker: swapCoin?.symbol ?? null,
+        toCoinId: swapCoin?.id ?? null,
+        toCoinSymbol: swapCoin?.symbol ?? null,
+        toCoinName: swapCoin?.name ?? null,
+        quantityTo: Number.parseFloat(swapQtyTo) || 0,
+        date: todayDateOnly(),
+        notes: null,
+      })
+      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      setSwapOpen(false); router.refresh(); toast({ title: "Swap registrado" })
+    } finally { setBusy(false) }
+  }
+
+  async function handleMove(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const result = await moveAssetBetweenAccounts({
+        fromAssetId: asset.id,
+        quantity: Number.parseFloat(moveQty) || 0,
+        toAccountId: moveTarget,
+        date: moveDate,
+        notes: null,
+      })
+      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      setMoveOpen(false); router.refresh(); toast({ title: "Activo movido" })
+    } finally { setBusy(false) }
+  }
+
   async function handleDelete() {
     setBusy(true)
     try {
@@ -109,17 +190,17 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" className="h-7 w-7">
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-          <DropdownMenuItem onSelect={() => setSellOpen(true)}>
-            <TrendingDown className="mr-2 h-4 w-4" /> Vender
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setRevalueOpen(true)}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Revaluar
-          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSellOpen(true)}><TrendingDown className="mr-2 h-4 w-4" /> Vender</DropdownMenuItem>
+          {asset.type === "crypto" && hasQuantity && (
+            <DropdownMenuItem onSelect={() => setSwapOpen(true)}><ArrowLeftRight className="mr-2 h-4 w-4" /> Swap a otra cripto</DropdownMenuItem>
+          )}
+          {hasQuantity && otherCarteras.length > 0 && (
+            <DropdownMenuItem onSelect={() => setMoveOpen(true)}><ArrowRightLeft className="mr-2 h-4 w-4" /> Mover a otra cartera</DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => setRevalueOpen(true)}><RefreshCw className="mr-2 h-4 w-4" /> Revaluar</DropdownMenuItem>
           <DropdownMenuSeparator />
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -131,9 +212,7 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
               <AlertDialogHeader>
                 <AlertDialogTitle>{isAdmin ? "¿Eliminar activo?" : "¿Solicitar eliminación?"}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {isAdmin
-                    ? `Se eliminará "${asset.name}" y sus movimientos asociados.`
-                    : "Se enviará una solicitud de eliminación al administrador."}
+                  {isAdmin ? `Se eliminará "${asset.name}" y sus movimientos asociados.` : "Se enviará una solicitud al administrador."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -171,15 +250,68 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
                 <Input type="number" step="0.01" min="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} required />
               </div>
             </div>
+            <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={sellDate} onChange={(e) => setSellDate(e.target.value)} /></div>
+            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar venta</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Swap */}
+      <Dialog open={swapOpen} onOpenChange={setSwapOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="font-serif">Swap desde {asset.name}</DialogTitle></DialogHeader>
+          <form onSubmit={handleSwap} className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-xs">Fecha</Label>
-              <Input type="date" value={sellDate} onChange={(e) => setSellDate(e.target.value)} />
+              <Label className="text-xs">Cantidad a intercambiar (de {asset.quantity} {asset.ticker})</Label>
+              <Input type="number" step="0.00000001" min="0" value={swapQtyFrom} onChange={(e) => setSwapQtyFrom(e.target.value)} required />
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={busy} className="gap-2">
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar venta
-              </Button>
-            </DialogFooter>
+            <div className="space-y-2 rounded-lg border p-3">
+              <Label className="text-xs">Cripto destino</Label>
+              <div className="flex gap-2">
+                <Input value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }} placeholder="bitcoin, eth…" />
+                <Button type="button" variant="outline" size="icon" onClick={searchCoin} disabled={searching}>
+                  {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                </Button>
+              </div>
+              {swapResults.length > 0 && (
+                <div className="max-h-36 overflow-y-auto rounded-md border">
+                  {swapResults.map((c) => (
+                    <button key={c.id} type="button" onClick={() => { setSwapCoin(c); setSwapToName(`${c.symbol} en spot`); setSwapResults([]); setSwapQuery("") }}
+                      className="flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted">
+                      <span>{c.name}</span><span className="font-mono text-xs text-muted-foreground">{c.symbol}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {swapCoin && <p className="text-xs text-muted-foreground">Destino: <span className="font-medium text-foreground">{swapCoin.name} ({swapCoin.symbol})</span></p>}
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Cantidad recibida</Label>
+              <Input type="number" step="0.00000001" min="0" value={swapQtyTo} onChange={(e) => setSwapQtyTo(e.target.value)} required />
+            </div>
+            <DialogFooter><Button type="submit" disabled={busy || !swapCoin} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar swap</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Mover */}
+      <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="font-serif">Mover {asset.name}</DialogTitle></DialogHeader>
+          <form onSubmit={handleMove} className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs">Cantidad a mover (de {asset.quantity})</Label>
+              <Input type="number" step="0.00000001" min="0" value={moveQty} onChange={(e) => setMoveQty(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Cartera de destino</Label>
+              <Select value={moveTarget} onValueChange={setMoveTarget}>
+                <SelectTrigger><SelectValue placeholder="Cartera" /></SelectTrigger>
+                <SelectContent>{otherCarteras.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={moveDate} onChange={(e) => setMoveDate(e.target.value)} /></div>
+            <DialogFooter><Button type="submit" disabled={busy || !moveTarget} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Mover activo</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -191,21 +323,12 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
           <form onSubmit={handleRevalue} className="space-y-4">
             {isStated ? (
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label className="text-xs">Valor USD</Label>
-                  <Input type="number" step="0.01" min="0" value={statedUsd} onChange={(e) => setStatedUsd(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Valor ARS</Label>
-                  <Input type="number" step="0.01" min="0" value={statedArs} onChange={(e) => setStatedArs(e.target.value)} />
-                </div>
+                <div className="space-y-2"><Label className="text-xs">Valor USD</Label><Input type="number" step="0.01" min="0" value={statedUsd} onChange={(e) => setStatedUsd(e.target.value)} /></div>
+                <div className="space-y-2"><Label className="text-xs">Valor ARS</Label><Input type="number" step="0.01" min="0" value={statedArs} onChange={(e) => setStatedArs(e.target.value)} /></div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label className="text-xs">Precio actual por unidad</Label>
-                  <Input type="number" step="0.00000001" min="0" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
-                </div>
+                <div className="space-y-2"><Label className="text-xs">Precio actual por unidad</Label><Input type="number" step="0.00000001" min="0" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} /></div>
                 <div className="space-y-2">
                   <Label className="text-xs">Moneda</Label>
                   <Select value={unitPriceCurrency} onValueChange={(v) => setUnitPriceCurrency(v as "ARS" | "USD")}>
@@ -215,11 +338,7 @@ export function AssetActions({ asset, isAdmin, isViewer }: { asset: AssetView; i
                 </div>
               </div>
             )}
-            <DialogFooter>
-              <Button type="submit" disabled={busy} className="gap-2">
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación
-              </Button>
-            </DialogFooter>
+            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
