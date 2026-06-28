@@ -65,6 +65,9 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "improved",
         title: "Tarjeta de salud del portafolio rediseñada",
         description: "La tarjeta ahora muestra tres columnas: Efectivo USD, Efectivo ARS y Distribuido en activos. El total del portafolio combina ambas monedas usando el tipo de cambio vigente.",
+      },
+    ],
+  },
   {
     version: "0.10.5",
     date: "2026-06-27",
