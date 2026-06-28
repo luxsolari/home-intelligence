@@ -550,6 +550,55 @@ export async function withdrawFromInvestment(
   }
 }
 
+const transferBetweenSchema = z.object({
+  fromAccountId: z.string().uuid(),
+  toAccountId: z.string().uuid(),
+  currency: z.enum(["ARS", "USD"]),
+  amount: z.number().positive("El monto debe ser mayor a cero"),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+export async function transferBetweenInvestmentAccounts(
+  input: z.infer<typeof transferBetweenSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = transferBetweenSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+    if (d.fromAccountId === d.toAccountId) {
+      return { success: false, error: "Elegí carteras de origen y destino distintas" }
+    }
+
+    const cash = await getAccountCash(d.fromAccountId)
+    const available = d.currency === "ARS" ? cash.ars : cash.usd
+    if (d.amount > available + 1e-6) {
+      return { success: false, error: `Efectivo insuficiente en la cartera de origen (${d.currency})` }
+    }
+
+    // Categoría "Transf. entre carteras" (links origen y destino = investment).
+    const result = await createTransferTransaction({
+      categoryId: INVESTMENT_CATEGORY.between,
+      originId: d.fromAccountId,
+      destinationId: d.toAccountId,
+      currency: d.currency,
+      amount: d.amount,
+      date: d.date,
+      notes: d.notes ?? null,
+      userId: profile.id,
+    })
+    if (!result.success) return result
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error transferring between carteras:", error)
+    return { success: false, error: getErrorMessage(error, "Error al transferir entre carteras") }
+  }
+}
+
 // ─── Opening cash ────────────────────────────────────────────────────────────
 
 export async function setInvestmentOpeningCash(params: {

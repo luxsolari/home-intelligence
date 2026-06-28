@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Pencil, Trash2, Loader2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Pencil, Trash2, Loader2 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -27,6 +27,7 @@ import { AssetForm } from "./asset-form"
 import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
+import { TransferBetweenDialog } from "./transfer-between-dialog"
 import { OwnerBadge } from "./owner-badge"
 import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
@@ -120,6 +121,10 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
             )}
             <ConversionDialog investmentAccounts={investmentAccounts} defaultInvestmentId={account.id}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
+            {investmentAccounts.length > 1 && (
+              <TransferBetweenDialog investmentAccounts={investmentAccounts} defaultFromId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
+            )}
             <CarteraForm cartera={account} trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>} />
             <AlertDialog>
               <AlertDialogTrigger asChild>

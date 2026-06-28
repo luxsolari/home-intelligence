@@ -43,11 +43,13 @@ export function CashFlowDialog({
 
   const [investmentId, setInvestmentId] = useState(defaultInvestmentId ?? investmentAccounts[0]?.id ?? "")
   const [counterpartyId, setCounterpartyId] = useState(counterpartyAccounts[0]?.id ?? "")
-  const [currency, setCurrency] = useState<"ARS" | "USD">("USD")
   const [amount, setAmount] = useState("")
   const [date, setDate] = useState(todayDateOnly())
 
   const isDeposit = mode === "deposit"
+  // La moneda la define la cuenta (banco/efectivo) que es monomoneda; la cartera
+  // multi-moneda acepta cualquiera de las dos.
+  const currency = (counterpartyAccounts.find((a) => a.id === counterpartyId)?.currency ?? "ARS") as "ARS" | "USD"
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -115,21 +117,12 @@ export function CashFlowDialog({
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label className="text-xs">Moneda</Label>
-              <Select value={currency} onValueChange={(v) => setCurrency(v as "ARS" | "USD")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="USD">USD</SelectItem>
-                  <SelectItem value="ARS">ARS</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Monto</Label>
-              <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" />
-            </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Monto ({currency})</Label>
+            <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" />
+            <p className="text-[11px] text-muted-foreground">
+              La moneda la define la cuenta seleccionada. Para cambiar de moneda dentro de la cartera, usá “Convertir”.
+            </p>
           </div>
 
           <div className="space-y-2">

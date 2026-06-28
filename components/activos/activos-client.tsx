@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -11,6 +11,7 @@ import { AssetDetailModal } from "./asset-detail-modal"
 import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
+import { TransferBetweenDialog } from "./transfer-between-dialog"
 import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toArs, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentOverview } from "@/lib/types"
 
@@ -75,24 +76,34 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
             </SelectContent>
           </Select>
         </div>
-        {!isViewer && investmentAccounts.length > 0 && counterpartyAccounts.length > 0 && (
-          <div className="flex gap-2">
-            <CashFlowDialog
-              mode="deposit"
-              investmentAccounts={investmentAccounts}
-              counterpartyAccounts={counterpartyAccounts}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
-            />
-            <CashFlowDialog
-              mode="withdraw"
-              investmentAccounts={investmentAccounts}
-              counterpartyAccounts={counterpartyAccounts}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
-            />
+        {!isViewer && investmentAccounts.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {counterpartyAccounts.length > 0 && (
+              <>
+                <CashFlowDialog
+                  mode="deposit"
+                  investmentAccounts={investmentAccounts}
+                  counterpartyAccounts={counterpartyAccounts}
+                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
+                />
+                <CashFlowDialog
+                  mode="withdraw"
+                  investmentAccounts={investmentAccounts}
+                  counterpartyAccounts={counterpartyAccounts}
+                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
+                />
+              </>
+            )}
             <ConversionDialog
               investmentAccounts={investmentAccounts}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
             />
+            {investmentAccounts.length > 1 && (
+              <TransferBetweenDialog
+                investmentAccounts={investmentAccounts}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
+              />
+            )}
           </div>
         )}
       </div>
