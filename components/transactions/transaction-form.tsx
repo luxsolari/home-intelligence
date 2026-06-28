@@ -105,51 +105,87 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const destinationCurrency = isInternalTransfer ? (destinationAccount?.currency ?? null) : null
   const isCrossCurrency = isInternalTransfer && !!originCurrency && !!destinationCurrency && originCurrency !== destinationCurrency
 
-  const [selectedRateType, setSelectedRateType] = useState<string>("usd_oficial")
+  const [primaryRateType, setPrimaryRateType] = useState<string>("usd_oficial")
   const [originAmount, setOriginAmount] = useState<string>("")
-  // Mapa de montos destino por tipo de cotización, para persistir entre cambios de tasa
-  const [destinationAmounts, setDestinationAmounts] = useState<Record<string, string>>({})
-  // Conjunto de tasas cuyos montos fueron sobreescritos manualmente por el usuario
-  const [manualRates, setManualRates] = useState<Set<string>>(new Set())
+  // Mapa de montos para la tasa primaria (amount_usd_oficial en ARS→USD, amount_ars en USD→ARS)
+  const [primaryAmounts, setPrimaryAmounts] = useState<Record<string, string>>({})
+  const [primaryManualRates, setPrimaryManualRates] = useState<Set<string>>(new Set())
+  // Mapa de montos para la tasa secundaria en ARS→USD (guarda en amount_usd_crypto)
+  const [secondaryRateType, setSecondaryRateType] = useState<string>("usd_crypto")
+  const [secondaryAmounts, setSecondaryAmounts] = useState<Record<string, string>>({})
+  const [secondaryManualRates, setSecondaryManualRates] = useState<Set<string>>(new Set())
 
-  const selectedRate = (exchangeRates ?? []).find((r) => r.rate_type === selectedRateType) ?? null
+  const isCrossCurrencyArsToUsd = isCrossCurrency && originCurrency === "ARS" && destinationCurrency === "USD"
+  const primaryRate = (exchangeRates ?? []).find((r) => r.rate_type === primaryRateType) ?? null
+  const secondaryRate = (exchangeRates ?? []).find((r) => r.rate_type === secondaryRateType) ?? null
 
-  // Monto destino y flag de override para la tasa actualmente seleccionada
-  const destinationAmount = destinationAmounts[selectedRateType] ?? ""
-  const isCurrentRateManual = manualRates.has(selectedRateType)
+  const primaryAmount = primaryAmounts[primaryRateType] ?? ""
+  const isPrimaryManual = primaryManualRates.has(primaryRateType)
+  const secondaryAmount = secondaryAmounts[secondaryRateType] ?? ""
+  const isSecondaryManual = secondaryManualRates.has(secondaryRateType)
 
   // Poblar montos al editar una transferencia cruzada existente
   useEffect(() => {
     if (!isEditing || !transaction || !isCrossCurrency) return
+    const isArsToUsd = originCurrency === "ARS" && destinationCurrency === "USD"
     const originAmt = originCurrency === "ARS"
       ? Math.abs(Number(transaction.amount_ars))
       : Math.abs(Number(transaction.amount_usd_oficial))
     setOriginAmount(String(originAmt || ""))
 
-    // Buscar el monto destino en ambos campos por si fue guardado en amount_usd_crypto
-    const destAmt = destinationCurrency === "USD"
-      ? (Math.abs(Number(transaction.amount_usd_oficial)) || Math.abs(Number(transaction.amount_usd_crypto)) || 0)
-      : Math.abs(Number(transaction.amount_ars))
-    if (destAmt > 0) {
-      setDestinationAmounts({ usd_oficial: String(destAmt) })
-      setManualRates(new Set(["usd_oficial"]))
+    if (isArsToUsd) {
+      // Cargar los dos montos USD por separado
+      const primaryAmt = Math.abs(Number(transaction.amount_usd_oficial)) || 0
+      if (primaryAmt > 0) {
+        setPrimaryAmounts({ usd_oficial: String(primaryAmt) })
+        setPrimaryManualRates(new Set(["usd_oficial"]))
+      } else {
+        setPrimaryAmounts({})
+        setPrimaryManualRates(new Set())
+      }
+      const secondaryAmt = Math.abs(Number(transaction.amount_usd_crypto)) || 0
+      if (secondaryAmt > 0) {
+        setSecondaryAmounts({ usd_crypto: String(secondaryAmt) })
+        setSecondaryManualRates(new Set(["usd_crypto"]))
+      } else {
+        setSecondaryAmounts({})
+        setSecondaryManualRates(new Set())
+      }
     } else {
-      setDestinationAmounts({})
-      setManualRates(new Set())
+      // USD→ARS: destino único en ARS
+      const destAmt = Math.abs(Number(transaction.amount_ars)) || 0
+      if (destAmt > 0) {
+        setPrimaryAmounts({ usd_oficial: String(destAmt) })
+        setPrimaryManualRates(new Set(["usd_oficial"]))
+      } else {
+        setPrimaryAmounts({})
+        setPrimaryManualRates(new Set())
+      }
+      setSecondaryAmounts({})
+      setSecondaryManualRates(new Set())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, isCrossCurrency])
 
-  // Auto-fill: calcula el monto destino para la tasa activa cuando no hay un valor guardado
+  // Auto-fill: calcula el monto destino primario cuando no hay un valor guardado para esa tasa
   useEffect(() => {
-    if (!isCrossCurrency || !selectedRate || destinationAmounts[selectedRateType] !== undefined) return
+    if (!isCrossCurrency || !primaryRate || primaryAmounts[primaryRateType] !== undefined) return
     const origin = parseFloat(originAmount) || 0
     if (origin === 0) return
     const computed = originCurrency === "ARS"
-      ? origin / selectedRate.sell_rate
-      : origin * selectedRate.buy_rate
-    setDestinationAmounts((prev) => ({ ...prev, [selectedRateType]: computed.toFixed(2) }))
-  }, [originAmount, selectedRateType, destinationAmounts, isCrossCurrency, selectedRate, originCurrency])
+      ? origin / primaryRate.sell_rate
+      : origin * primaryRate.buy_rate
+    setPrimaryAmounts((prev) => ({ ...prev, [primaryRateType]: computed.toFixed(2) }))
+  }, [originAmount, primaryRateType, primaryAmounts, isCrossCurrency, primaryRate, originCurrency])
+
+  // Auto-fill: calcula el monto destino secundario (USD Crypto) para transferencias ARS→USD
+  useEffect(() => {
+    if (!isCrossCurrencyArsToUsd || !secondaryRate || secondaryAmounts[secondaryRateType] !== undefined) return
+    const origin = parseFloat(originAmount) || 0
+    if (origin === 0) return
+    const computed = origin / secondaryRate.sell_rate
+    setSecondaryAmounts((prev) => ({ ...prev, [secondaryRateType]: computed.toFixed(2) }))
+  }, [originAmount, secondaryRateType, secondaryAmounts, isCrossCurrencyArsToUsd, secondaryRate])
 
   useEffect(() => {
     if (selectedAccountId && !availableAccounts.some((account) => account.id === selectedAccountId)) {
@@ -184,9 +220,16 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
             toast({ title: "Falta el monto origen", description: `Ingresá el monto ${originCurrency} que salió de la cuenta origen.`, variant: "destructive" })
             return
           }
-          if ((parseFloat(destinationAmount) || 0) === 0) {
-            toast({ title: "Falta el monto destino", description: `Ingresá el monto ${destinationCurrency} que llegó a la cuenta destino.`, variant: "destructive" })
-            return
+          if (isCrossCurrencyArsToUsd) {
+            if ((parseFloat(primaryAmount) || 0) === 0 && (parseFloat(secondaryAmount) || 0) === 0) {
+              toast({ title: "Falta el monto destino", description: "Ingresá al menos un monto USD (Oficial o Crypto).", variant: "destructive" })
+              return
+            }
+          } else {
+            if ((parseFloat(primaryAmount) || 0) === 0) {
+              toast({ title: "Falta el monto destino", description: `Ingresá el monto ${destinationCurrency} que llegó a la cuenta destino.`, variant: "destructive" })
+              return
+            }
           }
         } else {
           const amount = originCurrency === "ARS"
@@ -492,18 +535,125 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
           {/* Amounts */}
           {isInternalTransfer && originCurrency && destinationCurrency && isCrossCurrency ? (
-            <div className="space-y-1.5">
+            isCrossCurrencyArsToUsd ? (
+              // Transferencia ARS→USD: dos cotizaciones y montos destino independientes
+              <div className="space-y-2">
+                <div className="space-y-1.5">
+                  <Label className="block mb-1">Monto origen ({originCurrency})</Label>
+                  <AmountInput
+                    name="amount_ars"
+                    value={originAmount}
+                    onChange={(e) => {
+                      setOriginAmount(e.target.value)
+                      setPrimaryAmounts({})
+                      setPrimaryManualRates(new Set())
+                      setSecondaryAmounts({})
+                      setSecondaryManualRates(new Set())
+                    }}
+                    placeholder="0.00"
+                    className="max-w-full"
+                  />
+                </div>
+
+                {/* USD Oficial — guarda en amount_usd_oficial */}
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">USD Oficial</Label>
+                  <div className="flex gap-2 items-center">
+                    <Select
+                      value={primaryRateType}
+                      onValueChange={setPrimaryRateType}
+                      disabled={!exchangeRates?.length}
+                    >
+                      <SelectTrigger className="w-[108px] shrink-0">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(exchangeRates ?? [])
+                          .filter((r) => r.rate_type !== "usd_crypto")
+                          .map((r) => (
+                            <SelectItem key={r.rate_type} value={r.rate_type}>
+                              {RATE_LABELS[r.rate_type] ?? r.rate_type}
+                            </SelectItem>
+                          ))}
+                        {!exchangeRates?.length && <SelectItem value="usd_oficial" disabled>Sin datos</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    <AmountInput
+                      name="amount_usd_oficial"
+                      value={primaryAmount}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setPrimaryAmounts((prev) => ({ ...prev, [primaryRateType]: v }))
+                        setPrimaryManualRates((prev) => new Set([...prev, primaryRateType]))
+                      }}
+                      placeholder="0.00"
+                      className="flex-1"
+                    />
+                  </div>
+                  {primaryRate && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {isPrimaryManual && (parseFloat(originAmount) || 0) > 0 && (parseFloat(primaryAmount) || 0) > 0
+                        ? `Tasa efectiva: $${((parseFloat(originAmount) || 0) / (parseFloat(primaryAmount) || 1)).toLocaleString("es-AR")} / USD`
+                        : `Tasa venta ${RATE_LABELS[primaryRateType] ?? primaryRateType}: $${primaryRate.sell_rate.toLocaleString("es-AR")} / USD`}
+                    </p>
+                  )}
+                </div>
+
+                {/* USD Crypto — guarda en amount_usd_crypto */}
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">USD Crypto</Label>
+                  <div className="flex gap-2 items-center">
+                    <Select
+                      value={secondaryRateType}
+                      onValueChange={setSecondaryRateType}
+                      disabled={!exchangeRates?.length}
+                    >
+                      <SelectTrigger className="w-[108px] shrink-0">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(exchangeRates ?? []).map((r) => (
+                          <SelectItem key={r.rate_type} value={r.rate_type}>
+                            {RATE_LABELS[r.rate_type] ?? r.rate_type}
+                          </SelectItem>
+                        ))}
+                        {!exchangeRates?.length && <SelectItem value="usd_crypto" disabled>Sin datos</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    <AmountInput
+                      name="amount_usd_crypto"
+                      value={secondaryAmount}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setSecondaryAmounts((prev) => ({ ...prev, [secondaryRateType]: v }))
+                        setSecondaryManualRates((prev) => new Set([...prev, secondaryRateType]))
+                      }}
+                      placeholder="0.00"
+                      className="flex-1"
+                    />
+                  </div>
+                  {secondaryRate && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {isSecondaryManual && (parseFloat(originAmount) || 0) > 0 && (parseFloat(secondaryAmount) || 0) > 0
+                        ? `Tasa efectiva: $${((parseFloat(originAmount) || 0) / (parseFloat(secondaryAmount) || 1)).toLocaleString("es-AR")} / USD`
+                        : `Tasa venta ${RATE_LABELS[secondaryRateType] ?? secondaryRateType}: $${secondaryRate.sell_rate.toLocaleString("es-AR")} / USD`}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              // Transferencia USD→ARS: cotización única, destino en ARS
+              <div className="space-y-1.5">
                 <div className="grid gap-3 grid-cols-[1fr_auto_1fr]">
                   <div className="space-y-2">
                     <Label className="block mb-1">Monto origen ({originCurrency})</Label>
                     <AmountInput
-                      name={originCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
+                      name="amount_usd_oficial"
                       value={originAmount}
                       onChange={(e) => {
                         setOriginAmount(e.target.value)
-                        // Limpiar todos los montos guardados para que se recalculen con el nuevo origen
-                        setDestinationAmounts({})
-                        setManualRates(new Set())
+                        setPrimaryAmounts({})
+                        setPrimaryManualRates(new Set())
                       }}
                       placeholder="0.00"
                       className="max-w-full"
@@ -512,8 +662,8 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                   <div className="space-y-2">
                     <Label className="block mb-1">Cotización</Label>
                     <Select
-                      value={selectedRateType}
-                      onValueChange={setSelectedRateType}
+                      value={primaryRateType}
+                      onValueChange={setPrimaryRateType}
                       disabled={!exchangeRates?.length}
                     >
                       <SelectTrigger className="w-[108px]">
@@ -534,33 +684,28 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                   <div className="space-y-2">
                     <Label className="block mb-1">Monto destino ({destinationCurrency})</Label>
                     <AmountInput
-                      name={destinationCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
-                      value={destinationAmount}
+                      name="amount_ars"
+                      value={primaryAmount}
                       onChange={(e) => {
                         const v = e.target.value
-                        setDestinationAmounts((prev) => ({ ...prev, [selectedRateType]: v }))
-                        setManualRates((prev) => new Set([...prev, selectedRateType]))
+                        setPrimaryAmounts((prev) => ({ ...prev, [primaryRateType]: v }))
+                        setPrimaryManualRates((prev) => new Set([...prev, primaryRateType]))
                       }}
                       placeholder="0.00"
                       className="max-w-full"
                     />
                   </div>
                 </div>
-                {selectedRate && (
+                {primaryRate && (
                   <p className="text-xs text-muted-foreground">
-                    {isCurrentRateManual && (parseFloat(originAmount) || 0) > 0 && (parseFloat(destinationAmount) || 0) > 0
-                      ? `Tasa efectiva: $${(
-                          originCurrency === "ARS"
-                            ? (parseFloat(originAmount) || 0) / (parseFloat(destinationAmount) || 1)
-                            : (parseFloat(destinationAmount) || 0) / (parseFloat(originAmount) || 1)
-                        ).toLocaleString("es-AR")} / USD`
-                      : originCurrency === "ARS"
-                        ? `Tasa venta ${RATE_LABELS[selectedRateType] ?? selectedRateType}: $${selectedRate.sell_rate.toLocaleString("es-AR")} / USD`
-                        : `Tasa compra ${RATE_LABELS[selectedRateType] ?? selectedRateType}: $${selectedRate.buy_rate.toLocaleString("es-AR")} / USD`}
+                    {isPrimaryManual && (parseFloat(originAmount) || 0) > 0 && (parseFloat(primaryAmount) || 0) > 0
+                      ? `Tasa efectiva: $${((parseFloat(primaryAmount) || 0) / (parseFloat(originAmount) || 1)).toLocaleString("es-AR")} / USD`
+                      : `Tasa compra ${RATE_LABELS[primaryRateType] ?? primaryRateType}: $${primaryRate.buy_rate.toLocaleString("es-AR")} / USD`}
                   </p>
                 )}
                 <input type="hidden" name="amount_usd_crypto" value="0" />
-            </div>
+              </div>
+            )
           ) : (
             <MultiCurrencyAmounts
               key={`${transaction?.id ?? "new"}-${selectedAccountId}-${selectedType}`}

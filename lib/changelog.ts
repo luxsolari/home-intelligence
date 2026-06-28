@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.12.0";
+export const APP_VERSION = "0.13.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.13.0",
+    date: "2026-06-27",
+    title: "El Desdoblamiento",
+    changes: [
+      {
+        type: "new",
+        title: "Dos cotizaciones simultáneas en transferencias ARS→USD",
+        description: "El formulario de transferencia cruzada ARS→USD ahora muestra dos filas de conversión independientes: una para USD Oficial (guarda en amount_usd_oficial) y otra para USD Crypto (guarda en amount_usd_crypto). Ambos montos se calculan automáticamente desde el monto origen y se pueden sobreescribir por separado. La tabla de transacciones ahora muestra ambas columnas completas.",
+      },
+    ],
+  },
   {
     version: "0.12.0",
     date: "2026-06-27",
