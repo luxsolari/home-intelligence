@@ -40,6 +40,7 @@ import { cn, getUserBadgeStyle, getAssetTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
+import { calculatePortfolioCashSummary } from "@/lib/portfolio-utils"
 
 const VIEW_MODE_KEY  = "assets_view_mode"
 const GROUP_MODE_KEY = "assets_group_mode"
@@ -138,6 +139,11 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
   const [portfolioToDelete, setPortfolioToDelete] = useState<Account | null>(null)
   const [closingPortfolioId, setClosingPortfolioId] = useState<string | null>(null)
   const [portfolioLifecycle, setPortfolioLifecycle] = useState<Account | null>(null)
+  const arsPerUsd = exchangeRates.find((rate) => rate.rate_type === "usd_crypto")?.sell_rate
+    ?? exchangeRates.find((rate) => rate.rate_type === "usd_crypto")?.buy_rate
+    ?? exchangeRates.find((rate) => rate.rate_type === "usd_oficial")?.sell_rate
+    ?? exchangeRates.find((rate) => rate.rate_type === "usd_oficial")?.buy_rate
+    ?? 0
 
   useEffect(() => {
     const savedView = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
@@ -339,12 +345,10 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
   )
 
   const renderCompactSection = (section: Section) => {
-    const deployedInSection = section.assets.reduce(
-      (sum, a) => sum + (section.account?.currency === "USD" ? a.amount_usd : a.amount_ars), 0,
-    )
-    const cashBalance = section.account
-      ? Math.max(0, section.account.initial_balance - deployedInSection)
+    const summary = section.account
+      ? calculatePortfolioCashSummary(section.account, section.assets, arsPerUsd)
       : null
+    const cashBalance = summary ? summary.cashNative + summary.cashArsInNative : null
     const currency = section.account?.currency ?? "ARS"
     return (
       <div key={section.key ?? "sin-tipo"}>
@@ -414,12 +418,10 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
   }
 
   const renderCardSection = (section: Section) => {
-    const deployedInSection = section.assets.reduce(
-      (sum, a) => sum + (section.account?.currency === "USD" ? a.amount_usd : a.amount_ars), 0,
-    )
-    const cashBalance = section.account
-      ? Math.max(0, section.account.initial_balance - deployedInSection)
+    const summary = section.account
+      ? calculatePortfolioCashSummary(section.account, section.assets, arsPerUsd)
       : null
+    const cashBalance = summary ? summary.cashNative + summary.cashArsInNative : null
     const currency = section.account?.currency ?? "ARS"
     return (
     <div key={section.key ?? "sin-tipo"}>
@@ -623,23 +625,28 @@ export function AssetsList({ assets, investmentAccounts = [], accountBalances = 
       {/* Portfolio strip */}
       {investmentAccounts.length > 0 && (
         <div className="flex gap-3 overflow-x-auto pb-1">
-          {investmentAccounts.map((account) => (
-            <div
-              key={account.id}
-              className="flex-shrink-0 cursor-pointer"
-              onClick={() => router.push(`/activos/${account.id}`)}
-            >
-              <PortfolioCard
-                account={account}
-                cashBalance={Math.max(0, account.initial_balance - assets
-                  .filter((a) => a.account_id === account.id)
-                  .reduce((sum, a) => sum + (account.currency === "USD" ? a.amount_usd : a.amount_ars), 0))}
-                assets={assets.filter((a) => a.account_id === account.id)}
-                onToggleActive={() => setPortfolioLifecycle(account)}
-                onDelete={() => setPortfolioToDelete(account)}
-              />
-            </div>
-          ))}
+          {investmentAccounts.map((account) => {
+            const accountAssets = assets.filter((a) => a.account_id === account.id)
+            const summary = calculatePortfolioCashSummary(account, accountAssets, arsPerUsd)
+
+            return (
+              <div
+                key={account.id}
+                className="flex-shrink-0 cursor-pointer"
+                onClick={() => router.push(`/activos/${account.id}`)}
+              >
+                <PortfolioCard
+                  account={account}
+                  cashBalance={summary.cashNative}
+                  cashArs={summary.cashArs}
+                  arsPerUsd={arsPerUsd}
+                  assets={accountAssets}
+                  onToggleActive={() => setPortfolioLifecycle(account)}
+                  onDelete={() => setPortfolioToDelete(account)}
+                />
+              </div>
+            )
+          })}
           <PortfolioForm
             trigger={
               <div className="flex min-w-[140px] flex-shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-3 text-muted-foreground opacity-60 hover:opacity-90 transition-opacity">

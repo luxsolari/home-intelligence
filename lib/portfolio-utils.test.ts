@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildPortfolioMutationInput } from "./portfolio-utils"
+import { buildPortfolioMutationInput, calculatePortfolioCashSummary } from "./portfolio-utils"
 import type { Account } from "./types"
 
 function investmentAccount(overrides: Partial<Account> = {}): Account {
@@ -67,5 +67,36 @@ describe("buildPortfolioMutationInput", () => {
       icon: "landmark",
       is_active: false,
     })
+  })
+})
+
+describe("calculatePortfolioCashSummary", () => {
+  it("includes ARS cash in USD portfolio card totals", () => {
+    const account = investmentAccount({ initial_balance: 0, cash_ars: 1_000_000 })
+
+    const result = calculatePortfolioCashSummary(account, [], 1511)
+
+    expect(result).toMatchObject({
+      deployedNative: 0,
+      cashNative: 0,
+      cashArs: 1_000_000,
+      cashArsInNative: 1_000_000 / 1511,
+      totalNative: 1_000_000 / 1511,
+    })
+  })
+
+  it("keeps deployed USD and ARS cash as separate contributors", () => {
+    const account = investmentAccount({ initial_balance: 500, cash_ars: 151_100 })
+
+    const result = calculatePortfolioCashSummary(
+      account,
+      [{ amount_usd: 125, amount_ars: 188_875 }],
+      1511,
+    )
+
+    expect(result.deployedNative).toBe(125)
+    expect(result.cashNative).toBe(375)
+    expect(result.cashArsInNative).toBe(100)
+    expect(result.totalNative).toBe(600)
   })
 })

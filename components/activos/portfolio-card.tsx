@@ -14,12 +14,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Plus, ArrowUpRight, MoreHorizontal, Edit, Power, PowerOff, Trash2 } from "lucide-react"
 import { PortfolioForm } from "./portfolio-form"
+import { calculatePortfolioCashSummary } from "@/lib/portfolio-utils"
 import { getUserBadgeStyle } from "@/lib/utils"
 import type { Account, Asset } from "@/lib/types"
 
 interface PortfolioCardProps {
   account: Account
   cashBalance: number
+  cashArs?: number
+  arsPerUsd?: number
   assets: Asset[]
   onAddAsset?: () => void
   onToggleActive?: () => void
@@ -33,12 +36,15 @@ function formatAmount(value: number, currency: string) {
   return `US$${value.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
 }
 
-export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onToggleActive, onDelete }: PortfolioCardProps) {
-  const deployed = assets.reduce(
-    (sum, a) => sum + (account.currency === "USD" ? a.amount_usd : a.amount_ars),
-    0,
+export function PortfolioCard({ account, cashArs = 0, arsPerUsd = 0, assets, onAddAsset, onToggleActive, onDelete }: PortfolioCardProps) {
+  const summary = calculatePortfolioCashSummary(
+    { ...account, cash_ars: cashArs },
+    assets,
+    arsPerUsd,
   )
-  const total = cashBalance + deployed
+  const deployed = summary.deployedNative
+  const total = summary.totalNative
+  const effectiveCash = summary.cashNative + summary.cashArsInNative
   const deployedPct = total > 0 ? Math.round((deployed / total) * 100) : 0
   const cashPct = 100 - deployedPct
 
@@ -150,8 +156,16 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
       <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
         <span className="text-muted-foreground">Efectivo</span>
         <span className="privacy-sensitive text-right font-mono">
-          {formatAmount(cashBalance, account.currency)}
+          {formatAmount(effectiveCash, account.currency)}
         </span>
+        {cashArs > 0 && account.currency === "USD" && (
+          <>
+            <span className="text-muted-foreground">Efectivo ARS</span>
+            <span className="privacy-sensitive text-right font-mono">
+              {formatAmount(cashArs, "ARS")}
+            </span>
+          </>
+        )}
         <span className="text-muted-foreground">Desplegado</span>
         <span className="privacy-sensitive text-right font-mono">
           {deployed > 0 ? formatAmount(deployed, account.currency) : "—"}
