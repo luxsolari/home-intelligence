@@ -66,6 +66,32 @@ export function fmtArs(n: number): string {
   return `$${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+export function fmtSignedUsd(n: number): string {
+  const sign = n >= 0 ? "+" : "-"
+  return `${sign}US$${Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+/** Ganancia/pérdida en USD y % entre un valor actual y su costo base (vía FX). */
+export function pnl(
+  valueArs: number,
+  valueUsd: number,
+  costArs: number,
+  costUsd: number,
+  rate: number,
+): { abs: number; pct: number } {
+  const value = toUsd(valueArs, valueUsd, rate)
+  const cost = toUsd(costArs, costUsd, rate)
+  const abs = value - cost
+  return { abs, pct: cost > 0 ? (abs / cost) * 100 : 0 }
+}
+
+/** Clase de color para una cifra de P&L. */
+export function pnlColor(n: number): string {
+  if (n > 0) return "text-income"
+  if (n < 0) return "text-destructive"
+  return "text-muted-foreground"
+}
+
 /** Fecha local de hoy en formato YYYY-MM-DD (sin parseo de strings de fecha). */
 export function todayDateOnly(): string {
   return new Date().toLocaleDateString("en-CA")

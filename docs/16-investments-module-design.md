@@ -586,13 +586,21 @@ Explicit `convertCash` (ARS↔USD inside a platform), asset-to-asset swaps
 explicit-conversion requirement and the asset-mobility workflows. (Buy/sell and
 their realized-P&L *data* already landed in Phase 1; the P&L *view* is Phase 3.)
 
-**Phase 3 — P&L & Net Worth.**
+**Phase 3 — P&L & Net Worth.** ✅ Implemented.
 The **P&L overlay** (current value vs. cost basis — unrealized; proceeds vs. cost
-removed — realized; % returns), valuation **history** for illiquid assets, opt-in
-`impacts_balance` for investment accounts, and the **Net Worth** dashboard card
-(separate feature request — tracked here for continuity). Note: the *current
-value itself* is already shown from Phase 1 (§4.1); Phase 3 adds the
-gain/loss comparison, not the valuation.
+removed — realized; % returns) on cards, the asset detail, and the cartera
+summary; valuation **history** via `valuation` movements (amount 0, cash
+unaffected); and a **Patrimonio neto** card on `/activos` = liquid global balance
++ investments value (FX-normalized).
+
+> **Decision change:** the originally-listed *opt-in `impacts_balance` for
+> investment accounts* was **dropped**. It doesn't integrate cleanly with the
+> transaction-based global balance — flipping a cartera to `impacts_balance=true`
+> would only stop deposits from reducing the balance, without adding asset value
+> (holdings aren't transactions). Net worth is instead a **dedicated computation**
+> (liquid + investments value), which is correct and avoids double-counting since
+> deposits already leave the liquid perimeter. A full Net-Worth card on the main
+> dashboard remains a separate future feature.
 
 ---
 

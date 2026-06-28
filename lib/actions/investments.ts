@@ -176,7 +176,13 @@ function computeAssetCurrentValue(
 }
 
 function emptyBuckets() {
-  return { cash_ars: 0, cash_usd: 0, cost_ars: 0, cost_usd: 0, value_ars: 0, value_usd: 0 }
+  return {
+    cash_ars: 0, cash_usd: 0,
+    cost_ars: 0, cost_usd: 0,
+    value_ars: 0, value_usd: 0,
+    realized_proceeds_ars: 0, realized_proceeds_usd: 0,
+    realized_cost_ars: 0, realized_cost_usd: 0,
+  }
 }
 
 // ─── Core derivation ─────────────────────────────────────────────────────────
@@ -223,10 +229,10 @@ async function deriveInvestmentData(): Promise<DerivedData | { error: string }> 
     return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
   }
 
-  // Movements (incl. opening) → cash deltas
+  // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
   const { data: movements, error: movError } = await supabase
     .from("investment_movements")
-    .select("account_id, amount_ars, amount_usd")
+    .select("account_id, type, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd")
     .in("account_id", accountIds)
   if (movError) return { error: movError.message }
   for (const m of movements ?? []) {
@@ -234,6 +240,12 @@ async function deriveInvestmentData(): Promise<DerivedData | { error: string }> 
     if (!s) continue
     s.cash_ars += Number(m.amount_ars ?? 0)
     s.cash_usd += Number(m.amount_usd ?? 0)
+    if (m.type === "sell") {
+      s.realized_proceeds_ars += Number(m.amount_ars ?? 0)
+      s.realized_proceeds_usd += Number(m.amount_usd ?? 0)
+      s.realized_cost_ars += Number(m.cost_basis_removed_ars ?? 0)
+      s.realized_cost_usd += Number(m.cost_basis_removed_usd ?? 0)
+    }
   }
 
   // Transfers touching an investment account → cash deltas (single-currency)
@@ -309,6 +321,10 @@ export async function getInvestmentOverview(): Promise<{
       total.cost_usd += s.cost_usd
       total.value_ars += s.value_ars
       total.value_usd += s.value_usd
+      total.realized_proceeds_ars += s.realized_proceeds_ars
+      total.realized_proceeds_usd += s.realized_proceeds_usd
+      total.realized_cost_ars += s.realized_cost_ars
+      total.realized_cost_usd += s.realized_cost_usd
       assetCount += s.asset_count
       assets.push(...(derived.assetsByAccount.get(s.account.id) ?? []))
     }
@@ -876,7 +892,7 @@ export async function revalueAsset(params: {
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
     const supabase = await createClient()
-    const { data: existing } = await supabase.from("assets").select("created_by").eq("id", params.assetId).maybeSingle()
+    const { data: existing } = await supabase.from("assets").select("created_by, account_id").eq("id", params.assetId).maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
     if (!memberOwnsOrAdmin(profile, existing.created_by as string | null)) {
       return { success: false, error: "No tenés permiso para modificar este activo" }
@@ -894,6 +910,23 @@ export async function revalueAsset(params: {
       })
       .eq("id", params.assetId)
     if (error) return { success: false, error: error.message }
+
+    // Historial de valuación (movimiento sin efecto sobre el efectivo: monto 0).
+    const parts: string[] = []
+    if (params.currentUnitPriceUsd != null) parts.push(`Precio US$${params.currentUnitPriceUsd}`)
+    if (params.currentUnitPriceArs != null) parts.push(`Precio $${params.currentUnitPriceArs}`)
+    if (params.statedValueUsd != null) parts.push(`Valor US$${params.statedValueUsd}`)
+    if (params.statedValueArs != null) parts.push(`Valor $${params.statedValueArs}`)
+    await supabase.from("investment_movements").insert({
+      account_id: existing.account_id,
+      type: "valuation",
+      asset_id: params.assetId,
+      amount_ars: 0,
+      amount_usd: 0,
+      notes: parts.join(" · ") || "Revaluación",
+      created_by: profile.id,
+    })
+
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {

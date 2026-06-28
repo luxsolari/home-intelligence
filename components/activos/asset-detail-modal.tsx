@@ -5,17 +5,20 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { OwnerBadge } from "./owner-badge"
-import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtUsd } from "./constants"
+import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor } from "./constants"
 import type { AssetView } from "@/lib/types"
 
 interface AssetDetailModalProps {
   asset: AssetView | null
+  rate: number
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function AssetDetailModal({ asset, open, onOpenChange }: AssetDetailModalProps) {
+export function AssetDetailModal({ asset, rate, open, onOpenChange }: AssetDetailModalProps) {
   if (!asset) return null
+  const u = pnl(asset.current_value_ars, asset.current_value_usd, Number(asset.cost_basis_ars), Number(asset.cost_basis_usd), rate)
+  const hasCost = Number(asset.cost_basis_ars) + Number(asset.cost_basis_usd) > 0
 
   const row = (label: string, value: string) => (
     <div className="flex justify-between">
@@ -49,6 +52,14 @@ export function AssetDetailModal({ asset, open, onOpenChange }: AssetDetailModal
             <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Costo base</p>
             {row("USD", fmtUsd(Number(asset.cost_basis_usd)))}
             {row("ARS", fmtArs(Number(asset.cost_basis_ars)))}
+            {hasCost && asset.status === "open" && (
+              <div className="flex justify-between pt-1">
+                <span className="text-muted-foreground">P&L no realizada</span>
+                <span className={cn("privacy-sensitive font-mono", pnlColor(u.abs))}>
+                  {fmtSignedUsd(u.abs)} ({u.pct >= 0 ? "+" : ""}{u.pct.toFixed(1)}%)
+                </span>
+              </div>
+            )}
           </div>
 
           {asset.cedear_ratio != null && (

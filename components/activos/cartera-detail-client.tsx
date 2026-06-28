@@ -29,7 +29,8 @@ import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
 import { OwnerBadge } from "./owner-badge"
-import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toUsd, type RateKey } from "./constants"
+import { cn } from "@/lib/utils"
+import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
@@ -43,6 +44,7 @@ const HISTORY_LABELS: Record<string, string> = {
   conversion: "Conversión",
   swap: "Swap",
   move: "Movimiento entre carteras",
+  valuation: "Revaluación",
 }
 
 interface Props {
@@ -95,6 +97,14 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
 
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
+  const unrealized = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
+  const realizedAbs =
+    toUsd(summary.realized_proceeds_ars, summary.realized_proceeds_usd, rate) -
+    toUsd(summary.realized_cost_ars, summary.realized_cost_usd, rate)
+  const hasDeployed = summary.cost_ars + summary.cost_usd > 0
+  const hasRealized =
+    summary.realized_proceeds_ars + summary.realized_proceeds_usd +
+    summary.realized_cost_ars + summary.realized_cost_usd !== 0
 
   return (
     <div className="space-y-6">
@@ -168,6 +178,24 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
           <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo ARS</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Desplegado</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
         </div>
+        {(hasDeployed || hasRealized) && (
+          <div className="mt-4 flex flex-wrap gap-8 border-t pt-4">
+            {hasDeployed && (
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">P&L no realizada</p>
+                <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(unrealized.abs))}>
+                  {fmtSignedUsd(unrealized.abs)} <span className="text-sm">({unrealized.pct >= 0 ? "+" : ""}{unrealized.pct.toFixed(1)}%)</span>
+                </p>
+              </div>
+            )}
+            {hasRealized && (
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">P&L realizada</p>
+                <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(realizedAbs))}>{fmtSignedUsd(realizedAbs)}</p>
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {/* Posiciones abiertas */}
@@ -219,7 +247,7 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
         )}
       </div>
 
-      <AssetDetailModal asset={selected} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
+      <AssetDetailModal asset={selected} rate={rate} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
     </div>
   )
 }

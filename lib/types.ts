@@ -352,7 +352,14 @@ export interface InvestmentRates {
 }
 
 /** Raw per-currency components for one investment account; the client applies the FX toggle. */
-export interface InvestmentAccountSummary {
+export interface RealizedBuckets {
+  realized_proceeds_ars: number
+  realized_proceeds_usd: number
+  realized_cost_ars: number
+  realized_cost_usd: number
+}
+
+export interface InvestmentAccountSummary extends RealizedBuckets {
   account: Account
   cash_ars: number
   cash_usd: number
@@ -373,7 +380,7 @@ export interface InvestmentOverview {
     cost_usd: number
     value_ars: number
     value_usd: number
-  }
+  } & RealizedBuckets
   asset_count: number
   account_count: number
   rates: InvestmentRates

@@ -12,7 +12,8 @@ import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
-import { RATE_LABELS, rateValue, fmtArs, fmtUsd, toArs, toUsd, type RateKey } from "./constants"
+import { cn } from "@/lib/utils"
+import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentOverview } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
@@ -21,11 +22,14 @@ interface ActivosClientProps {
   overview: InvestmentOverview
   accounts: Account[]
   currentUserId: string | null
+  /** Saldo líquido global (excluye inversiones) para el patrimonio neto. */
+  liquidArs: number
+  liquidUsd: number
   isAdmin: boolean
   isViewer: boolean
 }
 
-export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer }: ActivosClientProps) {
+export function ActivosClient({ overview, accounts, currentUserId, liquidArs, liquidUsd, isAdmin, isViewer }: ActivosClientProps) {
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -60,6 +64,9 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
     overview.total.cash_usd + overview.total.value_usd,
     rate,
   )
+  const netWorthUsd = toUsd(liquidArs, liquidUsd, rate) + totalValueUsd
+  const unrealized = pnl(overview.total.value_ars, overview.total.value_usd, overview.total.cost_ars, overview.total.cost_usd, rate)
+  const hasDeployed = overview.total.cost_ars + overview.total.cost_usd > 0
 
   return (
     <div className="space-y-6">
@@ -111,20 +118,30 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
       {/* Resumen */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Total USD</p>
+          <p className="text-sm text-muted-foreground">Patrimonio neto</p>
+          <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(netWorthUsd)}</p>
+          <p className="text-[11px] text-muted-foreground">líquido + inversiones</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-sm text-muted-foreground">Total inversiones</p>
           <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(totalValueUsd)}</p>
+          <p className="privacy-sensitive text-[11px] text-muted-foreground">{fmtArs(totalValueArs)}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Total ARS</p>
-          <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtArs(totalValueArs)}</p>
+          <p className="text-sm text-muted-foreground">P&L no realizada</p>
+          {hasDeployed ? (
+            <>
+              <p className={cn("privacy-sensitive font-mono text-2xl font-bold", pnlColor(unrealized.abs))}>{fmtSignedUsd(unrealized.abs)}</p>
+              <p className={cn("text-[11px]", pnlColor(unrealized.abs))}>{unrealized.pct >= 0 ? "+" : ""}{unrealized.pct.toFixed(1)}%</p>
+            </>
+          ) : (
+            <p className="font-mono text-2xl font-bold text-muted-foreground">—</p>
+          )}
         </Card>
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Activos</p>
+          <p className="text-sm text-muted-foreground">Posiciones</p>
           <p className="font-mono text-2xl font-bold">{overview.asset_count}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Carteras</p>
-          <p className="font-mono text-2xl font-bold">{overview.account_count}</p>
+          <p className="text-[11px] text-muted-foreground">{overview.account_count} carteras</p>
         </Card>
       </div>
 
@@ -164,7 +181,7 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
         </div>
       )}
 
-      <AssetDetailModal asset={selected} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
+      <AssetDetailModal asset={selected} rate={rate} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
     </div>
   )
 }

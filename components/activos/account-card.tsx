@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 import { OwnerBadge } from "./owner-badge"
-import { fmtArs, fmtUsd, toUsd } from "./constants"
+import { fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd } from "./constants"
 import type { InvestmentAccountSummary } from "@/lib/types"
 
 export function AccountCard({ summary, rate }: { summary: InvestmentAccountSummary; rate: number }) {
@@ -13,6 +14,8 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
   const deployedUsd = toUsd(summary.cost_ars, summary.cost_usd, rate)
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
   const cashPct = totalUsd > 0 ? Math.round((cashUsd / totalUsd) * 100) : 0
+  const u = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
+  const hasDeployed = summary.cost_ars + summary.cost_usd > 0
 
   return (
     <Link href={`/activos/${account.id}`}>
@@ -38,6 +41,14 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo USD</span><span className="privacy-sensitive font-mono">{fmtUsd(summary.cash_usd)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo ARS</span><span className="privacy-sensitive font-mono">{fmtArs(summary.cash_ars)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Desplegado</span><span className="privacy-sensitive font-mono">{fmtUsd(deployedUsd)}</span></div>
+          {hasDeployed && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">P&L no realizada</span>
+              <span className={cn("privacy-sensitive font-mono", pnlColor(u.abs))}>
+                {fmtSignedUsd(u.abs)} ({u.pct >= 0 ? "+" : ""}{u.pct.toFixed(1)}%)
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">

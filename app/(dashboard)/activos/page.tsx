@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
 import { getInvestmentOverview } from "@/lib/actions/investments"
 import { getAccounts } from "@/lib/actions/accounts"
+import { getCumulativeBalance } from "@/lib/actions/transactions"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { ActivosClient } from "@/components/activos/activos-client"
 import { CarteraForm } from "@/components/activos/cartera-form"
@@ -10,9 +11,10 @@ import { AssetForm } from "@/components/activos/asset-form"
 import type { Account } from "@/lib/types"
 
 export default async function ActivosPage() {
-  const [overviewResult, accountsResult, profile] = await Promise.all([
+  const [overviewResult, accountsResult, balanceResult, profile] = await Promise.all([
     getInvestmentOverview(),
     getAccounts(),
+    getCumulativeBalance(),
     getCurrentProfile(),
   ])
 
@@ -20,6 +22,7 @@ export default async function ActivosPage() {
   const isViewer = profile?.role === "viewer"
   const accounts = (accountsResult.data ?? []) as Account[]
   const investmentAccounts = accounts.filter((a) => a.type === "investment")
+  const liquid = balanceResult.data?.balance ?? { ars: 0, usd_oficial: 0, usd_crypto: 0 }
 
   if (!overviewResult.success || !overviewResult.data) {
     return (
@@ -49,7 +52,15 @@ export default async function ActivosPage() {
       </Header>
 
       <div className="space-y-6 p-6">
-        <ActivosClient overview={overviewResult.data} accounts={accounts} currentUserId={profile?.id ?? null} isAdmin={isAdmin} isViewer={isViewer} />
+        <ActivosClient
+          overview={overviewResult.data}
+          accounts={accounts}
+          currentUserId={profile?.id ?? null}
+          liquidArs={liquid.ars}
+          liquidUsd={liquid.usd_oficial}
+          isAdmin={isAdmin}
+          isViewer={isViewer}
+        />
       </div>
     </div>
   )
