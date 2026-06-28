@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.11.1";
+export const APP_VERSION = "0.12.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.12.0",
+    date: "2026-06-27",
+    title: "La Firma del Dueño",
+    changes: [
+      {
+        type: "new",
+        title: "Badge de propietario en tarjetas de cuenta y cartera",
+        description: "En vista General (datos de todos), cada tarjeta de cuenta bancaria, reserva, billetera digital y tarjeta de crédito ahora muestra el nombre del titular con un badge de color. Las carteras de inversión muestran el mismo badge debajo del nombre de la cartera. Evita confusión al ver múltiples cuentas con el mismo nombre pertenecientes a distintos usuarios.",
+      },
+    ],
+  },
   {
     version: "0.11.1",
     date: "2026-06-27",

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import type { CSSProperties } from "react"
 import { useRouter } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,7 +27,7 @@ import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { AccountForm, ACCOUNT_TYPE_LABELS } from "./account-form"
 import { AccountDetailsModal } from "./account-details-modal"
 import { deleteAccount } from "@/lib/actions/accounts"
-import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
+import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { useToast } from "@/hooks/use-toast"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Account, ExchangeRate } from "@/lib/types"
@@ -115,9 +116,20 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
             </span>
             <div className="min-w-0">
               <p className="privacy-sensitive truncate font-medium text-sm">{account.name}</p>
-              <Badge className={cn("mt-1 text-[10px]", getAccountTypeBadgeStyle(account.type))}>
-                {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
-              </Badge>
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                <Badge className={cn("text-[10px]", getAccountTypeBadgeStyle(account.type))}>
+                  {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                </Badge>
+                {account.creator && (
+                  <Badge
+                    variant="outline"
+                    className="privacy-sensitive h-4 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                    style={getUserBadgeStyle(account.creator.avatar_color ?? undefined) as CSSProperties}
+                  >
+                    {account.creator.full_name}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
 

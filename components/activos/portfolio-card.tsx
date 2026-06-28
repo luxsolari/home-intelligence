@@ -1,7 +1,9 @@
 "use client"
 
+import type { CSSProperties } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import {
   DropdownMenu,
@@ -12,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Plus, ArrowUpRight, MoreHorizontal, Edit, Power, PowerOff, Trash2 } from "lucide-react"
 import { PortfolioForm } from "./portfolio-form"
+import { getUserBadgeStyle } from "@/lib/utils"
 import type { Account, Asset } from "@/lib/types"
 
 interface PortfolioCardProps {
@@ -129,6 +132,16 @@ export function PortfolioCard({ account, cashBalance, assets, onAddAsset, onTogg
           </DropdownMenu>
         </div>
       </div>
+
+      {account.creator && (
+        <Badge
+          variant="outline"
+          className="privacy-sensitive w-fit h-4 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+          style={getUserBadgeStyle(account.creator.avatar_color ?? undefined) as CSSProperties}
+        >
+          {account.creator.full_name}
+        </Badge>
+      )}
 
       <div className="privacy-sensitive font-mono text-lg font-semibold leading-tight">
         {formatAmount(total, account.currency)}
