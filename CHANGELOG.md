@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] "El Desdoblamiento" - 2026-06-27
+
+### New
+- **Dos cotizaciones simultáneas en transferencias ARS→USD** — El formulario ahora muestra dos filas de conversión independientes: una para USD Oficial y otra para USD Crypto. Ambos montos se calculan automáticamente a partir del monto en pesos y pueden sobreescribirse de forma individual. Al guardar, se persisten `amount_usd_oficial` y `amount_usd_crypto` en el mismo registro, eliminando el dash (—) que aparecía en la columna USD Cr. de la tabla de transacciones.
+
 ## [0.12.0] "La Firma del Dueño" - 2026-06-27
 
 ### New
