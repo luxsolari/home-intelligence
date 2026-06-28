@@ -7,41 +7,34 @@ import {
 } from "./account-rules"
 
 describe("account rules", () => {
-  it("defaults savings inside and investments outside the global balance", () => {
+  it("excludes only legacy accounts from the global balance", () => {
+    expect(getAccountTypeDefaults("bank").impactsBalance).toBe(true)
     expect(getAccountTypeDefaults("savings").impactsBalance).toBe(true)
-    expect(getAccountTypeDefaults("investment").impactsBalance).toBe(false)
+    expect(getAccountTypeDefaults("cash").impactsBalance).toBe(true)
+    expect(getAccountTypeDefaults("legacy").impactsBalance).toBe(false)
   })
 
   it("matches explicit transfer endpoint account types", () => {
     expect(matchesRequiredAccountType("savings", "savings")).toBe(true)
-    expect(matchesRequiredAccountType("investment", "savings")).toBe(false)
+    expect(matchesRequiredAccountType("bank", "savings")).toBe(false)
     expect(matchesRequiredAccountType("bank", null)).toBe(true)
   })
 
-  it("keeps savings and investment transfer counterparties separate", () => {
+  it("keeps savings transfer counterparties separate from savings accounts", () => {
     expect(matchesTransferCounterparty("bank", "savings")).toBe(true)
-    expect(matchesTransferCounterparty("investment", "savings")).toBe(false)
-    expect(matchesTransferCounterparty("savings", "investment")).toBe(false)
+    expect(matchesTransferCounterparty("savings", "savings")).toBe(false)
+    expect(matchesTransferCounterparty("cash", null)).toBe(true)
   })
 
-  it("blocks investment to savings conversion while positions exist", () => {
-    expect(canConvertAccountType("investment", "savings", {
-      linkedAssetCount: 1,
-      deploymentCount: 1,
-    })).toEqual({
+  it("blocks account type conversions between different types", () => {
+    expect(canConvertAccountType("bank", "savings")).toEqual({
       allowed: false,
-      reason: "Desvinculá todos los activos antes de convertir la cartera en reserva",
+      reason: "Esta conversión de tipo de cuenta no está permitida",
     })
   })
 
-  it("allows clean investment/savings conversion in both directions", () => {
-    expect(canConvertAccountType("investment", "savings", {
-      linkedAssetCount: 0,
-      deploymentCount: 0,
-    }).allowed).toBe(true)
-    expect(canConvertAccountType("savings", "investment", {
-      linkedAssetCount: 0,
-      deploymentCount: 0,
-    }).allowed).toBe(true)
+  it("allows same-type 'conversion' (no-op)", () => {
+    expect(canConvertAccountType("bank", "bank").allowed).toBe(true)
+    expect(canConvertAccountType("savings", "savings").allowed).toBe(true)
   })
 })

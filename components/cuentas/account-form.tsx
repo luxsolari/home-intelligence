@@ -26,7 +26,6 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   digital_wallet: "Billetera Digital",
   credit_card:    "Tarjeta de Crédito",
   savings:        "Reserva",
-  investment:     "Cuenta de Inversión",
   legacy:         "Legado",
 }
 
@@ -43,9 +42,8 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // Legacy no es editable; investment se administra desde Activos salvo conversión desde ahorro.
   const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy"> | "">(
-    account?.type === "legacy" || account?.type === "investment" ? "" : (account?.type ?? ""),
+    account?.type === "legacy" ? "" : (account?.type ?? ""),
   )
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
   const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? true)
@@ -139,7 +137,6 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
                 onValueChange={(v) => {
                   const next = v as Exclude<Account["type"], "legacy">
                   setSelectedType(next)
-                  if (next === "investment") setImpactsBalance(false)
                   if (next === "savings") setImpactsBalance(false)
                   if (next === "credit_card") setImpactsBalance(false)
                 }}
@@ -150,13 +147,10 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(ACCOUNT_TYPE_LABELS)
-                    .filter(([value]) => value !== "legacy" && value !== "investment")
+                    .filter(([value]) => value !== "legacy")
                     .map(([value, label]) => (
                       <SelectItem key={value} value={value}>{label}</SelectItem>
                     ))}
-                  {account?.type === "savings" && (
-                    <SelectItem value="investment">Cuenta de Inversión</SelectItem>
-                  )}
                 </SelectContent>
               </Select>
             </div>

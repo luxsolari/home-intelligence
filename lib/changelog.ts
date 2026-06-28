@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.13.5";
+export const APP_VERSION = "0.14.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.14.0",
+    date: "2026-06-28",
+    title: "La Pizarra en Blanco",
+    changes: [
+      {
+        type: "removed",
+        title: "Módulo Activos eliminado para reconstrucción",
+        description: "El módulo de inversiones (carteras, activos, pools de efectivo, despliegues) fue removido completamente de la aplicación. Las cuentas de tipo inversión fueron convertidas a tipo reserva. El módulo será re-implementado desde cero con una arquitectura más sólida.",
+      },
+    ],
+  },
   {
     version: "0.13.5",
     date: "2026-06-27",

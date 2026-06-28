@@ -21,7 +21,6 @@ function account(overrides: Partial<Account>): Account {
     icon: "wallet",
     is_active: true,
     notes: null,
-    cash_ars: 0,
     created_by: "user-1",
     updated_by: "user-1",
     created_at: "",
@@ -131,52 +130,6 @@ describe("calculateAccountBalances", () => {
 
     expect(balances.ars).toBe(80_000)
     expect(balances.usd).toBe(20)
-  })
-
-  it("does not double-count internal transfers into investment cash pools", () => {
-    const balances = calculateAccountBalances(
-      [
-        account({ id: "bank", currency: "USD", initial_balance: 500 }),
-        account({ id: "portfolio", type: "investment", currency: "USD", initial_balance: 100 }),
-      ],
-      [
-        {
-          transaction_type: "transfer",
-          transaction_date: "2026-02-01",
-          account_id: "bank",
-          destination_account_id: "portfolio",
-          amount_ars: 0,
-          amount_usd_oficial: 100,
-          category: { is_internal_transfer: true },
-        },
-      ],
-    )
-
-    expect(balances.bank).toBe(400)
-    expect(balances.portfolio).toBe(100)
-  })
-
-  it("does not double-count internal transfers out of investment cash pools", () => {
-    const balances = calculateAccountBalances(
-      [
-        account({ id: "portfolio", type: "investment", currency: "USD", initial_balance: 100 }),
-        account({ id: "bank", currency: "USD", initial_balance: 0 }),
-      ],
-      [
-        {
-          transaction_type: "transfer",
-          transaction_date: "2026-02-01",
-          account_id: "portfolio",
-          destination_account_id: "bank",
-          amount_ars: 0,
-          amount_usd_oficial: 50,
-          category: { is_internal_transfer: true },
-        },
-      ],
-    )
-
-    expect(balances.portfolio).toBe(100)
-    expect(balances.bank).toBe(50)
   })
 
   it("ignores movements before each account opening date", () => {
@@ -295,33 +248,6 @@ describe("getGlobalBalanceFactor", () => {
 })
 
 describe("aggregateGlobalTotals", () => {
-  it("excludes asset deployments from global totals", () => {
-    const transaction = {
-      transaction_type: "expense" as const,
-      transaction_date: "2026-06-19",
-      account_id: "portfolio",
-      destination_account_id: null,
-      amount_ars: 370,
-      amount_usd_oficial: 0,
-      amount_usd_crypto: 0,
-      is_asset_deployment: true,
-    }
-
-    const balances = calculateAccountBalances(
-      [account({ id: "portfolio", type: "investment", initial_balance: 500 })],
-      [transaction],
-    )
-    const totals = aggregateGlobalTotals([transaction], new Map([["portfolio", true]]))
-
-    expect(balances.portfolio).toBe(130)
-    expect(totals.income.ars).toBe(0)
-    expect(totals.expense.ars).toBe(0)
-    expect(totals.transfer.ars).toBe(0)
-    expect(totals.balance.ars).toBe(0)
-    expect(totals.transfer_deducting.ars).toBe(0)
-    expect(totals.transfer_deducting_non_savings.ars).toBe(0)
-  })
-
   it("separates operational totals from opening and perimeter adjustments", () => {
     const totals = aggregateGlobalTotals(
       [

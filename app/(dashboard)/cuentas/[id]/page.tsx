@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
-import { getAccounts, getAccountBalance, getAccountTransactions, getAccountAssetTotal } from "@/lib/actions/accounts"
+import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
@@ -29,13 +29,11 @@ export default async function CuentaDetailPage({ params }: PageProps) {
 
   if (!account) notFound()
 
-  const isInvestment = account.type === "investment"
   const isCreditCard = account.type === "credit_card"
 
-  const [balanceResult, txResult, assetTotal] = await Promise.all([
+  const [balanceResult, txResult] = await Promise.all([
     getAccountBalance(id),
     getAccountTransactions(id),
-    isInvestment ? getAccountAssetTotal(id) : Promise.resolve({ ars: 0, usd: 0 }),
   ])
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
   const balance = balanceResult.balance
@@ -63,46 +61,22 @@ export default async function CuentaDetailPage({ params }: PageProps) {
       <div className="space-y-6 p-6">
         {/* Resumen de la cuenta */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {isInvestment ? (
-            /* Inversión: mostrar ARS y USD por separado */
-            <>
-              <Card className="p-4">
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Valor activos ARS</p>
-                  <p className="privacy-sensitive font-mono text-2xl font-bold">
-                    ${assetTotal.ars.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
-                    <span className="ml-1 text-sm font-normal text-muted-foreground">ARS</span>
-                  </p>
-                </div>
-              </Card>
-              <Card className="p-4">
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Valor activos USD</p>
-                  <p className="privacy-sensitive font-mono text-2xl font-bold">
-                    US${assetTotal.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
-                    <span className="ml-1 text-sm font-normal text-muted-foreground">USD</span>
-                  </p>
-                </div>
-              </Card>
-            </>
-          ) : (
-            <Card className="p-4">
-              <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">
-                  {isCreditCard
-                    ? balance < 0 ? "Deuda actual" : balance > 0 ? "Crédito a favor" : "Tarjeta saldada"
-                    : "Saldo actual"}
-                </p>
-                <p className={cn(
-                  "privacy-sensitive font-mono text-2xl font-bold",
-                  isCreditCard && balance < 0 ? "text-destructive" : "",
-                )}>
-                  {balance < 0 ? "-" : ""}{currencySymbol}{Math.abs(balance).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
-                  <span className="ml-1 text-sm font-normal text-muted-foreground">{account.currency}</span>
-                </p>
-              </div>
-            </Card>
-          )}
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">
+                {isCreditCard
+                  ? balance < 0 ? "Deuda actual" : balance > 0 ? "Crédito a favor" : "Tarjeta saldada"
+                  : "Saldo actual"}
+              </p>
+              <p className={cn(
+                "privacy-sensitive font-mono text-2xl font-bold",
+                isCreditCard && balance < 0 ? "text-destructive" : "",
+              )}>
+                {balance < 0 ? "-" : ""}{currencySymbol}{Math.abs(balance).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">{account.currency}</span>
+              </p>
+            </div>
+          </Card>
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tipo</p>
