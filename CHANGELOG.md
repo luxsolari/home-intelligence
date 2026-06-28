@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] "La Memoria de las Tasas" - 2026-06-27
+
+### Fixed
+- **Monto destino en cero al editar transferencias cruzadas** — Si la transferencia original había almacenado el importe USD en `amount_usd_crypto` en lugar de `amount_usd_oficial`, el formulario de edición mostraba $0.00 en el campo destino y bloqueaba el auto-cálculo. Ahora el formulario lee ambos campos y usa el primero que sea distinto de cero.
+
+### Improved
+- **Persistencia de montos por cotización** — En el panel de transferencias cruzadas (ARS↔USD), cada tipo de tasa (Oficial, Crypto, MEP, Tarjeta) recuerda de forma independiente el monto que fue calculado o ingresado manualmente. Cambiar de tasa ya no descarta el valor anterior: volver a una tasa visitada restaura el importe correspondiente. Modificar el monto origen reinicia todos los valores para que se recalculen con el nuevo importe.
+
+## [0.11.0] "La Doble Divisa" - 2026-06-28
+
+### New
+- **Doble pool de efectivo en carteras de inversión** — Las carteras de inversión rastrean efectivo en pesos y dólares por separado. Al registrar una transferencia hacia/desde la cartera, el pool correspondiente se actualiza automáticamente según la moneda de la cuenta origen/destino.
+- **Panel de conversión de efectivo en cartera** — Nuevo panel "Convertir" en la cartera de inversión para mover fondos entre el pool ARS y el pool USD al tipo de cambio cripto del momento (editable). Soporta ARS → USD y USD → ARS con validación de saldo disponible.
+
+### Improved
+- **Tarjeta de salud del portafolio rediseñada** — Tres columnas: Efectivo USD, Efectivo ARS y Distribuido en activos. El total del portafolio combina ambas monedas usando el tipo de cambio cripto vigente.
+
 ## [0.10.5] "La Ronda de Precios" - 2026-06-27
 
 ### New

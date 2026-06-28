@@ -107,34 +107,49 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
   const [selectedRateType, setSelectedRateType] = useState<string>("usd_oficial")
   const [originAmount, setOriginAmount] = useState<string>("")
-  const [destinationAmount, setDestinationAmount] = useState<string>("")
-  const [isDestinationManuallySet, setIsDestinationManuallySet] = useState(false)
+  // Mapa de montos destino por tipo de cotización, para persistir entre cambios de tasa
+  const [destinationAmounts, setDestinationAmounts] = useState<Record<string, string>>({})
+  // Conjunto de tasas cuyos montos fueron sobreescritos manualmente por el usuario
+  const [manualRates, setManualRates] = useState<Set<string>>(new Set())
 
   const selectedRate = (exchangeRates ?? []).find((r) => r.rate_type === selectedRateType) ?? null
 
-  // Populate amounts when editing an existing cross-currency internal transfer
+  // Monto destino y flag de override para la tasa actualmente seleccionada
+  const destinationAmount = destinationAmounts[selectedRateType] ?? ""
+  const isCurrentRateManual = manualRates.has(selectedRateType)
+
+  // Poblar montos al editar una transferencia cruzada existente
   useEffect(() => {
     if (!isEditing || !transaction || !isCrossCurrency) return
-    setOriginAmount(
-      String(Math.abs(Number(originCurrency === "ARS" ? transaction.amount_ars : transaction.amount_usd_oficial)) || "")
-    )
-    setDestinationAmount(
-      String(Math.abs(Number(destinationCurrency === "USD" ? transaction.amount_usd_oficial : transaction.amount_ars)) || "")
-    )
-    setIsDestinationManuallySet(true)
+    const originAmt = originCurrency === "ARS"
+      ? Math.abs(Number(transaction.amount_ars))
+      : Math.abs(Number(transaction.amount_usd_oficial))
+    setOriginAmount(String(originAmt || ""))
+
+    // Buscar el monto destino en ambos campos por si fue guardado en amount_usd_crypto
+    const destAmt = destinationCurrency === "USD"
+      ? (Math.abs(Number(transaction.amount_usd_oficial)) || Math.abs(Number(transaction.amount_usd_crypto)) || 0)
+      : Math.abs(Number(transaction.amount_ars))
+    if (destAmt > 0) {
+      setDestinationAmounts({ usd_oficial: String(destAmt) })
+      setManualRates(new Set(["usd_oficial"]))
+    } else {
+      setDestinationAmounts({})
+      setManualRates(new Set())
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, isCrossCurrency])
 
-  // Auto-fill destination when origin or rate changes (only when not manually overridden)
+  // Auto-fill: calcula el monto destino para la tasa activa cuando no hay un valor guardado
   useEffect(() => {
-    if (!isCrossCurrency || isDestinationManuallySet || !selectedRate) return
+    if (!isCrossCurrency || !selectedRate || destinationAmounts[selectedRateType] !== undefined) return
     const origin = parseFloat(originAmount) || 0
-    if (origin === 0) { setDestinationAmount(""); return }
+    if (origin === 0) return
     const computed = originCurrency === "ARS"
       ? origin / selectedRate.sell_rate
       : origin * selectedRate.buy_rate
-    setDestinationAmount(computed.toFixed(2))
-  }, [originAmount, selectedRateType, isDestinationManuallySet, isCrossCurrency, selectedRate, originCurrency])
+    setDestinationAmounts((prev) => ({ ...prev, [selectedRateType]: computed.toFixed(2) }))
+  }, [originAmount, selectedRateType, destinationAmounts, isCrossCurrency, selectedRate, originCurrency])
 
   useEffect(() => {
     if (selectedAccountId && !availableAccounts.some((account) => account.id === selectedAccountId)) {
@@ -484,7 +499,12 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     <AmountInput
                       name={originCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
                       value={originAmount}
-                      onChange={(e) => { setOriginAmount(e.target.value); setIsDestinationManuallySet(false) }}
+                      onChange={(e) => {
+                        setOriginAmount(e.target.value)
+                        // Limpiar todos los montos guardados para que se recalculen con el nuevo origen
+                        setDestinationAmounts({})
+                        setManualRates(new Set())
+                      }}
                       placeholder="0.00"
                       className="max-w-full"
                     />
@@ -493,7 +513,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     <Label className="block mb-1">Cotización</Label>
                     <Select
                       value={selectedRateType}
-                      onValueChange={(v) => { setSelectedRateType(v); setIsDestinationManuallySet(false) }}
+                      onValueChange={setSelectedRateType}
                       disabled={!exchangeRates?.length}
                     >
                       <SelectTrigger className="w-[108px]">
@@ -516,7 +536,11 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     <AmountInput
                       name={destinationCurrency === "ARS" ? "amount_ars" : "amount_usd_oficial"}
                       value={destinationAmount}
-                      onChange={(e) => { setDestinationAmount(e.target.value); setIsDestinationManuallySet(true) }}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setDestinationAmounts((prev) => ({ ...prev, [selectedRateType]: v }))
+                        setManualRates((prev) => new Set([...prev, selectedRateType]))
+                      }}
                       placeholder="0.00"
                       className="max-w-full"
                     />
@@ -524,7 +548,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                 </div>
                 {selectedRate && (
                   <p className="text-xs text-muted-foreground">
-                    {isDestinationManuallySet && (parseFloat(originAmount) || 0) > 0 && (parseFloat(destinationAmount) || 0) > 0
+                    {isCurrentRateManual && (parseFloat(originAmount) || 0) > 0 && (parseFloat(destinationAmount) || 0) > 0
                       ? `Tasa efectiva: $${(
                           originCurrency === "ARS"
                             ? (parseFloat(originAmount) || 0) / (parseFloat(destinationAmount) || 1)
