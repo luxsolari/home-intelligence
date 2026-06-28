@@ -1,0 +1,258 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Pencil, Trash2, Loader2 } from "lucide-react"
+import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useToast } from "@/hooks/use-toast"
+import { deleteInvestmentAccount } from "@/lib/actions/investments"
+import { formatDateOnlyCompactAR } from "@/lib/date-utils"
+import { AssetsList } from "./assets-list"
+import { AssetDetailModal } from "./asset-detail-modal"
+import { AssetForm } from "./asset-form"
+import { CarteraForm } from "./cartera-form"
+import { CashFlowDialog } from "./cash-flow-dialog"
+import { ConversionDialog } from "./conversion-dialog"
+import { TransferBetweenDialog } from "./transfer-between-dialog"
+import { OwnerBadge } from "./owner-badge"
+import { cn } from "@/lib/utils"
+import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
+import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
+
+const RATE_STORAGE_KEY = "investments_display_rate"
+
+const HISTORY_LABELS: Record<string, string> = {
+  deposit: "Depósito",
+  withdraw: "Retiro",
+  opening: "Efectivo inicial",
+  buy: "Compra",
+  sell: "Venta",
+  conversion: "Conversión",
+  swap: "Swap",
+  move: "Movimiento entre carteras",
+  valuation: "Revaluación",
+}
+
+interface Props {
+  detail: InvestmentAccountDetail
+  accounts: Account[]
+  currentUserId: string | null
+  isAdmin: boolean
+  isViewer: boolean
+}
+
+export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, isViewer }: Props) {
+  const router = useRouter()
+  const { toast } = useToast()
+  const [rateKey, setRateKey] = useState<RateKey>(() => {
+    if (typeof window === "undefined") return "crypto"
+    const saved = localStorage.getItem(RATE_STORAGE_KEY)
+    return saved === "crypto" || saved === "oficial" || saved === "mep" ? saved : "crypto"
+  })
+  const [selected, setSelected] = useState<AssetView | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  async function handleDeleteCartera() {
+    setDeleting(true)
+    try {
+      const result = await deleteInvestmentAccount(detail.summary.account.id)
+      if (result.success && result.pending) {
+        toast({ title: "Solicitud enviada", description: "Pendiente de aprobación del administrador." })
+        return
+      }
+      if (result.success) {
+        toast({ title: "Cartera eliminada" })
+        router.push("/activos")
+        return
+      }
+      toast({ title: "Error", description: result.error, variant: "destructive" })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const rate = rateValue(detail.rates, rateKey)
+  const { summary } = detail
+  const account = summary.account
+
+  const investmentAccounts = useMemo(() => accounts.filter((a) => a.type === "investment"), [accounts])
+  const counterpartyAccounts = useMemo(
+    () => accounts.filter((a) => a.type !== "investment" && a.type !== "legacy" && a.is_active),
+    [accounts],
+  )
+  const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
+
+  const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
+  const unrealized = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
+  const realizedAbs =
+    toUsd(summary.realized_proceeds_ars, summary.realized_proceeds_usd, rate) -
+    toUsd(summary.realized_cost_ars, summary.realized_cost_usd, rate)
+  const hasDeployed = summary.cost_ars + summary.cost_usd > 0
+  const hasRealized =
+    summary.realized_proceeds_ars + summary.realized_proceeds_usd +
+    summary.realized_cost_ars + summary.realized_cost_usd !== 0
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Cotización</span>
+          <Select value={rateKey} onValueChange={(v) => { setRateKey(v as RateKey); localStorage.setItem(RATE_STORAGE_KEY, v) }}>
+            <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["crypto", "oficial", "mep"] as RateKey[]).map((k) => <SelectItem key={k} value={k}>{RATE_LABELS[k]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {!isViewer && (
+          <div className="flex flex-wrap gap-2">
+            <AssetForm accounts={investmentAccounts} defaultAccountId={account.id} />
+            {counterpartyAccounts.length > 0 && (
+              <>
+                <CashFlowDialog mode="deposit" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>} />
+                <CashFlowDialog mode="withdraw" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>} />
+              </>
+            )}
+            <ConversionDialog investmentAccounts={investmentAccounts} defaultInvestmentId={account.id}
+              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
+            {investmentAccounts.length > 1 && (
+              <TransferBetweenDialog investmentAccounts={investmentAccounts} defaultFromId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
+            )}
+            <CarteraForm
+              cartera={account}
+              openingArs={summary.cash_ars}
+              openingUsd={summary.cash_usd}
+              trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
+            />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
+                  <Trash2 className="h-4 w-4" /> {isAdmin ? "Eliminar" : "Solicitar baja"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{isAdmin ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {isAdmin
+                      ? `Se eliminará "${account.name}" junto con todas sus posiciones y movimientos. Los depósitos/retiros quedarán sin cartera asociada. Esta acción no se puede deshacer.`
+                      : "Se enviará una solicitud de eliminación al administrador."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteCartera} disabled={deleting} className="gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {isAdmin ? "Eliminar" : "Enviar solicitud"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
+      </div>
+
+      {/* Resumen */}
+      <Card className="p-4">
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
+          <h2 className="font-serif text-lg font-semibold">{account.name}</h2>
+          {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
+          <OwnerBadge creator={account.creator} />
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-4">
+          <div><p className="text-[10px] uppercase text-muted-foreground">Total valorizado</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo USD</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(summary.cash_usd)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo ARS</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">Desplegado</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
+        </div>
+        {(hasDeployed || hasRealized) && (
+          <div className="mt-4 flex flex-wrap gap-8 border-t pt-4">
+            {hasDeployed && (
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">P&L no realizada</p>
+                <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(unrealized.abs))}>
+                  {fmtSignedUsd(unrealized.abs)} <span className="text-sm">({unrealized.pct >= 0 ? "+" : ""}{unrealized.pct.toFixed(1)}%)</span>
+                </p>
+              </div>
+            )}
+            {hasRealized && (
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">P&L realizada</p>
+                <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(realizedAbs))}>{fmtSignedUsd(realizedAbs)}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* Posiciones abiertas */}
+      <div>
+        <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
+        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={investmentAccounts} currentUserId={currentUserId} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
+      </div>
+
+      {/* Posiciones cerradas */}
+      {detail.closed_assets.length > 0 && (
+        <details className="rounded-lg border p-4">
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Posiciones cerradas ({detail.closed_assets.length})</summary>
+          <div className="mt-3 space-y-1 text-sm">
+            {detail.closed_assets.map((a) => (
+              <button key={a.id} type="button" onClick={() => setSelected(a)} className="flex w-full justify-between py-1 text-left hover:text-foreground">
+                <span className="privacy-sensitive">{a.name}</span>
+                <span className="text-xs text-muted-foreground">{a.closed_at ? formatDateOnlyCompactAR(a.closed_at) : ""}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {/* Historial */}
+      <div>
+        <h3 className="mb-3 font-serif text-lg font-semibold">Historial</h3>
+        {detail.history.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Sin movimientos.</p>
+        ) : (
+          <div className="rounded-lg border divide-y">
+            {detail.history.map((h) => {
+              const amount = h.amount_usd !== 0 ? fmtUsd(h.amount_usd) : fmtArs(h.amount_ars)
+              const positive = (h.amount_usd || h.amount_ars) >= 0
+              return (
+                <div key={h.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
+                  <div>
+                    <span className="font-medium">{HISTORY_LABELS[h.type] ?? h.type}</span>
+                    {h.asset_name && <span className="privacy-sensitive text-muted-foreground"> · {h.asset_name}</span>}
+                    {h.description && <span className="text-muted-foreground"> · {h.description}</span>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`privacy-sensitive font-mono ${positive ? "text-income" : "text-foreground"}`}>{amount}</span>
+                    <span className="text-xs text-muted-foreground">{formatDateOnlyCompactAR(h.date)}</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <AssetDetailModal asset={selected} rate={rate} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
+    </div>
+  )
+}

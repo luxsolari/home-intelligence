@@ -12,11 +12,50 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.14.0";
+export const APP_VERSION = "0.15.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.0",
+    date: "2026-06-28",
+    title: "El Patrimonio",
+    description:
+      "El módulo de Activos vuelve, reconstruido desde cero sobre una base sólida: todos los saldos se calculan, nada se guarda con triggers frágiles.",
+    changes: [
+      {
+        type: "new",
+        title: "Carteras de inversión multi-moneda",
+        description:
+          "Cada cartera (Binance, Nexo, IOL, etc.) mantiene efectivo en ARS y USD a la vez. Podés crearlas con su efectivo inicial, editarlas y eliminarlas. Quedan fuera del balance global, como las reservas.",
+      },
+      {
+        type: "new",
+        title: "Activos de todo tipo, con o sin plataforma",
+        description:
+          "Cripto (con precio en vivo y alta automática al seguimiento), acciones, CEDEARs, bonos y FCIs dentro de una cartera; e inmuebles, oro y objetos de valor sin plataforma, que van a una cartera 'Patrimonio'.",
+      },
+      {
+        type: "new",
+        title: "Flujos de efectivo e inversión",
+        description:
+          "Depósitos y retiros entre cuentas y carteras, conversiones ARS↔USD dentro de la plataforma, transferencias entre carteras, compra y venta de activos, swaps cripto y movimientos de un activo entre carteras.",
+      },
+      {
+        type: "new",
+        title: "Ganancia/pérdida y patrimonio neto",
+        description:
+          "P&L no realizada (valor actual vs. costo) y realizada (ventas), con cotización configurable (cripto/oficial/MEP). Tarjeta de Patrimonio neto que suma el saldo líquido y el valor de las inversiones.",
+      },
+      {
+        type: "new",
+        title: "Historial y propiedad",
+        description:
+          "Cada cartera muestra su línea de tiempo unificada (depósitos, compras, ventas, conversiones, revaluaciones). Carteras y activos muestran quién los creó, y los miembros sólo pueden operar sobre lo propio.",
+      },
+    ],
+  },
   {
     version: "0.14.0",
     date: "2026-06-28",

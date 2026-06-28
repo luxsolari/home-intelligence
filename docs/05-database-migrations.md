@@ -108,6 +108,24 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20260619000003_fix_deployment_transaction_semantics.sql` | Corrige despliegues existentes a tipo gasto |
 | `20260619000004_atomic_asset_deployments.sql` | Sincronización atómica y timezone-aware de despliegues |
 | `20260619000005_savings_and_investment_transfers.sql` | Tipo savings, categorías separadas y restricciones de origen/destino |
+| `20260619000006_fixup_deleted_seed_categories.sql` | Corrección de categorías semilla eliminadas |
+| `20260619000007_recategorize_by_description.sql` | Recategorización por descripción |
+| `20260619000008_drop_unused_seeded_categories.sql` | Elimina categorías semilla sin uso |
+| `20260619000009_remap_transf_internas_legado.sql` | Remapea transferencias internas legacy |
+| `20260619000010_wipe_all_user_data.sql` | Limpieza controlada de datos de usuario para reset local |
+| `20260619000011_fresh_category_defaults.sql` | Defaults frescos de categorías |
+| `20260624000000_rename_savings_categories_to_reservas.sql` | Renombra categorías de ahorro a reservas |
+| `20260627000001_seed_crypto_prices.sql` | Seed de precios cripto |
+| `20260628000000_portfolio_dual_currency.sql` | Doble moneda en carteras legacy |
+| `20260628000001_investment_cash_pool_transaction_trigger.sql` | Trigger legacy para pool de efectivo de inversión |
+| `20260628000002_reverse_investment_cash_pool_before_delete.sql` | Reversa de pool legacy antes de eliminar transacciones |
+| `20260628000003_remove_activos_module.sql` | Elimina el módulo de inversiones anterior para reconstrucción |
+| `20260629000000_readd_investment_account_type.sql` | Reagrega el tipo `investment`, actualiza semántica de transferencias y resembra categorías de inversión |
+| `20260629000001_create_assets_table.sql` | Nueva tabla `assets` para posiciones de inversión con RLS endurecido |
+| `20260629000002_create_investment_movements.sql` | Ledger `investment_movements` para efectivo, compras, ventas, swaps, movimientos y valuaciones |
+| `20260629000003_asset_permissions_plumbing.sql` | Agrega `asset` a constraints de permisos y solicitudes de edición |
+| `20260629000004_investment_rpcs.sql` | RPC transaccional `apply_asset_change` y helpers de autorización para cambios de activos |
+| `20260629000005_investment_phase2_rpcs.sql` | RPCs transaccionales para swaps y movimientos entre carteras |
 
 ## Adding a New Migration
 
@@ -138,4 +156,4 @@ See [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer
 ---
 
 **Last Updated**: June 2026
-**Current Migration Version**: `20260619000005`
+**Current Migration Version**: `20260629000005`

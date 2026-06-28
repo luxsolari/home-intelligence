@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "legacy"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment" | "legacy"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -58,7 +58,7 @@ export interface Account {
 
 export interface PendingDeletion {
   id: string
-  resource_type: "transaction" | "subscription" | "category" | "account"
+  resource_type: "transaction" | "subscription" | "category" | "account" | "asset"
   resource_id: string
   requested_by: string
   requested_at: string
@@ -79,7 +79,7 @@ export type PermissionScope = "own" | "others_member" | "others_admin"
 
 export interface PendingEdit {
   id: string
-  resource_type: "transaction" | "subscription" | "account"
+  resource_type: "transaction" | "subscription" | "account" | "asset"
   resource_id: string
   requested_by: string | null
   requested_at: string
@@ -99,7 +99,7 @@ export interface PendingEditWithDetail extends PendingEdit {
 export interface MemberPermission {
   id: string
   user_id: string | null   // null = global default
-  resource_type: "transaction" | "subscription" | "category" | "account"
+  resource_type: "transaction" | "subscription" | "category" | "account" | "asset"
   edit_mode: EditMode                          // own records
   others_member_edit_mode: EditMode            // other members' records
   others_admin_edit_mode: OthersAdminEditMode  // admin-owned records (capped, no 'allow')
@@ -268,4 +268,141 @@ export interface KPIData {
     expenses: number
     income: number
   }
+}
+
+// ─── Investments module ──────────────────────────────────────────────────────
+// See docs/16-investments-module-design.md
+
+export type AssetType =
+  | "crypto"
+  | "stock"
+  | "cedear"
+  | "bond"
+  | "fci"
+  | "real_estate"
+  | "hard_asset"
+
+export type InvestmentMovementType =
+  | "opening"
+  | "conversion"
+  | "buy"
+  | "sell"
+  | "swap"
+  | "move"
+  | "valuation"
+
+export interface Asset {
+  id: string
+  account_id: string
+  type: AssetType
+  name: string
+  ticker: string | null
+  coin_id: string | null
+  quantity: number | null
+  cost_basis_ars: number
+  cost_basis_usd: number
+  stated_value_ars: number | null
+  stated_value_usd: number | null
+  current_unit_price_ars: number | null
+  current_unit_price_usd: number | null
+  cedear_ratio: number | null
+  metadata: Record<string, unknown> | null
+  status: "open" | "closed"
+  notes: string | null
+  opened_at: string
+  closed_at: string | null
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+  creator?: { full_name: string; avatar_color: string | null } | null
+}
+
+export interface InvestmentMovement {
+  id: string
+  account_id: string
+  type: InvestmentMovementType
+  asset_id: string | null
+  counter_asset_id: string | null
+  amount_ars: number
+  amount_usd: number
+  quantity_delta: number | null
+  counter_quantity_delta: number | null
+  cost_basis_removed_ars: number | null
+  cost_basis_removed_usd: number | null
+  group_id: string | null
+  occurred_at: string
+  movement_date: string
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** An open/closed position enriched with its current value split by currency bucket. */
+export interface AssetView extends Asset {
+  current_value_ars: number
+  current_value_usd: number
+}
+
+/** ARS-per-USD rates used for client-side FX normalization (configurable per view). */
+export interface InvestmentRates {
+  oficial: number
+  crypto: number
+  mep: number
+}
+
+/** Raw per-currency components for one investment account; the client applies the FX toggle. */
+export interface RealizedBuckets {
+  realized_proceeds_ars: number
+  realized_proceeds_usd: number
+  realized_cost_ars: number
+  realized_cost_usd: number
+}
+
+export interface InvestmentAccountSummary extends RealizedBuckets {
+  account: Account
+  cash_ars: number
+  cash_usd: number
+  cost_ars: number // deployed at cost
+  cost_usd: number
+  value_ars: number // current value bucket
+  value_usd: number
+  asset_count: number
+}
+
+export interface InvestmentOverview {
+  accounts: InvestmentAccountSummary[]
+  assets: AssetView[] // all open positions across accounts, for the grouped list
+  total: {
+    cash_ars: number
+    cash_usd: number
+    cost_ars: number
+    cost_usd: number
+    value_ars: number
+    value_usd: number
+  } & RealizedBuckets
+  asset_count: number
+  account_count: number
+  rates: InvestmentRates
+}
+
+export interface InvestmentHistoryEntry {
+  id: string
+  kind: "transfer" | "movement"
+  type: string
+  date: string // YYYY-MM-DD
+  occurred_at: string | null
+  amount_ars: number
+  amount_usd: number
+  description: string | null
+  asset_name: string | null
+}
+
+export interface InvestmentAccountDetail {
+  summary: InvestmentAccountSummary
+  assets: AssetView[]
+  closed_assets: AssetView[]
+  history: InvestmentHistoryEntry[]
+  rates: InvestmentRates
 }

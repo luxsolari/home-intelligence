@@ -16,6 +16,7 @@ import {
   CreditCard,
   DollarSign,
   Wallet,
+  LineChart,
   Settings,
   Shield,
   Info,
@@ -32,6 +33,7 @@ const navigation = [
   { name: "Suscripciones", href: "/suscripciones", icon: CreditCard },
   { name: "Cotizaciones", href: "/cotizaciones", icon: DollarSign },
   { name: "Cuentas", href: "/cuentas", icon: Wallet },
+  { name: "Activos", href: "/activos", icon: LineChart },
 ]
 
 const secondaryNavigation = [
@@ -70,7 +72,7 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
         <nav className="space-y-1 px-3 py-3">
         <div className="mb-2 px-3 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Principal</div>
         {navigation.map((item) => {
-          const isActive = pathname === item.href
+          const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`))
           return (
             <Link
               key={item.name}

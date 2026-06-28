@@ -26,6 +26,16 @@ describe("account rules", () => {
     expect(matchesTransferCounterparty("cash", null)).toBe(true)
   })
 
+  it("gates investment carteras the same way as savings", () => {
+    expect(matchesTransferCounterparty("bank", "investment")).toBe(true)
+    expect(matchesTransferCounterparty("investment", "investment")).toBe(false)
+    expect(matchesTransferCounterparty("savings", "investment")).toBe(true)
+  })
+
+  it("treats investment as off the global balance by default", () => {
+    expect(getAccountTypeDefaults("investment").impactsBalance).toBe(false)
+  })
+
   it("blocks account type conversions between different types", () => {
     expect(canConvertAccountType("bank", "savings")).toEqual({
       allowed: false,

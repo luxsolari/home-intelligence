@@ -174,6 +174,7 @@ export async function getDataStats(): Promise<Record<string, number>> {
     { key: "subscriptions", table: "subscriptions" },
     { key: "exchange_rates", table: "exchange_rates" },
     { key: "accounts", table: "accounts" },
+    { key: "assets", table: "assets" },
   ]
 
   for (const { key, table } of tables) {

@@ -79,6 +79,9 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     : accounts.filter((a) => {
         const isActiveOrExisting = a.is_active || a.id === transaction?.account_id
         if (!matchesTransferCounterparty(a.type, linkedDestinationAccountType)) return false
+        // Las carteras de inversión sólo participan en transferencias (su efectivo
+        // se gestiona desde /activos); no como cuenta de un gasto/ingreso directo.
+        if (a.type === "investment" && selectedType !== "transfer") return false
         return isActiveOrExisting
       })
 

@@ -35,7 +35,7 @@ const FIELD_TO_COLUMN = {
 
 export async function upsertMemberPermission(
   userId: string | null,
-  resourceType: "transaction" | "subscription" | "category" | "account",
+  resourceType: "transaction" | "subscription" | "category" | "account" | "asset",
   field: "own" | "others_member" | "others_admin",
   mode: EditMode,
 ): Promise<{ success: boolean; error?: string }> {
@@ -91,7 +91,7 @@ export async function upsertMemberPermission(
 
 export async function deleteMemberPermission(
   userId: string,
-  resourceType: "transaction" | "subscription" | "category" | "account",
+  resourceType: "transaction" | "subscription" | "category" | "account" | "asset",
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const profile = await getCurrentProfile()

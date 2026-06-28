@@ -27,20 +27,28 @@ export async function getNotifications(): Promise<AppNotification[]> {
     if (user) {
       // Fetch resource labels helper
       async function getResourceLabel(
-        resourceType: "transaction" | "subscription",
+        resourceType: string,
         resourceId: string,
       ): Promise<string> {
         if (resourceType === "transaction") {
           const { data } = await supabase.from("transactions").select("description").eq("id", resourceId).single()
           return data?.description || "una transacción"
         }
-        const { data } = await supabase.from("subscriptions").select("service_name").eq("id", resourceId).single()
-        return data?.service_name || "una suscripción"
+        if (resourceType === "asset") {
+          const { data } = await supabase.from("assets").select("name").eq("id", resourceId).single()
+          return data?.name || "un activo"
+        }
+        if (resourceType === "subscription") {
+          const { data } = await supabase.from("subscriptions").select("service_name").eq("id", resourceId).single()
+          return data?.service_name || "una suscripción"
+        }
+        return "un registro"
       }
 
       const RESOURCE_ROUTE: Record<string, string> = {
         transaction: "/transacciones",
         subscription: "/suscripciones",
+        asset: "/activos",
       }
 
       const [{ data: unresolvedDeletions }, { data: unresolvedEdits }] = await Promise.all([

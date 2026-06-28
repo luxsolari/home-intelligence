@@ -20,14 +20,17 @@ const RESOURCE_LABELS: Record<string, string> = {
   subscription: "Suscripciones",
   category:     "Categorías",
   account:      "Cuentas",
+  asset:        "Activos",
 }
+
+const RESOURCE_TYPES = ["transaction", "subscription", "category", "account", "asset"] as const
 
 interface SettingsPermissionsProps {
   permissions: MemberPermission[]
   profiles: Profile[]
 }
 
-type ResourceType = "transaction" | "subscription" | "category" | "account"
+type ResourceType = (typeof RESOURCE_TYPES)[number]
 type PermField = "own" | "others_member" | "others_admin"
 
 // ── Reusable mode selector ────────────────────────────────────────────────────
@@ -213,7 +216,7 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
         <div className="rounded-lg border overflow-x-auto">
           <PermissionGridHeader />
           <div className="divide-y">
-            {(["transaction", "subscription", "category", "account"] as ResourceType[]).map((type) => (
+            {RESOURCE_TYPES.map((type) => (
               <GlobalPermissionRow
                 key={type}
                 resourceType={type}
@@ -252,7 +255,7 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
                 </div>
                 <PermissionGridHeader />
                 <div className="divide-y">
-                  {(["transaction", "subscription", "category", "account"] as ResourceType[]).map((type) => (
+                  {RESOURCE_TYPES.map((type) => (
                     <UserPermissionRow
                       key={type}
                       profile={profile}

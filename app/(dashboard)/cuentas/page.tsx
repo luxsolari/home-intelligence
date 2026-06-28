@@ -103,7 +103,7 @@ export default async function CuentasPage() {
         </div>
 
         <AccountsList
-          accounts={accounts}
+          accounts={accounts.filter((a) => a.type !== "investment")}
           isAdmin={isAdmin}
           isViewer={isViewer}
           balances={balances}

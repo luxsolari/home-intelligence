@@ -26,7 +26,7 @@ export async function getPendingDeletions(): Promise<{
 
     const rows = (data || []) as Array<{
       id: string
-      resource_type: "transaction" | "subscription" | "category" | "account"
+      resource_type: "transaction" | "subscription" | "category" | "account" | "asset"
       resource_id: string
       requested_by: string
       requested_at: string
@@ -54,8 +54,9 @@ export async function getPendingDeletions(): Promise<{
     const subIds = rows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
     const categoryIds = rows.filter((r) => r.resource_type === "category").map((r) => r.resource_id)
     const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
+    const assetIds = rows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
 
-    const [txRes, subRes, categoryRes, accountRes] = await Promise.all([
+    const [txRes, subRes, categoryRes, accountRes, assetRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
@@ -68,12 +69,16 @@ export async function getPendingDeletions(): Promise<{
       accountIds.length > 0
         ? supabase.from("accounts").select("id, name").in("id", accountIds)
         : { data: [], error: null },
+      assetIds.length > 0
+        ? supabase.from("assets").select("id, name").in("id", assetIds)
+        : { data: [], error: null },
     ])
 
     const txMap = new Map((txRes.data || []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
     const subMap = new Map((subRes.data || []).map((r: { id: string; service_name: string }) => [r.id, r]))
     const categoryMap = new Map((categoryRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const accountMap = new Map((accountRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
+    const assetMap = new Map((assetRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
 
     const result: PendingDeletionWithDetail[] = rows.map((row) => {
       let resource_label = `ID: ${row.resource_id.slice(0, 8)}…`
@@ -89,6 +94,9 @@ export async function getPendingDeletions(): Promise<{
       } else if (row.resource_type === "account") {
         const account = accountMap.get(row.resource_id) as { name: string } | undefined
         if (account) resource_label = account.name
+      } else if (row.resource_type === "asset") {
+        const asset = assetMap.get(row.resource_id) as { name: string } | undefined
+        if (asset) resource_label = asset.name
       }
       return { ...row, requester: profileMap.get(row.requested_by) ?? null, resource_label }
     })
@@ -101,7 +109,7 @@ export async function getPendingDeletions(): Promise<{
 }
 
 export async function requestDeletion(
-  resourceType: "transaction" | "subscription" | "category" | "account",
+  resourceType: "transaction" | "subscription" | "category" | "account" | "asset",
   resourceId: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -118,6 +126,7 @@ export async function requestDeletion(
       subscription: "subscriptions",
       category: "categories",
       account: "accounts",
+      asset: "assets",
     } as const
     const table = tableByResource[resourceType]
     const { data: resource } = await supabase
@@ -217,6 +226,7 @@ export async function resolveDeletion(
         subscription: "subscriptions",
         category: "categories",
         account: "accounts",
+        asset: "assets",
       } as const
       const table = tableByResource[request.resource_type as keyof typeof tableByResource]
       if (!table) return { success: false, error: "Tipo de recurso no soportado" }
