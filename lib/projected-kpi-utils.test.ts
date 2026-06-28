@@ -45,6 +45,7 @@ function makeAccount(overrides: Partial<Account>): Account {
     icon: "wallet",
     is_active: true,
     notes: null,
+    cash_ars: 0,
     created_by: null,
     updated_by: null,
     created_at: "",

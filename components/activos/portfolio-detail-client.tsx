@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +21,7 @@ import { AssetsSection } from "@/components/activos/assets-section"
 import { AssetFormPanel } from "@/components/activos/asset-form-panel"
 import { RebalanceMode } from "@/components/activos/rebalance-mode"
 import { PortfolioDetailMenu } from "@/components/activos/portfolio-detail-menu"
+import { PortfolioCashConversion } from "@/components/activos/portfolio-cash-conversion"
 import { deleteAsset } from "@/lib/actions/assets"
 import {
   closePortfolio,
@@ -37,8 +37,8 @@ interface PortfolioDetailClientProps {
   portfolio: Account
   assets: Asset[]
   portfolioBalance: number
+  cashArs: number
   deployedAmount: number
-  exchangeRate?: number
   cryptoPrices?: CryptoPrice[]
   exchangeRates?: ExchangeRate[]
 }
@@ -47,10 +47,10 @@ export function PortfolioDetailClient({
   portfolio,
   assets,
   portfolioBalance,
+  cashArs,
   deployedAmount,
-  exchangeRate = 1,
   cryptoPrices,
-  exchangeRates,
+  exchangeRates = [],
 }: PortfolioDetailClientProps) {
   const router = useRouter()
   const { toast } = useToast()
@@ -58,9 +58,12 @@ export function PortfolioDetailClient({
   const [assetFormOpen, setAssetFormOpen] = useState(false)
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null)
   const [rebalanceOpen, setRebalanceOpen] = useState(false)
+  const [conversionOpen, setConversionOpen] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [processingLifecycle, setProcessingLifecycle] = useState(false)
+
+  const cryptoRate = exchangeRates.find((r) => r.rate_type === "usd_crypto")?.sell_rate ?? 1
 
   // Abre el panel en modo creación.
   function handleAddAsset() {
@@ -95,38 +98,23 @@ export function PortfolioDetailClient({
       }
     } catch (error) {
       logClientError("Error deleting asset from portfolio detail:", error)
-      toast({
-        title: "Error",
-        description: "Ocurrió un error inesperado",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     }
   }
 
-  // Guarda el nuevo efectivo disponible (initial_balance) de la cartera.
+  // Guarda el nuevo presupuesto total USD de la cartera (efectivo + desplegado).
   async function handleSaveBalance(balance: number) {
     try {
       const result = await updatePortfolioBalance(portfolio.id, balance)
       if (result.success) {
-        toast({
-          title: "Saldo actualizado",
-          description: "El efectivo disponible se actualizó correctamente.",
-        })
+        toast({ title: "Saldo actualizado", description: "El presupuesto USD se actualizó correctamente." })
         router.refresh()
       } else {
-        toast({
-          title: "Error",
-          description: result.error ?? "No se pudo actualizar el saldo",
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.error ?? "No se pudo actualizar el saldo", variant: "destructive" })
       }
     } catch (error) {
       logClientError("Error updating portfolio balance:", error)
-      toast({
-        title: "Error",
-        description: "Ocurrió un error inesperado",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     }
   }
 
@@ -145,33 +133,20 @@ export function PortfolioDetailClient({
     try {
       const result = await updateAssetAllocations(portfolio.id, allocations)
       if (result.success) {
-        toast({
-          title: "Portafolio rebalanceado",
-          description: "La distribución se actualizó correctamente.",
-        })
+        toast({ title: "Portafolio rebalanceado", description: "La distribución se actualizó correctamente." })
         setRebalanceOpen(false)
         router.refresh()
       } else {
-        toast({
-          title: "Error",
-          description: result.error ?? "No se pudo rebalancear la cartera",
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.error ?? "No se pudo rebalancear la cartera", variant: "destructive" })
       }
     } catch (error) {
       logClientError("Error rebalancing portfolio:", error)
-      toast({
-        title: "Error",
-        description: "Ocurrió un error inesperado",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     }
   }
 
   // Abre el diálogo de confirmación para cerrar la cartera.
-  function handleCloseClick() {
-    setCloseDialogOpen(true)
-  }
+  function handleCloseClick() { setCloseDialogOpen(true) }
 
   // Cierra la cartera (is_active = false): conserva el historial pero deshabilita la edición.
   async function handleConfirmClose() {
@@ -179,35 +154,22 @@ export function PortfolioDetailClient({
     try {
       const result = await closePortfolio(portfolio.id)
       if (result.success) {
-        toast({
-          title: "Cartera cerrada",
-          description: "La cartera se cerró correctamente. El historial se conserva.",
-        })
+        toast({ title: "Cartera cerrada", description: "La cartera se cerró correctamente. El historial se conserva." })
         setCloseDialogOpen(false)
         router.push("/activos")
       } else {
-        toast({
-          title: "Error",
-          description: result.error ?? "No se pudo cerrar la cartera",
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.error ?? "No se pudo cerrar la cartera", variant: "destructive" })
       }
     } catch (error) {
       logClientError("Error closing portfolio:", error)
-      toast({
-        title: "Error",
-        description: "Ocurrió un error inesperado",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     } finally {
       setProcessingLifecycle(false)
     }
   }
 
   // Abre el diálogo de confirmación para eliminar la cartera.
-  function handleDeleteClick() {
-    setDeleteDialogOpen(true)
-  }
+  function handleDeleteClick() { setDeleteDialogOpen(true) }
 
   // Elimina la cartera de forma permanente y vuelve al listado de activos.
   async function handleConfirmDelete() {
@@ -215,26 +177,15 @@ export function PortfolioDetailClient({
     try {
       const result = await deletePortfolio(portfolio.id)
       if (result.success) {
-        toast({
-          title: "Cartera eliminada",
-          description: "La cartera se eliminó correctamente.",
-        })
+        toast({ title: "Cartera eliminada", description: "La cartera se eliminó correctamente." })
         setDeleteDialogOpen(false)
         router.push("/activos")
       } else {
-        toast({
-          title: "Error",
-          description: result.error ?? "No se pudo eliminar la cartera",
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.error ?? "No se pudo eliminar la cartera", variant: "destructive" })
       }
     } catch (error) {
       logClientError("Error deleting portfolio:", error)
-      toast({
-        title: "Error",
-        description: "Ocurrió un error inesperado",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Ocurrió un error inesperado", variant: "destructive" })
     } finally {
       setProcessingLifecycle(false)
     }
@@ -259,31 +210,33 @@ export function PortfolioDetailClient({
       </Header>
 
       <div className="space-y-6 p-6">
-      <PortfolioHealthCard
-        portfolioBalance={portfolioBalance}
-        deployedAmount={deployedAmount}
-        exchangeRate={exchangeRate}
-        onEditBalance={handleSaveBalance}
-      />
+        <PortfolioHealthCard
+          portfolioBalance={portfolioBalance}
+          cashArs={cashArs}
+          deployedAmount={deployedAmount}
+          exchangeRate={cryptoRate}
+          onEditBalance={handleSaveBalance}
+          onConvert={() => setConversionOpen(true)}
+        />
 
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Activos</h2>
-        <Button size="sm" onClick={handleAddAsset}>
-          <Plus className="mr-2 h-4 w-4" />
-          Agregar Activo
-        </Button>
-      </div>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Activos</h2>
+          <Button size="sm" onClick={handleAddAsset}>
+            <Plus className="mr-2 h-4 w-4" />
+            Agregar Activo
+          </Button>
+        </div>
 
-      <AssetsSection assets={assets} onEdit={handleEditAsset} onDelete={handleDeleteAsset} />
+        <AssetsSection assets={assets} onEdit={handleEditAsset} onDelete={handleDeleteAsset} />
 
-      <AssetFormPanel
-        asset={selectedAsset ?? undefined}
-        accountId={portfolio.id}
-        open={assetFormOpen}
-        onOpenChange={handleFormClose}
-        cryptoPrices={cryptoPrices}
-        exchangeRates={exchangeRates}
-      />
+        <AssetFormPanel
+          asset={selectedAsset ?? undefined}
+          accountId={portfolio.id}
+          open={assetFormOpen}
+          onOpenChange={handleFormClose}
+          cryptoPrices={cryptoPrices}
+          exchangeRates={exchangeRates}
+        />
 
         <RebalanceMode
           assets={assets}
@@ -293,11 +246,19 @@ export function PortfolioDetailClient({
           onSave={handleRebalanceSave}
         />
 
+        <PortfolioCashConversion
+          portfolioId={portfolio.id}
+          cashUsd={portfolioBalance - deployedAmount}
+          cashArs={cashArs}
+          exchangeRates={exchangeRates}
+          open={conversionOpen}
+          onOpenChange={setConversionOpen}
+          onSuccess={() => router.refresh()}
+        />
+
         <AlertDialog
           open={closeDialogOpen}
-          onOpenChange={(open) => {
-            if (open) setCloseDialogOpen(true)
-          }}
+          onOpenChange={(open) => { if (open) setCloseDialogOpen(true) }}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -308,17 +269,11 @@ export function PortfolioDetailClient({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel
-                disabled={processingLifecycle}
-                onClick={() => setCloseDialogOpen(false)}
-              >
+              <AlertDialogCancel disabled={processingLifecycle} onClick={() => setCloseDialogOpen(false)}>
                 Cancelar
               </AlertDialogCancel>
               <AlertDialogAction
-                onClick={(event) => {
-                  event.preventDefault()
-                  void handleConfirmClose()
-                }}
+                onClick={(event) => { event.preventDefault(); void handleConfirmClose() }}
                 disabled={processingLifecycle}
               >
                 {processingLifecycle ? "Cerrando..." : "Cerrar cartera"}
@@ -329,9 +284,7 @@ export function PortfolioDetailClient({
 
         <AlertDialog
           open={deleteDialogOpen}
-          onOpenChange={(open) => {
-            if (open) setDeleteDialogOpen(true)
-          }}
+          onOpenChange={(open) => { if (open) setDeleteDialogOpen(true) }}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -343,18 +296,12 @@ export function PortfolioDetailClient({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel
-                disabled={processingLifecycle}
-                onClick={() => setDeleteDialogOpen(false)}
-              >
+              <AlertDialogCancel disabled={processingLifecycle} onClick={() => setDeleteDialogOpen(false)}>
                 Cancelar
               </AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={(event) => {
-                  event.preventDefault()
-                  void handleConfirmDelete()
-                }}
+                onClick={(event) => { event.preventDefault(); void handleConfirmDelete() }}
                 disabled={processingLifecycle}
               >
                 {processingLifecycle ? "Eliminando..." : "Eliminar"}

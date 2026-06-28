@@ -475,6 +475,74 @@ export async function createTransaction(formData: FormData) {
     return { success: false, error: error.message }
   }
 
+  // Sincronizar pools de efectivo en carteras de inversión cuando la transferencia
+  // tiene una cartera como origen o destino. Se usa admin client para evitar bloqueos RLS.
+  if (accountValidation.isInternalTransfer) {
+    const adminClient = createAdminClient()
+
+    // Depósito: el destino es una cartera de inversión → acreditar pool de efectivo
+    if (accountValidation.destinationAccountId) {
+      const { data: destAcc } = await adminClient
+        .from("accounts")
+        .select("type, initial_balance, cash_ars")
+        .eq("id", accountValidation.destinationAccountId)
+        .single()
+
+      if (destAcc?.type === "investment") {
+        const destCurrency = accountValidation.destinationCurrency
+        if (destCurrency === "USD") {
+          const add = Math.abs(amountUsdOficial)
+          if (add > 0) {
+            await adminClient.from("accounts").update({
+              initial_balance: Number(destAcc.initial_balance) + add,
+              updated_at: new Date().toISOString(),
+            }).eq("id", accountValidation.destinationAccountId)
+          }
+        } else if (destCurrency === "ARS") {
+          const add = Math.abs(amountArs)
+          if (add > 0) {
+            await adminClient.from("accounts").update({
+              cash_ars: Number(destAcc.cash_ars) + add,
+              updated_at: new Date().toISOString(),
+            }).eq("id", accountValidation.destinationAccountId)
+          }
+        }
+        revalidatePath("/activos")
+      }
+    }
+
+    // Retiro: el origen es una cartera de inversión → descontar pool de efectivo
+    if (accountValidation.accountId) {
+      const { data: srcAcc } = await adminClient
+        .from("accounts")
+        .select("type, initial_balance, cash_ars")
+        .eq("id", accountValidation.accountId)
+        .single()
+
+      if (srcAcc?.type === "investment") {
+        const originCurrency = accountValidation.originCurrency
+        if (originCurrency === "USD") {
+          const sub = Math.abs(amountUsdOficial)
+          if (sub > 0) {
+            await adminClient.from("accounts").update({
+              initial_balance: Math.max(0, Number(srcAcc.initial_balance) - sub),
+              updated_at: new Date().toISOString(),
+            }).eq("id", accountValidation.accountId)
+          }
+        } else if (originCurrency === "ARS") {
+          const sub = Math.abs(amountArs)
+          if (sub > 0) {
+            await adminClient.from("accounts").update({
+              cash_ars: Math.max(0, Number(srcAcc.cash_ars) - sub),
+              updated_at: new Date().toISOString(),
+            }).eq("id", accountValidation.accountId)
+          }
+        }
+        revalidatePath("/activos")
+      }
+    }
+  }
+
   revalidatePath("/")
   revalidatePath("/transacciones")
   return { success: true }

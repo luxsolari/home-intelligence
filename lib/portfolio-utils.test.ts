@@ -15,6 +15,7 @@ function investmentAccount(overrides: Partial<Account> = {}): Account {
     icon: "landmark",
     is_active: false,
     notes: "Largo plazo",
+    cash_ars: 0,
     created_by: "user-1",
     updated_by: "user-1",
     created_at: "2025-08-10T15:00:00.000Z",
