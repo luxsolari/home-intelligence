@@ -15,6 +15,8 @@ type TransactionCategoryOption = {
   id: string
   type: TransactionType
   is_system?: boolean | null
+  links_to_account_type?: string | null
+  links_to_destination_account_type?: string | null
 }
 
 type InvestmentAccountOption = {
@@ -50,6 +52,20 @@ export function buildInvestmentTransferMetadata(input: InvestmentTransferMetadat
   }
 }
 
+export function isInvestmentSystemTransactionCategory(category: {
+  is_system?: boolean | null
+  links_to_account_type?: string | null
+  links_to_destination_account_type?: string | null
+}) {
+  return Boolean(
+    category.is_system
+    && (
+      category.links_to_account_type === "investment"
+      || category.links_to_destination_account_type === "investment"
+    ),
+  )
+}
+
 export function getUserSelectableTransactionCategories<T extends TransactionCategoryOption>(
   categories: T[],
   selectedType: TransactionType,
@@ -57,7 +73,7 @@ export function getUserSelectableTransactionCategories<T extends TransactionCate
 ) {
   return categories.filter((category) => {
     if (category.type !== selectedType) return false
-    if (!category.is_system) return true
+    if (!isInvestmentSystemTransactionCategory(category)) return true
     return Boolean(currentCategoryId && category.id === currentCategoryId)
   })
 }

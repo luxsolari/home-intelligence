@@ -4,6 +4,7 @@ import {
   buildInvestmentTransferMetadata,
   getActiveInvestmentOperationAccounts,
   getUserSelectableTransactionCategories,
+  isInvestmentSystemTransactionCategory,
 } from "./investment-transfer-utils"
 
 describe("investment transfer helpers", () => {
@@ -39,27 +40,39 @@ describe("investment transfer helpers", () => {
     expect(metadata.notes).toContain("Monto: USD 250,00")
   })
 
-  it("hides system categories from manual transaction creation", () => {
+  it("hides only investment system categories from manual transaction creation", () => {
     const visible = getUserSelectableTransactionCategories([
       { id: "normal", type: "transfer", is_system: false },
-      { id: "system", type: "transfer", is_system: true },
+      { id: "own", type: "transfer", is_system: true, links_to_account_type: null, links_to_destination_account_type: null },
+      { id: "to-reserve", type: "transfer", is_system: true, links_to_account_type: null, links_to_destination_account_type: "savings" },
+      { id: "from-reserve", type: "transfer", is_system: true, links_to_account_type: "savings", links_to_destination_account_type: null },
+      { id: "to-investment", type: "transfer", is_system: true, links_to_account_type: null, links_to_destination_account_type: "investment" },
+      { id: "from-investment", type: "transfer", is_system: true, links_to_account_type: "investment", links_to_destination_account_type: null },
       { id: "expense", type: "expense", is_system: false },
     ], "transfer")
 
-    expect(visible.map((category) => category.id)).toEqual(["normal"])
+    expect(visible.map((category) => category.id)).toEqual(["normal", "own", "to-reserve", "from-reserve"])
   })
 
-  it("keeps the existing system category visible only while editing that transaction", () => {
+  it("keeps the existing investment system category visible only while editing that transaction", () => {
     const visible = getUserSelectableTransactionCategories(
       [
         { id: "normal", type: "transfer", is_system: false },
-        { id: "system", type: "transfer", is_system: true },
+        { id: "system", type: "transfer", is_system: true, links_to_destination_account_type: "investment" },
       ],
       "transfer",
       "system",
     )
 
     expect(visible.map((category) => category.id)).toEqual(["normal", "system"])
+  })
+
+  it("detects only investment-linked system transaction categories", () => {
+    expect(isInvestmentSystemTransactionCategory({ is_system: true, links_to_destination_account_type: "investment" })).toBe(true)
+    expect(isInvestmentSystemTransactionCategory({ is_system: true, links_to_account_type: "investment" })).toBe(true)
+    expect(isInvestmentSystemTransactionCategory({ is_system: true, links_to_destination_account_type: "savings" })).toBe(false)
+    expect(isInvestmentSystemTransactionCategory({ is_system: true })).toBe(false)
+    expect(isInvestmentSystemTransactionCategory({ is_system: false, links_to_destination_account_type: "investment" })).toBe(false)
   })
 
   it("exposes only active investment accounts for cash and asset operations", () => {
