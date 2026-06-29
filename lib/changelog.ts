@@ -34,6 +34,18 @@ export const CHANGELOG: ChangelogVersion[] = [
         description:
           "Las categorías internas de inversión se ocultan del formulario normal de transacciones y las mutaciones manuales las rechazan. Para mover efectivo de carteras se deben usar los controles dedicados de Activos, evitando romper los saldos derivados.",
       },
+      {
+        type: "fixed",
+        title: "Eliminación de carteras sin activos huérfanos",
+        description:
+          "Eliminar una cartera ahora borra también sus posiciones, movimientos y depósitos/retiros asociados para no dejar activos o transferencias invisibles sin cuenta. El aviso de borrado refleja que es una acción destructiva.",
+      },
+      {
+        type: "improved",
+        title: "Cerrar carteras sin borrar historial",
+        description:
+          "Las carteras de inversión ahora pueden cerrarse y reactivarse. Una cartera cerrada conserva saldos, posiciones e historial, pero queda fuera de los controles de depósitos, retiros, conversiones, compras y movimientos hasta reactivarse.",
+      },
     ],
   },
   {

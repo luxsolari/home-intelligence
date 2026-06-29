@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
+  buildInvestmentAccountDeletionPlan,
   buildInvestmentTransferMetadata,
+  getActiveInvestmentOperationAccounts,
   getUserSelectableTransactionCategories,
 } from "./investment-transfer-utils"
 
@@ -58,5 +60,25 @@ describe("investment transfer helpers", () => {
     )
 
     expect(visible.map((category) => category.id)).toEqual(["normal", "system"])
+  })
+
+  it("exposes only active investment accounts for cash and asset operations", () => {
+    const accounts = getActiveInvestmentOperationAccounts([
+      { id: "active", type: "investment", is_active: true },
+      { id: "closed", type: "investment", is_active: false },
+      { id: "bank", type: "bank", is_active: true },
+    ])
+
+    expect(accounts.map((account) => account.id)).toEqual(["active"])
+  })
+
+  it("plans destructive deletion for every row tied to an investment account", () => {
+    expect(buildInvestmentAccountDeletionPlan("account-1")).toEqual({
+      transferAccountId: "account-1",
+      transferDestinationAccountId: "account-1",
+      movementAccountId: "account-1",
+      assetAccountId: "account-1",
+      accountId: "account-1",
+    })
   })
 })

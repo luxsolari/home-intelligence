@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Improved
 - **Categorías internas de inversión fuera del formulario manual** — Las categorías internas de inversión se ocultan del formulario normal de transacciones y las mutaciones manuales las rechazan. Los movimientos de efectivo de carteras deben hacerse desde los controles dedicados de Activos para preservar los saldos derivados.
+- **Cerrar carteras sin borrar historial** — Las carteras de inversión ahora pueden cerrarse y reactivarse. Una cartera cerrada conserva saldos, posiciones e historial, pero queda fuera de los controles de depósitos, retiros, conversiones, compras y movimientos hasta reactivarse.
+
+### Fixed
+- **Eliminación de carteras sin activos huérfanos** — Eliminar una cartera ahora borra también sus posiciones, movimientos y depósitos/retiros asociados para no dejar activos o transferencias invisibles sin cuenta. El aviso de borrado refleja que es una acción destructiva.
 
 ## [0.15.1] "La Posición Completa" - 2026-06-28
 

@@ -17,6 +17,12 @@ type TransactionCategoryOption = {
   is_system?: boolean | null
 }
 
+type InvestmentAccountOption = {
+  id: string
+  type: string
+  is_active?: boolean | null
+}
+
 function formatAmount(currency: "ARS" | "USD", amount: number) {
   return `${currency} ${Number(amount).toLocaleString("es-AR", {
     minimumFractionDigits: 2,
@@ -54,4 +60,18 @@ export function getUserSelectableTransactionCategories<T extends TransactionCate
     if (!category.is_system) return true
     return Boolean(currentCategoryId && category.id === currentCategoryId)
   })
+}
+
+export function getActiveInvestmentOperationAccounts<T extends InvestmentAccountOption>(accounts: T[]) {
+  return accounts.filter((account) => account.type === "investment" && account.is_active)
+}
+
+export function buildInvestmentAccountDeletionPlan(accountId: string) {
+  return {
+    transferAccountId: accountId,
+    transferDestinationAccountId: accountId,
+    movementAccountId: accountId,
+    assetAccountId: accountId,
+    accountId,
+  }
 }

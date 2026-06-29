@@ -25,9 +25,14 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
             <span className="truncate text-sm font-semibold uppercase tracking-wide">{account.name}</span>
           </div>
-          {!account.impacts_balance && (
-            <Badge variant="secondary" className="shrink-0 text-[9px]">excluida del balance</Badge>
-          )}
+          <div className="flex shrink-0 gap-1">
+            {!account.is_active && (
+              <Badge variant="outline" className="text-[9px]">cerrada</Badge>
+            )}
+            {!account.impacts_balance && (
+              <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>
+            )}
+          </div>
         </div>
 
         {account.creator && (
