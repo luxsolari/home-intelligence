@@ -220,6 +220,23 @@ function validateTransactionAmounts(
   return null
 }
 
+async function validateManualCategoryMutation(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  categoryId: string | null,
+): Promise<string | null> {
+  if (!categoryId) return null
+  const { data: category, error } = await supabase
+    .from("categories")
+    .select("is_system")
+    .eq("id", categoryId)
+    .maybeSingle()
+  if (error) return "Categoría no válida"
+  if (category?.is_system) {
+    return "Esta categoría es interna del sistema. Usá los controles del módulo correspondiente."
+  }
+  return null
+}
+
 export async function getTransactions(params?: {
   month?: number
   year?: number
@@ -408,6 +425,8 @@ export async function createTransaction(formData: FormData) {
     return { success: false, error: "Tipo de transacción inválido" }
   }
   const categoryId = ((formData.get("category_id") as string) || "").trim() || null
+  const manualCategoryError = await validateManualCategoryMutation(supabase, categoryId)
+  if (manualCategoryError) return { success: false, error: manualCategoryError }
   const accountValidation = await validateTransactionAccountSelection(supabase, {
     transactionType,
     categoryId,
@@ -499,6 +518,8 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
     return { error: "Tipo de transacción inválido" as const }
   }
   const categoryId = ((formData.get("category_id") as string) || "").trim() || null
+  const manualCategoryError = await validateManualCategoryMutation(supabase, categoryId)
+  if (manualCategoryError) return { error: manualCategoryError }
   const accountValidation = await validateTransactionAccountSelection(supabase, {
     transactionType,
     categoryId,

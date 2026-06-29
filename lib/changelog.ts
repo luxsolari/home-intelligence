@@ -12,11 +12,30 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.1";
+export const APP_VERSION = "0.15.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.2",
+    date: "2026-06-28",
+    title: "Los Controles Correctos",
+    changes: [
+      {
+        type: "fixed",
+        title: "Depósitos y retiros de carteras con detalle",
+        description:
+          "Las transferencias creadas desde Activos ahora guardan una descripción clara y notas con origen, destino, moneda y monto. Depósitos, retiros y transferencias entre carteras dejan de aparecer como movimientos sin detalle en Transacciones.",
+      },
+      {
+        type: "improved",
+        title: "Categorías internas de inversión fuera del formulario manual",
+        description:
+          "Las categorías internas de inversión se ocultan del formulario normal de transacciones y las mutaciones manuales las rechazan. Para mover efectivo de carteras se deben usar los controles dedicados de Activos, evitando romper los saldos derivados.",
+      },
+    ],
+  },
   {
     version: "0.15.1",
     date: "2026-06-28",

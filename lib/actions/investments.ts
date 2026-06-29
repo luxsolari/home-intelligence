@@ -12,6 +12,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
+import { buildInvestmentTransferMetadata } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type {
   Account,
@@ -522,6 +523,7 @@ const cashTransferSchema = z.object({
 })
 
 async function createTransferTransaction(params: {
+  operation: "deposit" | "withdraw" | "between"
   categoryId: string
   originId: string
   destinationId: string
@@ -533,9 +535,26 @@ async function createTransferTransaction(params: {
 }): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const { month, year } = getMonthYear(params.date)
+  const { data: accounts, error: accountsError } = await supabase
+    .from("accounts")
+    .select("id, name")
+    .in("id", [params.originId, params.destinationId])
+  if (accountsError) return { success: false, error: accountsError.message }
+
+  const originName = accounts?.find((account) => account.id === params.originId)?.name ?? "Cuenta origen"
+  const destinationName = accounts?.find((account) => account.id === params.destinationId)?.name ?? "Cuenta destino"
+  const metadata = buildInvestmentTransferMetadata({
+    operation: params.operation,
+    originName,
+    destinationName,
+    currency: params.currency,
+    amount: params.amount,
+    userNotes: params.notes,
+  })
+
   const { error } = await supabase.from("transactions").insert({
     category_id: params.categoryId,
-    description: params.notes,
+    description: metadata.description,
     amount_ars: params.currency === "ARS" ? params.amount : 0,
     amount_usd_oficial: params.currency === "USD" ? params.amount : 0,
     amount_usd_crypto: 0,
@@ -544,7 +563,7 @@ async function createTransferTransaction(params: {
     transaction_date: params.date,
     month,
     year,
-    notes: params.notes,
+    notes: metadata.notes,
     account_id: params.originId,
     destination_account_id: params.destinationId,
     created_by: params.userId,
@@ -568,6 +587,7 @@ export async function depositToInvestment(
     if (!permission.allowed) return { success: false, error: permission.error }
 
     const result = await createTransferTransaction({
+      operation: "deposit",
       categoryId: INVESTMENT_CATEGORY.deposit,
       originId: parsed.data.counterpartyAccountId,
       destinationId: parsed.data.investmentAccountId,
@@ -606,6 +626,7 @@ export async function withdrawFromInvestment(
     }
 
     const result = await createTransferTransaction({
+      operation: "withdraw",
       categoryId: INVESTMENT_CATEGORY.withdraw,
       originId: parsed.data.investmentAccountId,
       destinationId: parsed.data.counterpartyAccountId,
@@ -662,6 +683,7 @@ export async function transferBetweenInvestmentAccounts(
 
     // Categoría "Transf. entre carteras" (links origen y destino = investment).
     const result = await createTransferTransaction({
+      operation: "between",
       categoryId: INVESTMENT_CATEGORY.between,
       originId: d.fromAccountId,
       destinationId: d.toAccountId,

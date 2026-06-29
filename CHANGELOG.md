@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.2] "Los Controles Correctos" - 2026-06-28
+
+### Fixed
+- **Depósitos y retiros de carteras con detalle** — Las transferencias creadas desde Activos ahora guardan descripción y notas con origen, destino, moneda y monto. Depósitos, retiros y transferencias entre carteras ya no aparecen como movimientos sin detalle en Transacciones.
+
+### Improved
+- **Categorías internas de inversión fuera del formulario manual** — Las categorías internas de inversión se ocultan del formulario normal de transacciones y las mutaciones manuales las rechazan. Los movimientos de efectivo de carteras deben hacerse desde los controles dedicados de Activos para preservar los saldos derivados.
+
 ## [0.15.1] "La Posición Completa" - 2026-06-28
 
 ### Fixed
