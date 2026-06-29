@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Pencil, Trash2, Loader2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +19,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
-import { deleteInvestmentAccount } from "@/lib/actions/investments"
+import { deleteInvestmentAccount, setInvestmentAccountActive } from "@/lib/actions/investments"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
@@ -29,6 +29,7 @@ import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
 import { OwnerBadge } from "./owner-badge"
+import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
@@ -65,6 +66,28 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
   })
   const [selected, setSelected] = useState<AssetView | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [statusLoading, setStatusLoading] = useState(false)
+
+
+  async function handleSetActive(isActive: boolean) {
+    setStatusLoading(true)
+    try {
+      const result = await setInvestmentAccountActive(detail.summary.account.id, isActive)
+      if (result.success) {
+        toast({
+          title: isActive ? "Cartera reactivada" : "Cartera cerrada",
+          description: isActive
+            ? "La cartera vuelve a admitir movimientos."
+            : "La cartera conserva su historial, pero no admitirá nuevos movimientos.",
+        })
+        router.refresh()
+        return
+      }
+      toast({ title: "Error", description: result.error, variant: "destructive" })
+    } finally {
+      setStatusLoading(false)
+    }
+  }
 
   async function handleDeleteCartera() {
     setDeleting(true)
@@ -90,6 +113,12 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
   const account = summary.account
 
   const investmentAccounts = useMemo(() => accounts.filter((a) => a.type === "investment"), [accounts])
+  const activeInvestmentAccounts = useMemo(
+    () => getActiveInvestmentOperationAccounts(investmentAccounts),
+    [investmentAccounts],
+  )
+  const accountIsActive = account.is_active
+  const canOperate = accountIsActive && activeInvestmentAccounts.some((a) => a.id === account.id)
   const counterpartyAccounts = useMemo(
     () => accounts.filter((a) => a.type !== "investment" && a.type !== "legacy" && a.is_active),
     [accounts],
@@ -120,19 +149,21 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
         </div>
         {!isViewer && (
           <div className="flex flex-wrap gap-2">
-            <AssetForm accounts={investmentAccounts} defaultAccountId={account.id} />
-            {counterpartyAccounts.length > 0 && (
+            {canOperate && <AssetForm accounts={activeInvestmentAccounts} defaultAccountId={account.id} />}
+            {canOperate && counterpartyAccounts.length > 0 && (
               <>
-                <CashFlowDialog mode="deposit" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                <CashFlowDialog mode="deposit" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>} />
-                <CashFlowDialog mode="withdraw" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                <CashFlowDialog mode="withdraw" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>} />
               </>
             )}
-            <ConversionDialog investmentAccounts={investmentAccounts} defaultInvestmentId={account.id}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
-            {investmentAccounts.length > 1 && (
-              <TransferBetweenDialog investmentAccounts={investmentAccounts} defaultFromId={account.id}
+            {canOperate && (
+              <ConversionDialog investmentAccounts={activeInvestmentAccounts} defaultInvestmentId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
+            )}
+            {canOperate && activeInvestmentAccounts.length > 1 && (
+              <TransferBetweenDialog investmentAccounts={activeInvestmentAccounts} defaultFromId={account.id}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
             )}
             <CarteraForm
@@ -141,6 +172,16 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
               openingUsd={summary.cash_usd}
               trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
             />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-2"
+              disabled={statusLoading}
+              onClick={() => handleSetActive(!accountIsActive)}
+            >
+              {statusLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : accountIsActive ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+              {accountIsActive ? "Cerrar" : "Reactivar"}
+            </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
@@ -152,7 +193,7 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
                   <AlertDialogTitle>{isAdmin ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
                   <AlertDialogDescription>
                     {isAdmin
-                      ? `Se eliminará "${account.name}" junto con todas sus posiciones y movimientos. Los depósitos/retiros quedarán sin cartera asociada. Esta acción no se puede deshacer.`
+                      ? `Se eliminará "${account.name}" junto con sus posiciones, movimientos y depósitos/retiros asociados. Esta acción no se puede deshacer. Si querés conservar el historial, usá Cerrar en vez de Eliminar.`
                       : "Se enviará una solicitud de eliminación al administrador."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
@@ -174,6 +215,7 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
           <h2 className="font-serif text-lg font-semibold">{account.name}</h2>
+          {!account.is_active && <Badge variant="outline" className="text-[9px]">cerrada</Badge>}
           {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
           <OwnerBadge creator={account.creator} />
         </div>
@@ -206,7 +248,7 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
       {/* Posiciones abiertas */}
       <div>
         <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
-        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={investmentAccounts} currentUserId={currentUserId} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
+        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={activeInvestmentAccounts} currentUserId={currentUserId} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
       </div>
 
       {/* Posiciones cerradas */}

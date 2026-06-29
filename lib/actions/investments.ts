@@ -12,6 +12,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
+import { buildInvestmentAccountDeletionPlan, buildInvestmentTransferMetadata } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type {
   Account,
@@ -101,7 +102,7 @@ async function canDirectlyMutateAsset(
 async function canMutateInvestmentAccount(
   accountId: string,
   profile: { id: string; role: string },
-  options: { allowPatrimonio?: boolean } = {},
+  options: { allowPatrimonio?: boolean; allowInactive?: boolean } = {},
 ): Promise<{ allowed: boolean; error?: string }> {
   if (options.allowPatrimonio && accountId === PATRIMONIO_ACCOUNT_ID) {
     return { allowed: true }
@@ -110,7 +111,7 @@ async function canMutateInvestmentAccount(
   const supabase = await createClient()
   const { data: account, error } = await supabase
     .from("accounts")
-    .select("type, created_by")
+    .select("type, created_by, is_active")
     .eq("id", accountId)
     .maybeSingle()
 
@@ -120,6 +121,9 @@ async function canMutateInvestmentAccount(
   }
   if (!memberOwnsOrAdmin(profile, account.created_by as string | null)) {
     return { allowed: false, error: "No tenés permiso para operar esta cartera" }
+  }
+  if (!options.allowInactive && account.is_active === false) {
+    return { allowed: false, error: "La cartera está cerrada. Reactivala antes de operar." }
   }
   return { allowed: true }
 }
@@ -522,6 +526,7 @@ const cashTransferSchema = z.object({
 })
 
 async function createTransferTransaction(params: {
+  operation: "deposit" | "withdraw" | "between"
   categoryId: string
   originId: string
   destinationId: string
@@ -533,9 +538,26 @@ async function createTransferTransaction(params: {
 }): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const { month, year } = getMonthYear(params.date)
+  const { data: accounts, error: accountsError } = await supabase
+    .from("accounts")
+    .select("id, name")
+    .in("id", [params.originId, params.destinationId])
+  if (accountsError) return { success: false, error: accountsError.message }
+
+  const originName = accounts?.find((account) => account.id === params.originId)?.name ?? "Cuenta origen"
+  const destinationName = accounts?.find((account) => account.id === params.destinationId)?.name ?? "Cuenta destino"
+  const metadata = buildInvestmentTransferMetadata({
+    operation: params.operation,
+    originName,
+    destinationName,
+    currency: params.currency,
+    amount: params.amount,
+    userNotes: params.notes,
+  })
+
   const { error } = await supabase.from("transactions").insert({
     category_id: params.categoryId,
-    description: params.notes,
+    description: metadata.description,
     amount_ars: params.currency === "ARS" ? params.amount : 0,
     amount_usd_oficial: params.currency === "USD" ? params.amount : 0,
     amount_usd_crypto: 0,
@@ -544,7 +566,7 @@ async function createTransferTransaction(params: {
     transaction_date: params.date,
     month,
     year,
-    notes: params.notes,
+    notes: metadata.notes,
     account_id: params.originId,
     destination_account_id: params.destinationId,
     created_by: params.userId,
@@ -568,6 +590,7 @@ export async function depositToInvestment(
     if (!permission.allowed) return { success: false, error: permission.error }
 
     const result = await createTransferTransaction({
+      operation: "deposit",
       categoryId: INVESTMENT_CATEGORY.deposit,
       originId: parsed.data.counterpartyAccountId,
       destinationId: parsed.data.investmentAccountId,
@@ -606,6 +629,7 @@ export async function withdrawFromInvestment(
     }
 
     const result = await createTransferTransaction({
+      operation: "withdraw",
       categoryId: INVESTMENT_CATEGORY.withdraw,
       originId: parsed.data.investmentAccountId,
       destinationId: parsed.data.counterpartyAccountId,
@@ -662,6 +686,7 @@ export async function transferBetweenInvestmentAccounts(
 
     // Categoría "Transf. entre carteras" (links origen y destino = investment).
     const result = await createTransferTransaction({
+      operation: "between",
       categoryId: INVESTMENT_CATEGORY.between,
       originId: d.fromAccountId,
       destinationId: d.toAccountId,
@@ -781,7 +806,7 @@ export async function createAsset(
       await ensurePatrimonioAccount(profile.id)
     }
 
-    const permission = await canMutateInvestmentAccount(d.accountId, profile, { allowPatrimonio: true })
+    const permission = await canMutateInvestmentAccount(d.accountId, profile)
     if (!permission.allowed) return { success: false, error: permission.error }
 
     const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
@@ -909,6 +934,8 @@ export async function sellAsset(
     const a = asset as Asset
     const assetPermission = await canDirectlyMutateAsset(profile, a.created_by)
     if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(a.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
     const hasQuantity = a.quantity !== null && QUANTITY_ASSET_TYPES.includes(a.type)
     const totalQty = Number(a.quantity ?? 0)
     const qtySold = hasQuantity ? Number(d.quantitySold ?? totalQty) : totalQty
@@ -977,6 +1004,8 @@ export async function revalueAsset(params: {
     if (!existing) return { success: false, error: "Activo no encontrado" }
     const assetPermission = await canDirectlyMutateAsset(profile, existing.created_by as string | null)
     if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(existing.account_id as string, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
     const { error } = await supabase
       .from("assets")
@@ -1028,10 +1057,12 @@ export async function updateAsset(params: {
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
     const supabase = await createClient()
-    const { data: existing } = await supabase.from("assets").select("created_by").eq("id", params.assetId).maybeSingle()
+    const { data: existing } = await supabase.from("assets").select("created_by, account_id").eq("id", params.assetId).maybeSingle()
     if (!existing) return { success: false, error: "Activo no encontrado" }
     const assetPermission = await canDirectlyMutateAsset(profile, existing.created_by as string | null)
     if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(existing.account_id as string, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
     const update: Record<string, unknown> = { updated_by: profile.id, updated_at: new Date().toISOString() }
     if (params.name !== undefined) update.name = params.name
@@ -1177,6 +1208,8 @@ export async function swapAsset(
     const from = fromRaw as Asset
     const assetPermission = await canDirectlyMutateAsset(profile, from.created_by)
     if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(from.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
     if (from.status === "closed") return { success: false, error: "La posición de origen está cerrada" }
 
     const totalQty = Number(from.quantity ?? 0)
@@ -1262,15 +1295,20 @@ export async function moveAssetBetweenAccounts(
     const from = fromRaw as Asset
     const assetPermission = await canDirectlyMutateAsset(profile, from.created_by)
     if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(from.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
     if (from.status === "closed") return { success: false, error: "La posición está cerrada" }
     if (d.toAccountId === from.account_id) return { success: false, error: "Elegí una cartera de destino distinta" }
 
-    const { data: destAccount } = await supabase.from("accounts").select("type, created_by").eq("id", d.toAccountId).maybeSingle()
+    const { data: destAccount } = await supabase.from("accounts").select("type, created_by, is_active").eq("id", d.toAccountId).maybeSingle()
     if (!destAccount || destAccount.type !== "investment") {
       return { success: false, error: "La cuenta de destino debe ser una cartera de inversión" }
     }
     if (!memberOwnsOrAdmin(profile, destAccount.created_by as string | null)) {
       return { success: false, error: "No tenés permiso para operar la cartera de destino" }
+    }
+    if (destAccount.is_active === false) {
+      return { success: false, error: "La cartera de destino está cerrada" }
     }
 
     const totalQty = Number(from.quantity ?? 0)
@@ -1338,16 +1376,65 @@ export async function deleteInvestmentAccount(id: string): Promise<{
       return { success: true, pending: true }
     }
 
-    // Admin: borra directo. Cascada elimina assets + movimientos; los traspasos
-    // (transactions) quedan con account_id NULL (FK ON DELETE SET NULL).
+    const plan = buildInvestmentAccountDeletionPlan(id)
+
+    // Admin: eliminación destructiva completa. Si una cartera se borra, también
+    // se eliminan posiciones, movimientos y transferencias de inversión asociadas
+    // para no dejar activos o traspasos huérfanos invisibles en la UI.
     const adminClient = createAdminClient()
-    const { error } = await adminClient.from("accounts").delete().eq("id", id)
+    const txDelete = await adminClient
+      .from("transactions")
+      .delete()
+      .or(`account_id.eq.${plan.transferAccountId},destination_account_id.eq.${plan.transferDestinationAccountId}`)
+    if (txDelete.error) return { success: false, error: txDelete.error.message }
+
+    const movementDelete = await adminClient
+      .from("investment_movements")
+      .delete()
+      .eq("account_id", plan.movementAccountId)
+    if (movementDelete.error) return { success: false, error: movementDelete.error.message }
+
+    const assetDelete = await adminClient
+      .from("assets")
+      .delete()
+      .eq("account_id", plan.assetAccountId)
+    if (assetDelete.error) return { success: false, error: assetDelete.error.message }
+
+    const { error } = await adminClient.from("accounts").delete().eq("id", plan.accountId)
     if (error) return { success: false, error: error.message }
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
     logServerError("Error deleting investment account:", error)
     return { success: false, error: getErrorMessage(error, "Error al eliminar la cartera") }
+  }
+}
+
+export async function setInvestmentAccountActive(id: string, isActive: boolean): Promise<{
+  success: boolean
+  error?: string
+}> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+
+    const permission = await canMutateInvestmentAccount(id, profile, { allowInactive: true })
+    if (!permission.allowed) return { success: false, error: permission.error }
+
+    const supabase = await createClient()
+    const { error } = await supabase
+      .from("accounts")
+      .update({ is_active: isActive, updated_by: profile.id, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("type", "investment")
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error updating investment account status:", error)
+    return { success: false, error: getErrorMessage(error, "Error al actualizar la cartera") }
   }
 }
 

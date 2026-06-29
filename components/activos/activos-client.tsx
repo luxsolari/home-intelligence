@@ -12,6 +12,7 @@ import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
+import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, type RateKey } from "./constants"
 import type { Account, AssetView, InvestmentOverview } from "@/lib/types"
@@ -42,6 +43,10 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
   const rate = rateValue(overview.rates, rateKey)
 
   const investmentAccounts = useMemo(() => accounts.filter((a) => a.type === "investment"), [accounts])
+  const activeInvestmentAccounts = useMemo(
+    () => getActiveInvestmentOperationAccounts(investmentAccounts),
+    [investmentAccounts],
+  )
   const counterpartyAccounts = useMemo(
     () => accounts.filter((a) => a.type !== "investment" && a.type !== "legacy" && a.is_active),
     [accounts],
@@ -79,31 +84,31 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
             </SelectContent>
           </Select>
         </div>
-        {!isViewer && investmentAccounts.length > 0 && (
+        {!isViewer && activeInvestmentAccounts.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {counterpartyAccounts.length > 0 && (
               <>
                 <CashFlowDialog
                   mode="deposit"
-                  investmentAccounts={investmentAccounts}
+                  investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
                 />
                 <CashFlowDialog
                   mode="withdraw"
-                  investmentAccounts={investmentAccounts}
+                  investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
                 />
               </>
             )}
             <ConversionDialog
-              investmentAccounts={investmentAccounts}
+              investmentAccounts={activeInvestmentAccounts}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
             />
-            {investmentAccounts.length > 1 && (
+            {activeInvestmentAccounts.length > 1 && (
               <TransferBetweenDialog
-                investmentAccounts={investmentAccounts}
+                investmentAccounts={activeInvestmentAccounts}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
               />
             )}
@@ -162,7 +167,7 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
           <AssetsList
             assets={overview.assets}
             accountNames={accountNames}
-            investmentAccounts={investmentAccounts}
+            investmentAccounts={activeInvestmentAccounts}
             currentUserId={currentUserId}
             rate={rate}
             isAdmin={isAdmin}

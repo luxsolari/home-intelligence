@@ -24,6 +24,7 @@ import { CalendarClock } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
 import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
+import { getUserSelectableTransactionCategories } from "@/lib/investment-transfer-utils"
 
 const RATE_LABELS: Record<string, string> = {
   usd_oficial: "Oficial",
@@ -60,7 +61,11 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
   const isEditing = !!transaction
 
-  const filteredCategories = categories.filter((c) => c.type === selectedType)
+  const filteredCategories = getUserSelectableTransactionCategories(
+    categories,
+    selectedType,
+    transaction?.category_id ?? null,
+  )
 
   const selectedTransferCategory = useMemo(
     () => categories.find((category) => category.id === selectedCategoryId && category.type === "transfer"),
