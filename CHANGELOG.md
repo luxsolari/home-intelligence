@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.3] "Transferencias Restauradas" - 2026-06-28
+
+### Fixed
+- **Categorías manuales de transferencias restauradas** — El formulario de transacciones vuelve a mostrar las transferencias entre cuentas propias y las transferencias a/desde reservas. Solo las categorías internas de inversión quedan reservadas para los controles de Activos.
+
 ## [0.15.2] "Los Controles Correctos" - 2026-06-28
 
 ### Fixed

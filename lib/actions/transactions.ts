@@ -17,6 +17,7 @@ import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
+import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
 
 function getMonthYearFromDateString(dateStr: string) {
   // Handle both date strings (YYYY-MM-DD) and timestamp strings
@@ -227,11 +228,11 @@ async function validateManualCategoryMutation(
   if (!categoryId) return null
   const { data: category, error } = await supabase
     .from("categories")
-    .select("is_system")
+    .select("is_system, links_to_account_type, links_to_destination_account_type")
     .eq("id", categoryId)
     .maybeSingle()
   if (error) return "Categoría no válida"
-  if (category?.is_system) {
+  if (category && isInvestmentSystemTransactionCategory(category)) {
     return "Esta categoría es interna del sistema. Usá los controles del módulo correspondiente."
   }
   return null

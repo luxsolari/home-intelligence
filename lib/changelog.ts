@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.2";
+export const APP_VERSION = "0.15.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.3",
+    date: "2026-06-28",
+    title: "Transferencias Restauradas",
+    changes: [
+      {
+        type: "fixed",
+        title: "Categorías manuales de transferencias restauradas",
+        description:
+          "El formulario de transacciones vuelve a mostrar las transferencias entre cuentas propias y las transferencias a/desde reservas. Solo las categorías internas de inversión quedan reservadas para los controles de Activos.",
+      },
+    ],
+  },
   {
     version: "0.15.2",
     date: "2026-06-28",
