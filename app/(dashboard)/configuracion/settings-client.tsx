@@ -5,18 +5,16 @@ import { Card } from "@/components/ui/card"
 import { SettingsVeraz } from "@/components/configuracion/settings-veraz"
 import { SettingsCategories } from "@/components/configuracion/settings-categories"
 import { SettingsTransactions } from "@/components/configuracion/settings-transactions"
-import { SettingsTheme } from "@/components/configuracion/settings-theme"
 import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
 import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
-import { ShieldCheck, Tag, Palette, Bell, Zap, Users } from "lucide-react"
+import { ShieldCheck, Tag, Bell, Zap, Users } from "lucide-react"
 
 const SECTIONS = [
   { key: "veraz", label: "Veraz", icon: ShieldCheck },
   { key: "transactions", label: "Transacciones", icon: Zap },
   { key: "categories", label: "Categorias", icon: Tag },
-  { key: "theme", label: "Tema", icon: Palette },
   { key: "notifications", label: "Notificaciones", icon: Bell },
   { key: "usuarios", label: "Directorio", icon: Users },
 ] as const
@@ -94,7 +92,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "transactions" && <SettingsTransactions settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
-        {active === "theme" && <SettingsTheme />}
+
         {active === "notifications" && <SettingsNotifications settings={settings} />}
         {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} />}
       </Card>
@@ -104,7 +102,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "transactions" && <SettingsTransactions settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
-        {active === "theme" && <SettingsTheme />}
+
         {active === "notifications" && <SettingsNotifications settings={settings} />}
         {active === "usuarios" && <SettingsUsuarios profiles={profiles} currentUserId={currentUserId} />}
       </div>

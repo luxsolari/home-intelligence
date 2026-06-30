@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { CalendarDays, ShieldAlert } from "lucide-react"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { DashboardPrivacyToggle } from "@/components/dashboard/privacy-toggle"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { Badge } from "@/components/ui/badge"
 import useSWR from "swr"
 import type { AppNotification } from "@/lib/actions/notifications"
@@ -75,6 +76,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
 
       <div className="flex items-center gap-4">
         <DashboardPrivacyToggle />
+        <ThemeToggle />
         {children}
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <CalendarDays className="h-4 w-4" />
