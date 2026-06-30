@@ -2,17 +2,15 @@ import { Header } from "@/components/layout/header"
 import { getSettingsMap } from "@/lib/actions/settings"
 import { getAllCategories, getCategoryUsageCounts } from "@/lib/actions/categories"
 import { getAllProfiles, getCurrentProfile } from "@/lib/actions/profiles"
-import { getLargeAmountAvgsByWindow } from "@/lib/actions/transactions"
 import { SettingsClient } from "./settings-client"
 
 export default async function ConfiguracionPage() {
-  const [settings, categories, usageCounts, profiles, currentProfile, avgsByWindow] = await Promise.all([
+  const [settings, categories, usageCounts, profiles, currentProfile] = await Promise.all([
     getSettingsMap(),
     getAllCategories(),
     getCategoryUsageCounts(),
     getAllProfiles(),
     getCurrentProfile(),
-    getLargeAmountAvgsByWindow(),
   ])
 
   const currentUserId = currentProfile?.id || ""
@@ -29,7 +27,6 @@ export default async function ConfiguracionPage() {
           profiles={profiles}
           currentUserId={currentUserId}
           isAdmin={isAdmin}
-          avgsByWindow={avgsByWindow}
         />
       </div>
     </div>

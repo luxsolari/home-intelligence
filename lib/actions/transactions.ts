@@ -16,7 +16,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
-import { getSetting } from "@/lib/actions/settings"
+import { getGlobalSetting } from "@/lib/actions/settings"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
 import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
 
@@ -1034,8 +1034,8 @@ export async function getLargeAmountAvgsByWindow(): Promise<Record<LargeAmountWi
 
 export async function getLargeAmountThreshold(): Promise<number> {
   const [multiplierSetting, windowSetting] = await Promise.all([
-    getSetting("large_amount_multiplier"),
-    getSetting("large_amount_window_months"),
+    getGlobalSetting("large_amount_multiplier"),
+    getGlobalSetting("large_amount_window_months"),
   ])
 
   const multiplier = Number(multiplierSetting ?? "3") as LargeAmountMultiplier

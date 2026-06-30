@@ -116,6 +116,30 @@ export async function upsertMultipleSettings(
   return { success: true }
 }
 
+export async function getGlobalSetting(key: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
+  if (error) return null
+  return data?.value || null
+}
+
+export async function upsertGlobalSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+  const profile = await getCurrentProfile()
+  if (!profile) return { success: false, error: "No autenticado" }
+  if (profile.role !== "admin") return { success: false, error: "Sin permisos" }
+
+  const { error } = await supabase
+    .from("settings")
+    .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" })
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/admin/sistema")
+  revalidatePath("/transacciones")
+  return { success: true }
+}
+
 export async function deleteSetting(key: string): Promise<{ success: boolean; error?: string }> {
   // Now deletes the user override, falling back to global default
   const supabase = await createClient()
