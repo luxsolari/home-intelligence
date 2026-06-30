@@ -9,6 +9,7 @@ import { SettingsNotifications } from "@/components/configuracion/settings-notif
 import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
+import type { LargeAmountWindow, WindowAvg } from "@/lib/actions/transactions"
 import { ShieldCheck, Tag, Bell, Zap, Users } from "lucide-react"
 
 const SECTIONS = [
@@ -28,9 +29,10 @@ interface SettingsClientProps {
   profiles: Profile[]
   currentUserId: string
   isAdmin: boolean
+  avgsByWindow: Record<LargeAmountWindow, WindowAvg>
 }
 
-export function SettingsClient({ settings, categories, usageCounts, profiles, currentUserId, isAdmin }: SettingsClientProps) {
+export function SettingsClient({ settings, categories, usageCounts, profiles, currentUserId, isAdmin, avgsByWindow }: SettingsClientProps) {
   const [active, setActive] = useState<SectionKey>("veraz")
 
   return (
@@ -90,7 +92,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
       {/* Content */}
       <Card className="hidden flex-1 p-6 md:block">
         {active === "veraz" && <SettingsVeraz settings={settings} />}
-        {active === "transactions" && <SettingsTransactions settings={settings} />}
+        {active === "transactions" && <SettingsTransactions settings={settings} avgsByWindow={avgsByWindow} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
 
         {active === "notifications" && <SettingsNotifications settings={settings} />}
@@ -100,7 +102,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
       {/* Mobile content (no card wrapper) */}
       <div className="flex-1 md:hidden">
         {active === "veraz" && <SettingsVeraz settings={settings} />}
-        {active === "transactions" && <SettingsTransactions settings={settings} />}
+        {active === "transactions" && <SettingsTransactions settings={settings} avgsByWindow={avgsByWindow} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
 
         {active === "notifications" && <SettingsNotifications settings={settings} />}

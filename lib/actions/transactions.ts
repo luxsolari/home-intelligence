@@ -16,6 +16,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { getSetting } from "@/lib/actions/settings"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
 import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
 
@@ -991,4 +992,61 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
     logServerError("Error fetching cumulative balance:", error)
     return { success: false, error: "Error al calcular saldo acumulado" }
   }
+}
+
+// ─── LARGE AMOUNT THRESHOLD ──────────────────────────────────────────────────
+
+const LARGE_AMOUNT_FALLBACK = 100000
+export const LARGE_AMOUNT_MIN_COUNT = 10
+export const LARGE_AMOUNT_WINDOWS = [3, 6, 12] as const
+export const LARGE_AMOUNT_MULTIPLIERS = [2, 3, 5] as const
+export type LargeAmountWindow = (typeof LARGE_AMOUNT_WINDOWS)[number]
+export type LargeAmountMultiplier = (typeof LARGE_AMOUNT_MULTIPLIERS)[number]
+
+export interface WindowAvg {
+  avg: number
+  count: number
+}
+
+export async function getLargeAmountAvgsByWindow(): Promise<Record<LargeAmountWindow, WindowAvg>> {
+  const supabase = await createClient()
+
+  const results = await Promise.all(
+    LARGE_AMOUNT_WINDOWS.map(async (months) => {
+      const since = new Date()
+      since.setMonth(since.getMonth() - months)
+      const sinceStr = since.toISOString().slice(0, 10)
+
+      const { data } = await supabase
+        .from("transactions")
+        .select("amount_ars")
+        .eq("transaction_type", "expense")
+        .eq("is_projected", false)
+        .gte("transaction_date", sinceStr)
+
+      const count = data?.length ?? 0
+      if (count < LARGE_AMOUNT_MIN_COUNT) return [months, { avg: LARGE_AMOUNT_FALLBACK, count }] as const
+
+      const sum = data!.reduce((acc, t) => acc + Math.abs(Number(t.amount_ars ?? 0)), 0)
+      return [months, { avg: sum / count, count }] as const
+    }),
+  )
+
+  return Object.fromEntries(results) as Record<LargeAmountWindow, WindowAvg>
+}
+
+export async function getLargeAmountThreshold(): Promise<number> {
+  const [multiplierSetting, windowSetting] = await Promise.all([
+    getSetting("large_amount_multiplier"),
+    getSetting("large_amount_window_months"),
+  ])
+
+  const multiplier = Number(multiplierSetting ?? "3") as LargeAmountMultiplier
+  const windowMonths = Number(windowSetting ?? "6") as LargeAmountWindow
+
+  const avgs = await getLargeAmountAvgsByWindow()
+  const { avg, count } = avgs[windowMonths] ?? { avg: LARGE_AMOUNT_FALLBACK, count: 0 }
+
+  if (count < LARGE_AMOUNT_MIN_COUNT) return LARGE_AMOUNT_FALLBACK
+  return Math.round(avg * multiplier)
 }

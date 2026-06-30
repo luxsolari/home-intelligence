@@ -3,11 +3,10 @@ import { Header } from "@/components/layout/header"
 import { TransactionsTable } from "@/components/transactions/transactions-table"
 import { TransactionsFilters } from "@/components/transactions/transactions-filters"
 import { TransactionFormButton } from "@/components/transactions/transaction-form-button"
-import { getTransactions } from "@/lib/actions/transactions"
+import { getTransactions, getLargeAmountThreshold } from "@/lib/actions/transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAllProfiles } from "@/lib/actions/profiles"
 import { getAccounts } from "@/lib/actions/accounts"
-import { getSetting } from "@/lib/actions/settings"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import type { TransactionType } from "@/lib/types"
 
@@ -26,8 +25,6 @@ interface PageProps {
   }>
 }
 
-const DEFAULT_LARGE_AMOUNT_THRESHOLD = 100000
-
 export default async function TransaccionesPage({ searchParams }: PageProps) {
   const params = await searchParams
   const year = params.year ? Number.parseInt(params.year) : new Date().getFullYear()
@@ -41,20 +38,16 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const dateTo = params.dateTo
   const showProjected = params.showProjected === "true"
 
-  const [transactions, categories, profiles, accountsResult, largeAmountThresholdSetting, exchangeRatesResult] = await Promise.all([
+  const [transactions, categories, profiles, accountsResult, largeAmountThreshold, exchangeRatesResult] = await Promise.all([
     getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected }),
     getCategories(),
     getAllProfiles(),
     getAccounts(),
-    getSetting("large_amount_threshold"),
+    getLargeAmountThreshold(),
     getLatestExchangeRates(),
   ])
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
-
-  const largeAmountThreshold = largeAmountThresholdSetting
-    ? Number.parseInt(largeAmountThresholdSetting)
-    : DEFAULT_LARGE_AMOUNT_THRESHOLD
 
   return (
     <div className="flex flex-col">
