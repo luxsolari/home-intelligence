@@ -14,8 +14,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.15.4] "La Navaja" - 2026-06-29
 
+Limpieza profunda de la interfaz: campos sin uso eliminados en transacciones y categorías, toggle de tema rediseñado, configuraciones reubicadas donde corresponden, y corrección de alertas que no se disparaban.
+
+### New
+- **Toggle de tema en el header** — Control de tres estados (Claro / Oscuro / Sistema) junto al toggle de privacidad. Se sincroniza con la preferencia del sistema operativo en modo automático.
+
+### Improved
+- **Umbral de "Monto Grande" calculado automáticamente** — El umbral ya no es un valor estático en ARS. Se calcula como promedio de gastos en una ventana histórica (3, 6 o 12 meses) multiplicado por un factor configurable. La configuración es global y se gestiona desde Admin > Sistema > Transacciones.
+- **Seguimiento de Veraz ahora es por usuario** — El registro de último chequeo dejó de ser un ajuste global compartido. Cada usuario tiene su propio contador independiente.
+
 ### Removed
-- **Campos sin uso eliminados del formulario de transacciones** — Se eliminaron los campos Recurrente, Deducible de impuestos, Medio de Pago y Deuda/Préstamo. Reducen el ruido visual sin perder información relevante.
+- **Campos sin uso eliminados del formulario de transacciones** — Recurrente, Deducible de impuestos, Medio de Pago, Deuda/Préstamo y Monto bruto quitados del formulario de alta y edición.
+- **Campos adicionales eliminados del formulario de categorías** — La sección de opciones adicionales (Recurrente, Medio de pago, Deducible, Presupuesto mensual) removida del alta y del diálogo de valores por defecto.
+- **Pestaña "Tema" eliminada de Configuración** — El ajuste de tema se movió al header principal como toggle de tres estados visible en todas las pantallas.
+- **Sistema de presupuesto mensual por categoría** — Badge "Supera presupuesto" y toda la lógica de seguimiento removidos por completo.
+
+### Fixed
+- **Alineación entre sidebar y header corregida** — El header usaba altura mínima con padding variable, produciendo un desajuste visual. Ahora ambos usan altura fija de 64 px.
+- **Alerta de balance mensual negativo no se disparaba** — Guard `income > 0` impedía la alerta en meses sin ingresos y el umbral de Notificaciones era ignorado. Corregido: compara el déficit ARS directamente contra el umbral.
 
 ## [0.15.3] "Transferencias Restauradas" - 2026-06-28
 
