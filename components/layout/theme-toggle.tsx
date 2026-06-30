@@ -2,23 +2,15 @@
 
 import { useEffect, useState } from "react"
 import { Monitor, Moon, Sun } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 type Theme = "light" | "dark" | "system"
 
-const CYCLE: Theme[] = ["light", "dark", "system"]
-
-const ICONS: Record<Theme, React.ElementType> = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor,
-}
-
-const LABELS: Record<Theme, string> = {
-  light: "Claro",
-  dark: "Oscuro",
-  system: "Sistema",
-}
+const OPTIONS: { key: Theme; icon: React.ElementType; label: string }[] = [
+  { key: "light", icon: Sun, label: "Claro" },
+  { key: "dark", icon: Moon, label: "Oscuro" },
+  { key: "system", icon: Monitor, label: "Sistema" },
+]
 
 function getSystemTheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light"
@@ -55,26 +47,31 @@ export function ThemeToggle() {
     return () => mediaQuery.removeEventListener("change", handleChange)
   }, [])
 
-  function cycle() {
-    const next = CYCLE[(CYCLE.indexOf(theme) + 1) % CYCLE.length]
+  function select(next: Theme) {
     setThemeState(next)
     try { localStorage.setItem("theme", next) } catch {}
     applyTheme(next)
   }
 
-  const Icon = ICONS[theme]
-
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={cycle}
-      className="gap-2"
-      title={`Tema: ${LABELS[theme]}`}
-    >
-      <Icon className="h-4 w-4" />
-      <span>{LABELS[theme]}</span>
-    </Button>
+    <div className="flex items-center rounded-md border border-border bg-background p-0.5 gap-0.5">
+      {OPTIONS.map(({ key, icon: Icon, label }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => select(key)}
+          title={label}
+          className={cn(
+            "flex items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors",
+            theme === key
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
+    </div>
   )
 }
