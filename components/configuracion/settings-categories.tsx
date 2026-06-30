@@ -41,23 +41,15 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
   const [newTransferDeducting, setNewTransferDeducting] = useState(false)
   const [newSavingsTransfer, setNewSavingsTransfer] = useState(false)
   const [newTransferDirection, setNewTransferDirection] = useState<"entrada" | "salida">("salida")
-  const [newIsRecurring, setNewIsRecurring] = useState(false)
-  const [newPaymentMethod, setNewPaymentMethod] = useState("")
-  const [newIsTaxDeductible, setNewIsTaxDeductible] = useState(false)
-  const [newIncomeSource, setNewIncomeSource] = useState("")
-  const [newMonthlyBudget, setNewMonthlyBudget] = useState("")
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [editTransferDeducting, setEditTransferDeducting] = useState(false)
   const [editSavingsTransfer, setEditSavingsTransfer] = useState(false)
-  const [editIsRecurring, setEditIsRecurring] = useState(false)
-  const [editPaymentMethod, setEditPaymentMethod] = useState("")
-  const [editIsTaxDeductible, setEditIsTaxDeductible] = useState(false)
-  const [editIncomeSource, setEditIncomeSource] = useState("")
-  const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
   const [editTransferDirection, setEditTransferDirection] = useState<"entrada" | "salida" | "">("")
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
+  const [editIncomeSource, setEditIncomeSource] = useState("")
+  const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const expenseCategories = categories.filter((c) => c.type === "expense")
@@ -73,11 +65,11 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       newType,
       newType === "transfer" ? newTransferDeducting : false,
       newType === "transfer" ? newSavingsTransfer : false,
-      newIsRecurring,
-      newType !== "transfer" ? newPaymentMethod || null : null,
-      newType !== "transfer" ? newIsTaxDeductible : false,
-      newType === "income" ? newIncomeSource || null : null,
-      newMonthlyBudget ? Number.parseFloat(newMonthlyBudget) : null,
+      false,
+      null,
+      false,
+      null,
+      null,
       newType === "transfer" && (newTransferDeducting || newSavingsTransfer) ? newTransferDirection : null,
     )
     if (!result.success) setError(result.error || "Error al crear")
@@ -86,11 +78,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       setNewTransferDeducting(false)
       setNewSavingsTransfer(false)
       setNewTransferDirection("salida")
-      setNewIsRecurring(false)
-      setNewPaymentMethod("")
-      setNewIsTaxDeductible(false)
-      setNewIncomeSource("")
-      setNewMonthlyBudget("")
       router.refresh()
     }
     setLoading(null)
@@ -106,9 +93,9 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       editName.trim(),
       categoryToUpdate?.type === "transfer" ? editTransferDeducting : undefined,
       categoryToUpdate?.type === "transfer" ? editSavingsTransfer : undefined,
-      editIsRecurring,
-      categoryToUpdate?.type !== "transfer" ? editPaymentMethod || null : undefined,
-      categoryToUpdate?.type !== "transfer" ? editIsTaxDeductible : undefined,
+      undefined,
+      undefined,
+      undefined,
       categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
       editMonthlyBudget ? Number.parseFloat(editMonthlyBudget) : null,
       categoryToUpdate?.type === "transfer"
@@ -255,24 +242,23 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                     >
                       <Pencil className="h-3 w-3" />
                     </Button>}
-                    {!cat.is_system && <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 w-7 p-0"
-                      onClick={() => {
-                        setDefaultsEditId(cat.id)
-                        setEditName(cat.name)
-                        setEditIsRecurring(!!cat.is_recurring)
-                        setEditPaymentMethod(cat.default_payment_method || "")
-                        setEditIsTaxDeductible(!!cat.is_tax_deductible)
-                        setEditIncomeSource(cat.income_source_type || "")
-                        setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
-                        setEditTransferDirection(cat.default_transfer_direction || "")
-                      }}
-                      title="Editar valores por defecto"
-                    >
-                      <Settings className="h-3 w-3" />
-                    </Button>}
+                    {!cat.is_system && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        onClick={() => {
+                          setDefaultsEditId(cat.id)
+                          setEditName(cat.name)
+                          setEditIncomeSource(cat.income_source_type || "")
+                          setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
+                          setEditTransferDirection(cat.default_transfer_direction || "")
+                        }}
+                        title="Editar valores por defecto"
+                      >
+                        <Settings className="h-3 w-3" />
+                      </Button>
+                    )}
                   {!cat.is_system && <Button
                     size="sm"
                     variant="ghost"
@@ -372,7 +358,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
           </div>
         </div>
 
-        {/* Row 2: transfer-specific options */}
+        {/* Transfer-specific options */}
         {newType === "transfer" && (
           <div className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
             <div className="w-48 space-y-2">
@@ -425,79 +411,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
           </div>
         )}
 
-
-        {/* Default values for expense/income */}
-        {newType !== "transfer" && (
-          <div className="flex items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
-            <div className="w-40 space-y-2">
-              <Label htmlFor="new-is-recurring">¿Recurrente?</Label>
-              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
-                <Switch
-                  id="new-is-recurring"
-                  checked={newIsRecurring}
-                  onCheckedChange={setNewIsRecurring}
-                />
-                <Label htmlFor="new-is-recurring" className="cursor-pointer font-normal text-sm">
-                  {newIsRecurring ? "Sí" : "No"}
-                </Label>
-              </div>
-            </div>
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="new-payment-method">Medio de pago (default)</Label>
-              <Input
-                id="new-payment-method"
-                value={newPaymentMethod}
-                onChange={(e) => setNewPaymentMethod(e.target.value)}
-                placeholder="Ej: VISA, Transferencia, Efectivo"
-              />
-            </div>
-            <div className="w-40 space-y-2">
-              <Label htmlFor="new-tax-deductible">¿Deducible?</Label>
-              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
-                <Switch
-                  id="new-tax-deductible"
-                  checked={newIsTaxDeductible}
-                  onCheckedChange={setNewIsTaxDeductible}
-                />
-                <Label htmlFor="new-tax-deductible" className="cursor-pointer font-normal text-sm">
-                  {newIsTaxDeductible ? "Sí" : "No"}
-                </Label>
-              </div>
-            </div>
-            
-            {newType === "income" && (
-              <div className="w-48 space-y-2">
-                <Label>Tipo de ingreso</Label>
-                <Select value={newIncomeSource} onValueChange={setNewIncomeSource}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="salary">Salario</SelectItem>
-                    <SelectItem value="freelance">Freelance</SelectItem>
-                    <SelectItem value="investment">Inversión</SelectItem>
-                    <SelectItem value="gift">Regalo</SelectItem>
-                    <SelectItem value="other">Otro</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="new-monthly-budget">Presupuesto mensual</Label>
-              <Input
-                id="new-monthly-budget"
-                type="number"
-                value={newMonthlyBudget}
-                onChange={(e) => setNewMonthlyBudget(e.target.value)}
-                placeholder="Ej: 50000 (opcional)"
-                min="0"
-                step="1000"
-              />
-            </div>
-          </div>
-        )}
-
         <div className="flex justify-end">
           <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
             {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
@@ -522,48 +435,13 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
         <Dialog open={!!defaultsEditId} onOpenChange={(open) => !open && setDefaultsEditId(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Valores por defecto - {categories.find((c) => c.id === defaultsEditId)?.name}</DialogTitle>
+              <DialogTitle>Valores por defecto — {categories.find((c) => c.id === defaultsEditId)?.name}</DialogTitle>
               <DialogDescription>
-                Define los valores por defecto para las transacciones de esta categoría
+                Configura los valores por defecto para las transacciones de esta categoría
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4">
-              {/* Recurring */}
-              <div className="flex items-center justify-between">
-                <Label htmlFor={`defaults-recurring-${defaultsEditId}`}>Transacciones recurrentes</Label>
-                <Switch
-                  id={`defaults-recurring-${defaultsEditId}`}
-                  checked={editIsRecurring}
-                  onCheckedChange={setEditIsRecurring}
-                />
-              </div>
-
-              {/* Payment Method */}
-              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`defaults-payment-${defaultsEditId}`}>Medio de pago por defecto</Label>
-                  <Input
-                    id={`defaults-payment-${defaultsEditId}`}
-                    value={editPaymentMethod}
-                    onChange={(e) => setEditPaymentMethod(e.target.value)}
-                    placeholder="Ej: VISA, Transferencia, Efectivo"
-                  />
-                </div>
-              )}
-
-              {/* Tax Deductible */}
-              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
-                <div className="flex items-center justify-between">
-                  <Label htmlFor={`defaults-tax-${defaultsEditId}`}>Deducible de impuestos</Label>
-                  <Switch
-                    id={`defaults-tax-${defaultsEditId}`}
-                    checked={editIsTaxDeductible}
-                    onCheckedChange={setEditIsTaxDeductible}
-                  />
-                </div>
-              )}
-
               {/* Income Source Type */}
               {categories.find((c) => c.id === defaultsEditId)?.type === "income" && (
                 <div className="space-y-2">
