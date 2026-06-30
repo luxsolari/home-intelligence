@@ -75,24 +75,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
     setSelectedIds(newSet)
   }
 
-  // Helper function to calculate category spending for current month
-  const getCategoryMonthSpending = (categoryId: string | null) => {
-    if (!categoryId) return 0
-    const currentDate = new Date()
-    const currentYear = currentDate.getFullYear()
-    const currentMonth = currentDate.getMonth() + 1
-    
-    return transactions
-      .filter(t => t.category_id === categoryId && t.year === currentYear && t.month === currentMonth && t.transaction_type === "expense")
-      .reduce((sum, t) => sum + Math.abs(t.amount_ars), 0)
-  }
 
-  // Get monthly budget for selected transaction's category
-  const getMonthlyBudget = (categoryId: string | null) => {
-    if (!categoryId) return null
-    const category = categories.find(c => c.id === categoryId)
-    return category?.monthly_budget || null
-  }
 
   const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
     if (!value || value === 0) return "-"
@@ -389,8 +372,8 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
         transaction={selectedTransaction}
         open={!!selectedTransaction}
         onOpenChange={(open) => !open && setSelectedTransaction(null)}
-        largeAmountThreshold={largeAmountThreshold}        monthlyBudget={selectedTransaction ? getMonthlyBudget(selectedTransaction.category_id) : undefined}
-        currentMonthSpending={selectedTransaction ? getCategoryMonthSpending(selectedTransaction.category_id) : undefined}      />
+        largeAmountThreshold={largeAmountThreshold}
+      />
     </>
   )
 }

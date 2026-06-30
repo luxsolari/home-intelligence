@@ -239,6 +239,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
   if (balanceEnabled) try {
     const currentMonth = now.getMonth() + 1
     const currentYear = now.getFullYear()
+    const balanceThreshold = parseInt(settings.notify_balance_threshold || "0")
 
     const { data: monthTransactions } = await supabase
       .from("transactions")
@@ -255,13 +256,15 @@ export async function getNotifications(): Promise<AppNotification[]> {
         else if (t.transaction_type === "expense") expenses += Number(t.amount_ars)
       }
 
-      if (expenses > income && income > 0) {
-        const overBy = Math.round(((expenses - income) / income) * 100)
+      const balance = income - expenses
+      if (balance < -balanceThreshold) {
+        const deficit = Math.round(Math.abs(balance))
+        const formatted = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(deficit)
         notifications.push({
           id: "negative-balance",
           type: "urgent",
           title: "Balance mensual negativo",
-          description: `Gastas ${overBy}% mas de lo que ingresaste este mes.`,
+          description: `Gastas ${formatted} mas de lo que ingresaste este mes.`,
           href: "/balance-mensual",
           icon: "balance",
         })

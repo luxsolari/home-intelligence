@@ -12,11 +12,73 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.3";
+export const APP_VERSION = "0.15.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.4",
+    date: "2026-06-29",
+    title: "La Navaja",
+    description: "Limpieza profunda de la interfaz: campos sin uso eliminados en transacciones y categorías, toggle de tema rediseñado, configuraciones reubicadas donde corresponden, y corrección de alertas que no se disparaban.",
+    changes: [
+      {
+        type: "removed",
+        title: "Campos sin uso eliminados del formulario de transacciones",
+        description:
+          "Recurrente, Deducible de impuestos, Medio de Pago, Deuda/Préstamo y Monto bruto quitados del formulario de alta y edición. Reducen el ruido visual sin perder información relevante.",
+      },
+      {
+        type: "removed",
+        title: "Campos adicionales eliminados del formulario de categorías",
+        description:
+          "La sección de opciones adicionales (Recurrente, Medio de pago, Deducible, Presupuesto mensual) fue removida del formulario de alta de categorías y del diálogo de valores por defecto.",
+      },
+      {
+        type: "removed",
+        title: "Pestaña 'Tema' eliminada de Configuración",
+        description:
+          "El ajuste de tema se movió al header principal como un toggle de tres estados (Claro / Oscuro / Sistema) visible en todas las pantallas.",
+      },
+      {
+        type: "removed",
+        title: "Sistema de presupuesto mensual por categoría eliminado",
+        description:
+          "El badge 'Supera presupuesto' y toda la lógica de seguimiento fueron removidos. La funcionalidad nunca fue completada y generaba deuda de mantenimiento.",
+      },
+      {
+        type: "new",
+        title: "Toggle de tema en el header",
+        description:
+          "Control de tres estados (Claro / Oscuro / Sistema) junto al toggle de privacidad. Se sincroniza con la preferencia del sistema operativo en modo automático.",
+      },
+      {
+        type: "improved",
+        title: "Umbral de 'Monto Grande' calculado automáticamente",
+        description:
+          "El umbral ya no es un valor estático en ARS. Se calcula como promedio de gastos en una ventana histórica (3, 6 o 12 meses) multiplicado por un factor configurable. La configuración es global y se gestiona desde Admin > Sistema > Transacciones.",
+      },
+      {
+        type: "improved",
+        title: "Seguimiento de Veraz ahora es por usuario",
+        description:
+          "El registro de último chequeo de Veraz dejó de ser un ajuste global compartido. Cada usuario tiene su propio contador independiente.",
+      },
+      {
+        type: "fixed",
+        title: "Alineación entre sidebar y header corregida",
+        description:
+          "El header usaba altura mínima con padding variable, produciendo un desajuste visual respecto al logo del sidebar. Ahora ambos usan altura fija de 64 px.",
+      },
+      {
+        type: "fixed",
+        title: "Alerta de balance mensual negativo no se disparaba",
+        description:
+          "Dos bugs: el guard 'income > 0' bloqueaba la alerta en meses sin ingresos registrados, y el umbral configurado en Notificaciones nunca se leía. Corregido: compara el déficit ARS directamente contra el umbral.",
+      },
+    ],
+  },
   {
     version: "0.15.3",
     date: "2026-06-28",

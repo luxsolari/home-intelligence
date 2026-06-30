@@ -16,6 +16,7 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { getGlobalSetting } from "@/lib/actions/settings"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
 import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
 
@@ -471,11 +472,6 @@ export async function createTransaction(formData: FormData) {
     transaction_type: transactionType,
     is_balance_deducting: isBalanceDeducting,
     transfer_direction: transferDirection,
-    is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
-    payment_method: (formData.get("payment_method") as string) || null,
-    is_tax_deductible: transactionType === "transfer" ? null : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
-    debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
-    is_gross_amount: transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
     transaction_date: transactionDateStr,
     transaction_occurred_at: transactionOccurredAt,
     month,
@@ -563,15 +559,6 @@ export async function buildTransactionUpdateData(id: string, formData: FormData,
       transaction_type: transactionType,
       is_balance_deducting: isBalanceDeducting,
       transfer_direction: transferDirection,
-      is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
-      payment_method: (formData.get("payment_method") as string) || null,
-      is_tax_deductible:
-        transactionType === "transfer"
-          ? null
-          : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
-      debt_name: transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
-      is_gross_amount:
-        transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
       transaction_date: transactionDateStr,
       transaction_occurred_at: transactionOccurredAt,
       month,
@@ -1005,4 +992,58 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
     logServerError("Error fetching cumulative balance:", error)
     return { success: false, error: "Error al calcular saldo acumulado" }
   }
+}
+
+// ─── LARGE AMOUNT THRESHOLD ──────────────────────────────────────────────────
+
+import {
+  LARGE_AMOUNT_FALLBACK,
+  LARGE_AMOUNT_MIN_COUNT,
+  LARGE_AMOUNT_WINDOWS,
+  type LargeAmountWindow,
+  type LargeAmountMultiplier,
+  type WindowAvg,
+} from "@/lib/large-amount-config"
+
+export async function getLargeAmountAvgsByWindow(): Promise<Record<LargeAmountWindow, WindowAvg>> {
+  const supabase = await createClient()
+
+  const results = await Promise.all(
+    LARGE_AMOUNT_WINDOWS.map(async (months) => {
+      const since = new Date()
+      since.setMonth(since.getMonth() - months)
+      const sinceStr = since.toISOString().slice(0, 10)
+
+      const { data } = await supabase
+        .from("transactions")
+        .select("amount_ars")
+        .eq("transaction_type", "expense")
+        .eq("is_projected", false)
+        .gte("transaction_date", sinceStr)
+
+      const count = data?.length ?? 0
+      if (count < LARGE_AMOUNT_MIN_COUNT) return [months, { avg: LARGE_AMOUNT_FALLBACK, count }] as const
+
+      const sum = data!.reduce((acc, t) => acc + Math.abs(Number(t.amount_ars ?? 0)), 0)
+      return [months, { avg: sum / count, count }] as const
+    }),
+  )
+
+  return Object.fromEntries(results) as Record<LargeAmountWindow, WindowAvg>
+}
+
+export async function getLargeAmountThreshold(): Promise<number> {
+  const [multiplierSetting, windowSetting] = await Promise.all([
+    getGlobalSetting("large_amount_multiplier"),
+    getGlobalSetting("large_amount_window_months"),
+  ])
+
+  const multiplier = Number(multiplierSetting ?? "3") as LargeAmountMultiplier
+  const windowMonths = Number(windowSetting ?? "6") as LargeAmountWindow
+
+  const avgs = await getLargeAmountAvgsByWindow()
+  const { avg, count } = avgs[windowMonths] ?? { avg: LARGE_AMOUNT_FALLBACK, count: 0 }
+
+  if (count < LARGE_AMOUNT_MIN_COUNT) return LARGE_AMOUNT_FALLBACK
+  return Math.round(avg * multiplier)
 }

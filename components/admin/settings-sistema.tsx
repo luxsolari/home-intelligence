@@ -5,10 +5,12 @@ import { useToast } from "@/hooks/use-toast"
 import { upsertSetting } from "@/lib/actions/settings"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Loader2, Settings2, Calculator, TrendingUp, Database } from "lucide-react"
+import { Loader2, Settings2, Calculator, TrendingUp, Database, Zap } from "lucide-react"
 import { SettingsProjections } from "@/components/configuracion/settings-projections"
 import { SettingsRates } from "@/components/configuracion/settings-rates"
 import { SettingsData } from "@/components/configuracion/settings-data"
+import { SettingsTransacciones } from "@/components/admin/settings-transacciones"
+import type { LargeAmountWindow, WindowAvg } from "@/lib/large-amount-config"
 
 const INTERVAL_OPTIONS = [
   { label: "Desactivado",               value: "0" },
@@ -20,10 +22,11 @@ const INTERVAL_OPTIONS = [
 ] as const
 
 const TABS = [
-  { key: "sistema",     label: "General",      icon: Settings2  },
-  { key: "projections", label: "Proyecciones", icon: Calculator },
-  { key: "rates",       label: "Cotizaciones", icon: TrendingUp },
-  { key: "data",        label: "Datos",        icon: Database   },
+  { key: "sistema",         label: "General",        icon: Settings2  },
+  { key: "projections",     label: "Proyecciones",   icon: Calculator },
+  { key: "rates",           label: "Cotizaciones",   icon: TrendingUp },
+  { key: "transacciones",   label: "Transacciones",  icon: Zap        },
+  { key: "data",            label: "Datos",          icon: Database   },
 ] as const
 
 type TabKey = (typeof TABS)[number]["key"]
@@ -32,9 +35,10 @@ interface SettingsSistemaProps {
   currentInterval: string
   settings: Record<string, string>
   stats: Record<string, number>
+  avgsByWindow: Record<LargeAmountWindow, WindowAvg>
 }
 
-export function SettingsSistema({ currentInterval, settings, stats }: SettingsSistemaProps) {
+export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow }: SettingsSistemaProps) {
   const [active, setActive] = useState<TabKey>("sistema")
   const [value, setValue] = useState(currentInterval)
   const [pending, startTransition] = useTransition()
@@ -107,9 +111,10 @@ export function SettingsSistema({ currentInterval, settings, stats }: SettingsSi
           </div>
         </div>
       )}
-      {active === "projections" && <SettingsProjections settings={settings} />}
-      {active === "rates"       && <SettingsRates settings={settings} />}
-      {active === "data"        && <SettingsData stats={stats} isAdmin={true} />}
+      {active === "projections"   && <SettingsProjections settings={settings} />}
+      {active === "rates"         && <SettingsRates settings={settings} />}
+      {active === "transacciones" && <SettingsTransacciones settings={settings} avgsByWindow={avgsByWindow} />}
+      {active === "data"          && <SettingsData stats={stats} isAdmin={true} />}
     </div>
   )
 }
