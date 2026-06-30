@@ -23,13 +23,11 @@ interface TransactionDetailsModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   largeAmountThreshold?: number
-  monthlyBudget?: number | null
-  currentMonthSpending?: number
 }
 
 const DEFAULT_LARGE_AMOUNT_THRESHOLD = 100000
 
-export function TransactionDetailsModal({ transaction, open, onOpenChange, largeAmountThreshold = DEFAULT_LARGE_AMOUNT_THRESHOLD, monthlyBudget, currentMonthSpending }: TransactionDetailsModalProps) {
+export function TransactionDetailsModal({ transaction, open, onOpenChange, largeAmountThreshold = DEFAULT_LARGE_AMOUNT_THRESHOLD }: TransactionDetailsModalProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   if (!transaction) return null
@@ -212,7 +210,6 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             transaction.debt_name ||
             (transaction.transaction_type === "income" && transaction.is_gross_amount) ||
             Math.abs(transaction.amount_ars) > largeAmountThreshold ||
-            (monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget) ||
             isEarlyRegistration) && (
             <div className="border-t pt-4">
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Detalles Transaccionales</p>
@@ -252,11 +249,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                     💰 Monto Grande
                   </Badge>
                 )}
-                {monthlyBudget && currentMonthSpending && currentMonthSpending > monthlyBudget && (
-                  <Badge variant="outline" className="text-xs">
-                    Supera presupuesto
-                  </Badge>
-                )}
+
                 {isEarlyRegistration && (
                   <Badge variant="outline" className="text-xs">
                     Registrado anticipadamente

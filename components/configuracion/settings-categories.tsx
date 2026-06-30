@@ -49,7 +49,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
   const [editIncomeSource, setEditIncomeSource] = useState("")
-  const [editMonthlyBudget, setEditMonthlyBudget] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const expenseCategories = categories.filter((c) => c.type === "expense")
@@ -68,7 +67,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       false,
       null,
       false,
-      null,
       null,
       newType === "transfer" && (newTransferDeducting || newSavingsTransfer) ? newTransferDirection : null,
     )
@@ -97,7 +95,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       undefined,
       undefined,
       categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
-      editMonthlyBudget ? Number.parseFloat(editMonthlyBudget) : null,
       categoryToUpdate?.type === "transfer"
         ? (editTransferDirection as "entrada" | "salida" | null) || null
         : undefined,
@@ -251,7 +248,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                           setDefaultsEditId(cat.id)
                           setEditName(cat.name)
                           setEditIncomeSource(cat.income_source_type || "")
-                          setEditMonthlyBudget(cat.monthly_budget ? String(cat.monthly_budget) : "")
                           setEditTransferDirection(cat.default_transfer_direction || "")
                         }}
                         title="Editar valores por defecto"
@@ -482,21 +478,6 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                 </div>
               )}
 
-              {/* Monthly Budget */}
-              {categories.find((c) => c.id === defaultsEditId)?.type !== "transfer" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`defaults-budget-${defaultsEditId}`}>Presupuesto mensual (ARS)</Label>
-                  <Input
-                    id={`defaults-budget-${defaultsEditId}`}
-                    type="number"
-                    value={editMonthlyBudget}
-                    onChange={(e) => setEditMonthlyBudget(e.target.value)}
-                    placeholder="Ej: 50000 (dejar vacío para sin límite)"
-                    min="0"
-                    step="1000"
-                  />
-                </div>
-              )}
             </div>
 
             <DialogFooter>

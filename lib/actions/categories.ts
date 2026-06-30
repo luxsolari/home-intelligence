@@ -52,7 +52,6 @@ export async function createCategory(
   defaultPaymentMethod: string | null = null,
   isTaxDeductible = false,
   incomeSourceType: string | null = null,
-  monthlyBudget: number | null = null,
   defaultTransferDirection: "entrada" | "salida" | null = null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
@@ -82,7 +81,6 @@ export async function createCategory(
     default_payment_method: type !== "transfer" ? defaultPaymentMethod : null,
     is_tax_deductible: type !== "transfer" ? isTaxDeductible : false,
     income_source_type: type === "income" ? incomeSourceType : null,
-    monthly_budget: monthlyBudget,
     budget_currency: "ARS",
     sort_order: nextOrder,
     is_active: true,
@@ -107,7 +105,6 @@ export async function updateCategory(
   defaultPaymentMethod?: string | null,
   isTaxDeductible?: boolean,
   incomeSourceType?: string | null,
-  monthlyBudget?: number | null,
   defaultTransferDirection?: "entrada" | "salida" | null,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
@@ -130,7 +127,6 @@ export async function updateCategory(
     default_payment_method?: string | null
     is_tax_deductible?: boolean
     income_source_type?: string | null
-    monthly_budget?: number | null
     links_to_account_type?: string | null
   } = {
     name,
@@ -158,7 +154,6 @@ export async function updateCategory(
   if (categoryType !== "transfer" && defaultPaymentMethod !== undefined) updateData.default_payment_method = defaultPaymentMethod
   if (categoryType !== "transfer" && isTaxDeductible !== undefined) updateData.is_tax_deductible = isTaxDeductible
   if (categoryType === "income" && incomeSourceType !== undefined) updateData.income_source_type = incomeSourceType
-  if (monthlyBudget !== undefined) updateData.monthly_budget = monthlyBudget
 
   const { error } = await supabase
     .from("categories")
