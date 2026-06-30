@@ -12,7 +12,7 @@ import {
   type LargeAmountWindow,
   type LargeAmountMultiplier,
   type WindowAvg,
-} from "@/lib/actions/transactions"
+} from "@/lib/large-amount-config"
 import { Loader2, Save, RotateCcw, TrendingUp } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"

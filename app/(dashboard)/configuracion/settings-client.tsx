@@ -9,7 +9,7 @@ import { SettingsNotifications } from "@/components/configuracion/settings-notif
 import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
-import type { LargeAmountWindow, WindowAvg } from "@/lib/actions/transactions"
+import type { LargeAmountWindow, WindowAvg } from "@/lib/large-amount-config"
 import { ShieldCheck, Tag, Bell, Zap, Users } from "lucide-react"
 
 const SECTIONS = [

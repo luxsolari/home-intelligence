@@ -996,17 +996,14 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
 
 // ─── LARGE AMOUNT THRESHOLD ──────────────────────────────────────────────────
 
-const LARGE_AMOUNT_FALLBACK = 100000
-export const LARGE_AMOUNT_MIN_COUNT = 10
-export const LARGE_AMOUNT_WINDOWS = [3, 6, 12] as const
-export const LARGE_AMOUNT_MULTIPLIERS = [2, 3, 5] as const
-export type LargeAmountWindow = (typeof LARGE_AMOUNT_WINDOWS)[number]
-export type LargeAmountMultiplier = (typeof LARGE_AMOUNT_MULTIPLIERS)[number]
-
-export interface WindowAvg {
-  avg: number
-  count: number
-}
+import {
+  LARGE_AMOUNT_FALLBACK,
+  LARGE_AMOUNT_MIN_COUNT,
+  LARGE_AMOUNT_WINDOWS,
+  type LargeAmountWindow,
+  type LargeAmountMultiplier,
+  type WindowAvg,
+} from "@/lib/large-amount-config"
 
 export async function getLargeAmountAvgsByWindow(): Promise<Record<LargeAmountWindow, WindowAvg>> {
   const supabase = await createClient()
