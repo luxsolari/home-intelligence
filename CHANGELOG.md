@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.4] "La Navaja" - 2026-06-29
+
+### Removed
+- **Campos sin uso eliminados del formulario de transacciones** — Se eliminaron los campos Recurrente, Deducible de impuestos, Medio de Pago y Deuda/Préstamo. Reducen el ruido visual sin perder información relevante.
+
 ## [0.15.3] "Transferencias Restauradas" - 2026-06-28
 
 ### Fixed

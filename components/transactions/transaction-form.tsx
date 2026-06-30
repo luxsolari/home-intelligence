@@ -51,11 +51,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
   const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
-  const [isRecurring, setIsRecurring] = useState(transaction?.is_recurring || false)
-  const [paymentMethod, setPaymentMethod] = useState(transaction?.payment_method || "")
-  const [isTaxDeductible, setIsTaxDeductible] = useState(transaction?.is_tax_deductible || false)
-  const [debtName, setDebtName] = useState(transaction?.debt_name || "")
-  const [isGrossAmount, setIsGrossAmount] = useState(transaction?.is_gross_amount || false)
   const [selectedAccountId, setSelectedAccountId] = useState<string>(transaction?.account_id || "")
   const [selectedDestinationAccountId, setSelectedDestinationAccountId] = useState<string>(transaction?.destination_account_id || "")
 
@@ -255,15 +250,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
       if (selectedType === "transfer" && transferDirection) {
         formData.append("transfer_direction", transferDirection)
       }
-      formData.append("is_recurring", isRecurring ? "true" : "false")
-      if (paymentMethod) {
-        formData.append("payment_method", paymentMethod)
-      }
-      formData.append("is_tax_deductible", isTaxDeductible ? "true" : "false")
-      if (debtName) {
-        formData.append("debt_name", debtName)
-      }
-      formData.append("is_gross_amount", isGrossAmount ? "true" : "false")
       if (isBalanceDeducting !== undefined) {
         formData.append("is_balance_deducting", isBalanceDeducting ? "true" : "false")
       }
@@ -386,10 +372,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     if (!isEditing && selectedCat.default_transfer_direction) {
                       setTransferDirection(selectedCat.default_transfer_direction)
                     }
-                  } else if (!isEditing) {
-                    setIsRecurring(!!selectedCat.is_recurring)
-                    setPaymentMethod(selectedCat.default_payment_method || "")
-                    setIsTaxDeductible(!!selectedCat.is_tax_deductible)
                   }
                 }}
               >
@@ -729,97 +711,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
               }}
             />
           )}
-
-          {/* Transaction Details */}
-          <div className="border-t pt-4 space-y-3">
-            <p className="text-sm font-medium text-muted-foreground">Detalles Adicionales</p>
-
-            {/* Checkboxes — flex row, wrap on small screens */}
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  id="is_recurring"
-                  name="is_recurring"
-                  type="checkbox"
-                  checked={isRecurring}
-                  onChange={(e) => setIsRecurring(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="is_recurring" className="font-normal cursor-pointer">Recurrente</Label>
-              </div>
-
-              {selectedType === "expense" && (
-                <div className="flex items-center gap-2">
-                  <input
-                    id="is_tax_deductible"
-                    name="is_tax_deductible"
-                    type="checkbox"
-                    checked={isTaxDeductible}
-                    onChange={(e) => setIsTaxDeductible(e.target.checked)}
-                    className="h-4 w-4"
-                  />
-                  <Label htmlFor="is_tax_deductible" className="font-normal cursor-pointer">Deducible de impuestos</Label>
-                </div>
-              )}
-
-              {selectedType === "income" && (
-                <>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="is_tax_deductible_income"
-                      name="is_tax_deductible"
-                      type="checkbox"
-                      checked={isTaxDeductible}
-                      onChange={(e) => setIsTaxDeductible(e.target.checked)}
-                      className="h-4 w-4"
-                    />
-                    <Label htmlFor="is_tax_deductible_income" className="font-normal cursor-pointer">Sujeto a impuesto</Label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="is_gross_amount"
-                      name="is_gross_amount"
-                      type="checkbox"
-                      checked={isGrossAmount}
-                      onChange={(e) => setIsGrossAmount(e.target.checked)}
-                      className="h-4 w-4"
-                    />
-                    <Label htmlFor="is_gross_amount" className="font-normal cursor-pointer">Monto bruto</Label>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Text inputs — 2-col grid for non-transfers */}
-            {selectedType !== "transfer" && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="payment_method" className="block mb-1">Medio de Pago (opcional)</Label>
-                  <Input
-                    id="payment_method"
-                    name="payment_method"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    placeholder="Ej: VISA, Efectivo"
-                    className="max-w-full"
-                  />
-                </div>
-                {selectedType === "expense" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="debt_name" className="block mb-1">Deuda/Préstamo (opcional)</Label>
-                    <Input
-                      id="debt_name"
-                      name="debt_name"
-                      value={debtName}
-                      onChange={(e) => setDebtName(e.target.value)}
-                      placeholder="Ej: Préstamo Personal"
-                      className="max-w-full"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
 
           {/* Notes */}
           <div className="space-y-2">

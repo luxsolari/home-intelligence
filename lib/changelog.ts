@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.3";
+export const APP_VERSION = "0.15.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.15.4",
+    date: "2026-06-29",
+    title: "La Navaja",
+    changes: [
+      {
+        type: "removed",
+        title: "Campos sin uso eliminados del formulario de transacciones",
+        description:
+          "Se eliminaron los campos Recurrente, Deducible de impuestos, Medio de Pago y Deuda/Préstamo del formulario de alta y edición de transacciones. Reducen el ruido visual sin perder información relevante.",
+      },
+    ],
+  },
   {
     version: "0.15.3",
     date: "2026-06-28",
