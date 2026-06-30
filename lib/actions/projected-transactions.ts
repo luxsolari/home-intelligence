@@ -170,16 +170,6 @@ export async function createProjectedTransaction(formData: FormData) {
       transaction_type: transactionType,
       is_balance_deducting: isBalanceDeducting,
       transfer_direction: transferDirection,
-      is_recurring: parseBooleanFormValue(formData.get("is_recurring")),
-      payment_method: (formData.get("payment_method") as string) || null,
-      is_tax_deductible:
-        transactionType === "transfer"
-          ? null
-          : parseBooleanFormValue(formData.get("is_tax_deductible")) || null,
-      debt_name:
-        transactionType === "expense" ? ((formData.get("debt_name") as string) || null) : null,
-      is_gross_amount:
-        transactionType === "income" ? parseBooleanFormValue(formData.get("is_gross_amount")) : false,
       transaction_date: transactionDateStr,
       transaction_occurred_at: transactionOccurredAt,
       month,
