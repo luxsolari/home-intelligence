@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Landmark, CircleHelp } from "lucide-react"
+import { Landmark, CircleHelp, ArrowRight } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -18,11 +18,11 @@ interface SaldoActualCardProps {
   cumulativeBalance: BalanceData | null
   cumulativeBalancePrevMonth: BalanceData | null
   prevMonthLabel: string
-  prevMonthClosingARS?: number
   currentMonthNetARS?: number
+  currentTotalARS?: number
 }
 
-export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, prevMonthClosingARS, currentMonthNetARS }: SaldoActualCardProps) {
+export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, currentMonthNetARS, currentTotalARS }: SaldoActualCardProps) {
   const [mode, setMode] = useState<SaldoMode>("prev_month")
 
   const activeData = mode === "all" ? cumulativeBalance : cumulativeBalancePrevMonth
@@ -46,26 +46,16 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
   const tooltipText =
     mode === "all"
       ? "Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-      : `Saldo al cierre de ${prevMonthLabel} más las transacciones del mes en curso hasta hoy.`
-
-  const formatCurrencyCompact = (value: number) =>
-    new Intl.NumberFormat("es-AR", {
-      style: "currency",
-      currency: "ARS",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-      notation: "compact",
-      compactDisplay: "short",
-    }).format(value)
+      : `Saldo al cierre de ${prevMonthLabel}. El desglose muestra cómo el mes en curso llevó al total actual.`
 
   const footerText =
     mode === "all"
       ? cumulativeBalance?.firstTransactionDate
         ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
         : "sin registros"
-      : prevMonthClosingARS !== undefined && currentMonthNetARS !== undefined
-        ? `cierre ${prevMonthLabel}: ${formatCurrencyCompact(prevMonthClosingARS)} · mes actual: ${currentMonthNetARS >= 0 ? "+" : ""}${formatCurrencyCompact(currentMonthNetARS)}`
-        : `cierre ${prevMonthLabel} + mes actual`
+      : `cierre ${prevMonthLabel}`
+
+  const showBreakdown = mode === "prev_month" && currentMonthNetARS !== undefined && currentTotalARS !== undefined
 
   return (
     <Card className="border border-border flex flex-col">
@@ -137,6 +127,34 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                   {activeData ? formatUSD(activeData.balance.usd_crypto) : "—"}
                 </span>
               </div>
+
+              {/* Desglose mes en curso (solo en modo Mes Previo) */}
+              {showBreakdown && (
+                <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1">
+                  <div className="flex items-center justify-between gap-1 text-xs">
+                    <span className="text-muted-foreground truncate">Mes actual</span>
+                    <span
+                      className={cn(
+                        "privacy-sensitive font-mono font-semibold shrink-0",
+                        currentMonthNetARS >= 0 ? "text-income" : "text-expense",
+                      )}
+                    >
+                      {currentMonthNetARS >= 0 ? "+" : ""}
+                      {formatCurrency(currentMonthNetARS)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-xs">
+                    <span className="flex items-center gap-0.5 text-muted-foreground">
+                      <ArrowRight className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Saldo actual</span>
+                    </span>
+                    <span className="privacy-sensitive font-mono font-semibold shrink-0 text-foreground">
+                      {formatCurrency(currentTotalARS)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="text-[10px] text-muted-foreground">{footerText}</div>
             </div>
           </div>

@@ -518,18 +518,27 @@ export default async function DashboardPage() {
     rate: investmentOverview?.rates.crypto || 1,
   })
 
-  // "Mes Previo": cierre del mes anterior + actividad del mes en curso hasta hoy.
-  // getCumulativeBalance (sin params) ya incluye todos los meses hasta hoy, por lo que
-  // cumulativeBalance.balance ES el resultado correcto: no hay que restar ni sumar nada.
-  // Se calcula el neto del mes en curso para mostrarlo en el desglose del footer del card.
-  const currentMonthNetARS =
-    (currentMonthTotals?.income.ars || 0) -
-    (currentMonthTotals?.expense.ars || 0) -
-    (currentMonthTotals?.transfer_deducting?.ars || 0)
-  const prevMonthClosingARS = (cumulativeBalance?.balance.ars ?? 0) - currentMonthNetARS
+  // "Desde inicio" = saldo acumulado vivo (cumulativeBalance, incluye todo hasta hoy).
+  // "Mes Previo"   = saldo al cierre del mes anterior (snapshot estático).
+  //   El card de "Mes Previo" muestra el cierre como valor principal y luego despliega
+  //   un desglose: delta del mes en curso → total actual.
+  const currentMonthNet = {
+    ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
+    usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
+    usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
+  }
   const cumulativeBalancePrevMonth = cumulativeBalance
-    ? { balance: { ...cumulativeBalance.balance }, firstTransactionDate: null }
+    ? {
+        balance: {
+          ars: cumulativeBalance.balance.ars - currentMonthNet.ars,
+          usd_oficial: cumulativeBalance.balance.usd_oficial - currentMonthNet.usd_oficial,
+          usd_crypto: cumulativeBalance.balance.usd_crypto - currentMonthNet.usd_crypto,
+        },
+        firstTransactionDate: null,
+      }
     : null
+  const currentMonthNetARS = currentMonthNet.ars
+  const currentTotalARS = cumulativeBalance?.balance.ars ?? 0
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
@@ -702,8 +711,8 @@ export default async function DashboardPage() {
           cumulativeBalance={cumulativeBalance}
           cumulativeBalancePrevMonth={cumulativeBalancePrevMonth}
           prevMonthLabel={prevMonthLabel}
-          prevMonthClosingARS={prevMonthClosingARS}
           currentMonthNetARS={currentMonthNetARS}
+          currentTotalARS={currentTotalARS}
         />
 
         {/* Main Content Grid */}
