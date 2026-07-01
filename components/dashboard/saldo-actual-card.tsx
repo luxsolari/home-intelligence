@@ -36,6 +36,14 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
       maximumFractionDigits: 2,
     }).format(value)
 
+  const formatCurrencyCompact = (value: number) =>
+    new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS",
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value)
+
   const tooltipText = `Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy. El desglose muestra cómo se llegó a este total desde el cierre de ${prevMonthLabel}.`
 
   const footerText = cumulativeBalance?.firstTransactionDate
@@ -89,26 +97,26 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
 
               {/* Desglose: cierre mes previo -> delta mes en curso */}
               {showBreakdown && (
-                <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-xs">
-                    <span className="text-muted-foreground truncate">Cierre {prevMonthLabel}</span>
-                    <span className="privacy-sensitive font-mono font-semibold shrink-0 text-foreground">
-                      {formatCurrency(prevMonthClosingARS)}
+                <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-[10px] text-muted-foreground">Cierre {prevMonthLabel}</span>
+                    <span className="privacy-sensitive font-mono text-xs font-semibold shrink-0 text-foreground">
+                      {formatCurrencyCompact(prevMonthClosingARS)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-1 text-xs">
-                    <span className="flex items-center gap-0.5 text-muted-foreground">
-                      <ArrowRight className="h-3 w-3 shrink-0" />
+                  <div className="flex min-w-0 items-baseline gap-2 justify-between">
+                    <span className="flex min-w-0 items-center gap-0.5 text-[10px] text-muted-foreground">
+                      <ArrowRight className="h-2.5 w-2.5 shrink-0" />
                       <span className="truncate">Mes actual</span>
                     </span>
                     <span
                       className={cn(
-                        "privacy-sensitive font-mono font-semibold shrink-0",
+                        "privacy-sensitive font-mono text-xs font-semibold shrink-0",
                         currentMonthNetARS >= 0 ? "text-income" : "text-expense",
                       )}
                     >
                       {currentMonthNetARS >= 0 ? "+" : ""}
-                      {formatCurrency(currentMonthNetARS)}
+                      {formatCurrencyCompact(currentMonthNetARS)}
                     </span>
                   </div>
                 </div>
