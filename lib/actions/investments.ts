@@ -812,6 +812,23 @@ export async function createAsset(
     const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
     const costUsd = d.costCurrency === "USD" ? d.costAmount : 0
 
+    // Chequeo de plausibilidad: si se conoce el precio de mercado actual (misma moneda
+    // que el costo), el costo por unidad no debería desviarse en órdenes de magnitud.
+    // Detecta errores de tipeo/moneda como un costo pesos-escala cargado en el campo USD.
+    if (d.quantity && d.quantity > 0) {
+      const referencePrice = d.costCurrency === "ARS" ? d.currentUnitPriceArs : d.currentUnitPriceUsd
+      if (referencePrice && referencePrice > 0) {
+        const costPerUnit = d.costAmount / d.quantity
+        const ratio = costPerUnit / referencePrice
+        if (ratio > 20 || ratio < 0.05) {
+          return {
+            success: false,
+            error: `El costo por unidad (${costPerUnit.toFixed(2)} ${d.costCurrency}) difiere demasiado del precio de mercado actual (${referencePrice.toFixed(2)} ${d.costCurrency}). Revisá la moneda y el monto ingresado.`,
+          }
+        }
+      }
+    }
+
     // Validar efectivo suficiente para compras financiadas con caja.
     if (d.funding === "cash") {
       const cash = await getAccountCash(d.accountId)
