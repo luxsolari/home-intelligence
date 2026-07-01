@@ -30,6 +30,15 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
       maximumFractionDigits: 2,
     }).format(value)
 
+  // Sin decimales para el valor principal: el card es angosto y los centavos no aportan
+  // en un total de referencia rápida. La precisión completa queda en el tooltip (title).
+  const formatCurrencyWhole = (value: number) =>
+    new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS",
+      maximumFractionDigits: 0,
+    }).format(value)
+
   const formatUSD = (value: number) =>
     new Intl.NumberFormat("es-AR", {
       minimumFractionDigits: 2,
@@ -72,13 +81,14 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
             </div>
 
             <p
+              title={cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : undefined}
               className={cn(
-                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight",
+                "privacy-sensitive truncate font-serif text-2xl font-bold tracking-tight",
                 valueVariant === "income" && "text-income",
                 valueVariant === "expense" && "text-expense",
               )}
             >
-              {cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
+              {cumulativeBalance ? formatCurrencyWhole(cumulativeBalance.balance.ars) : "—"}
             </p>
 
             <div className="space-y-1">
