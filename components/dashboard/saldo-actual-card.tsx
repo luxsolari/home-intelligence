@@ -1,13 +1,10 @@
 "use client"
 
-import { useState } from "react"
 import { Landmark, CircleHelp, ArrowRight } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-
-type SaldoMode = "all" | "prev_month"
 
 interface BalanceData {
   balance: { ars: number; usd_oficial: number; usd_crypto: number }
@@ -16,17 +13,13 @@ interface BalanceData {
 
 interface SaldoActualCardProps {
   cumulativeBalance: BalanceData | null
-  cumulativeBalancePrevMonth: BalanceData | null
   prevMonthLabel: string
   currentMonthNetARS?: number
   prevMonthClosingARS?: number
 }
 
-export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, currentMonthNetARS, prevMonthClosingARS }: SaldoActualCardProps) {
-  const [mode, setMode] = useState<SaldoMode>("prev_month")
-
-  const activeData = mode === "all" ? cumulativeBalance : cumulativeBalancePrevMonth
-  const ars = activeData?.balance.ars ?? 0
+export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMonthNetARS, prevMonthClosingARS }: SaldoActualCardProps) {
+  const ars = cumulativeBalance?.balance.ars ?? 0
   const valueVariant = ars < 0 ? "expense" : ars > 0 ? "income" : "default"
 
   const formatCurrency = (value: number) =>
@@ -43,19 +36,13 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
       maximumFractionDigits: 2,
     }).format(value)
 
-  const tooltipText =
-    mode === "all"
-      ? "Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-      : `Saldo acumulado hasta hoy. El desglose muestra cómo se llegó a este total desde el cierre de ${prevMonthLabel}.`
+  const tooltipText = `Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy. El desglose muestra cómo se llegó a este total desde el cierre de ${prevMonthLabel}.`
 
-  const footerText =
-    mode === "all"
-      ? cumulativeBalance?.firstTransactionDate
-        ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
-        : "sin registros"
-      : `desde cierre ${prevMonthLabel}`
+  const footerText = cumulativeBalance?.firstTransactionDate
+    ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
+    : "sin registros"
 
-  const showBreakdown = mode === "prev_month" && currentMonthNetARS !== undefined && prevMonthClosingARS !== undefined
+  const showBreakdown = currentMonthNetARS !== undefined && prevMonthClosingARS !== undefined
 
   return (
     <Card className="border border-border flex flex-col">
@@ -76,34 +63,6 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
               </Tooltip>
             </div>
 
-            {/* Selector de modo */}
-            <div className="flex gap-1">
-              <button
-                type="button"
-                onClick={() => setMode("all")}
-                className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
-                  mode === "all"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Desde inicio
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("prev_month")}
-                className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
-                  mode === "prev_month"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Mes Previo
-              </button>
-            </div>
-
             <p
               className={cn(
                 "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight",
@@ -111,24 +70,24 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                 valueVariant === "expense" && "text-expense",
               )}
             >
-              {activeData ? formatCurrency(activeData.balance.ars) : "—"}
+              {cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
             </p>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">USD Of.</span>
                 <span className="privacy-sensitive font-mono">
-                  {activeData ? formatUSD(activeData.balance.usd_oficial) : "—"}
+                  {cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_oficial) : "—"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">USD Crypto</span>
                 <span className="privacy-sensitive font-mono">
-                  {activeData ? formatUSD(activeData.balance.usd_crypto) : "—"}
+                  {cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_crypto) : "—"}
                 </span>
               </div>
 
-              {/* Desglose: cierre mes previo -> delta mes en curso (solo en modo Mes Previo) */}
+              {/* Desglose: cierre mes previo -> delta mes en curso */}
               {showBreakdown && (
                 <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1">
                   <div className="flex items-center justify-between gap-1 text-xs">

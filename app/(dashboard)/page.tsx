@@ -518,20 +518,15 @@ export default async function DashboardPage() {
     rate: investmentOverview?.rates.crypto || 1,
   })
 
-  // Ambos modos muestran el saldo acumulado vivo (cumulativeBalance, incluye todo hasta hoy);
-  // "Mes Previo" solo agrega un desglose visual: cierre del mes anterior → delta del mes en
-  // curso → total actual. getCumulativeBalance ya incluye el mes en curso, así que el cierre
-  // del mes previo se obtiene restando el neto del mes en curso.
-  const currentMonthNet = {
-    ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
-    usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
-    usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
-  }
-  const cumulativeBalancePrevMonth = cumulativeBalance
-    ? { balance: { ...cumulativeBalance.balance }, firstTransactionDate: null }
-    : null
-  const currentMonthNetARS = currentMonthNet.ars
-  const prevMonthClosingARS = (cumulativeBalance?.balance.ars ?? 0) - currentMonthNet.ars
+  // SaldoActualCard muestra el saldo acumulado vivo (cumulativeBalance, incluye todo hasta hoy)
+  // más un desglose de contexto: cierre del mes anterior → delta del mes en curso.
+  // getCumulativeBalance ya incluye el mes en curso, así que el cierre del mes previo
+  // se obtiene restando el neto del mes en curso.
+  const currentMonthNetARS =
+    (currentMonthTotals?.income.ars || 0) -
+    (currentMonthTotals?.expense.ars || 0) -
+    (currentMonthTotals?.transfer_deducting?.ars || 0)
+  const prevMonthClosingARS = (cumulativeBalance?.balance.ars ?? 0) - currentMonthNetARS
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
@@ -702,7 +697,6 @@ export default async function DashboardPage() {
         <KPICards
           data={kpiData}
           cumulativeBalance={cumulativeBalance}
-          cumulativeBalancePrevMonth={cumulativeBalancePrevMonth}
           prevMonthLabel={prevMonthLabel}
           currentMonthNetARS={currentMonthNetARS}
           prevMonthClosingARS={prevMonthClosingARS}
