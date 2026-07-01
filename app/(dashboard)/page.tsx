@@ -518,12 +518,9 @@ export default async function DashboardPage() {
     rate: investmentOverview?.rates.crypto || 1,
   })
 
-  // "Mes anterior" = net del mes anterior + net del mes en curso (los últimos dos meses)
-  const lastMonthNet = {
-    ars: (lastMonthTotals?.income.ars || 0) - (lastMonthTotals?.expense.ars || 0) - (lastMonthTotals?.transfer_deducting?.ars || 0),
-    usd_oficial: (lastMonthTotals?.income.usd_oficial || 0) - (lastMonthTotals?.expense.usd_oficial || 0) - (lastMonthTotals?.transfer_deducting?.usd_oficial || 0),
-    usd_crypto: (lastMonthTotals?.income.usd_crypto || 0) - (lastMonthTotals?.expense.usd_crypto || 0) - (lastMonthTotals?.transfer_deducting?.usd_crypto || 0),
-  }
+  // Saldo de cierre del mes anterior = saldo acumulado total menos el neto del mes en curso.
+  // Esto da el saldo con el que se cerró el mes previo, independientemente de cuántos meses
+  // de historia haya atrás. El mes en curso se resta porque getCumulativeBalance incluye hasta hoy.
   const currentMonthNet = {
     ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
     usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
@@ -531,9 +528,9 @@ export default async function DashboardPage() {
   }
   const cumulativeBalancePrevMonth = {
     balance: {
-      ars: lastMonthNet.ars + currentMonthNet.ars,
-      usd_oficial: lastMonthNet.usd_oficial + currentMonthNet.usd_oficial,
-      usd_crypto: lastMonthNet.usd_crypto + currentMonthNet.usd_crypto,
+      ars: (cumulativeBalance?.balance.ars ?? 0) - currentMonthNet.ars,
+      usd_oficial: (cumulativeBalance?.balance.usd_oficial ?? 0) - currentMonthNet.usd_oficial,
+      usd_crypto: (cumulativeBalance?.balance.usd_crypto ?? 0) - currentMonthNet.usd_crypto,
     },
     firstTransactionDate: null,
   }
