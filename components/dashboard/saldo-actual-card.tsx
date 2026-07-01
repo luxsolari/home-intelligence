@@ -19,10 +19,10 @@ interface SaldoActualCardProps {
   cumulativeBalancePrevMonth: BalanceData | null
   prevMonthLabel: string
   currentMonthNetARS?: number
-  currentTotalARS?: number
+  prevMonthClosingARS?: number
 }
 
-export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, currentMonthNetARS, currentTotalARS }: SaldoActualCardProps) {
+export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, currentMonthNetARS, prevMonthClosingARS }: SaldoActualCardProps) {
   const [mode, setMode] = useState<SaldoMode>("prev_month")
 
   const activeData = mode === "all" ? cumulativeBalance : cumulativeBalancePrevMonth
@@ -46,16 +46,16 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
   const tooltipText =
     mode === "all"
       ? "Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-      : `Saldo al cierre de ${prevMonthLabel}. El desglose muestra cómo el mes en curso llevó al total actual.`
+      : `Saldo acumulado hasta hoy. El desglose muestra cómo se llegó a este total desde el cierre de ${prevMonthLabel}.`
 
   const footerText =
     mode === "all"
       ? cumulativeBalance?.firstTransactionDate
         ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
         : "sin registros"
-      : `cierre ${prevMonthLabel}`
+      : `desde cierre ${prevMonthLabel}`
 
-  const showBreakdown = mode === "prev_month" && currentMonthNetARS !== undefined && currentTotalARS !== undefined
+  const showBreakdown = mode === "prev_month" && currentMonthNetARS !== undefined && prevMonthClosingARS !== undefined
 
   return (
     <Card className="border border-border flex flex-col">
@@ -128,11 +128,20 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                 </span>
               </div>
 
-              {/* Desglose mes en curso (solo en modo Mes Previo) */}
+              {/* Desglose: cierre mes previo -> delta mes en curso (solo en modo Mes Previo) */}
               {showBreakdown && (
                 <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1">
                   <div className="flex items-center justify-between gap-1 text-xs">
-                    <span className="text-muted-foreground truncate">Mes actual</span>
+                    <span className="text-muted-foreground truncate">Cierre {prevMonthLabel}</span>
+                    <span className="privacy-sensitive font-mono font-semibold shrink-0 text-foreground">
+                      {formatCurrency(prevMonthClosingARS)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-xs">
+                    <span className="flex items-center gap-0.5 text-muted-foreground">
+                      <ArrowRight className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Mes actual</span>
+                    </span>
                     <span
                       className={cn(
                         "privacy-sensitive font-mono font-semibold shrink-0",
@@ -141,15 +150,6 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
                     >
                       {currentMonthNetARS >= 0 ? "+" : ""}
                       {formatCurrency(currentMonthNetARS)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1 text-xs">
-                    <span className="flex items-center gap-0.5 text-muted-foreground">
-                      <ArrowRight className="h-3 w-3 shrink-0" />
-                      <span className="truncate">Saldo actual</span>
-                    </span>
-                    <span className="privacy-sensitive font-mono font-semibold shrink-0 text-foreground">
-                      {formatCurrency(currentTotalARS)}
                     </span>
                   </div>
                 </div>

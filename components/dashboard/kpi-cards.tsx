@@ -152,10 +152,10 @@ interface KPICardsProps {
   } | null
   prevMonthLabel?: string
   currentMonthNetARS?: number
-  currentTotalARS?: number
+  prevMonthClosingARS?: number
 }
 
-export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel = "", currentMonthNetARS, currentTotalARS }: KPICardsProps) {
+export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel = "", currentMonthNetARS, prevMonthClosingARS }: KPICardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -173,7 +173,7 @@ export function KPICards({ data, cumulativeBalance, cumulativeBalancePrevMonth, 
         cumulativeBalancePrevMonth={cumulativeBalancePrevMonth ?? null}
         prevMonthLabel={prevMonthLabel}
         currentMonthNetARS={currentMonthNetARS}
-        currentTotalARS={currentTotalARS}
+        prevMonthClosingARS={prevMonthClosingARS}
       />
       <KPICard
         title={
