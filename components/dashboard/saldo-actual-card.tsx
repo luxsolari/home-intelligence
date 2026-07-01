@@ -18,9 +18,11 @@ interface SaldoActualCardProps {
   cumulativeBalance: BalanceData | null
   cumulativeBalancePrevMonth: BalanceData | null
   prevMonthLabel: string
+  prevMonthClosingARS?: number
+  currentMonthNetARS?: number
 }
 
-export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel }: SaldoActualCardProps) {
+export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth, prevMonthLabel, prevMonthClosingARS, currentMonthNetARS }: SaldoActualCardProps) {
   const [mode, setMode] = useState<SaldoMode>("prev_month")
 
   const activeData = mode === "all" ? cumulativeBalance : cumulativeBalancePrevMonth
@@ -44,14 +46,26 @@ export function SaldoActualCard({ cumulativeBalance, cumulativeBalancePrevMonth,
   const tooltipText =
     mode === "all"
       ? "Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy."
-      : `Saldo acumulado al cierre de ${prevMonthLabel}. No incluye transacciones del mes en curso.`
+      : `Saldo al cierre de ${prevMonthLabel} más las transacciones del mes en curso hasta hoy.`
+
+  const formatCurrencyCompact = (value: number) =>
+    new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+      notation: "compact",
+      compactDisplay: "short",
+    }).format(value)
 
   const footerText =
     mode === "all"
       ? cumulativeBalance?.firstTransactionDate
         ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
         : "sin registros"
-      : `cierre ${prevMonthLabel}`
+      : prevMonthClosingARS !== undefined && currentMonthNetARS !== undefined
+        ? `cierre ${prevMonthLabel}: ${formatCurrencyCompact(prevMonthClosingARS)} · mes actual: ${currentMonthNetARS >= 0 ? "+" : ""}${formatCurrencyCompact(currentMonthNetARS)}`
+        : `cierre ${prevMonthLabel} + mes actual`
 
   return (
     <Card className="border border-border flex flex-col">

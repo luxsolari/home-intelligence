@@ -518,22 +518,18 @@ export default async function DashboardPage() {
     rate: investmentOverview?.rates.crypto || 1,
   })
 
-  // Saldo de cierre del mes anterior = saldo acumulado total menos el neto del mes en curso.
-  // Esto da el saldo con el que se cerró el mes previo, independientemente de cuántos meses
-  // de historia haya atrás. El mes en curso se resta porque getCumulativeBalance incluye hasta hoy.
-  const currentMonthNet = {
-    ars: (currentMonthTotals?.income.ars || 0) - (currentMonthTotals?.expense.ars || 0) - (currentMonthTotals?.transfer_deducting?.ars || 0),
-    usd_oficial: (currentMonthTotals?.income.usd_oficial || 0) - (currentMonthTotals?.expense.usd_oficial || 0) - (currentMonthTotals?.transfer_deducting?.usd_oficial || 0),
-    usd_crypto: (currentMonthTotals?.income.usd_crypto || 0) - (currentMonthTotals?.expense.usd_crypto || 0) - (currentMonthTotals?.transfer_deducting?.usd_crypto || 0),
-  }
-  const cumulativeBalancePrevMonth = {
-    balance: {
-      ars: (cumulativeBalance?.balance.ars ?? 0) - currentMonthNet.ars,
-      usd_oficial: (cumulativeBalance?.balance.usd_oficial ?? 0) - currentMonthNet.usd_oficial,
-      usd_crypto: (cumulativeBalance?.balance.usd_crypto ?? 0) - currentMonthNet.usd_crypto,
-    },
-    firstTransactionDate: null,
-  }
+  // "Mes Previo": cierre del mes anterior + actividad del mes en curso hasta hoy.
+  // getCumulativeBalance (sin params) ya incluye todos los meses hasta hoy, por lo que
+  // cumulativeBalance.balance ES el resultado correcto: no hay que restar ni sumar nada.
+  // Se calcula el neto del mes en curso para mostrarlo en el desglose del footer del card.
+  const currentMonthNetARS =
+    (currentMonthTotals?.income.ars || 0) -
+    (currentMonthTotals?.expense.ars || 0) -
+    (currentMonthTotals?.transfer_deducting?.ars || 0)
+  const prevMonthClosingARS = (cumulativeBalance?.balance.ars ?? 0) - currentMonthNetARS
+  const cumulativeBalancePrevMonth = cumulativeBalance
+    ? { balance: { ...cumulativeBalance.balance }, firstTransactionDate: null }
+    : null
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
@@ -706,6 +702,8 @@ export default async function DashboardPage() {
           cumulativeBalance={cumulativeBalance}
           cumulativeBalancePrevMonth={cumulativeBalancePrevMonth}
           prevMonthLabel={prevMonthLabel}
+          prevMonthClosingARS={prevMonthClosingARS}
+          currentMonthNetARS={currentMonthNetARS}
         />
 
         {/* Main Content Grid */}
