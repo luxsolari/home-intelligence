@@ -3,7 +3,7 @@ import { Header } from "@/components/layout/header"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, ArrowLeft } from "lucide-react"
-import { getInvestmentAccountDetail } from "@/lib/actions/investments"
+import { getInvestmentAccountDetail, getAccountValuationHistory } from "@/lib/actions/investments"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { CarteraDetailClient } from "@/components/activos/cartera-detail-client"
@@ -11,10 +11,11 @@ import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detailResult, accountsResult, profile] = await Promise.all([
+  const [detailResult, accountsResult, profile, valuationHistoryResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
     getCurrentProfile(),
+    getAccountValuationHistory(id),
   ])
 
   if (!detailResult.success || !detailResult.data) {
@@ -52,6 +53,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           currentUserId={profile?.id ?? null}
           isAdmin={profile?.role === "admin"}
           isViewer={profile?.role === "viewer"}
+          valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
         />
       </div>
     </div>

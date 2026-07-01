@@ -29,10 +29,11 @@ import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
 import { OwnerBadge } from "./owner-badge"
+import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, InvestmentAccountDetail } from "@/lib/types"
+import type { Account, AssetView, InvestmentAccountDetail, ValuationSnapshotPoint } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -54,9 +55,10 @@ interface Props {
   currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
+  valuationHistory: ValuationSnapshotPoint[]
 }
 
-export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, isViewer }: Props) {
+export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, isViewer, valuationHistory }: Props) {
   const router = useRouter()
   const { toast } = useToast()
   const [rateKey, setRateKey] = useState<RateKey>(() => {
@@ -244,6 +246,8 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
           </div>
         )}
       </Card>
+
+      <ValuationChart title="Valuación de la cartera" data={valuationHistory} />
 
       {/* Posiciones abiertas */}
       <div>

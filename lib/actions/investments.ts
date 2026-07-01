@@ -14,6 +14,8 @@ import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { buildInvestmentAccountDeletionPlan, buildInvestmentTransferMetadata } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
+import { toArs, toUsd } from "@/components/activos/constants"
+import { toLocalDateString } from "@/lib/utils"
 import type {
   Account,
   Asset,
@@ -26,7 +28,9 @@ import type {
   InvestmentHistoryEntry,
   InvestmentOverview,
   InvestmentRates,
+  MarketPrice,
   PermissionScope,
+  ValuationSnapshotPoint,
 } from "@/lib/types"
 
 // Categorías de sistema para transferencias de inversión (migración 20260629000000)
@@ -198,10 +202,34 @@ async function getCryptoPriceMaps(): Promise<CryptoPriceMaps> {
   return { byCoinId, bySymbol }
 }
 
+type MarketPriceMaps = Map<string, MarketPrice>
+
+/** Latest live price per (asset_class, symbol) — ticker for stock/cedear/bond, fund name for fci. */
+async function getMarketPriceMaps(): Promise<MarketPriceMaps> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("market_prices")
+    .select("*")
+    .order("created_at", { ascending: false })
+
+  const byKey: MarketPriceMaps = new Map()
+  for (const row of (data ?? []) as MarketPrice[]) {
+    const key = marketPriceKey(row.asset_class, row.symbol)
+    if (!byKey.has(key)) byKey.set(key, row)
+  }
+  return byKey
+}
+
+function marketPriceKey(assetClass: string, symbol: string): string {
+  const normalized = assetClass === "fci" ? symbol.trim().toLowerCase() : symbol.trim().toUpperCase()
+  return `${assetClass}:${normalized}`
+}
+
 /** Current value of an open position, placed in its native currency bucket. */
 function computeAssetCurrentValue(
   asset: Asset,
   prices: CryptoPriceMaps,
+  marketPrices: MarketPriceMaps,
 ): { value_ars: number; value_usd: number } {
   const qty = Number(asset.quantity ?? 0)
 
@@ -223,7 +251,14 @@ function computeAssetCurrentValue(
     return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
   }
 
-  // stock / cedear / fci / bond → quantity × manual unit price
+  // stock / cedear / fci / bond → precio de mercado en vivo (por ticker o, en fci, por nombre)
+  if (qty) {
+    const symbol = asset.type === "fci" ? asset.name : asset.ticker
+    const live = symbol ? marketPrices.get(marketPriceKey(asset.type, symbol)) : undefined
+    if (live) return { value_ars: Number(live.price_ars) * qty, value_usd: 0 }
+  }
+
+  // Sin sincronización aún: caer al precio manual cargado en el activo.
   const unitUsd = Number(asset.current_unit_price_usd ?? 0)
   const unitArs = Number(asset.current_unit_price_ars ?? 0)
   if (unitUsd && qty) return { value_ars: 0, value_usd: unitUsd * qty }
@@ -252,9 +287,12 @@ type DerivedData = {
   rates: InvestmentRates
 }
 
-async function deriveInvestmentData(): Promise<DerivedData | { error: string }> {
-  const supabase = await createClient()
-  const scopeUserId = await getScopeUserId()
+async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<DerivedData | { error: string }> {
+  // useAdmin: bypasses the per-user "mine vs. household" data-scope filter — for
+  // system-wide background jobs (e.g. the daily valuation snapshot) that must cover
+  // every account regardless of which user's session happened to trigger the sync.
+  const supabase = options?.useAdmin ? createAdminClient() : await createClient()
+  const scopeUserId = options?.useAdmin ? null : await getScopeUserId()
 
   let accountsQuery = supabase
     .from("accounts")
@@ -279,7 +317,7 @@ async function deriveInvestmentData(): Promise<DerivedData | { error: string }> 
     closedByAccount.set(account.id, [])
   }
 
-  const [prices, rates] = await Promise.all([getCryptoPriceMaps(), getInvestmentRates()])
+  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps(), getInvestmentRates()])
 
   if (accountIds.length === 0) {
     return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
@@ -336,7 +374,7 @@ async function deriveInvestmentData(): Promise<DerivedData | { error: string }> 
   if (assetsError) return { error: assetsError.message }
 
   for (const raw of (assetsData ?? []) as Asset[]) {
-    const value = computeAssetCurrentValue(raw, prices)
+    const value = computeAssetCurrentValue(raw, prices, marketPrices)
     const view: AssetView = { ...raw, current_value_ars: value.value_ars, current_value_usd: value.value_usd }
     if (raw.status === "closed") {
       closedByAccount.get(raw.account_id)?.push(view)
@@ -482,6 +520,129 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
   } catch (error: unknown) {
     logServerError("Error building investment account detail:", error)
     return { success: false, error: getErrorMessage(error, "Error al cargar la cartera") }
+  }
+}
+
+// ─── Valuation snapshots (for "value over time" charts) ────────────────────
+// Forward-looking only: one row per (account, day), upserted on every price
+// sync so the day's row stays fresh intraday. Unified in ARS/USD using that
+// day's own oficial rate (frozen at snapshot time) so the series stays
+// internally consistent — never reinterpreted with today's live rate later.
+
+/** Snapshots today's unified valuation for every investment account. Best-effort, cheap (no external calls). */
+export async function snapshotInvestmentValuations(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const derived = await deriveInvestmentData({ useAdmin: true })
+    if ("error" in derived) return { success: false, error: derived.error }
+    const { summaries, rates } = derived
+    if (summaries.size === 0) return { success: true }
+
+    const today = toLocalDateString(new Date())
+    const rows = Array.from(summaries.values()).map((s) => {
+      const totalArs = s.cash_ars + s.value_ars
+      const totalUsd = s.cash_usd + s.value_usd
+      return {
+        account_id: s.account.id,
+        recorded_at: today,
+        value_ars: toArs(totalArs, totalUsd, rates.oficial),
+        value_usd: toUsd(totalArs, totalUsd, rates.oficial),
+        cost_ars: toArs(s.cost_ars, s.cost_usd, rates.oficial),
+        cost_usd: toUsd(s.cost_ars, s.cost_usd, rates.oficial),
+      }
+    })
+
+    const admin = createAdminClient()
+    const { error } = await admin
+      .from("investment_valuation_snapshots")
+      .upsert(rows, { onConflict: "account_id,recorded_at" })
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error snapshotting investment valuations:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar snapshot de valuación") }
+  }
+}
+
+/** Daily valuation series for one account, most recent `days` days. */
+export async function getAccountValuationHistory(
+  accountId: string,
+  days = 90,
+): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const since = new Date()
+    since.setDate(since.getDate() - days)
+
+    const { data, error } = await supabase
+      .from("investment_valuation_snapshots")
+      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
+      .eq("account_id", accountId)
+      .gte("recorded_at", toLocalDateString(since))
+      .order("recorded_at", { ascending: true })
+
+    if (error) return { success: false, data: [], error: error.message }
+    return {
+      success: true,
+      data: (data ?? []).map((r) => ({
+        recorded_at: r.recorded_at as string,
+        value_ars: Number(r.value_ars),
+        value_usd: Number(r.value_usd),
+        cost_ars: Number(r.cost_ars),
+        cost_usd: Number(r.cost_usd),
+      })),
+    }
+  } catch (error: unknown) {
+    logServerError("Error fetching account valuation history:", error)
+    return { success: false, data: [], error: getErrorMessage(error, "Error al obtener historial de valuación") }
+  }
+}
+
+/** Daily valuation series summed across every investment account the current user can see. */
+export async function getPortfolioValuationHistory(
+  days = 90,
+): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const scopeUserId = await getScopeUserId()
+
+    let accountsQuery = supabase.from("accounts").select("id").eq("type", "investment")
+    if (scopeUserId) accountsQuery = accountsQuery.eq("created_by", scopeUserId)
+    const { data: accountsData, error: accountsError } = await accountsQuery
+    if (accountsError) return { success: false, data: [], error: accountsError.message }
+
+    const accountIds = (accountsData ?? []).map((a) => a.id as string)
+    if (accountIds.length === 0) return { success: true, data: [] }
+
+    const since = new Date()
+    since.setDate(since.getDate() - days)
+
+    const { data, error } = await supabase
+      .from("investment_valuation_snapshots")
+      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
+      .in("account_id", accountIds)
+      .gte("recorded_at", toLocalDateString(since))
+      .order("recorded_at", { ascending: true })
+
+    if (error) return { success: false, data: [], error: error.message }
+
+    const byDate = new Map<string, ValuationSnapshotPoint>()
+    for (const row of data ?? []) {
+      const date = row.recorded_at as string
+      const existing = byDate.get(date) ?? { recorded_at: date, value_ars: 0, value_usd: 0, cost_ars: 0, cost_usd: 0 }
+      existing.value_ars += Number(row.value_ars)
+      existing.value_usd += Number(row.value_usd)
+      existing.cost_ars += Number(row.cost_ars)
+      existing.cost_usd += Number(row.cost_usd)
+      byDate.set(date, existing)
+    }
+
+    return {
+      success: true,
+      data: Array.from(byDate.values()).sort((a, b) => a.recorded_at.localeCompare(b.recorded_at)),
+    }
+  } catch (error: unknown) {
+    logServerError("Error fetching portfolio valuation history:", error)
+    return { success: false, data: [], error: getErrorMessage(error, "Error al obtener historial de valuación") }
   }
 }
 

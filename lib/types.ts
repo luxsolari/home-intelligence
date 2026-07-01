@@ -166,6 +166,18 @@ export interface CryptoPrice {
   updated_at: string
 }
 
+/** Live price for stock/cedear/bond (ticker-keyed) or fci (fund-name-keyed). */
+export interface MarketPrice {
+  id: string
+  asset_class: "stock" | "cedear" | "bond" | "fci"
+  symbol: string
+  price_ars: number
+  pct_change: number | null
+  recorded_at: string
+  sync_run_id?: string | null
+  created_at: string
+}
+
 export interface Transaction {
   id: string
   category_id: string | null
@@ -405,4 +417,13 @@ export interface InvestmentAccountDetail {
   closed_assets: AssetView[]
   history: InvestmentHistoryEntry[]
   rates: InvestmentRates
+}
+
+/** One day's unified valuation for an account (or summed across accounts for the portfolio view). */
+export interface ValuationSnapshotPoint {
+  recorded_at: string // YYYY-MM-DD
+  value_ars: number
+  value_usd: number
+  cost_ars: number
+  cost_usd: number
 }
