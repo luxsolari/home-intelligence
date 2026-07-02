@@ -12,11 +12,31 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.15.4";
+export const APP_VERSION = "0.16.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.16.0",
+    date: "2026-07-01",
+    title: "El Pulso",
+    description: "Los activos de Bolsa (acciones, CEDEARs, bonos y FCI) ahora se valorizan solos, con precios en vivo de BYMA y CAFCI. También se suma un gráfico de valuación en el tiempo por cartera y a nivel general de Activos.",
+    changes: [
+      {
+        type: "new",
+        title: "Sincronización de precios en vivo para acciones, CEDEARs, bonos y FCI",
+        description:
+          "Se agrega una fuente de datos en vivo (BYMA vía data912 para acciones/CEDEARs/bonos, CAFCI vía argentinadatos para FCI) que actualiza automáticamente el valor de estas posiciones, del mismo modo que ya ocurría con cripto. Solo se sincronizan los tickers/fondos efectivamente en cartera. Si un instrumento no tiene aún un precio sincronizado, se usa el precio manual cargado como respaldo — nunca se rompe ni queda en $0.",
+      },
+      {
+        type: "new",
+        title: "Gráfico de valuación en el tiempo",
+        description:
+          "Cada cartera de inversión y la vista general de Activos ahora muestran un gráfico de la valuación acumulada a lo largo del tiempo, con selector de rango (30D/90D/1A/Todo) y una línea de referencia del costo desplegado. El historial se arma día a día a partir de ahora — no incluye valuaciones retroactivas a fechas anteriores a esta versión.",
+      },
+    ],
+  },
   {
     version: "0.15.4",
     date: "2026-06-29",

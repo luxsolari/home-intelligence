@@ -12,10 +12,11 @@ import { CarteraForm } from "./cartera-form"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
+import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, InvestmentOverview } from "@/lib/types"
+import type { Account, AssetView, InvestmentOverview, ValuationSnapshotPoint } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -25,9 +26,10 @@ interface ActivosClientProps {
   currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
+  valuationHistory: ValuationSnapshotPoint[]
 }
 
-export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer }: ActivosClientProps) {
+export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer, valuationHistory }: ActivosClientProps) {
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -140,6 +142,8 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
           <p className="text-[11px] text-muted-foreground">{overview.account_count} carteras</p>
         </Card>
       </div>
+
+      <ValuationChart title="Patrimonio en inversiones" data={valuationHistory} />
 
       {/* Carteras */}
       {overview.accounts.length > 0 ? (

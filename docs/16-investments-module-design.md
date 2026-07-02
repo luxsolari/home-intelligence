@@ -51,8 +51,8 @@ Three additional principles:
 4. **Cost basis is the accounting number; market value is a display overlay.**
    Deployed capital, available cash, and any net-worth contribution are computed
    from cost basis (always known, always stable). Market value (live for crypto,
-   manual for everything else) is shown alongside for P&L but never drives
-   accounting.
+   stock/cedear/bond/fci — see §4.1 — real estate/hard assets stay manual) is
+   shown alongside for P&L but never drives accounting.
 5. **Reuse the established patterns.** Cards + grouped list like `/suscripciones`,
    modal/inline forms (not a bespoke right-hand sidebar), Server Actions
    returning `{ success, error?, data? }`, `pending_deletions` for member
@@ -183,12 +183,24 @@ increase, so the stored cost basis is always the weighted average. No tax-lot
 tracking in Phase 1 (see §13). A partial sell removes a proportional slice of
 `quantity` and `cost_basis_*`.
 
-**Current value (display, never stored) — available from Phase 1:**
-- `crypto` → `crypto_prices` latest row for the ticker × `quantity`
-- `stock`/`cedear`/`fci`/`bond` → `current_unit_price_*` × `quantity`
-  (manually refreshed; Phase 3 may add feeds)
-- `real_estate`/`hard_asset` → `stated_value_*`
+**Current value (display, never stored):**
+- `crypto` → `crypto_prices` latest row for the ticker × `quantity` (live, CoinGecko)
+- `stock`/`cedear`/`bond`/`fci` → `market_prices` latest row for the ticker
+  (stock/cedear/bond, matched by `ticker`) or fund name (fci, matched by
+  `name`) × `quantity` — live, synced from data912.com (BYMA) and
+  argentinadatos.com (CAFCI FCI quota values) via `/api/sync/all-prices`,
+  same ~5-minute cadence as crypto/exchange rates. Only tickers/funds actually
+  held are synced (queried fresh each run, no separate tracking-list setting).
+  Falls back to the manually-entered `current_unit_price_*` when no live price
+  has synced yet for that instrument.
+- `real_estate`/`hard_asset` → `stated_value_*` (always manual — no live
+  source exists for these)
 - **Fallback:** when no price/valuation is set, current value = cost basis.
+
+A daily per-account valuation snapshot (`investment_valuation_snapshots`,
+upserted on every price sync) powers a "value over time" chart per account and
+portfolio-wide on `/activos`. Forward-looking only — history accumulates from
+whenever the snapshot mechanism first ran, no retroactive backfill.
 
 The *valuation itself* is shown from Phase 1 (we already have crypto prices and
 manual prices). What lands in **Phase 3** is the **P&L overlay** — comparing

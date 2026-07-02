@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] "El Pulso" - 2026-07-01
+
+Los activos de Bolsa (acciones, CEDEARs, bonos y FCI) ahora se valorizan solos, con precios en vivo de BYMA y CAFCI. También se suma un gráfico de valuación en el tiempo por cartera y a nivel general de Activos.
+
+### New
+- **Sincronización de precios en vivo para acciones, CEDEARs, bonos y FCI** — Nueva tabla `market_prices` alimentada por data912.com (BYMA: acciones/CEDEARs/bonos) y argentinadatos.com (CAFCI: FCI), integrada en `/api/sync/all-prices` con el mismo cadenciamiento de 5 minutos que cripto y cotizaciones. Solo se sincronizan los tickers/fondos efectivamente en cartera (consulta dinámica contra `assets`, sin lista de seguimiento manual). Si un instrumento no tiene aún precio sincronizado, cae al precio manual cargado como respaldo.
+- **Gráfico de valuación en el tiempo** — Nueva tabla `investment_valuation_snapshots`, un snapshot diario por cartera (upsert idempotente) generado en cada sync de precios. Cada cartera y la vista general de Activos muestran un gráfico con selector de rango (30D/90D/1A/Todo) y línea de referencia de costo desplegado. El historial es prospectivo: arranca en la fecha de esta versión, sin backfill retroactivo.
+
+### Fixed
+- **Bug de cost basis corregido (posición ETH en Binance)** — Un valor de costo mal cargado (~$839K USD para 5.96 ETH) inflaba el P&L no realizado del dashboard de Activos en ~-98.5%. Corregido en datos y se agregó una validación de plausibilidad en `createAsset` (costo por unidad no puede desviarse más de 20x del precio de mercado conocido).
+
 ## [0.15.4] "La Navaja" - 2026-06-29
 
 Limpieza profunda de la interfaz: campos sin uso eliminados en transacciones y categorías, toggle de tema rediseñado, configuraciones reubicadas donde corresponden, y corrección de alertas que no se disparaban.

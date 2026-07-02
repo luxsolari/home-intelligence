@@ -1,7 +1,7 @@
 import { Header } from "@/components/layout/header"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
-import { getInvestmentOverview } from "@/lib/actions/investments"
+import { getInvestmentOverview, getPortfolioValuationHistory } from "@/lib/actions/investments"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { ActivosClient } from "@/components/activos/activos-client"
@@ -10,10 +10,11 @@ import { AssetForm } from "@/components/activos/asset-form"
 import type { Account } from "@/lib/types"
 
 export default async function ActivosPage() {
-  const [overviewResult, accountsResult, profile] = await Promise.all([
+  const [overviewResult, accountsResult, profile, valuationHistoryResult] = await Promise.all([
     getInvestmentOverview(),
     getAccounts(),
     getCurrentProfile(),
+    getPortfolioValuationHistory(),
   ])
 
   const isAdmin = profile?.role === "admin"
@@ -55,6 +56,7 @@ export default async function ActivosPage() {
           currentUserId={profile?.id ?? null}
           isAdmin={isAdmin}
           isViewer={isViewer}
+          valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
         />
       </div>
     </div>

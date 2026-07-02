@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
 import { syncCryptoPricesFromAPI } from "@/lib/actions/crypto-prices"
+import { syncMarketPricesFromAPI, syncFciPricesFromAPI } from "@/lib/actions/market-prices"
+import { snapshotInvestmentValuations } from "@/lib/actions/investments"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 export const dynamic = "force-dynamic"
@@ -67,13 +69,15 @@ export async function POST(request: Request) {
     const now = new Date()
 
     const refreshIntervalMinutes = parseRefreshIntervalMinutes(await getSettingAdmin("rates_refresh_interval"))
-    const [exchangeCheck, cryptoCheck] = await Promise.all([
+    const [exchangeCheck, cryptoCheck, marketCheck, fciCheck] = await Promise.all([
       shouldSyncByInterval("last_exchange_rates_sync", refreshIntervalMinutes),
       shouldSyncByInterval("last_crypto_prices_sync", refreshIntervalMinutes),
+      shouldSyncByInterval("last_market_prices_sync", refreshIntervalMinutes),
+      shouldSyncByInterval("last_fci_prices_sync", refreshIntervalMinutes),
     ])
 
     if (!force) {
-      if (!exchangeCheck.shouldSync && !cryptoCheck.shouldSync) {
+      if (!exchangeCheck.shouldSync && !cryptoCheck.shouldSync && !marketCheck.shouldSync && !fciCheck.shouldSync) {
         return NextResponse.json(
           {
             success: false,
@@ -81,6 +85,8 @@ export async function POST(request: Request) {
             nextSync: {
               exchangeRates: exchangeCheck.nextSync,
               cryptoPrices: cryptoCheck.nextSync,
+              marketPrices: marketCheck.nextSync,
+              fciPrices: fciCheck.nextSync,
             },
           },
           { status: 200 },
@@ -105,6 +111,8 @@ export async function POST(request: Request) {
 
     const shouldSyncRates = force || exchangeCheck.shouldSync
     const shouldSyncCrypto = force || cryptoCheck.shouldSync
+    const shouldSyncMarket = force || marketCheck.shouldSync
+    const shouldSyncFci = force || fciCheck.shouldSync
 
     const skippedRatesResult: Awaited<ReturnType<typeof syncExchangeRatesFromAPI>> = {
       success: true,
@@ -114,26 +122,44 @@ export async function POST(request: Request) {
       success: true,
       prices: [],
     }
+    const skippedMarketResult: Awaited<ReturnType<typeof syncMarketPricesFromAPI>> = {
+      success: true,
+      prices: [],
+    }
+    const skippedFciResult: Awaited<ReturnType<typeof syncFciPricesFromAPI>> = {
+      success: true,
+      prices: [],
+    }
 
-    const [ratesResult, cryptoResult] = await Promise.all([
+    const [ratesResult, cryptoResult, marketResult, fciResult] = await Promise.all([
       shouldSyncRates
         ? syncExchangeRatesFromAPI({ syncRunId, useAdmin: true })
         : Promise.resolve(skippedRatesResult),
       shouldSyncCrypto
         ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true, coinMetaOverrides })
         : Promise.resolve(skippedCryptoResult),
+      shouldSyncMarket
+        ? syncMarketPricesFromAPI({ syncRunId, useAdmin: true })
+        : Promise.resolve(skippedMarketResult),
+      shouldSyncFci
+        ? syncFciPricesFromAPI({ syncRunId, useAdmin: true })
+        : Promise.resolve(skippedFciResult),
     ])
 
     const attemptedRatesSync = shouldSyncRates
     const attemptedCryptoSync = shouldSyncCrypto
+    const attemptedMarketSync = shouldSyncMarket
+    const attemptedFciSync = shouldSyncFci
 
-    if (!ratesResult.success && !cryptoResult.success) {
+    if (!ratesResult.success && !cryptoResult.success && !marketResult.success && !fciResult.success) {
       return NextResponse.json(
         {
           success: false,
           error: "Failed to sync all prices",
           ratesError: ratesResult.error,
           cryptoError: cryptoResult.error,
+          marketError: marketResult.error,
+          fciError: fciResult.error,
           syncRunId,
           attemptedAt: now.toISOString(),
         },
@@ -148,24 +174,45 @@ export async function POST(request: Request) {
     if (attemptedCryptoSync && cryptoResult.success) {
       settingsToUpsert.push({ key: "last_crypto_prices_sync", value: now.toISOString() })
     }
+    if (attemptedMarketSync && marketResult.success) {
+      settingsToUpsert.push({ key: "last_market_prices_sync", value: now.toISOString() })
+    }
+    if (attemptedFciSync && fciResult.success) {
+      settingsToUpsert.push({ key: "last_fci_prices_sync", value: now.toISOString() })
+    }
     await upsertSettingsAdmin(settingsToUpsert)
 
+    // Refresh today's per-account valuation snapshot (cheap — no external calls, just reads
+    // whatever prices/rates are cached above). Best-effort: never fails the whole route.
+    const snapshotResult = await snapshotInvestmentValuations().catch((err) => ({
+      success: false,
+      error: err instanceof Error ? err.message : String(err),
+    }))
+
+    const allSucceeded = ratesResult.success && cryptoResult.success && marketResult.success && fciResult.success
+    const anySucceeded = ratesResult.success || cryptoResult.success || marketResult.success || fciResult.success
+
     return NextResponse.json({
-      success: ratesResult.success && cryptoResult.success,
-      partialSuccess: ratesResult.success !== cryptoResult.success,
-      message:
-        ratesResult.success && cryptoResult.success
-          ? "All prices synced successfully"
-          : "Partial sync completed",
+      success: allSucceeded,
+      partialSuccess: anySucceeded && !allSucceeded,
+      message: allSucceeded ? "All prices synced successfully" : "Partial sync completed",
       syncRunId,
       syncedAt: now.toISOString(),
       rates: ratesResult.rates,
       crypto: cryptoResult.prices,
+      market: marketResult.prices,
+      fci: fciResult.prices,
       ratesError: ratesResult.success ? undefined : ratesResult.error,
       cryptoError: cryptoResult.success ? undefined : cryptoResult.error,
+      marketError: marketResult.success ? undefined : marketResult.error,
+      fciError: fciResult.success ? undefined : fciResult.error,
+      valuationSnapshot: snapshotResult.success ? "ok" : "failed",
+      valuationSnapshotError: snapshotResult.success ? undefined : snapshotResult.error,
       attempted: {
         exchangeRates: attemptedRatesSync,
         cryptoPrices: attemptedCryptoSync,
+        marketPrices: attemptedMarketSync,
+        fciPrices: attemptedFciSync,
       },
     })
   } catch (error) {
