@@ -12,11 +12,31 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.18.0";
+export const APP_VERSION = "0.19.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.19.0",
+    date: "2026-07-04",
+    title: "La Vinculación",
+    description: "Las categorías de gasto y transferencia ahora pueden restringirse a un tipo de cuenta específico desde Configuración, y las transferencias pueden marcarse como \"entre dos cuentas propias\" para habilitar el selector de cuenta destino.",
+    changes: [
+      {
+        type: "new",
+        title: "Restricción de tipo de cuenta por categoría",
+        description:
+          "Cada categoría de gasto o transferencia admite ahora restringirse a un tipo de cuenta específico (Efectivo, Banco, Billetera Digital, Tarjeta de Crédito, Reserva o Inversión) desde Configuración → Categorías → 'Valores por defecto'. El formulario de transacciones solo ofrece cuentas de ese tipo para esa categoría — el mismo mecanismo que ya usaba internamente la categoría 'Tarjeta de Crédito', ahora configurable a mano en lugar de detectarse por el nombre.",
+      },
+      {
+        type: "new",
+        title: "Transferencias 'entre dos cuentas propias' definidas por el usuario",
+        description:
+          "Una categoría de transferencia puede marcarse como entre dos cuentas propias, lo que habilita el selector de cuenta destino en el formulario de transacciones (antes solo las categorías internas del sistema tenían esta opción). Cada lado (origen y destino) puede además restringirse a su propio tipo de cuenta.",
+      },
+    ],
+  },
   {
     version: "0.18.0",
     date: "2026-07-04",

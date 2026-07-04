@@ -83,7 +83,13 @@ Restricciones adicionales:
 - origen y destino deben ser diferentes;
 - `destination_account_id` solo es válido en transferencias;
 - `categories.links_to_account_type` solo admite tipos de cuenta conocidos;
-- las categorías AMEX/Visa/Master/Tarjeta se vinculan a `credit_card`.
+- categorías de gasto/transferencia pueden restringirse a un tipo de cuenta
+  específico (`links_to_account_type`/`links_to_destination_account_type`)
+  desde Configuración → Categorías → "Valores por defecto"; una categoría de
+  transferencia puede además marcarse como "entre dos cuentas propias"
+  (`is_internal_transfer`) para habilitar el selector de cuenta destino en el
+  formulario de transacciones — sin eso, se comporta como una categoría de una
+  sola cuenta, igual que gasto/ingreso.
 
 ## Diagrama de Relaciones
 
