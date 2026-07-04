@@ -12,11 +12,25 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.17.0";
+export const APP_VERSION = "0.18.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.18.0",
+    date: "2026-07-04",
+    title: "El Efectivo",
+    description: "Gasto e Ingreso de tarjeta virtual ahora también cubren el efectivo sin desplegar de una cartera (ej. saldo ARS/USD de Binance que no está convertido a cripto), no solo posiciones puntuales.",
+    changes: [
+      {
+        type: "new",
+        title: "Gasto e Ingreso en efectivo de la cartera",
+        description:
+          "Además de gastar/acreditar una posición puntual, ahora se puede registrar un Gasto o Ingreso (cashback) con tarjeta virtual contra el efectivo sin desplegar de la cartera — por ejemplo, pagar algo con el saldo ARS de Binance que todavía no convertiste a cripto. A diferencia del efectivo movido por Depositar/Retirar, este sí descuenta o acredita directamente el efectivo derivado de la cartera, con una categoría de gasto/ingreso habitual.",
+      },
+    ],
+  },
   {
     version: "0.17.0",
     date: "2026-07-04",

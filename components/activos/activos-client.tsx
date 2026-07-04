@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, CreditCard, Gift } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -9,6 +9,7 @@ import { AccountCard } from "./account-card"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
 import { CarteraForm } from "./cartera-form"
+import { CarteraCardDialog } from "./cartera-card-dialog"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
@@ -123,6 +124,22 @@ export function ActivosClient({
               <TransferBetweenDialog
                 investmentAccounts={activeInvestmentAccounts}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
+              />
+            )}
+            {expenseCategories.length > 0 && (
+              <CarteraCardDialog
+                mode="expense"
+                investmentAccounts={activeInvestmentAccounts}
+                categories={expenseCategories}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto</Button>}
+              />
+            )}
+            {incomeCategories.length > 0 && (
+              <CarteraCardDialog
+                mode="income"
+                investmentAccounts={activeInvestmentAccounts}
+                categories={incomeCategories}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>}
               />
             )}
           </div>
