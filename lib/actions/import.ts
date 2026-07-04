@@ -205,7 +205,9 @@ export async function importTransactions(rows: ImportRow[]): Promise<ImportResul
           row.account_currency,
           row.account_impacts_balance,
         )
-        const isInternalTransfer = normalizedType === "transfer" && Boolean(selectedCategory?.is_internal_transfer)
+        // Una categoría de gasto con is_internal_transfer es una "pseudotransferencia"
+        // (ej. pago de tarjeta de crédito) y también admite cuenta destino.
+        const isInternalTransfer = Boolean(selectedCategory?.is_internal_transfer)
         if (selectedCategory?.links_to_account_type && origin.type !== selectedCategory.links_to_account_type) {
           errors.push({ row: rowIndex, message: "La cuenta no es compatible con la categoría" })
           continue

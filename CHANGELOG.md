@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] "La Pseudotransferencia" - 2026-07-04
+
+Las categorías de gasto ahora también pueden marcarse como "entre dos cuentas propias", para modelar gastos que en realidad mueven dinero (como pagar una tarjeta de crédito) sin dejar de contar como gasto en los reportes y presupuestos.
+
+### New
+- **Gastos "pseudotransferencia" (ej. pago de tarjeta de crédito)** — Una categoría de gasto con `is_internal_transfer = true` habilita el selector de cuenta destino en el formulario de transacciones (antes exclusivo de `type = 'transfer'`). `calculateAccountBalances` ahora también acredita la cuenta destino para gastos con `destination_account_id` (igual que una transferencia). `getGlobalBalanceFactor`/`aggregateGlobalTotals` distinguen el efecto en el saldo global (neutro si ambas cuentas integran el balance, igual que una transferencia) del efecto en los totales de reportes (`totals.expense` solo mira el origen, así que el gasto se sigue contabilizando completo). Se relajó el trigger `validate_transaction_account_semantics()` y se corrigió la validación duplicada en `lib/actions/import.ts` para permitir `destination_account_id` en gastos internos.
+
 ## [0.19.0] "La Vinculación" - 2026-07-04
 
 Las categorías de gasto y transferencia ahora pueden restringirse a un tipo de cuenta específico desde Configuración, y las transferencias pueden marcarse como "entre dos cuentas propias" para habilitar el selector de cuenta destino.

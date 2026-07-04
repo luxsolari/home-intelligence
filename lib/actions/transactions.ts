@@ -71,7 +71,11 @@ export async function validateTransactionAccountSelection(
     }
   }
 
-  const isInternalTransfer = transactionType === "transfer" && Boolean(category?.is_internal_transfer)
+  // category.type ya fue validado contra transactionType arriba, así que una
+  // categoría de gasto con is_internal_transfer también puede traer cuenta
+  // destino — una "pseudotransferencia" (ej. pago de tarjeta de crédito): un
+  // gasto en lo contable, pero que mueve dinero entre dos cuentas propias.
+  const isInternalTransfer = Boolean(category?.is_internal_transfer)
   const normalizedDestinationId = isInternalTransfer ? destinationAccountId : null
 
   if (!accountId) {

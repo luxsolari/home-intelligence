@@ -12,11 +12,25 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.19.0";
+export const APP_VERSION = "0.20.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.20.0",
+    date: "2026-07-04",
+    title: "La Pseudotransferencia",
+    description: "Las categorías de gasto ahora también pueden marcarse como \"entre dos cuentas propias\", para modelar gastos que en realidad mueven dinero (como pagar una tarjeta de crédito) sin dejar de contar como gasto en los reportes y presupuestos.",
+    changes: [
+      {
+        type: "new",
+        title: "Gastos \"pseudotransferencia\" (ej. pago de tarjeta de crédito)",
+        description:
+          "Una categoría de gasto puede marcarse como \"entre dos cuentas propias\" (la misma opción ya disponible para transferencias), lo que habilita el selector de cuenta destino en el formulario. El caso típico: pagar la tarjeta de crédito desde la cuenta bancaria es, en su naturaleza, una transferencia — el efectivo se convierte en menos deuda — pero se quiere que siga contando como gasto en los reportes y presupuestos. Ahora se puede: la cuenta origen se debita, la cuenta destino se acredita (reduciendo su deuda si es una tarjeta), el gasto se contabiliza completo en los totales, y a nivel de saldo global el movimiento es neutro cuando ambas cuentas integran el balance — igual que una transferencia — en vez de restar dos veces.",
+      },
+    ],
+  },
   {
     version: "0.19.0",
     date: "2026-07-04",
