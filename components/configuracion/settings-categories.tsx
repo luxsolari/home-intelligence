@@ -24,6 +24,15 @@ import { Switch } from "@/components/ui/switch"
 import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
 import { toast } from "sonner"
 
+const ACCOUNT_LINK_TYPE_LABELS: Record<string, string> = {
+  cash: "Efectivo",
+  bank: "Cuenta Bancaria",
+  digital_wallet: "Billetera Digital",
+  credit_card: "Tarjeta de Crédito",
+  savings: "Reserva",
+  investment: "Inversión",
+}
+
 interface SettingsCategoriesProps {
   categories: Category[]
   usageCounts: Record<string, number>
@@ -49,6 +58,9 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [defaultsEditId, setDefaultsEditId] = useState<string | null>(null)
   const [editIncomeSource, setEditIncomeSource] = useState("")
+  const [editLinksToAccountType, setEditLinksToAccountType] = useState("")
+  const [editLinksToDestinationAccountType, setEditLinksToDestinationAccountType] = useState("")
+  const [editIsInternalTransfer, setEditIsInternalTransfer] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const expenseCategories = categories.filter((c) => c.type === "expense")
@@ -81,7 +93,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
     setLoading(null)
   }
 
-  const handleUpdate = async (id: string) => {
+  const handleUpdate = async (id: string, options?: { includeAccountLinking?: boolean }) => {
     if (!editName.trim()) return
     setLoading(id)
     setError(null)
@@ -97,6 +109,13 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       categoryToUpdate?.type === "income" ? editIncomeSource || null : undefined,
       categoryToUpdate?.type === "transfer"
         ? (editTransferDirection as "entrada" | "salida" | null) || null
+        : undefined,
+      options?.includeAccountLinking
+        ? {
+            linksToAccountType: editLinksToAccountType || null,
+            linksToDestinationAccountType: editLinksToDestinationAccountType || null,
+            isInternalTransfer: editIsInternalTransfer,
+          }
         : undefined,
     )
     if (!result.success) setError(result.error || "Error al actualizar")
@@ -249,6 +268,9 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                           setEditName(cat.name)
                           setEditIncomeSource(cat.income_source_type || "")
                           setEditTransferDirection(cat.default_transfer_direction || "")
+                          setEditLinksToAccountType(cat.links_to_account_type || "")
+                          setEditLinksToDestinationAccountType(cat.links_to_destination_account_type || "")
+                          setEditIsInternalTransfer(!!cat.is_internal_transfer)
                         }}
                         title="Editar valores por defecto"
                       >
@@ -478,6 +500,85 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                 </div>
               )}
 
+              {/* Account linking (expense + transfer) */}
+              {categories.find((c) => c.id === defaultsEditId)?.type === "expense" && (
+                <div className="space-y-2">
+                  <Label htmlFor={`defaults-account-type-${defaultsEditId}`}>Restringir a un tipo de cuenta</Label>
+                  <Select
+                    value={editLinksToAccountType || "none"}
+                    onValueChange={(val) => setEditLinksToAccountType(val === "none" ? "" : val)}
+                  >
+                    <SelectTrigger id={`defaults-account-type-${defaultsEditId}`}>
+                      <SelectValue placeholder="Sin restricción" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
+                      {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Si elegís un tipo, el formulario de transacciones solo va a ofrecer cuentas de ese tipo para esta categoría.
+                  </p>
+                </div>
+              )}
+
+              {categories.find((c) => c.id === defaultsEditId)?.type === "transfer" && (
+                <div className="space-y-3 rounded-md border border-dashed border-border/50 p-3">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id={`defaults-internal-transfer-${defaultsEditId}`}
+                      checked={editIsInternalTransfer}
+                      onCheckedChange={setEditIsInternalTransfer}
+                    />
+                    <Label htmlFor={`defaults-internal-transfer-${defaultsEditId}`} className="cursor-pointer text-sm font-normal">
+                      ¿Es entre dos cuentas propias? (habilita cuenta destino)
+                    </Label>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor={`defaults-origin-type-${defaultsEditId}`}>
+                      {editIsInternalTransfer ? "Restringir cuenta origen a un tipo" : "Restringir cuenta a un tipo"}
+                    </Label>
+                    <Select
+                      value={editLinksToAccountType || "none"}
+                      onValueChange={(val) => setEditLinksToAccountType(val === "none" ? "" : val)}
+                    >
+                      <SelectTrigger id={`defaults-origin-type-${defaultsEditId}`}>
+                        <SelectValue placeholder="Sin restricción" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
+                        {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {editIsInternalTransfer && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`defaults-dest-type-${defaultsEditId}`}>Restringir cuenta destino a un tipo</Label>
+                      <Select
+                        value={editLinksToDestinationAccountType || "none"}
+                        onValueChange={(val) => setEditLinksToDestinationAccountType(val === "none" ? "" : val)}
+                      >
+                        <SelectTrigger id={`defaults-dest-type-${defaultsEditId}`}>
+                          <SelectValue placeholder="Sin restricción" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
+                          {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+              )}
+
             </div>
 
             <DialogFooter>
@@ -486,7 +587,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
               </Button>
               <Button
                 onClick={() => {
-                  handleUpdate(defaultsEditId)
+                  handleUpdate(defaultsEditId, { includeAccountLinking: true })
                   setDefaultsEditId(null)
                 }}
                 disabled={loading === defaultsEditId}

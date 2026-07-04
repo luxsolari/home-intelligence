@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] "La Vinculación" - 2026-07-04
+
+Las categorías de gasto y transferencia ahora pueden restringirse a un tipo de cuenta específico desde Configuración, y las transferencias pueden marcarse como "entre dos cuentas propias" para habilitar el selector de cuenta destino.
+
+### New
+- **Restricción de tipo de cuenta por categoría** — `createCategory`/`updateCategory` aceptan un nuevo parámetro opcional `accountLinking` (`linksToAccountType`, `linksToDestinationAccountType`, `isInternalTransfer`) para escribir `categories.links_to_account_type`/`links_to_destination_account_type`/`is_internal_transfer` — columnas que ya existían pero solo se fijaban por migración (categorías del sistema) o por un heurístico de nombre (`inferLinkedAccountType`, ahora eliminado). Nueva UI en Configuración → Categorías → "Valores por defecto": un select de tipo de cuenta para gasto/transferencia, y un toggle "¿Es entre dos cuentas propias?" para transferencias que habilita el selector de cuenta destino en el formulario de transacciones (antes solo las categorías internas del sistema podían tenerlo).
+
 ## [0.18.0] "El Efectivo" - 2026-07-04
 
 Gasto e Ingreso de tarjeta virtual ahora también cubren el efectivo sin desplegar de una cartera (ej. saldo ARS/USD de Binance que no está convertido a cripto), no solo posiciones puntuales.

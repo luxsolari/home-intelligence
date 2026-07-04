@@ -7,9 +7,17 @@ import { getCurrentProfile } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import type { Category, TransactionType, EditMode } from "@/lib/types"
 
-function inferLinkedAccountType(name: string, type: TransactionType) {
-  if (type !== "expense") return null
-  return /(visa|master|amex|tarjeta.*cr[eé]dito)/i.test(name) ? "credit_card" : null
+/**
+ * Vinculación opcional de una categoría de gasto/transferencia a un tipo de
+ * cuenta. `isInternalTransfer` solo aplica a transferencias: habilita el
+ * selector de cuenta destino en el formulario de transacciones (sin esto, una
+ * transferencia de usuario se comporta como un gasto/ingreso de una sola
+ * cuenta, igual que hoy).
+ */
+interface AccountLinkingInput {
+  linksToAccountType?: string | null
+  linksToDestinationAccountType?: string | null
+  isInternalTransfer?: boolean
 }
 
 export async function getCategories(type?: TransactionType) {
@@ -53,6 +61,7 @@ export async function createCategory(
   isTaxDeductible = false,
   incomeSourceType: string | null = null,
   defaultTransferDirection: "entrada" | "salida" | null = null,
+  accountLinking?: AccountLinkingInput,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const profile = await getCurrentProfile()
@@ -70,6 +79,7 @@ export async function createCategory(
 
   // Savings transfers always impact balance
   const isBalanceDeducting = type === "transfer" ? (isSavingsTransfer || balanceDeductingDefault) : false
+  const isInternalTransfer = type === "transfer" && !!accountLinking?.isInternalTransfer
 
   const { error } = await supabase.from("categories").insert({
     name,
@@ -86,7 +96,9 @@ export async function createCategory(
     is_active: true,
     color: "",
     icon: "",
-    links_to_account_type: inferLinkedAccountType(name, type),
+    links_to_account_type: type === "expense" || type === "transfer" ? accountLinking?.linksToAccountType ?? null : null,
+    links_to_destination_account_type: isInternalTransfer ? accountLinking?.linksToDestinationAccountType ?? null : null,
+    is_internal_transfer: isInternalTransfer,
     created_by: profile.id,
   })
 
@@ -106,6 +118,7 @@ export async function updateCategory(
   isTaxDeductible?: boolean,
   incomeSourceType?: string | null,
   defaultTransferDirection?: "entrada" | "salida" | null,
+  accountLinking?: AccountLinkingInput,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const profile = await getCurrentProfile()
@@ -114,7 +127,7 @@ export async function updateCategory(
   // Fetch category to determine its type
   const { data: category } = await supabase.from("categories").select("type, is_system").eq("id", id).single()
   if (category?.is_system) return { success: false, error: "Las categorías internas del sistema no se pueden editar" }
-  const categoryType = category?.type
+  const categoryType = category?.type as TransactionType | undefined
 
   const updateData: {
     name: string
@@ -128,11 +141,12 @@ export async function updateCategory(
     is_tax_deductible?: boolean
     income_source_type?: string | null
     links_to_account_type?: string | null
+    links_to_destination_account_type?: string | null
+    is_internal_transfer?: boolean
   } = {
     name,
     updated_at: new Date().toISOString(),
     updated_by: profile.id,
-    links_to_account_type: inferLinkedAccountType(name, categoryType as TransactionType),
   }
 
   // Handle savings transfer flag
@@ -154,6 +168,17 @@ export async function updateCategory(
   if (categoryType !== "transfer" && defaultPaymentMethod !== undefined) updateData.default_payment_method = defaultPaymentMethod
   if (categoryType !== "transfer" && isTaxDeductible !== undefined) updateData.is_tax_deductible = isTaxDeductible
   if (categoryType === "income" && incomeSourceType !== undefined) updateData.income_source_type = incomeSourceType
+
+  if (accountLinking !== undefined && (categoryType === "expense" || categoryType === "transfer")) {
+    updateData.links_to_account_type = accountLinking.linksToAccountType ?? null
+    if (categoryType === "transfer") {
+      const isInternalTransfer = !!accountLinking.isInternalTransfer
+      updateData.is_internal_transfer = isInternalTransfer
+      updateData.links_to_destination_account_type = isInternalTransfer
+        ? accountLinking.linksToDestinationAccountType ?? null
+        : null
+    }
+  }
 
   const { error } = await supabase
     .from("categories")
