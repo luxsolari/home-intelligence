@@ -16,7 +16,7 @@ import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, InvestmentOverview, ValuationSnapshotPoint } from "@/lib/types"
+import type { Account, AssetView, Category, InvestmentOverview, ValuationSnapshotPoint } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -27,9 +27,20 @@ interface ActivosClientProps {
   isAdmin: boolean
   isViewer: boolean
   valuationHistory: ValuationSnapshotPoint[]
+  expenseCategories: Category[]
+  incomeCategories: Category[]
 }
 
-export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isViewer, valuationHistory }: ActivosClientProps) {
+export function ActivosClient({
+  overview,
+  accounts,
+  currentUserId,
+  isAdmin,
+  isViewer,
+  valuationHistory,
+  expenseCategories,
+  incomeCategories,
+}: ActivosClientProps) {
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -176,6 +187,8 @@ export function ActivosClient({ overview, accounts, currentUserId, isAdmin, isVi
             rate={rate}
             isAdmin={isAdmin}
             isViewer={isViewer}
+            expenseCategories={expenseCategories}
+            incomeCategories={incomeCategories}
             onSelect={setSelected}
           />
         </div>

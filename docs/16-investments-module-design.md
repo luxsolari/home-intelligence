@@ -221,8 +221,9 @@ The single source of truth for cash reshuffles *inside* an account that do
 |---|---|---|
 | `id` | uuid PK | |
 | `account_id` | uuid FK → accounts | |
-| `type` | varchar CHECK | `opening`, `conversion`, `buy`, `sell`, `swap`, `valuation` |
-| `asset_id` | uuid FK → assets null | set for buy/sell/swap/valuation |
+| `type` | varchar CHECK | `opening`, `conversion`, `buy`, `sell`, `swap`, `move`, `valuation`, `expense`, `income` |
+| `asset_id` | uuid FK → assets null | set for buy/sell/swap/move/valuation/expense/income |
+| `category_id` | uuid FK → categories null | set for `expense`/`income` (reuses the household's expense/income categories) |
 | `counter_asset_id` | uuid FK → assets null | the "to" asset (Phase 2 swap / cross-account move) |
 | `amount_ars` | decimal(14,2) | signed cash delta, ARS side |
 | `amount_usd` | decimal(14,2) | signed cash delta, USD side |
@@ -251,8 +252,23 @@ though the P&L *view* is Phase 3.
 **Movement types by phase.** Phase 1 writes `opening`, `buy`, `sell`. Phase 2
 writes `conversion`, `swap`, and `move` (the last via paired rows / `group_id`).
 `valuation` is reserved for Phase 3 (valuation history) — Phase 1 `revalue`
-updates the `assets` valuation columns directly and writes **no** movement. The
-CHECK lists all types up front so later phases need no schema change.
+updates the `assets` valuation columns directly and writes **no** movement.
+Phase 4 adds `expense`/`income` (§14). The CHECK lists all types up front so
+later phases need no schema change.
+
+**`expense`/`income` (Phase 4 — virtual cards).** Model a crypto-broker virtual
+card (Nexo, Binance) spending down or crediting a position directly: `expense`
+decreases `quantity`/cost basis like a `sell` (same proportional-fraction math),
+`income` increases `quantity` at **zero added cost basis** (cashback is "free"
+units). Both tag `category_id` with a regular household expense/income category.
+Crucially, **neither touches the account's derived cash** (`amount_ars`/`amount_usd`
+on these rows is excluded from the `cash_ars`/`cash_usd` sum) — the value
+leaves to/arrives from an external merchant/card network, not the household's
+own cash pool. `expense` **does** contribute to the realized-P&L bucket (using
+the magnitude of its amount, since it's stored signed for timeline coloring) —
+spending an asset at its current value is a disposal, same accounting as a sale.
+`income` does not (it's an acquisition, like `buy`). See §14 for the full
+rationale.
 
 **Phase 2 shapes (not built in Phase 1):** asset-to-asset `swap` (one account,
 uses `counter_asset_id` + `counter_quantity_delta`) and cross-account asset
@@ -286,7 +302,9 @@ Every user operation reduces to plain row writes done by one server action.
 | **Revalue** an asset | 1 | — | — | update `stated_value_*` / `current_unit_price_*` |
 | **Convert** ARS↔USD inside platform | 2 | — | `conversion` (−ars / +usd) | — |
 | **Swap** asset → asset, same platform (USDT→BTC) | 2 | — | `swap` (two qty deltas) | decrease A, increase/open B |
-| **Move asset** between platforms (USDT Binance→Nexo) | 2 | — | paired `move` rows (`group_id`) | decrease in A, increase/open in B; same cost basis |
+| **Move asset** between platforms (USDT Binance→Nexo) | 2 | — | paired `move` rows (`group_id`) | decrease in A, increase/open in B; net of network fee (§14) |
+| **Gasto** with a virtual card (spend a position) | 4 | — | `expense` (−qty, cost basis removed, `category_id`) | decrease/close position |
+| **Ingreso** (cashback) into a position | 4 | — | `income` (+qty, `category_id`, no cash) | increase position, cost basis unchanged |
 
 > A cash transfer **between two investment accounts** (e.g. moving USD from
 > Binance to Nexo) is the same `transfer` mechanism as deposit/withdraw, but it
@@ -608,6 +626,11 @@ summary; valuation **history** via `valuation` movements (amount 0, cash
 unaffected); and a **Patrimonio neto** card on `/activos` = liquid global balance
 + investments value (FX-normalized).
 
+**Phase 4 — Virtual card income/expense & network fees.** ✅ Implemented.
+`expense`/`income` movements for spending down or crediting a position directly
+(Nexo/Binance-style virtual cards), and a network fee on cross-cartera asset
+`move`s so the destination receives the net amount. See §14.
+
 > **Decision change:** the originally-listed *opt-in `impacts_balance` for
 > investment accounts* was **dropped**. It doesn't integrate cleanly with the
 > transaction-based global balance — flipping a cartera to `impacts_balance=true`
@@ -649,3 +672,53 @@ unaffected); and a **Patrimonio neto** card on `/activos` = liquid global balanc
 11. **Investment↔investment transfers** → allowed, routed through a dedicated
     `Transf. entre carteras` category with both links `='investment'`; the
     semantics-trigger savings-mislabel guard is **not** modified (§3.3, §9).
+
+---
+
+## 14. Phase 4 — Virtual card income/expense & network fees
+
+**Motivation.** Crypto brokers like Nexo and Binance issue virtual pre-paid
+cards that spend directly from a user's fiat/crypto balances and pay cashback.
+This requires recording a purchase or a cashback credit against a specific
+*position*, something no existing operation modeled (buy/sell/swap/move all
+either add/remove cash-for-asset or move an asset unchanged between accounts).
+
+**`expense` (Gasto).** `registerAssetExpense` (`lib/actions/investments.ts`)
+reduces `quantity`/`cost_basis_*` proportionally — identical math to `sellAsset`
+(fraction of quantity spent, proportional cost basis removed, closes the
+position if fully spent) — and writes an `expense` movement via the same
+`apply_asset_change` RPC `sellAsset`/`createAsset` already use. `amount_ars`/
+`amount_usd` is stored **negative** (so the existing sign-based timeline
+coloring shows it like an expense) and `category_id` tags it with a regular
+household expense category.
+
+**`income` (Ingreso).** `registerAssetIncome` increases `quantity` only —
+`cost_basis_*` is left untouched (the RPC's `COALESCE` keeps the existing
+value when the payload omits it), meaning cashback is "free" units at $0 added
+cost. `amount_ars`/`amount_usd` is stored **positive** and tagged with a
+household income category.
+
+**Why neither touches cash.** `deriveInvestmentData`'s movement-aggregation
+loop explicitly **excludes** `expense`/`income` from the `cash_ars`/`cash_usd`
+sum: the value leaves to/arrives from an external merchant or card network,
+never the cartera's own cash pool — unlike `buy`/`sell`, which do move the
+cartera's cash. Both operations are restricted to `QUANTITY_ASSET_TYPES`
+positions only (real_estate/hard_asset are stated-value, not spendable) and to
+an **already-held** position — there is no "create a new asset via cashback"
+path (a future extension if cashback ever arrives in a token not already held).
+
+**Realized P&L.** `expense` **is** folded into the existing `sell` realized-P&L
+branch (using `Math.abs()` since the stored amount is negative) — spending an
+asset at its current value is a disposal, economically identical to a sale,
+just paid to a merchant instead of cash. `income` is not (it's an acquisition,
+like `buy`).
+
+**Network fee on `move`.** Real crypto withdrawals (e.g. USDT via the BSC
+network) deduct a network fee, so the destination cartera receives less than
+what left the source. `apply_asset_move` was widened to accept independent
+`quantity_from` (deducted at the source, unchanged) and `quantity_to` (credited
+at the destination = `quantity_from − networkFee`) instead of one shared
+quantity for both legs of the paired `move` rows. The destination's cost basis
+is scaled by `quantity_to / quantity_from` of the moved cost basis — the
+fee's share of cost basis is quietly dropped (an implicit small loss), the same
+simplification already used for `swap`/`move` not tracking realized P&L today.

@@ -33,7 +33,7 @@ import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, InvestmentAccountDetail, ValuationSnapshotPoint } from "@/lib/types"
+import type { Account, AssetView, Category, InvestmentAccountDetail, ValuationSnapshotPoint } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -47,6 +47,8 @@ const HISTORY_LABELS: Record<string, string> = {
   swap: "Swap",
   move: "Movimiento entre carteras",
   valuation: "Revaluación",
+  expense: "Gasto",
+  income: "Ingreso",
 }
 
 interface Props {
@@ -56,9 +58,20 @@ interface Props {
   isAdmin: boolean
   isViewer: boolean
   valuationHistory: ValuationSnapshotPoint[]
+  expenseCategories: Category[]
+  incomeCategories: Category[]
 }
 
-export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, isViewer, valuationHistory }: Props) {
+export function CarteraDetailClient({
+  detail,
+  accounts,
+  currentUserId,
+  isAdmin,
+  isViewer,
+  valuationHistory,
+  expenseCategories,
+  incomeCategories,
+}: Props) {
   const router = useRouter()
   const { toast } = useToast()
   const [rateKey, setRateKey] = useState<RateKey>(() => {
@@ -252,7 +265,18 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
       {/* Posiciones abiertas */}
       <div>
         <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
-        <AssetsList assets={detail.assets} accountNames={accountNames} investmentAccounts={activeInvestmentAccounts} currentUserId={currentUserId} rate={rate} isAdmin={isAdmin} isViewer={isViewer} onSelect={setSelected} />
+        <AssetsList
+          assets={detail.assets}
+          accountNames={accountNames}
+          investmentAccounts={activeInvestmentAccounts}
+          currentUserId={currentUserId}
+          rate={rate}
+          isAdmin={isAdmin}
+          isViewer={isViewer}
+          expenseCategories={expenseCategories}
+          incomeCategories={incomeCategories}
+          onSelect={setSelected}
+        />
       </div>
 
       {/* Posiciones cerradas */}
@@ -285,6 +309,7 @@ export function CarteraDetailClient({ detail, accounts, currentUserId, isAdmin, 
                   <div>
                     <span className="font-medium">{HISTORY_LABELS[h.type] ?? h.type}</span>
                     {h.asset_name && <span className="privacy-sensitive text-muted-foreground"> · {h.asset_name}</span>}
+                    {h.category_name && <span className="text-muted-foreground"> · {h.category_name}</span>}
                     {h.description && <span className="text-muted-foreground"> · {h.description}</span>}
                   </div>
                   <div className="flex items-center gap-3">

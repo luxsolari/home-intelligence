@@ -2,7 +2,19 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, Loader2, TrendingDown, RefreshCw, Trash2, ArrowLeftRight, ArrowRightLeft, Search } from "lucide-react"
+import {
+  MoreHorizontal,
+  Loader2,
+  TrendingUp,
+  TrendingDown,
+  RefreshCw,
+  Trash2,
+  ArrowLeftRight,
+  ArrowRightLeft,
+  Search,
+  CreditCard,
+  Gift,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,9 +45,18 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { sellAsset, revalueAsset, deleteAsset, swapAsset, moveAssetBetweenAccounts } from "@/lib/actions/investments"
+import {
+  sellAsset,
+  revalueAsset,
+  deleteAsset,
+  swapAsset,
+  moveAssetBetweenAccounts,
+  createAsset,
+  registerAssetExpense,
+  registerAssetIncome,
+} from "@/lib/actions/investments"
 import { QUANTITY_ASSET_TYPES, todayDateOnly } from "./constants"
-import type { Account, AssetView } from "@/lib/types"
+import type { Account, AssetView, Category } from "@/lib/types"
 
 type CoinResult = { id: string; symbol: string; name: string }
 
@@ -45,12 +66,16 @@ export function AssetActions({
   isViewer,
   canMutate,
   investmentAccounts,
+  expenseCategories,
+  incomeCategories,
 }: {
   asset: AssetView
   isAdmin: boolean
   isViewer: boolean
   canMutate: boolean
   investmentAccounts: Account[]
+  expenseCategories: Category[]
+  incomeCategories: Category[]
 }) {
   const router = useRouter()
   const { toast } = useToast()
@@ -58,6 +83,9 @@ export function AssetActions({
   const [revalueOpen, setRevalueOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
+  const [buyMoreOpen, setBuyMoreOpen] = useState(false)
+  const [expenseOpen, setExpenseOpen] = useState(false)
+  const [incomeOpen, setIncomeOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const hasQuantity = QUANTITY_ASSET_TYPES.includes(asset.type) && asset.quantity != null
@@ -87,8 +115,33 @@ export function AssetActions({
 
   // Mover
   const [moveQty, setMoveQty] = useState("")
+  const [moveFee, setMoveFee] = useState("")
   const [moveTarget, setMoveTarget] = useState(otherCarteras[0]?.id ?? "")
   const [moveDate, setMoveDate] = useState(todayDateOnly())
+  const moveReceived = Math.max(0, (Number.parseFloat(moveQty) || 0) - (Number.parseFloat(moveFee) || 0))
+
+  // Comprar más
+  const [buyQty, setBuyQty] = useState("")
+  const [buyCostCurrency, setBuyCostCurrency] = useState<"ARS" | "USD">("USD")
+  const [buyCostAmount, setBuyCostAmount] = useState("")
+  const [buyFunding, setBuyFunding] = useState<"cash" | "external">("cash")
+  const [buyDate, setBuyDate] = useState(todayDateOnly())
+
+  // Gasto (tarjeta virtual)
+  const [expenseQty, setExpenseQty] = useState("")
+  const [expenseCurrency, setExpenseCurrency] = useState<"ARS" | "USD">("USD")
+  const [expenseAmount, setExpenseAmount] = useState("")
+  const [expenseCategoryId, setExpenseCategoryId] = useState(expenseCategories[0]?.id ?? "")
+  const [expenseDate, setExpenseDate] = useState(todayDateOnly())
+  const [expenseNotes, setExpenseNotes] = useState("")
+
+  // Ingreso (cashback tarjeta virtual)
+  const [incomeQty, setIncomeQty] = useState("")
+  const [incomeCurrency, setIncomeCurrency] = useState<"ARS" | "USD">("USD")
+  const [incomeAmount, setIncomeAmount] = useState("")
+  const [incomeCategoryId, setIncomeCategoryId] = useState(incomeCategories[0]?.id ?? "")
+  const [incomeDate, setIncomeDate] = useState(todayDateOnly())
+  const [incomeNotes, setIncomeNotes] = useState("")
 
   async function searchCoin() {
     if (swapQuery.trim().length < 2) return
@@ -167,11 +220,77 @@ export function AssetActions({
         fromAssetId: asset.id,
         quantity: Number.parseFloat(moveQty) || 0,
         toAccountId: moveTarget,
+        networkFee: Number.parseFloat(moveFee) || 0,
         date: moveDate,
         notes: null,
       })
       if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
       setMoveOpen(false); router.refresh(); toast({ title: "Activo movido" })
+    } finally { setBusy(false) }
+  }
+
+  async function handleBuyMore(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const result = await createAsset({
+        accountId: asset.account_id,
+        type: asset.type,
+        name: asset.name,
+        ticker: asset.ticker,
+        coinId: asset.coin_id,
+        coinSymbol: null,
+        coinName: null,
+        quantity: Number.parseFloat(buyQty) || 0,
+        costCurrency: buyCostCurrency,
+        costAmount: Number.parseFloat(buyCostAmount) || 0,
+        currentUnitPriceArs: null,
+        currentUnitPriceUsd: null,
+        statedValueArs: null,
+        statedValueUsd: null,
+        cedearRatio: asset.cedear_ratio,
+        notes: null,
+        openedAt: buyDate,
+        funding: buyFunding,
+      })
+      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      setBuyMoreOpen(false); router.refresh(); toast({ title: "Compra registrada" })
+    } finally { setBusy(false) }
+  }
+
+  async function handleExpense(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const result = await registerAssetExpense({
+        assetId: asset.id,
+        quantitySpent: Number.parseFloat(expenseQty) || 0,
+        spendCurrency: expenseCurrency,
+        spendAmount: Number.parseFloat(expenseAmount) || 0,
+        categoryId: expenseCategoryId,
+        date: expenseDate,
+        notes: expenseNotes.trim() || null,
+      })
+      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      setExpenseOpen(false); router.refresh(); toast({ title: "Gasto registrado" })
+    } finally { setBusy(false) }
+  }
+
+  async function handleIncome(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const result = await registerAssetIncome({
+        assetId: asset.id,
+        quantityReceived: Number.parseFloat(incomeQty) || 0,
+        valueCurrency: incomeCurrency,
+        valueAmount: Number.parseFloat(incomeAmount) || 0,
+        categoryId: incomeCategoryId,
+        date: incomeDate,
+        notes: incomeNotes.trim() || null,
+      })
+      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      setIncomeOpen(false); router.refresh(); toast({ title: "Ingreso registrado" })
     } finally { setBusy(false) }
   }
 
@@ -197,6 +316,9 @@ export function AssetActions({
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
           {canMutate && (
             <>
+              {hasQuantity && (
+                <DropdownMenuItem onSelect={() => setBuyMoreOpen(true)}><TrendingUp className="mr-2 h-4 w-4" /> Comprar más</DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => setSellOpen(true)}><TrendingDown className="mr-2 h-4 w-4" /> Vender</DropdownMenuItem>
               {asset.type === "crypto" && hasQuantity && (
                 <DropdownMenuItem onSelect={() => setSwapOpen(true)}><ArrowLeftRight className="mr-2 h-4 w-4" /> Swap a otra cripto</DropdownMenuItem>
@@ -205,6 +327,12 @@ export function AssetActions({
                 <DropdownMenuItem onSelect={() => setMoveOpen(true)}><ArrowRightLeft className="mr-2 h-4 w-4" /> Mover a otra cartera</DropdownMenuItem>
               )}
               <DropdownMenuItem onSelect={() => setRevalueOpen(true)}><RefreshCw className="mr-2 h-4 w-4" /> Revaluar</DropdownMenuItem>
+              {hasQuantity && expenseCategories.length > 0 && (
+                <DropdownMenuItem onSelect={() => setExpenseOpen(true)}><CreditCard className="mr-2 h-4 w-4" /> Gasto</DropdownMenuItem>
+              )}
+              {hasQuantity && incomeCategories.length > 0 && (
+                <DropdownMenuItem onSelect={() => setIncomeOpen(true)}><Gift className="mr-2 h-4 w-4" /> Ingreso</DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
             </>
           )}
@@ -310,6 +438,13 @@ export function AssetActions({
               <Input type="number" step="0.00000001" min="0" value={moveQty} onChange={(e) => setMoveQty(e.target.value)} required />
             </div>
             <div className="space-y-2">
+              <Label className="text-xs">Comisión de red (opcional)</Label>
+              <Input type="number" step="0.00000001" min="0" value={moveFee} onChange={(e) => setMoveFee(e.target.value)} placeholder="0" />
+              {moveFee && Number.parseFloat(moveFee) > 0 && (
+                <p className="text-xs text-muted-foreground">La cartera destino recibirá {moveReceived} {asset.ticker}</p>
+              )}
+            </div>
+            <div className="space-y-2">
               <Label className="text-xs">Cartera de destino</Label>
               <Select value={moveTarget} onValueChange={setMoveTarget}>
                 <SelectTrigger><SelectValue placeholder="Cartera" /></SelectTrigger>
@@ -345,6 +480,116 @@ export function AssetActions({
               </div>
             )}
             <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Comprar más */}
+      <Dialog open={buyMoreOpen} onOpenChange={setBuyMoreOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="font-serif">Comprar más {asset.name}</DialogTitle></DialogHeader>
+          <form onSubmit={handleBuyMore} className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs">Cantidad a comprar</Label>
+              <Input type="number" step="0.00000001" min="0" value={buyQty} onChange={(e) => setBuyQty(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs">Costo pagado</Label>
+                <Input type="number" step="0.01" min="0" value={buyCostAmount} onChange={(e) => setBuyCostAmount(e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Moneda del costo</Label>
+                <Select value={buyCostCurrency} onValueChange={(v) => setBuyCostCurrency(v as "ARS" | "USD")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Financiación</Label>
+              <Select value={buyFunding} onValueChange={(v) => setBuyFunding(v as "cash" | "external")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Comprado con efectivo de la cartera</SelectItem>
+                  <SelectItem value="external">Ya lo tenía / externo (no descuenta efectivo)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={buyDate} onChange={(e) => setBuyDate(e.target.value)} /></div>
+            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar compra</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Gasto */}
+      <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="font-serif">Gasto con {asset.name}</DialogTitle></DialogHeader>
+          <form onSubmit={handleExpense} className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs">Cantidad gastada (de {asset.quantity})</Label>
+              <Input type="number" step="0.00000001" min="0" value={expenseQty} onChange={(e) => setExpenseQty(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs">Moneda del gasto</Label>
+                <Select value={expenseCurrency} onValueChange={(v) => setExpenseCurrency(v as "ARS" | "USD")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Monto gastado</Label>
+                <Input type="number" step="0.01" min="0" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} required />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Categoría</Label>
+              <Select value={expenseCategoryId} onValueChange={setExpenseCategoryId}>
+                <SelectTrigger><SelectValue placeholder="Categoría" /></SelectTrigger>
+                <SelectContent>{expenseCategories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} /></div>
+            <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={expenseNotes} onChange={(e) => setExpenseNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
+            <DialogFooter><Button type="submit" disabled={busy || !expenseCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar gasto</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Ingreso */}
+      <Dialog open={incomeOpen} onOpenChange={setIncomeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="font-serif">Ingreso en {asset.name}</DialogTitle></DialogHeader>
+          <form onSubmit={handleIncome} className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs">Cantidad recibida</Label>
+              <Input type="number" step="0.00000001" min="0" value={incomeQty} onChange={(e) => setIncomeQty(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs">Moneda del valor</Label>
+                <Select value={incomeCurrency} onValueChange={(v) => setIncomeCurrency(v as "ARS" | "USD")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Valor recibido</Label>
+                <Input type="number" step="0.01" min="0" value={incomeAmount} onChange={(e) => setIncomeAmount(e.target.value)} required />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Categoría</Label>
+              <Select value={incomeCategoryId} onValueChange={setIncomeCategoryId}>
+                <SelectTrigger><SelectValue placeholder="Categoría" /></SelectTrigger>
+                <SelectContent>{incomeCategories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={incomeDate} onChange={(e) => setIncomeDate(e.target.value)} /></div>
+            <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={incomeNotes} onChange={(e) => setIncomeNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
+            <DialogFooter><Button type="submit" disabled={busy || !incomeCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar ingreso</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

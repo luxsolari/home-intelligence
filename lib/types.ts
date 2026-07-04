@@ -302,6 +302,8 @@ export type InvestmentMovementType =
   | "swap"
   | "move"
   | "valuation"
+  | "expense"
+  | "income"
 
 export interface Asset {
   id: string
@@ -342,6 +344,7 @@ export interface InvestmentMovement {
   counter_quantity_delta: number | null
   cost_basis_removed_ars: number | null
   cost_basis_removed_usd: number | null
+  category_id: string | null
   group_id: string | null
   occurred_at: string
   movement_date: string
@@ -409,6 +412,7 @@ export interface InvestmentHistoryEntry {
   amount_usd: number
   description: string | null
   asset_name: string | null
+  category_name: string | null
 }
 
 export interface InvestmentAccountDetail {

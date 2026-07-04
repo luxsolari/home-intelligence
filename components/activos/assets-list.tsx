@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { AssetActions } from "./asset-actions"
 import { OwnerBadge } from "./owner-badge"
 import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtUsd, toUsd } from "./constants"
-import type { Account, AssetView } from "@/lib/types"
+import type { Account, AssetView, Category } from "@/lib/types"
 
 interface AssetsListProps {
   assets: AssetView[]
@@ -16,10 +16,23 @@ interface AssetsListProps {
   rate: number
   isAdmin: boolean
   isViewer: boolean
+  expenseCategories: Category[]
+  incomeCategories: Category[]
   onSelect: (asset: AssetView) => void
 }
 
-export function AssetsList({ assets, accountNames, investmentAccounts, currentUserId, rate, isAdmin, isViewer, onSelect }: AssetsListProps) {
+export function AssetsList({
+  assets,
+  accountNames,
+  investmentAccounts,
+  currentUserId,
+  rate,
+  isAdmin,
+  isViewer,
+  expenseCategories,
+  incomeCategories,
+  onSelect,
+}: AssetsListProps) {
   if (assets.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -95,6 +108,8 @@ export function AssetsList({ assets, accountNames, investmentAccounts, currentUs
                             isViewer={isViewer}
                             canMutate={isAdmin || (currentUserId != null && asset.created_by === currentUserId)}
                             investmentAccounts={investmentAccounts}
+                            expenseCategories={expenseCategories}
+                            incomeCategories={incomeCategories}
                           />
                         </TableCell>
                       </TableRow>
