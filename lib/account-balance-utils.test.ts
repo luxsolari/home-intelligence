@@ -177,6 +177,29 @@ describe("calculateAccountBalances", () => {
     expect(balances["account-1"]).toBe(100_000)
   })
 
+  it("credits the destination account for an expense pseudotransfer (ej. pago de tarjeta)", () => {
+    const balances = calculateAccountBalances(
+      [
+        account({ id: "bank", initial_balance: 100_000 }),
+        account({ id: "card", type: "credit_card", initial_balance: -70_000 }),
+      ],
+      [
+        {
+          transaction_type: "expense",
+          transaction_date: "2026-01-15",
+          account_id: "bank",
+          destination_account_id: "card",
+          amount_ars: 50_000,
+          amount_usd_oficial: 0,
+        },
+      ],
+    )
+
+    expect(balances.bank).toBe(50_000)
+    expect(balances.card).toBe(-20_000)
+    expect(getCreditCardDebt(balances.card)).toBe(20_000)
+  })
+
   it("keeps inactive accounts mathematically present", () => {
     const balances = calculateAccountBalances(
       [account({ id: "inactive", is_active: false, initial_balance: 100 })],
@@ -245,6 +268,22 @@ describe("getGlobalBalanceFactor", () => {
       destination_account_id: null,
     }, perimeter)).toBe(-1)
   })
+
+  it("treats an expense pseudotransfer between two included accounts as balance-neutral", () => {
+    expect(getGlobalBalanceFactor({
+      transaction_type: "expense",
+      account_id: "included",
+      destination_account_id: "included",
+    }, perimeter)).toBe(0)
+  })
+
+  it("still subtracts an expense pseudotransfer whose destination is excluded", () => {
+    expect(getGlobalBalanceFactor({
+      transaction_type: "expense",
+      account_id: "included",
+      destination_account_id: "excluded",
+    }, perimeter)).toBe(-1)
+  })
 })
 
 describe("aggregateGlobalTotals", () => {
@@ -288,5 +327,24 @@ describe("aggregateGlobalTotals", () => {
     expect(totals.balance.ars).toBe(70)
     expect(totals.transfer_deducting.ars).toBe(-70)
     expect(totals.transfer_deducting_non_savings.ars).toBe(30)
+  })
+
+  it("counts an expense pseudotransfer fully as a household expense without moving the global balance", () => {
+    const totals = aggregateGlobalTotals(
+      [
+        {
+          transaction_type: "expense",
+          transaction_date: "2026-01-15",
+          account_id: "included",
+          destination_account_id: "included",
+          amount_ars: 50_000,
+          amount_usd_oficial: 0,
+        },
+      ],
+      new Map([["included", true]]),
+    )
+
+    expect(totals.expense.ars).toBe(50_000)
+    expect(totals.balance.ars).toBe(0)
   })
 })

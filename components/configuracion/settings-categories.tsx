@@ -501,70 +501,34 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
               )}
 
               {/* Account linking (expense + transfer) */}
-              {categories.find((c) => c.id === defaultsEditId)?.type === "expense" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`defaults-account-type-${defaultsEditId}`}>Restringir a un tipo de cuenta</Label>
-                  <Select
-                    value={editLinksToAccountType || "none"}
-                    onValueChange={(val) => setEditLinksToAccountType(val === "none" ? "" : val)}
-                  >
-                    <SelectTrigger id={`defaults-account-type-${defaultsEditId}`}>
-                      <SelectValue placeholder="Sin restricción" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
-                      {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>{label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Si elegís un tipo, el formulario de transacciones solo va a ofrecer cuentas de ese tipo para esta categoría.
-                  </p>
-                </div>
-              )}
+              {(() => {
+                const defaultsCategory = categories.find((c) => c.id === defaultsEditId)
+                if (defaultsCategory?.type !== "expense" && defaultsCategory?.type !== "transfer") return null
+                const isExpense = defaultsCategory.type === "expense"
+                return (
+                  <div className="space-y-3 rounded-md border border-dashed border-border/50 p-3">
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id={`defaults-internal-transfer-${defaultsEditId}`}
+                        checked={editIsInternalTransfer}
+                        onCheckedChange={setEditIsInternalTransfer}
+                      />
+                      <Label htmlFor={`defaults-internal-transfer-${defaultsEditId}`} className="cursor-pointer text-sm font-normal">
+                        {isExpense
+                          ? "¿Permite elegir cuenta destino? (pseudotransferencia, ej. pago de tarjeta de crédito)"
+                          : "¿Es entre dos cuentas propias? (habilita cuenta destino)"}
+                      </Label>
+                    </div>
 
-              {categories.find((c) => c.id === defaultsEditId)?.type === "transfer" && (
-                <div className="space-y-3 rounded-md border border-dashed border-border/50 p-3">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id={`defaults-internal-transfer-${defaultsEditId}`}
-                      checked={editIsInternalTransfer}
-                      onCheckedChange={setEditIsInternalTransfer}
-                    />
-                    <Label htmlFor={`defaults-internal-transfer-${defaultsEditId}`} className="cursor-pointer text-sm font-normal">
-                      ¿Es entre dos cuentas propias? (habilita cuenta destino)
-                    </Label>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor={`defaults-origin-type-${defaultsEditId}`}>
-                      {editIsInternalTransfer ? "Restringir cuenta origen a un tipo" : "Restringir cuenta a un tipo"}
-                    </Label>
-                    <Select
-                      value={editLinksToAccountType || "none"}
-                      onValueChange={(val) => setEditLinksToAccountType(val === "none" ? "" : val)}
-                    >
-                      <SelectTrigger id={`defaults-origin-type-${defaultsEditId}`}>
-                        <SelectValue placeholder="Sin restricción" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
-                        {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>{label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {editIsInternalTransfer && (
                     <div className="space-y-2">
-                      <Label htmlFor={`defaults-dest-type-${defaultsEditId}`}>Restringir cuenta destino a un tipo</Label>
+                      <Label htmlFor={`defaults-origin-type-${defaultsEditId}`}>
+                        {editIsInternalTransfer ? "Restringir cuenta origen a un tipo" : "Restringir cuenta a un tipo"}
+                      </Label>
                       <Select
-                        value={editLinksToDestinationAccountType || "none"}
-                        onValueChange={(val) => setEditLinksToDestinationAccountType(val === "none" ? "" : val)}
+                        value={editLinksToAccountType || "none"}
+                        onValueChange={(val) => setEditLinksToAccountType(val === "none" ? "" : val)}
                       >
-                        <SelectTrigger id={`defaults-dest-type-${defaultsEditId}`}>
+                        <SelectTrigger id={`defaults-origin-type-${defaultsEditId}`}>
                           <SelectValue placeholder="Sin restricción" />
                         </SelectTrigger>
                         <SelectContent>
@@ -575,9 +539,29 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         </SelectContent>
                       </Select>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {editIsInternalTransfer && (
+                      <div className="space-y-2">
+                        <Label htmlFor={`defaults-dest-type-${defaultsEditId}`}>Restringir cuenta destino a un tipo</Label>
+                        <Select
+                          value={editLinksToDestinationAccountType || "none"}
+                          onValueChange={(val) => setEditLinksToDestinationAccountType(val === "none" ? "" : val)}
+                        >
+                          <SelectTrigger id={`defaults-dest-type-${defaultsEditId}`}>
+                            <SelectValue placeholder="Sin restricción" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Sin restricción (cualquier cuenta)</SelectItem>
+                            {Object.entries(ACCOUNT_LINK_TYPE_LABELS).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>{label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
 
             </div>
 

@@ -9,10 +9,12 @@ import type { Category, TransactionType, EditMode } from "@/lib/types"
 
 /**
  * Vinculación opcional de una categoría de gasto/transferencia a un tipo de
- * cuenta. `isInternalTransfer` solo aplica a transferencias: habilita el
- * selector de cuenta destino en el formulario de transacciones (sin esto, una
- * transferencia de usuario se comporta como un gasto/ingreso de una sola
- * cuenta, igual que hoy).
+ * cuenta. `isInternalTransfer` habilita el selector de cuenta destino en el
+ * formulario de transacciones (sin esto, la categoría se comporta como una
+ * cuenta única, igual que hoy). En una categoría de gasto esto modela una
+ * "pseudotransferencia" — un gasto en lo contable (cuenta en los reportes)
+ * que además mueve dinero entre dos cuentas propias, ej. el pago de una
+ * tarjeta de crédito.
  */
 interface AccountLinkingInput {
   linksToAccountType?: string | null
@@ -79,7 +81,7 @@ export async function createCategory(
 
   // Savings transfers always impact balance
   const isBalanceDeducting = type === "transfer" ? (isSavingsTransfer || balanceDeductingDefault) : false
-  const isInternalTransfer = type === "transfer" && !!accountLinking?.isInternalTransfer
+  const isInternalTransfer = (type === "transfer" || type === "expense") && !!accountLinking?.isInternalTransfer
 
   const { error } = await supabase.from("categories").insert({
     name,
@@ -171,13 +173,11 @@ export async function updateCategory(
 
   if (accountLinking !== undefined && (categoryType === "expense" || categoryType === "transfer")) {
     updateData.links_to_account_type = accountLinking.linksToAccountType ?? null
-    if (categoryType === "transfer") {
-      const isInternalTransfer = !!accountLinking.isInternalTransfer
-      updateData.is_internal_transfer = isInternalTransfer
-      updateData.links_to_destination_account_type = isInternalTransfer
-        ? accountLinking.linksToDestinationAccountType ?? null
-        : null
-    }
+    const isInternalTransfer = !!accountLinking.isInternalTransfer
+    updateData.is_internal_transfer = isInternalTransfer
+    updateData.links_to_destination_account_type = isInternalTransfer
+      ? accountLinking.linksToDestinationAccountType ?? null
+      : null
   }
 
   const { error } = await supabase

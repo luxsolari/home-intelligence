@@ -38,7 +38,8 @@ Home Intelligence utiliza las siguientes tablas principales en Supabase PostgreS
 Relaciones:
 
 - `transactions.account_id` identifica la cuenta propia u origen.
-- `transactions.destination_account_id` identifica el destino de una transferencia interna.
+- `transactions.destination_account_id` identifica el destino de una transferencia interna, o de un
+  gasto "pseudotransferencia" (ver más abajo).
 - `assets.account_id` vincula un activo con una cuenta de inversión.
 - Las FK usan `ON DELETE SET NULL` para preservar el historial.
 
@@ -81,15 +82,24 @@ propias como las categorías de conciliación.
 Restricciones adicionales:
 
 - origen y destino deben ser diferentes;
-- `destination_account_id` solo es válido en transferencias;
+- `destination_account_id` solo es válido cuando la categoría tiene
+  `is_internal_transfer = true` (transferencias y gastos "pseudotransferencia");
 - `categories.links_to_account_type` solo admite tipos de cuenta conocidos;
 - categorías de gasto/transferencia pueden restringirse a un tipo de cuenta
   específico (`links_to_account_type`/`links_to_destination_account_type`)
   desde Configuración → Categorías → "Valores por defecto"; una categoría de
-  transferencia puede además marcarse como "entre dos cuentas propias"
+  gasto o transferencia puede además marcarse como "entre dos cuentas propias"
   (`is_internal_transfer`) para habilitar el selector de cuenta destino en el
   formulario de transacciones — sin eso, se comporta como una categoría de una
-  sola cuenta, igual que gasto/ingreso.
+  sola cuenta.
+- **Gastos "pseudotransferencia"**: una categoría de gasto con
+  `is_internal_transfer = true` mueve dinero entre dos cuentas propias (ej.
+  pagar una tarjeta de crédito) pero sigue contando como gasto en los
+  reportes/presupuestos. A nivel de saldo global se comporta como una
+  transferencia — si ambas cuentas integran el balance, el efecto neto es
+  cero (el efectivo se convierte en menos deuda, no sale del perímetro) —
+  pero `totals.expense` solo mira la cuenta origen, así que el gasto se sigue
+  contabilizando igual que cualquier otro.
 
 ## Diagrama de Relaciones
 

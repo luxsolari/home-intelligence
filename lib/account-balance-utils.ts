@@ -75,8 +75,11 @@ export function calculateAccountBalances(
       }
     }
 
+    // Un gasto con cuenta destino es una "pseudotransferencia" (ej. pago de
+    // tarjeta de crédito): gasto en lo contable, pero también acredita la
+    // cuenta destino como una transferencia lo haría.
     if (
-      transaction.transaction_type === "transfer" &&
+      (transaction.transaction_type === "transfer" || transaction.transaction_type === "expense") &&
       transaction.destination_account_id
     ) {
       const destination = accountMap.get(transaction.destination_account_id)
@@ -122,6 +125,15 @@ export function getGlobalBalanceFactor(
     return originImpacts === false ? 0 : 1
   }
   if (transaction.transaction_type === "expense") {
+    if (transaction.destination_account_id) {
+      // Pseudotransferencia (ej. pago de tarjeta de crédito): a nivel de saldo
+      // global se comporta como una transferencia entre cuentas propias — el
+      // efectivo se convierte en menos deuda, no sale del perímetro. Sigue
+      // contando como gasto en los totales de reportes (aggregateGlobalTotals
+      // usa solo el origen para esa parte, ver más abajo).
+      const destinationImpacts = impactsBalanceByAccount.get(transaction.destination_account_id) ?? null
+      return getBalancePerimeterTransferFactor(originImpacts, destinationImpacts, false)
+    }
     return originImpacts === false ? 0 : -1
   }
 
@@ -134,6 +146,21 @@ export function getGlobalBalanceFactor(
     destinationImpacts,
     Boolean(transaction.is_balance_deducting),
   )
+}
+
+/**
+ * Si el gasto cuenta para los totales de reportes (independiente de si es una
+ * pseudotransferencia balance-neutral a nivel global — eso solo afecta a
+ * totals.balance, no a totals.expense, que mira únicamente el origen).
+ */
+function originImpactsBalance(
+  transaction: { account_id?: string | null },
+  impactsBalanceByAccount: Map<string, boolean>,
+): boolean {
+  const impacts = transaction.account_id
+    ? impactsBalanceByAccount.get(transaction.account_id) ?? null
+    : null
+  return impacts !== false
 }
 
 export function aggregateGlobalTotals(
@@ -166,7 +193,10 @@ export function aggregateGlobalTotals(
       if (!transaction.is_account_opening_balance) {
         if (transaction.transaction_type === "income" && factor !== 0) {
           totals.income[currency] += amount
-        } else if (transaction.transaction_type === "expense" && factor !== 0) {
+        } else if (
+          transaction.transaction_type === "expense"
+          && originImpactsBalance(transaction, impactsBalanceByAccount)
+        ) {
           totals.expense[currency] += amount
         } else if (transaction.transaction_type === "transfer") {
           totals.transfer[currency] += amount
@@ -216,7 +246,7 @@ export function aggregateGlobalTotals(
     (sum, transaction) => {
       if (
         transaction.transaction_type === "expense"
-        && getGlobalBalanceFactor(transaction, impactsBalanceByAccount) !== 0
+        && originImpactsBalance(transaction, impactsBalanceByAccount)
       ) {
         sum.ars += Number(transaction.amount_ars ?? 0)
         sum.usd_oficial += Number(transaction.amount_usd_oficial ?? 0)
