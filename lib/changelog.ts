@@ -12,11 +12,37 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.16.0";
+export const APP_VERSION = "0.17.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.17.0",
+    date: "2026-07-04",
+    title: "La Tarjeta",
+    description: "Los activos ahora admiten gastos e ingresos directos, para reflejar tarjetas virtuales de brokers cripto (Nexo, Binance) que gastan o acreditan saldo directamente en una posición. También se suma un atajo para comprar más de una posición ya existente, y las comisiones de red al mover cripto entre carteras.",
+    changes: [
+      {
+        type: "new",
+        title: "Gasto e Ingreso en posiciones (tarjetas virtuales)",
+        description:
+          "Cada posición ahora admite un 'Gasto' (ej. una compra pagada con la tarjeta virtual de Nexo/Binance) o un 'Ingreso' (ej. cashback, incluso pagado en cripto), que descuenta o acredita cantidad directamente en el activo con una categoría de gasto/ingreso habitual. Estos movimientos quedan en el historial de la cartera pero no afectan el efectivo de la cartera ni las transacciones del hogar — el valor sale hacia o llega desde una red externa, no desde la caja propia.",
+      },
+      {
+        type: "new",
+        title: "Comprar más en una posición existente",
+        description:
+          "Se agrega la acción 'Comprar más' junto a 'Vender' en cada posición, para sumar cantidad a una cripto/acción/CEDEAR/bono/FCI que ya tenías, sin tener que volver a buscar el ticker desde 'Nuevo Activo'.",
+      },
+      {
+        type: "new",
+        title: "Comisión de red al mover activos entre carteras",
+        description:
+          "Al mover una posición cripto entre carteras ahora se puede cargar la comisión de red pagada (ej. USDT vía BSC), y la cartera de destino recibe la cantidad neta en vez de la cantidad retirada completa.",
+      },
+    ],
+  },
   {
     version: "0.16.0",
     date: "2026-07-01",

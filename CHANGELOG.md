@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] "La Tarjeta" - 2026-07-04
+
+Los activos ahora admiten gastos e ingresos directos, para reflejar tarjetas virtuales de brokers cripto (Nexo, Binance) que gastan o acreditan saldo directamente en una posición. También se suma un atajo para comprar más de una posición ya existente, y las comisiones de red al mover cripto entre carteras.
+
+### New
+- **Gasto e Ingreso en posiciones (tarjetas virtuales)** — Nuevos tipos de movimiento `expense`/`income` en `investment_movements`, con `category_id` (reutiliza las categorías de gasto/ingreso existentes). Ambos reusan la RPC `apply_asset_change` para descontar/acreditar cantidad y costo base de forma atómica. No afectan el efectivo derivado de la cartera (`cash_ars`/`cash_usd`) ni la tabla `transactions` — el valor sale hacia o llega desde una red externa (tarjeta virtual), no desde la caja propia del hogar. Un gasto se trata como una disposición (realiza P&L, igual que una venta); un ingreso (cashback) puede acreditar cantidad a costo base $0.
+- **Comprar más en una posición existente** — Acción "Comprar más" junto a "Vender" en el menú de cada posición; reutiliza `createAsset`, que ya fusionaba por promedio ponderado en una posición abierta del mismo tipo/ticker.
+- **Comisión de red al mover activos entre carteras** — `moveAssetBetweenAccounts` y la RPC `apply_asset_move` ahora aceptan `quantity_from`/`quantity_to` por separado, así la cartera de destino recibe la cantidad neta (descontada la comisión) en vez de la cantidad retirada completa.
+
 ## [0.16.0] "El Pulso" - 2026-07-01
 
 Los activos de Bolsa (acciones, CEDEARs, bonos y FCI) ahora se valorizan solos, con precios en vivo de BYMA y CAFCI. También se suma un gráfico de valuación en el tiempo por cartera y a nivel general de Activos.

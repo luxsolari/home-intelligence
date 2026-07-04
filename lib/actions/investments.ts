@@ -332,11 +332,20 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
   for (const m of movements ?? []) {
     const s = summaries.get(m.account_id as string)
     if (!s) continue
-    s.cash_ars += Number(m.amount_ars ?? 0)
-    s.cash_usd += Number(m.amount_usd ?? 0)
-    if (m.type === "sell") {
-      s.realized_proceeds_ars += Number(m.amount_ars ?? 0)
-      s.realized_proceeds_usd += Number(m.amount_usd ?? 0)
+    // Gasto/Ingreso mueven una posición directamente (tarjeta virtual): el valor
+    // sale hacia o llega desde un comercio/red externa, no desde el efectivo de
+    // la cartera, así que no deben sumar a cash_ars/cash_usd.
+    if (m.type !== "expense" && m.type !== "income") {
+      s.cash_ars += Number(m.amount_ars ?? 0)
+      s.cash_usd += Number(m.amount_usd ?? 0)
+    }
+    // Gastar un activo a su valor actual es una disposición como una venta
+    // (realiza la ganancia/pérdida), solo que el pago va a un comercio en vez
+    // de a efectivo. amount_* se guarda en negativo para el timeline, por eso
+    // Math.abs() al sumar al balde de "proceeds" realizados.
+    if (m.type === "sell" || m.type === "expense") {
+      s.realized_proceeds_ars += Math.abs(Number(m.amount_ars ?? 0))
+      s.realized_proceeds_usd += Math.abs(Number(m.amount_usd ?? 0))
       s.realized_cost_ars += Number(m.cost_basis_removed_ars ?? 0)
       s.realized_cost_usd += Number(m.cost_basis_removed_usd ?? 0)
     }
@@ -458,7 +467,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     // Internal movements
     const { data: movements } = await supabase
       .from("investment_movements")
-      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, notes, asset_id")
+      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, notes, asset_id, category_id")
       .eq("account_id", accountId)
       .order("movement_date", { ascending: false })
 
@@ -466,6 +475,14 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     for (const a of [...(derived.assetsByAccount.get(accountId) ?? []), ...(derived.closedByAccount.get(accountId) ?? [])]) {
       assetNameById.set(a.id, a.name)
     }
+
+    const categoryIds = Array.from(new Set((movements ?? []).map((m) => m.category_id as string | null).filter((id): id is string => !!id)))
+    const categoryNameById = new Map<string, string>()
+    if (categoryIds.length > 0) {
+      const { data: categoriesData } = await supabase.from("categories").select("id, name").in("id", categoryIds)
+      for (const c of categoriesData ?? []) categoryNameById.set(c.id as string, c.name as string)
+    }
+
     for (const m of movements ?? []) {
       history.push({
         id: `mov-${m.id}`,
@@ -477,6 +494,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         amount_usd: Number(m.amount_usd ?? 0),
         description: (m.notes as string) ?? null,
         asset_name: m.asset_id ? assetNameById.get(m.asset_id as string) ?? null : null,
+        category_name: m.category_id ? categoryNameById.get(m.category_id as string) ?? null : null,
       })
     }
 
@@ -502,6 +520,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         amount_usd: sign * Number(t.amount_usd_oficial ?? 0),
         description: (t.description as string) ?? null,
         asset_name: null,
+        category_name: null,
       })
     }
 
@@ -1165,6 +1184,167 @@ export async function sellAsset(
   }
 }
 
+const assetExpenseSchema = z.object({
+  assetId: z.string().uuid(),
+  quantitySpent: z.number().positive(),
+  spendCurrency: z.enum(["ARS", "USD"]),
+  spendAmount: z.number().nonnegative(),
+  categoryId: z.string().uuid(),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+/**
+ * Gasto con tarjeta virtual: gasta una porción de una posición (ej. USDT/BTC en
+ * un Nexo/Binance card) sin que el efectivo de la cartera se vea afectado — el
+ * valor sale hacia un comercio externo, no hacia el pool de caja propio.
+ */
+export async function registerAssetExpense(
+  input: z.infer<typeof assetExpenseSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = assetExpenseSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const supabase = await createClient()
+    const { data: asset } = await supabase.from("assets").select("*").eq("id", d.assetId).maybeSingle()
+    if (!asset) return { success: false, error: "Activo no encontrado" }
+    const a = asset as Asset
+    if (a.status === "closed") return { success: false, error: "La posición ya está cerrada" }
+    if (a.quantity === null || !QUANTITY_ASSET_TYPES.includes(a.type)) {
+      return { success: false, error: "Este tipo de activo no admite gastos parciales" }
+    }
+
+    const assetPermission = await canDirectlyMutateAsset(profile, a.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(a.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const totalQty = Number(a.quantity ?? 0)
+    if (d.quantitySpent > totalQty + 1e-9) {
+      return { success: false, error: "No podés gastar más cantidad de la que tenés" }
+    }
+
+    const fraction = totalQty > 0 ? Math.min(1, d.quantitySpent / totalQty) : 1
+    const costRemovedArs = Number(a.cost_basis_ars) * fraction
+    const costRemovedUsd = Number(a.cost_basis_usd) * fraction
+    const close = fraction >= 1 - 1e-9
+    const newQty = Math.max(0, totalQty - d.quantitySpent)
+
+    const assetPayload = {
+      id: a.id,
+      quantity: close ? 0 : newQty,
+      cost_basis_ars: close ? 0 : Number(a.cost_basis_ars) - costRemovedArs,
+      cost_basis_usd: close ? 0 : Number(a.cost_basis_usd) - costRemovedUsd,
+      status: close ? "closed" : "open",
+      closed_at: close ? d.date : null,
+      updated_by: profile.id,
+    }
+
+    const movement = {
+      account_id: a.account_id,
+      type: "expense",
+      amount_ars: d.spendCurrency === "ARS" ? -d.spendAmount : 0,
+      amount_usd: d.spendCurrency === "USD" ? -d.spendAmount : 0,
+      quantity_delta: -d.quantitySpent,
+      cost_basis_removed_ars: costRemovedArs,
+      cost_basis_removed_usd: costRemovedUsd,
+      category_id: d.categoryId,
+      movement_date: d.date,
+      notes: d.notes ?? null,
+      created_by: profile.id,
+    }
+
+    const { error } = await supabase.rpc("apply_asset_change", {
+      p_asset: assetPayload,
+      p_movement: movement,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error registering asset expense:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el gasto") }
+  }
+}
+
+const assetIncomeSchema = z.object({
+  assetId: z.string().uuid(),
+  quantityReceived: z.number().positive(),
+  valueCurrency: z.enum(["ARS", "USD"]),
+  valueAmount: z.number().nonnegative(),
+  categoryId: z.string().uuid(),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+/**
+ * Ingreso (cashback) de tarjeta virtual: acredita cantidad a una posición ya
+ * existente sin costo agregado (unidades "gratis") ni impacto en el efectivo
+ * de la cartera — a diferencia de una compra, no sale caja de la cartera.
+ */
+export async function registerAssetIncome(
+  input: z.infer<typeof assetIncomeSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = assetIncomeSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const supabase = await createClient()
+    const { data: asset } = await supabase.from("assets").select("*").eq("id", d.assetId).maybeSingle()
+    if (!asset) return { success: false, error: "Activo no encontrado" }
+    const a = asset as Asset
+    if (a.status === "closed") return { success: false, error: "La posición ya está cerrada" }
+    if (a.quantity === null || !QUANTITY_ASSET_TYPES.includes(a.type)) {
+      return { success: false, error: "Este tipo de activo no admite ingresos parciales" }
+    }
+
+    const assetPermission = await canDirectlyMutateAsset(profile, a.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(a.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const assetPayload = {
+      id: a.id,
+      quantity: Number(a.quantity ?? 0) + d.quantityReceived,
+      updated_by: profile.id,
+    }
+
+    const movement = {
+      account_id: a.account_id,
+      type: "income",
+      amount_ars: d.valueCurrency === "ARS" ? d.valueAmount : 0,
+      amount_usd: d.valueCurrency === "USD" ? d.valueAmount : 0,
+      quantity_delta: d.quantityReceived,
+      category_id: d.categoryId,
+      movement_date: d.date,
+      notes: d.notes ?? null,
+      created_by: profile.id,
+    }
+
+    const { error } = await supabase.rpc("apply_asset_change", {
+      p_asset: assetPayload,
+      p_movement: movement,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error registering asset income:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el ingreso") }
+  }
+}
+
 export async function revalueAsset(params: {
   assetId: string
   currentUnitPriceArs?: number | null
@@ -1452,6 +1632,7 @@ const moveSchema = z.object({
   fromAssetId: z.string().uuid(),
   quantity: z.number().positive(),
   toAccountId: z.string().uuid(),
+  networkFee: z.number().nonnegative().optional().default(0),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
 })
@@ -1492,10 +1673,23 @@ export async function moveAssetBetweenAccounts(
     const totalQty = Number(from.quantity ?? 0)
     if (totalQty <= 0) return { success: false, error: "La posición no tiene cantidad" }
     if (d.quantity > totalQty + 1e-9) return { success: false, error: "No podés mover más de lo que tenés" }
+    if (d.networkFee >= d.quantity) {
+      return { success: false, error: "La comisión de red no puede ser mayor o igual a la cantidad retirada" }
+    }
 
+    // La cantidad que sale de la cartera de origen paga costo/comisión de red; la
+    // cartera de destino recibe menos. El costo base se traslada en proporción a
+    // lo efectivamente recibido — el costo de la porción consumida por la
+    // comisión se pierde silenciosamente, igual que en un swap/mover sin comisión.
+    const receivedQuantity = d.quantity - d.networkFee
     const fraction = Math.min(1, d.quantity / totalQty)
     const costMovedArs = Number(from.cost_basis_ars) * fraction
     const costMovedUsd = Number(from.cost_basis_usd) * fraction
+    const costArrivedArs = costMovedArs * (receivedQuantity / d.quantity)
+    const costArrivedUsd = costMovedUsd * (receivedQuantity / d.quantity)
+
+    const feeNote = d.networkFee > 0 ? `Comisión de red: ${d.networkFee} ${from.ticker ?? ""}`.trim() : null
+    const notes = [feeNote, d.notes ?? null].filter(Boolean).join(" · ") || null
 
     const foundTarget = await findOpenAsset(supabase, d.toAccountId, from.type, from.coin_id, from.ticker)
     const target = foundTarget && memberOwnsOrAdmin(profile, foundTarget.created_by) ? foundTarget : null
@@ -1503,9 +1697,9 @@ export async function moveAssetBetweenAccounts(
       ? {
           id: target.id,
           account_id: d.toAccountId,
-          quantity: Number(target.quantity ?? 0) + d.quantity,
-          cost_basis_ars: Number(target.cost_basis_ars) + costMovedArs,
-          cost_basis_usd: Number(target.cost_basis_usd) + costMovedUsd,
+          quantity: Number(target.quantity ?? 0) + receivedQuantity,
+          cost_basis_ars: Number(target.cost_basis_ars) + costArrivedArs,
+          cost_basis_usd: Number(target.cost_basis_usd) + costArrivedUsd,
           updated_by: profile.id,
         }
       : {
@@ -1514,9 +1708,9 @@ export async function moveAssetBetweenAccounts(
           name: from.name,
           ticker: from.ticker,
           coin_id: from.coin_id,
-          quantity: d.quantity,
-          cost_basis_ars: costMovedArs,
-          cost_basis_usd: costMovedUsd,
+          quantity: receivedQuantity,
+          cost_basis_ars: costArrivedArs,
+          cost_basis_usd: costArrivedUsd,
           cedear_ratio: from.cedear_ratio,
           opened_at: d.date,
           created_by: profile.id,
@@ -1526,7 +1720,13 @@ export async function moveAssetBetweenAccounts(
     const { error } = await supabase.rpc("apply_asset_move", {
       p_from: reducedSourcePayload(from, fraction, d.quantity, profile.id, d.date),
       p_to: toPayload,
-      p_move: { quantity: d.quantity, movement_date: d.date, notes: d.notes ?? null, created_by: profile.id },
+      p_move: {
+        quantity_from: d.quantity,
+        quantity_to: receivedQuantity,
+        movement_date: d.date,
+        notes,
+        created_by: profile.id,
+      },
     })
     if (error) return { success: false, error: error.message }
     revalidateInvestmentPaths()
