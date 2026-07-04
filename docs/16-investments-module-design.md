@@ -257,18 +257,22 @@ Phase 4 adds `expense`/`income` (§14). The CHECK lists all types up front so
 later phases need no schema change.
 
 **`expense`/`income` (Phase 4 — virtual cards).** Model a crypto-broker virtual
-card (Nexo, Binance) spending down or crediting a position directly: `expense`
-decreases `quantity`/cost basis like a `sell` (same proportional-fraction math),
-`income` increases `quantity` at **zero added cost basis** (cashback is "free"
-units). Both tag `category_id` with a regular household expense/income category.
-Crucially, **neither touches the account's derived cash** (`amount_ars`/`amount_usd`
-on these rows is excluded from the `cash_ars`/`cash_usd` sum) — the value
-leaves to/arrives from an external merchant/card network, not the household's
-own cash pool. `expense` **does** contribute to the realized-P&L bucket (using
-the magnitude of its amount, since it's stored signed for timeline coloring) —
-spending an asset at its current value is a disposal, same accounting as a sale.
-`income` does not (it's an acquisition, like `buy`). See §14 for the full
-rationale.
+card (Nexo, Binance) spending down or crediting **either** a specific position
+**or** the cartera's undeployed cash directly: asset-linked (`asset_id` set)
+`expense` decreases `quantity`/cost basis like a `sell` (same
+proportional-fraction math), `income` increases `quantity` at **zero added
+cost basis** (cashback is "free" units); cash-linked (`asset_id` null) `expense`/
+`income` simply debit/credit `cash_ars`/`cash_usd` like a `buy`/`sell` would.
+Both shapes tag `category_id` with a regular household expense/income category.
+Asset-linked rows are **excluded** from the `cash_ars`/`cash_usd` sum (the value
+leaves to/arrives from an external merchant/card network, not the cartera's own
+cash pool); cash-linked rows are **included** (there is no position to spend
+down — it's the cartera's own cash being spent/credited). An asset-linked
+`expense` **does** contribute to the realized-P&L bucket (using the magnitude
+of its amount, since it's stored signed for timeline coloring) — spending an
+asset at its current value is a disposal, same accounting as a sale. `income`
+never does (it's an acquisition, like `buy`), and neither does a cash-linked
+`expense` (no asset is disposed of). See §14 for the full rationale.
 
 **Phase 2 shapes (not built in Phase 1):** asset-to-asset `swap` (one account,
 uses `counter_asset_id` + `counter_quantity_delta`) and cross-account asset
@@ -305,6 +309,8 @@ Every user operation reduces to plain row writes done by one server action.
 | **Move asset** between platforms (USDT Binance→Nexo) | 2 | — | paired `move` rows (`group_id`) | decrease in A, increase/open in B; net of network fee (§14) |
 | **Gasto** with a virtual card (spend a position) | 4 | — | `expense` (−qty, cost basis removed, `category_id`) | decrease/close position |
 | **Ingreso** (cashback) into a position | 4 | — | `income` (+qty, `category_id`, no cash) | increase position, cost basis unchanged |
+| **Gasto** with a virtual card (undeployed cash) | 4 | — | `expense` (−cash, `asset_id` null, `category_id`) | — |
+| **Ingreso** (cashback) as undeployed cash | 4 | — | `income` (+cash, `asset_id` null, `category_id`) | — |
 
 > A cash transfer **between two investment accounts** (e.g. moving USD from
 > Binance to Nexo) is the same `transfer` mechanism as deposit/withdraw, but it
@@ -698,20 +704,37 @@ value when the payload omits it), meaning cashback is "free" units at $0 added
 cost. `amount_ars`/`amount_usd` is stored **positive** and tagged with a
 household income category.
 
-**Why neither touches cash.** `deriveInvestmentData`'s movement-aggregation
-loop explicitly **excludes** `expense`/`income` from the `cash_ars`/`cash_usd`
-sum: the value leaves to/arrives from an external merchant or card network,
-never the cartera's own cash pool — unlike `buy`/`sell`, which do move the
-cartera's cash. Both operations are restricted to `QUANTITY_ASSET_TYPES`
-positions only (real_estate/hard_asset are stated-value, not spendable) and to
-an **already-held** position — there is no "create a new asset via cashback"
-path (a future extension if cashback ever arrives in a token not already held).
+**Why an asset-linked expense/income doesn't touch cash.**
+`deriveInvestmentData`'s movement-aggregation loop excludes `expense`/`income`
+rows **that have an `asset_id`** from the `cash_ars`/`cash_usd` sum: the value
+leaves to/arrives from an external merchant or card network, never the
+cartera's own cash pool — unlike `buy`/`sell`, which do move the cartera's
+cash. Both operations are restricted to `QUANTITY_ASSET_TYPES` positions only
+(real_estate/hard_asset are stated-value, not spendable) and to an
+**already-held** position — there is no "create a new asset via cashback" path
+(a future extension if cashback ever arrives in a token not already held).
 
-**Realized P&L.** `expense` **is** folded into the existing `sell` realized-P&L
-branch (using `Math.abs()` since the stored amount is negative) — spending an
-asset at its current value is a disposal, economically identical to a sale,
-just paid to a merchant instead of cash. `income` is not (it's an acquisition,
-like `buy`).
+**Realized P&L.** An asset-linked `expense` **is** folded into the existing
+`sell` realized-P&L branch (using `Math.abs()` since the stored amount is
+negative) — spending an asset at its current value is a disposal, economically
+identical to a sale, just paid to a merchant instead of cash. `income` is not
+(it's an acquisition, like `buy`).
+
+**Cash-level variant (undeployed fiat).** A virtual card doesn't only spend
+specific positions — it can also debit/credit a cartera's **undeployed**
+fiat balance (e.g. ARS sitting in a Binance cartera that hasn't been converted
+to crypto). `registerCashExpense`/`registerCashIncome` cover this: they insert
+an `expense`/`income` movement with **`asset_id = null`** and no
+`cost_basis_removed_*` — a plain insert (no RPC needed, there's no compound
+asset+movement write to keep atomic, same reasoning as `revalueAsset`'s direct
+update). Because `asset_id` is null, `deriveInvestmentData` treats these like
+any other cash movement (`buy`/`sell`/`conversion`) and **does** include them
+in `cash_ars`/`cash_usd` — `registerCashExpense` checks sufficient cash first,
+via the same `getAccountCash` helper `withdrawFromInvestment` uses. Neither
+touches the realized-P&L bucket (no asset is disposed of). UI-wise these are
+cartera-level actions (`CarteraCardDialog`, alongside Depositar/Retirar/
+Convertir in the toolbar), not per-position dropdown items, since there's no
+specific asset row to attach them to.
 
 **Network fee on `move`.** Real crypto withdrawals (e.g. USDT via the BSC
 network) deduct a network fee, so the destination cartera receives less than

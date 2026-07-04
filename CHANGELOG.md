@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] "El Efectivo" - 2026-07-04
+
+Gasto e Ingreso de tarjeta virtual ahora también cubren el efectivo sin desplegar de una cartera (ej. saldo ARS/USD de Binance que no está convertido a cripto), no solo posiciones puntuales.
+
+### New
+- **Gasto e Ingreso en efectivo de la cartera** — Nuevas acciones `registerCashExpense`/`registerCashIncome`, inserts directos en `investment_movements` con `asset_id = null` (sin RPC, no hay activo involucrado). `deriveInvestmentData` ahora distingue por `asset_id`: los movimientos `expense`/`income` ligados a una posición siguen sin afectar el efectivo derivado de la cartera, pero los que no tienen `asset_id` (en efectivo) sí lo hacen — igual que Depositar/Retirar, pero categorizados como gasto/ingreso de tarjeta en vez de transferencia. Disponible como botones "Gasto"/"Ingreso" junto a Depositar/Retirar/Convertir, tanto en `/activos` como en el detalle de cada cartera.
+
 ## [0.17.0] "La Tarjeta" - 2026-07-04
 
 Los activos ahora admiten gastos e ingresos directos, para reflejar tarjetas virtuales de brokers cripto (Nexo, Binance) que gastan o acreditan saldo directamente en una posición. También se suma un atajo para comprar más de una posición ya existente, y las comisiones de red al mover cripto entre carteras.

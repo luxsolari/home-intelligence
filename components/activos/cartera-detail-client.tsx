@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +25,7 @@ import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
 import { AssetForm } from "./asset-form"
 import { CarteraForm } from "./cartera-form"
+import { CarteraCardDialog } from "./cartera-card-dialog"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
@@ -180,6 +181,14 @@ export function CarteraDetailClient({
             {canOperate && activeInvestmentAccounts.length > 1 && (
               <TransferBetweenDialog investmentAccounts={activeInvestmentAccounts} defaultFromId={account.id}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
+            )}
+            {canOperate && expenseCategories.length > 0 && (
+              <CarteraCardDialog mode="expense" investmentAccounts={activeInvestmentAccounts} categories={expenseCategories} defaultAccountId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto</Button>} />
+            )}
+            {canOperate && incomeCategories.length > 0 && (
+              <CarteraCardDialog mode="income" investmentAccounts={activeInvestmentAccounts} categories={incomeCategories} defaultAccountId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>} />
             )}
             <CarteraForm
               cartera={account}

@@ -326,24 +326,28 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
   // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
   const { data: movements, error: movError } = await supabase
     .from("investment_movements")
-    .select("account_id, type, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd")
+    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd")
     .in("account_id", accountIds)
   if (movError) return { error: movError.message }
   for (const m of movements ?? []) {
     const s = summaries.get(m.account_id as string)
     if (!s) continue
-    // Gasto/Ingreso mueven una posición directamente (tarjeta virtual): el valor
-    // sale hacia o llega desde un comercio/red externa, no desde el efectivo de
-    // la cartera, así que no deben sumar a cash_ars/cash_usd.
-    if (m.type !== "expense" && m.type !== "income") {
+    // Gasto/Ingreso sobre una posición puntual (tarjeta virtual) mueven esa
+    // posición directamente: el valor sale hacia o llega desde un comercio/red
+    // externa, no desde el efectivo de la cartera, así que no deben sumar a
+    // cash_ars/cash_usd. Gasto/Ingreso "en efectivo" (sin asset_id) sí son
+    // efectivo de la cartera y se suman como cualquier otro movimiento.
+    const isAssetCardMovement = (m.type === "expense" || m.type === "income") && m.asset_id != null
+    if (!isAssetCardMovement) {
       s.cash_ars += Number(m.amount_ars ?? 0)
       s.cash_usd += Number(m.amount_usd ?? 0)
     }
     // Gastar un activo a su valor actual es una disposición como una venta
     // (realiza la ganancia/pérdida), solo que el pago va a un comercio en vez
     // de a efectivo. amount_* se guarda en negativo para el timeline, por eso
-    // Math.abs() al sumar al balde de "proceeds" realizados.
-    if (m.type === "sell" || m.type === "expense") {
+    // Math.abs() al sumar al balde de "proceeds" realizados. Un gasto en
+    // efectivo (sin asset_id) no dispone de ningún activo, así que no aporta P&L.
+    if (m.type === "sell" || (m.type === "expense" && m.asset_id != null)) {
       s.realized_proceeds_ars += Math.abs(Number(m.amount_ars ?? 0))
       s.realized_proceeds_usd += Math.abs(Number(m.amount_usd ?? 0))
       s.realized_cost_ars += Number(m.cost_basis_removed_ars ?? 0)
@@ -825,6 +829,104 @@ export async function withdrawFromInvestment(
   } catch (error: unknown) {
     logServerError("Error withdrawing from investment:", error)
     return { success: false, error: getErrorMessage(error, "Error al registrar el retiro") }
+  }
+}
+
+const cashCardSchema = z.object({
+  accountId: z.string().uuid(),
+  currency: z.enum(["ARS", "USD"]),
+  amount: z.number().positive("El monto debe ser mayor a cero"),
+  categoryId: z.string().uuid(),
+  date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+/**
+ * Gasto con tarjeta virtual pagado con el efectivo sin desplegar de la
+ * cartera (ej. saldo ARS/USD de Binance que no está convertido a cripto).
+ * A diferencia de registerAssetExpense, sí descuenta el efectivo derivado de
+ * la cartera — no hay un activo puntual involucrado, así que es un simple
+ * insert (no requiere la RPC atómica que sí usan las operaciones sobre activos).
+ */
+export async function registerCashExpense(
+  input: z.infer<typeof cashCardSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = cashCardSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const permission = await canMutateInvestmentAccount(d.accountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
+
+    const cash = await getAccountCash(d.accountId)
+    const available = d.currency === "ARS" ? cash.ars : cash.usd
+    if (d.amount > available + 1e-6) {
+      return { success: false, error: `Efectivo insuficiente en la cartera (${d.currency})` }
+    }
+
+    const supabase = await createClient()
+    const { error } = await supabase.from("investment_movements").insert({
+      account_id: d.accountId,
+      type: "expense",
+      asset_id: null,
+      amount_ars: d.currency === "ARS" ? -d.amount : 0,
+      amount_usd: d.currency === "USD" ? -d.amount : 0,
+      category_id: d.categoryId,
+      movement_date: d.date,
+      notes: d.notes ?? null,
+      created_by: profile.id,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error registering cash expense:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el gasto") }
+  }
+}
+
+/**
+ * Ingreso (cashback) acreditado como efectivo sin desplegar en la cartera,
+ * sin pasar por una posición puntual. Simple insert, igual que un depósito.
+ */
+export async function registerCashIncome(
+  input: z.infer<typeof cashCardSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = cashCardSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const permission = await canMutateInvestmentAccount(d.accountId, profile)
+    if (!permission.allowed) return { success: false, error: permission.error }
+
+    const supabase = await createClient()
+    const { error } = await supabase.from("investment_movements").insert({
+      account_id: d.accountId,
+      type: "income",
+      asset_id: null,
+      amount_ars: d.currency === "ARS" ? d.amount : 0,
+      amount_usd: d.currency === "USD" ? d.amount : 0,
+      category_id: d.categoryId,
+      movement_date: d.date,
+      notes: d.notes ?? null,
+      created_by: profile.id,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error registering cash income:", error)
+    return { success: false, error: getErrorMessage(error, "Error al registrar el ingreso") }
   }
 }
 
