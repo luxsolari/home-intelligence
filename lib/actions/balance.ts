@@ -4,7 +4,7 @@ import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 
 type BalanceTransactionRow = {
   category_id: string | null
@@ -120,11 +120,9 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance")
+      .select("id, impacts_balance, type")
     if (accountsError) throw accountsError
-    const impactsBalanceByAccount = new Map(
-      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
-    )
+    const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
     // Group transactions by month
     const monthlyData: { [key: string]: MonthlyBalance } = {}
@@ -241,11 +239,9 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance")
+      .select("id, impacts_balance, type")
     if (accountsError) throw accountsError
-    const impactsBalanceByAccount = new Map(
-      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
-    )
+    const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
     const annualData: AnnualBalance[] = []
     const scope = await getDataScope()

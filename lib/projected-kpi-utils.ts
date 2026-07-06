@@ -1,4 +1,4 @@
-import { aggregateGlobalTotals } from "./account-balance-utils"
+import { aggregateGlobalTotals, buildImpactsBalanceMap } from "./account-balance-utils"
 import type { Account, Transaction } from "./types"
 
 export interface ProjectedKpis {
@@ -12,9 +12,7 @@ export function computeProjectedKpis(
   transactions: Transaction[],
   accounts: Account[] = [],
 ): ProjectedKpis {
-  const impactsBalanceByAccount = new Map(
-    accounts.map((account) => [account.id, account.impacts_balance]),
-  )
+  const impactsBalanceByAccount = buildImpactsBalanceMap(accounts)
   const totals = aggregateGlobalTotals(
     transactions.map((transaction) => ({
       ...transaction,
