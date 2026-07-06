@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] "El Saldo Fantasma" - 2026-07-06
+
+### Fixed
+- **Saldo Actual no incluía transacciones de la cuenta legado** — La cuenta "Historial sin cuenta" (backfill de transacciones previas al sistema de cuentas) nunca tuvo su `impacts_balance` corregido a `false` en la base de datos. El cálculo de Saldo Actual del Dashboard (`getCumulativeBalance`) confiaba únicamente en esa columna, a diferencia de Total ARS en Cuentas y el resto de los totales globales, que ya excluían `type = 'legacy'` explícitamente. Se centralizó la exclusión en un helper compartido (`buildImpactsBalanceMap`) usado por todos los cálculos de saldo/reportes, para que no vuelva a desincronizarse.
+
 ## [0.20.0] "La Pseudotransferencia" - 2026-07-04
 
 Las categorías de gasto ahora también pueden marcarse como "entre dos cuentas propias", para modelar gastos que en realidad mueven dinero (como pagar una tarjeta de crédito) sin dejar de contar como gasto en los reportes y presupuestos.

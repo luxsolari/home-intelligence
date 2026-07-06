@@ -108,6 +108,22 @@ export function getBalancePerimeterTransferFactor(
   return originImpactsBalance ? -1 : 1
 }
 
+/**
+ * "legacy" backfill accounts must never count toward global balance/report
+ * totals, regardless of their stored impacts_balance value — the DB row
+ * predates that column and was never corrected to impacts_balance = false.
+ */
+export function buildImpactsBalanceMap(
+  accounts: Array<{ id: string; type?: string | null; impacts_balance?: boolean | null }>,
+): Map<string, boolean> {
+  return new Map(
+    accounts.map((account) => [
+      account.id,
+      account.type !== "legacy" && Boolean(account.impacts_balance),
+    ]),
+  )
+}
+
 export function getGlobalBalanceFactor(
   transaction: {
     transaction_type: TransactionType

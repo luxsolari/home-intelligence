@@ -15,7 +15,7 @@ import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
-import { aggregateGlobalTotals, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { aggregateGlobalTotals, buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 import { getGlobalSetting } from "@/lib/actions/settings"
 import { matchesTransferCounterparty } from "@/lib/account-rules"
 import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
@@ -769,11 +769,9 @@ export async function getMonthlyTotals(year: number, month: number) {
 
   const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
-    .select("id, impacts_balance")
+    .select("id, impacts_balance, type")
   if (accountsError) return null
-  const impactsBalanceByAccount = new Map(
-    (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
-  )
+  const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
   return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
 }
@@ -832,11 +830,9 @@ export async function getYearlyTotals(year: number) {
 
   const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
-    .select("id, impacts_balance")
+    .select("id, impacts_balance, type")
   if (accountsError) return null
-  const impactsBalanceByAccount = new Map(
-    (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
-  )
+  const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
   return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
 }
@@ -956,11 +952,9 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance")
+      .select("id, impacts_balance, type")
     if (accountsError) throw accountsError
-    const impactsBalanceByAccount = new Map(
-      (accounts ?? []).map((account) => [account.id as string, Boolean(account.impacts_balance)]),
-    )
+    const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
     const balance = typedData.reduce((total, transaction) => {
       const factor = getGlobalBalanceFactor(transaction, impactsBalanceByAccount)

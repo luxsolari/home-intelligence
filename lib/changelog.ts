@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.20.0";
+export const APP_VERSION = "0.20.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.20.1",
+    date: "2026-07-06",
+    title: "El Saldo Fantasma",
+    changes: [
+      {
+        type: "fixed",
+        title: "Saldo Actual no incluía transacciones de la cuenta legado",
+        description:
+          "La cuenta \"Historial sin cuenta\" (backfill de transacciones previas al sistema de cuentas) nunca tuvo su impacts_balance corregido a false en la base de datos. El Saldo Actual del Dashboard confiaba únicamente en esa columna, a diferencia de Total ARS en Cuentas y el resto de los totales globales, que ya excluían las cuentas legado explícitamente. Se centralizó la exclusión en un helper compartido usado por todos los cálculos de saldo y reportes.",
+      },
+    ],
+  },
   {
     version: "0.20.0",
     date: "2026-07-04",
