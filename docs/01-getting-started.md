@@ -23,8 +23,8 @@ Antes de comenzar, asegúrate de tener instalado:
 ### 1. Clonar el Repositorio
 
 ```bash
-git clone https://github.com/luxsolari/v0-libro-gas-fin.git
-cd v0-libro-gas-fin
+git clone https://github.com/luxsolari/home-intelligence.git
+cd home-intelligence
 ```
 
 ### 2. Instalar Dependencias
@@ -137,7 +137,7 @@ supabase status    # Muestra URLs y credenciales locales
 ## Estructura de Carpetas
 
 ```text
-v0-libro-gas-fin/
+home-intelligence/
 ├── app/                    # Next.js App Router
 │   ├── (dashboard)/       # Rutas protegidas del dashboard
 │   ├── auth/              # Autenticación (login, sign-up)

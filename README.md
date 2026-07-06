@@ -1,6 +1,6 @@
 # Home Intelligence - Gestión Financiera Familiar
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/lux-solaris-projects/v0-libro-gas-fin-prototipo)
+[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/lux-solaris-atelier/home-intelligence)
 [![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/gDqlN2TLmKe)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Ready-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com)
@@ -69,8 +69,8 @@ Documentación completa disponible en [`/docs`](./docs):
 
 ```bash
 # Clonar repositorio
-git clone https://github.com/luxsolari/v0-libro-gas-fin.git
-cd v0-libro-gas-fin
+git clone https://github.com/luxsolari/home-intelligence.git
+cd home-intelligence
 
 # Instalar dependencias
 pnpm install
@@ -88,7 +88,7 @@ Visita [http://localhost:3000](http://localhost:3000) y crea tu cuenta de admini
 ## 🏗️ Estructura del Proyecto
 
 ```
-v0-libro-gas-fin/
+home-intelligence/
 ├── app/                 # Next.js App Router
 │   ├── (dashboard)/    # Rutas protegidas
 │   └── auth/           # Autenticación
@@ -126,7 +126,7 @@ Ver [Guía de Desarrollo](./docs/04-development-guide.md) para convenciones y me
 
 Si encuentras un bug o tienes una sugerencia:
 
-1. Busca en [Issues](https://github.com/luxsolari/v0-libro-gas-fin/issues) existentes
+1. Busca en [Issues](https://github.com/luxsolari/home-intelligence/issues) existentes
 2. Si no existe, crea uno nuevo con:
    - Descripción clara del problema
    - Pasos para reproducir
@@ -139,7 +139,7 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 ## 🔗 Enlaces
 
-- **Aplicación en Producción**: [https://vercel.com/lux-solaris-projects/v0-libro-gas-fin-prototipo](https://vercel.com/lux-solaris-projects/v0-libro-gas-fin-prototipo)
+- **Aplicación en Producción**: [https://home-intelligence.vercel.app](https://home-intelligence.vercel.app)
 - **Chat de v0**: [https://v0.app/chat/gDqlN2TLmKe](https://v0.app/chat/gDqlN2TLmKe)
 - **Documentación Completa**: [/docs](./docs)
 

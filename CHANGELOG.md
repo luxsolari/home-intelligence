@@ -638,13 +638,13 @@ actions. See `docs/16-investments-module-design.md`.
 - Multi-user roles (Admin, Miembro, Espectador) with family-sharing model.
 - Privacy mode (CSS blur on sensitive values) and dark/light theme support.
 
-[Unreleased]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.5.1...HEAD
-[0.5.1]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.3...v0.5.0
-[0.4.3]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.2...v0.4.3
-[0.4.2]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/luxsolari/v0-libro-gas-fin/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/luxsolari/v0-libro-gas-fin/releases/tag/v0.1.0
+[Unreleased]: https://github.com/luxsolari/home-intelligence/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/luxsolari/home-intelligence/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/luxsolari/home-intelligence/compare/v0.4.3...v0.5.0
+[0.4.3]: https://github.com/luxsolari/home-intelligence/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/luxsolari/home-intelligence/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/luxsolari/home-intelligence/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/luxsolari/home-intelligence/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/luxsolari/home-intelligence/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/luxsolari/home-intelligence/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/luxsolari/home-intelligence/releases/tag/v0.1.0
