@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   aggregateGlobalTotals,
+  buildImpactsBalanceMap,
   calculateAccountBalances,
   getBalancePerimeterTransferFactor,
   getCreditCardDebt,
@@ -234,6 +235,19 @@ describe("getBalancePerimeterTransferFactor", () => {
   it("uses the legacy flag when account context is incomplete", () => {
     expect(getBalancePerimeterTransferFactor(true, null, true)).toBe(-1)
     expect(getBalancePerimeterTransferFactor(null, null, false)).toBe(0)
+  })
+})
+
+describe("buildImpactsBalanceMap", () => {
+  it("forces legacy accounts to false even when impacts_balance is true in the DB", () => {
+    const map = buildImpactsBalanceMap([
+      { id: "legacy-1", type: "legacy", impacts_balance: true },
+      { id: "bank-1", type: "bank", impacts_balance: true },
+      { id: "reserve-1", type: "savings", impacts_balance: false },
+    ])
+    expect(map.get("legacy-1")).toBe(false)
+    expect(map.get("bank-1")).toBe(true)
+    expect(map.get("reserve-1")).toBe(false)
   })
 })
 
