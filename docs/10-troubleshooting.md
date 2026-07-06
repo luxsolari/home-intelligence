@@ -124,7 +124,7 @@ token signature is invalid: signing method HS256 is invalid
 ```bash
 # 1. Obtener la clave EC actual del contenedor
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" \
-  docker exec supabase_auth_v0-libro-gas-fin env | grep GOTRUE_JWT_KEYS
+  docker exec supabase_auth_home-intelligence env | grep GOTRUE_JWT_KEYS
 ```
 
 El output será algo como:
