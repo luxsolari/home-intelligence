@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.1] "La Señal Renovada" - 2026-07-14
+
+### Fixed
+- **Actualización confiable del favicon** — Las URLs de los íconos ahora incluyen la versión de la app. Cada actualización publica recursos con una dirección nueva, evitando que el navegador mantenga un favicon anterior en caché.
+
 ## [0.21.0] "La Casa en Orden" - 2026-07-14
 
 ### Improved
