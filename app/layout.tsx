@@ -8,6 +8,7 @@ import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { Space_Grotesk, Space_Mono } from "next/font/google"
 import { VersionChecker } from "@/components/layout/version-checker"
 import { APP_VERSION } from "@/lib/changelog"
+import { FAVICON_URLS } from "@/lib/favicon"
 import "./globals.css"
 
 const spaceGrotesk = Space_Grotesk({
@@ -29,19 +30,19 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/icon-light-32x32.png",
+        url: FAVICON_URLS.light,
         media: "(prefers-color-scheme: light)",
       },
       {
-        url: "/icon-dark-32x32.png",
+        url: FAVICON_URLS.dark,
         media: "(prefers-color-scheme: dark)",
       },
       {
-        url: "/icon.svg",
+        url: FAVICON_URLS.svg,
         type: "image/svg+xml",
       },
     ],
-    apple: "/apple-icon.png",
+    apple: FAVICON_URLS.apple,
   },
 }
 

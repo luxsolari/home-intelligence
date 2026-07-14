@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.21.0";
+export const APP_VERSION = "0.21.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.21.1",
+    date: "2026-07-14",
+    title: "La Señal Renovada",
+    changes: [
+      {
+        type: "fixed",
+        title: "Actualización confiable del favicon",
+        description:
+          "Las URLs de los íconos ahora incluyen la versión de la app. Cada actualización publica recursos con una dirección nueva, evitando que el navegador mantenga un favicon anterior en caché.",
+      },
+    ],
+  },
   {
     version: "0.21.0",
     date: "2026-07-14",
