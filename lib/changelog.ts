@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.20.1";
+export const APP_VERSION = "0.21.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.21.0",
+    date: "2026-07-14",
+    title: "La Casa en Orden",
+    description:
+      "Home Intelligence estrena un favicon que identifica las finanzas del hogar de un vistazo, con una casa geométrica y barras de balance ascendentes.",
+    changes: [
+      {
+        type: "improved",
+        title: "Favicon de finanzas del hogar",
+        description:
+          "El monograma abstracto fue reemplazado por una casa de trazo limpio con tres barras ascendentes. El ícono adapta su base tinta/crema al tema del sistema y reserva el bordó para el indicador financiero, con variantes optimizadas para navegador e iOS.",
+      },
+    ],
+  },
   {
     version: "0.20.1",
     date: "2026-07-06",

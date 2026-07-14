@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] "La Casa en Orden" - 2026-07-14
+
+### Improved
+- **Favicon de finanzas del hogar** — El monograma abstracto fue reemplazado por una casa de trazo limpio con tres barras ascendentes. El ícono adapta su base tinta/crema al tema del sistema y reserva el bordó para el indicador financiero, con variantes optimizadas para navegador e iOS.
+
 ## [0.20.1] "El Saldo Fantasma" - 2026-07-06
 
 ### Fixed
