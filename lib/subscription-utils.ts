@@ -24,6 +24,17 @@ export function toMonthlyCost(cost: number, period: string): number {
   return cost * multiplier
 }
 
+/**
+ * Convierte un costo en ARS a su equivalente USD usando la cotización tarjeta
+ * (las suscripciones en pesos son mayormente servicios extranjeros facturados
+ * por tarjeta de crédito, así que ese es el tipo de cambio real aplicado).
+ * Sin cotización disponible devuelve 0 en vez de una conversión inventada.
+ */
+export function arsToUsd(ars: number, tarjetaRate: number): number {
+  if (!Number.isFinite(tarjetaRate) || tarjetaRate <= 0) return 0
+  return ars / tarjetaRate
+}
+
 export interface ProjectionPoint {
   label: string
   year: number
@@ -42,13 +53,14 @@ export interface ProjectionPoint {
 export function buildSubscriptionProjection(
   activeSubs: Subscription[],
   now: Date,
+  tarjetaRate: number,
 ): { data: ProjectionPoint[]; unprojectedCount: number } {
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
 
   const baseMonthlyCost = activeSubs
     .filter((s) => s.period === "monthly")
-    .reduce((sum, s) => sum + (s.cost_usd || s.cost_ars / 1000), 0)
+    .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
   const points: ProjectionPoint[] = Array.from({ length: 12 }, (_, i) => {
     const d = new Date(currentYear, currentMonth + i, 1)
@@ -70,7 +82,7 @@ export function buildSubscriptionProjection(
       continue
     }
 
-    const cost = sub.cost_usd || sub.cost_ars / 1000
+    const cost = sub.cost_usd || arsToUsd(sub.cost_ars, tarjetaRate)
 
     // Normalizar a ISO timestamp para advancePeriod
     let ts: string

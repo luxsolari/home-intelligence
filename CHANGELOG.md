@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.2] "El Peso Justo" - 2026-07-28
+
+### Fixed
+- **Suscripciones en pesos se contaban al doble de su costo real** — El costo en USD de las suscripciones facturadas en ARS (`lib/subscription-utils.ts`, `app/(dashboard)/suscripciones/page.tsx`) se calculaba dividiendo `cost_ars` por un tipo de cambio fijo de 1000 en vez de usar la cotización tarjeta vigente (`usd_tarjeta`, ~1976 al cierre del 27/07). Esto inflaba al doble el "Promedio mensual", el "Compromiso mensual" y la proyección de 12 meses en `/suscripciones`. Se agregó `arsToUsd()`, que convierte usando la cotización tarjeta real (`sell_rate`) y devuelve 0 en vez de un valor inventado cuando no hay cotización sincronizada.
+
 ## [0.21.1] "La Señal Renovada" - 2026-07-14
 
 ### Fixed
