@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.21.1";
+export const APP_VERSION = "0.21.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.21.2",
+    date: "2026-07-28",
+    title: "El Peso Justo",
+    changes: [
+      {
+        type: "fixed",
+        title: "Suscripciones en pesos se contaban al doble de su costo real",
+        description:
+          "El costo en USD de las suscripciones facturadas en ARS se calculaba dividiendo por un tipo de cambio fijo de 1000, en vez de usar la cotización tarjeta vigente (~1976 al cierre del 27/07). Esto inflaba al doble el promedio mensual, el compromiso mensual y la proyección de costos en /suscripciones. Ahora los tres cálculos usan la cotización tarjeta real, con las suscripciones en pesos contando como $0 (en vez de un valor inventado) si todavía no hay cotización sincronizada.",
+      },
+    ],
+  },
   {
     version: "0.21.1",
     date: "2026-07-14",
