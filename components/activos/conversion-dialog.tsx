@@ -18,16 +18,22 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { convertCash } from "@/lib/actions/investments"
-import { todayDateOnly } from "./constants"
-import type { Account } from "@/lib/types"
+import { RATE_LABELS, fmtArs, fmtUsd, todayDateOnly, type RateKey } from "./constants"
+import type { Account, InvestmentRates } from "@/lib/types"
 
 interface ConversionDialogProps {
   investmentAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
+  rates: InvestmentRates
   defaultInvestmentId?: string
   trigger: ReactNode
 }
 
-export function ConversionDialog({ investmentAccounts, defaultInvestmentId, trigger }: ConversionDialogProps) {
+function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
+  return currency === "ARS" ? fmtArs(amount) : fmtUsd(amount)
+}
+
+export function ConversionDialog({ investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger }: ConversionDialogProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -40,6 +46,20 @@ export function ConversionDialog({ investmentAccounts, defaultInvestmentId, trig
   const [date, setDate] = useState(todayDateOnly())
 
   const toCurrency = fromCurrency === "ARS" ? "USD" : "ARS"
+
+  const cash = investmentCashByAccount[accountId]
+  const available = cash != null ? (fromCurrency === "ARS" ? cash.ars : cash.usd) : null
+  const amountFromNum = Number.parseFloat(amountFrom) || 0
+  const overBudget = available != null && amountFromNum > available + 1e-6
+
+  // Rellena "Recibís" a partir de "Entregás" usando una cotización, para no
+  // obligar al usuario a calcular la conversión a mano.
+  function applyRate(key: RateKey) {
+    const rate = rates[key]
+    if (!rate || rate <= 0 || amountFromNum <= 0) return
+    const converted = fromCurrency === "ARS" ? amountFromNum / rate : amountFromNum * rate
+    setAmountTo(converted.toFixed(2))
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -85,6 +105,12 @@ export function ConversionDialog({ investmentAccounts, defaultInvestmentId, trig
                 {investmentAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            {available != null && (
+              <p className={`text-[11px] ${overBudget ? "text-destructive" : "text-muted-foreground"}`}>
+                Efectivo disponible ({fromCurrency}): {fmtByCurrency(fromCurrency, available)}
+                {overBudget && " · supera el efectivo disponible"}
+              </p>
+            )}
           </div>
 
           <div className="flex items-end gap-2">
@@ -109,12 +135,31 @@ export function ConversionDialog({ investmentAccounts, defaultInvestmentId, trig
           </div>
 
           <div className="space-y-2">
+            <Label className="text-xs">Completar con cotización</Label>
+            <div className="flex flex-wrap gap-2">
+              {(["oficial", "crypto", "mep"] as RateKey[]).map((key) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={amountFromNum <= 0 || !rates[key]}
+                  onClick={() => applyRate(key)}
+                  className="text-xs"
+                >
+                  {RATE_LABELS[key]} · {fmtArs(rates[key] || 0)}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="conv-date" className="text-xs">Fecha</Label>
             <Input id="conv-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading} className="gap-2">
+            <Button type="submit" disabled={loading || overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />} Convertir
             </Button>
           </DialogFooter>

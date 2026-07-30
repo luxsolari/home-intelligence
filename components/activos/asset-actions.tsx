@@ -55,7 +55,7 @@ import {
   registerAssetExpense,
   registerAssetIncome,
 } from "@/lib/actions/investments"
-import { QUANTITY_ASSET_TYPES, todayDateOnly } from "./constants"
+import { QUANTITY_ASSET_TYPES, fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, AssetView, Category } from "@/lib/types"
 
 type CoinResult = { id: string; symbol: string; name: string }
@@ -66,6 +66,7 @@ export function AssetActions({
   isViewer,
   canMutate,
   investmentAccounts,
+  accountCash,
   expenseCategories,
   incomeCategories,
 }: {
@@ -74,6 +75,7 @@ export function AssetActions({
   isViewer: boolean
   canMutate: boolean
   investmentAccounts: Account[]
+  accountCash?: { ars: number; usd: number }
   expenseCategories: Category[]
   incomeCategories: Category[]
 }) {
@@ -126,6 +128,10 @@ export function AssetActions({
   const [buyCostAmount, setBuyCostAmount] = useState("")
   const [buyFunding, setBuyFunding] = useState<"cash" | "external">("cash")
   const [buyDate, setBuyDate] = useState(todayDateOnly())
+  const buyAvailableCash = buyCostCurrency === "ARS" ? accountCash?.ars : accountCash?.usd
+  const buyCostAmountNum = Number.parseFloat(buyCostAmount) || 0
+  const buyOverBudget =
+    buyFunding === "cash" && buyAvailableCash != null && buyCostAmountNum > buyAvailableCash + 1e-6
 
   // Gasto (tarjeta virtual)
   const [expenseQty, setExpenseQty] = useState("")
@@ -367,7 +373,16 @@ export function AssetActions({
           <form onSubmit={handleSell} className="space-y-4">
             {hasQuantity && (
               <div className="space-y-2">
-                <Label className="text-xs">Cantidad a vender (de {asset.quantity})</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">Cantidad a vender (de {asset.quantity})</Label>
+                  <button
+                    type="button"
+                    className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    onClick={() => setQtySold(String(asset.quantity))}
+                  >
+                    Vender todo
+                  </button>
+                </div>
                 <Input type="number" step="0.00000001" min="0" value={qtySold} onChange={(e) => setQtySold(e.target.value)} required />
               </div>
             )}
@@ -515,9 +530,21 @@ export function AssetActions({
                   <SelectItem value="external">Ya lo tenía / externo (no descuenta efectivo)</SelectItem>
                 </SelectContent>
               </Select>
+              {buyFunding === "cash" && (
+                <p className={`text-[11px] ${buyOverBudget ? "text-destructive" : "text-muted-foreground"}`}>
+                  {buyAvailableCash != null
+                    ? `Efectivo disponible en la cartera: ${buyCostCurrency === "ARS" ? fmtArs(buyAvailableCash) : fmtUsd(buyAvailableCash)}`
+                    : "Efectivo disponible: no disponible"}
+                  {buyOverBudget && " · supera el efectivo disponible"}
+                </p>
+              )}
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={buyDate} onChange={(e) => setBuyDate(e.target.value)} /></div>
-            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar compra</Button></DialogFooter>
+            <DialogFooter>
+              <Button type="submit" disabled={busy || buyOverBudget} className="gap-2">
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar compra
+              </Button>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

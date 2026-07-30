@@ -91,3 +91,59 @@ export function buildInvestmentAccountDeletionPlan(accountId: string) {
     accountId,
   }
 }
+
+// ─── Cash-pool computation ───────────────────────────────────────────────────
+// Shared by deriveInvestmentData() (what the UI shows as "Efectivo ARS/USD")
+// and getAccountCash() (what buy/withdraw/transfer validate against) so the
+// two can never diverge — a divergence there previously caused false
+// "Efectivo insuficiente" rejections whenever a cartera had any card
+// expense/income tied to a specific asset.
+
+type CashMovementRow = {
+  type: string
+  asset_id: string | null
+  amount_ars: number | null
+  amount_usd: number | null
+}
+
+type CashTransferRow = {
+  account_id: string | null
+  destination_account_id: string | null
+  amount_ars: number | null
+  amount_usd_oficial: number | null
+}
+
+/**
+ * Gasto/Ingreso sobre una posición puntual (tarjeta virtual) mueven esa posición
+ * directamente: el valor sale hacia o llega desde un comercio/red externa, no
+ * desde el efectivo de la cartera, así que no cuentan como efectivo disponible.
+ * Gasto/Ingreso "en efectivo" (sin asset_id) sí son efectivo de la cartera.
+ */
+export function isAssetLinkedCardMovement(type: string, assetId: string | null): boolean {
+  return (type === "expense" || type === "income") && assetId != null
+}
+
+/** Efectivo disponible de una cartera: movimientos internos + transferencias, excluyendo gasto/ingreso ligado a un activo. */
+export function computeAccountCash(
+  accountId: string,
+  movements: CashMovementRow[],
+  transfers: CashTransferRow[],
+): { ars: number; usd: number } {
+  let ars = 0
+  let usd = 0
+  for (const m of movements) {
+    if (isAssetLinkedCardMovement(m.type, m.asset_id)) continue
+    ars += Number(m.amount_ars ?? 0)
+    usd += Number(m.amount_usd ?? 0)
+  }
+  for (const t of transfers) {
+    if (t.destination_account_id === accountId) {
+      ars += Number(t.amount_ars ?? 0)
+      usd += Number(t.amount_usd_oficial ?? 0)
+    } else if (t.account_id === accountId) {
+      ars -= Number(t.amount_ars ?? 0)
+      usd -= Number(t.amount_usd_oficial ?? 0)
+    }
+  }
+  return { ars, usd }
+}

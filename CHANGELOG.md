@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] "Cuentas Claras" - 2026-07-30
+
+### Fixed
+- **"Efectivo insuficiente" al comprar cripto con saldo real disponible** — `getAccountCash()` (`lib/actions/investments.ts`), usada para validar compras, retiros, transferencias entre carteras y conversiones de efectivo, sumaba **todos** los movimientos de `investment_movements` sin distinguir su tipo. Los movimientos de gasto/ingreso pagados directamente desde una posición (ej. consumos con la tarjeta virtual de Binance, vía `registerAssetExpense`/`registerAssetIncome`) siempre quedan con `asset_id` seteado (la RPC `apply_asset_change` lo estampa siempre), así que `deriveInvestmentData()` ya los excluía del "Efectivo ARS/USD" mostrado en pantalla — pero `getAccountCash()` no aplicaba la misma exclusión, restándolos igual del efectivo validado. Con cualquier historial de esos movimientos, el efectivo validado terminaba por debajo del mostrado, rechazando compras con fondos de sobra. Se extrajo el criterio de exclusión (`isAssetLinkedCardMovement`) y el cálculo de efectivo (`computeAccountCash`) a `lib/investment-transfer-utils.ts`, compartido ahora por ambas funciones para que no puedan volver a divergir.
+
+### Improved
+- **Diálogos de compra, venta, depósito, retiro, transferencia y conversión más informativos** — El diálogo de "Comprar más" (`components/activos/asset-actions.tsx`) muestra el efectivo disponible en la cartera para la moneda elegida y bloquea el envío si el monto lo supera. El de "Vender" suma un atajo "Vender todo". Depósito/retiro (`cash-flow-dialog.tsx`) y transferencia entre carteras (`transfer-between-dialog.tsx`) muestran el saldo actual de la cuenta de origen y de destino. El diálogo de conversión de efectivo (`conversion-dialog.tsx`) suma botones de cotización (oficial/cripto/MEP) que completan el monto convertido automáticamente, en vez de exigir el cálculo manual.
+
 ## [0.21.2] "El Peso Justo" - 2026-07-28
 
 ### Fixed

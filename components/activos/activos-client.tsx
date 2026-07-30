@@ -69,6 +69,11 @@ export function ActivosClient({
     () => Object.fromEntries(accounts.map((a) => [a.id, a.name])),
     [accounts],
   )
+  // Efectivo por cartera de inversión, para mostrar saldo disponible en los diálogos de movimiento.
+  const investmentCashByAccount = useMemo(
+    () => Object.fromEntries(overview.accounts.map((s) => [s.account.id, { ars: s.cash_ars, usd: s.cash_usd }])),
+    [overview.accounts],
+  )
 
   const totalValueUsd = toUsd(
     overview.total.cash_ars + overview.total.value_ars,
@@ -106,23 +111,28 @@ export function ActivosClient({
                   mode="deposit"
                   investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
+                  investmentCashByAccount={investmentCashByAccount}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
                 />
                 <CashFlowDialog
                   mode="withdraw"
                   investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
+                  investmentCashByAccount={investmentCashByAccount}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
                 />
               </>
             )}
             <ConversionDialog
               investmentAccounts={activeInvestmentAccounts}
+              investmentCashByAccount={investmentCashByAccount}
+              rates={overview.rates}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
             />
             {activeInvestmentAccounts.length > 1 && (
               <TransferBetweenDialog
                 investmentAccounts={activeInvestmentAccounts}
+                investmentCashByAccount={investmentCashByAccount}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
               />
             )}
@@ -200,6 +210,7 @@ export function ActivosClient({
             assets={overview.assets}
             accountNames={accountNames}
             investmentAccounts={activeInvestmentAccounts}
+            investmentCashByAccount={investmentCashByAccount}
             currentUserId={currentUserId}
             rate={rate}
             isAdmin={isAdmin}

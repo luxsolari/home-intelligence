@@ -18,16 +18,21 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { transferBetweenInvestmentAccounts } from "@/lib/actions/investments"
-import { todayDateOnly } from "./constants"
+import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account } from "@/lib/types"
 
 interface TransferBetweenDialogProps {
   investmentAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultFromId?: string
   trigger: ReactNode
 }
 
-export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigger }: TransferBetweenDialogProps) {
+function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
+  return currency === "ARS" ? fmtArs(amount) : fmtUsd(amount)
+}
+
+export function TransferBetweenDialog({ investmentAccounts, investmentCashByAccount, defaultFromId, trigger }: TransferBetweenDialogProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -40,6 +45,13 @@ export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigg
   const [date, setDate] = useState(todayDateOnly())
 
   const toOptions = investmentAccounts.filter((a) => a.id !== fromId)
+
+  const fromCash = investmentCashByAccount[fromId]
+  const fromAvailable = fromCash != null ? (currency === "ARS" ? fromCash.ars : fromCash.usd) : null
+  const toCash = investmentCashByAccount[toId]
+  const toAvailable = toCash != null ? (currency === "ARS" ? toCash.ars : toCash.usd) : null
+  const amountNum = Number.parseFloat(amount) || 0
+  const overBudget = fromAvailable != null && amountNum > fromAvailable + 1e-6
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -84,6 +96,9 @@ export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigg
                 {investmentAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            {fromAvailable != null && (
+              <p className="text-[11px] text-muted-foreground">Efectivo disponible ({currency}): {fmtByCurrency(currency, fromAvailable)}</p>
+            )}
           </div>
 
           <div className="flex justify-center text-muted-foreground"><ArrowRightLeft className="h-4 w-4" /></div>
@@ -96,6 +111,9 @@ export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigg
                 {toOptions.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            {toAvailable != null && (
+              <p className="text-[11px] text-muted-foreground">Efectivo actual ({currency}): {fmtByCurrency(currency, toAvailable)}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -111,6 +129,7 @@ export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigg
               <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" />
             </div>
           </div>
+          {overBudget && <p className="text-[11px] text-destructive">Supera el efectivo disponible en la cartera de origen.</p>}
 
           <div className="space-y-2">
             <Label htmlFor="tb-date" className="text-xs">Fecha</Label>
@@ -118,7 +137,7 @@ export function TransferBetweenDialog({ investmentAccounts, defaultFromId, trigg
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading || !toId} className="gap-2">
+            <Button type="submit" disabled={loading || !toId || overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />} Transferir
             </Button>
           </DialogFooter>
