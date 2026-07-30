@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.21.2";
+export const APP_VERSION = "0.22.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.22.0",
+    date: "2026-07-30",
+    title: "Cuentas Claras",
+    description:
+      "El efectivo disponible de una cartera de inversión ahora se calcula igual en todos lados, y los diálogos de compra, venta y transferencia muestran saldos y cotizaciones antes de confirmar.",
+    changes: [
+      {
+        type: "fixed",
+        title: "\"Efectivo insuficiente\" al comprar cripto con saldo real disponible",
+        description:
+          "El chequeo de fondos de compras/retiros/transferencias/conversiones sumaba los gastos e ingresos pagados directamente desde una posición (ej. tarjeta virtual de Binance) como si hubieran salido del efectivo de la cartera, aunque esa plata nunca pasó por ahí. El monto validado terminaba siendo menor al que se mostraba como \"Efectivo ARS/USD\" en pantalla, rechazando compras que sí tenían fondos suficientes. Ahora la validación usa el mismo cálculo que la cifra mostrada en la cartera.",
+      },
+      {
+        type: "improved",
+        title: "Diálogos de compra, venta, depósito, retiro, transferencia y conversión más informativos",
+        description:
+          "El diálogo de compra muestra el efectivo disponible en la moneda elegida y avisa antes de enviar si el monto lo supera. El de venta suma un atajo \"Vender todo\". Depósito, retiro y transferencia entre carteras muestran el saldo actual de origen y destino. Conversión de efectivo suma botones de cotización (oficial/cripto/MEP) para completar el monto convertido sin calcularlo a mano.",
+      },
+    ],
+  },
   {
     version: "0.21.2",
     date: "2026-07-28",
