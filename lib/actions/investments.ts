@@ -12,7 +12,12 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
-import { buildInvestmentAccountDeletionPlan, buildInvestmentTransferMetadata } from "@/lib/investment-transfer-utils"
+import {
+  buildInvestmentAccountDeletionPlan,
+  buildInvestmentTransferMetadata,
+  computeAccountCash,
+  isAssetLinkedCardMovement,
+} from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import { toArs, toUsd } from "@/components/activos/constants"
 import { toLocalDateString } from "@/lib/utils"
@@ -332,13 +337,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
   for (const m of movements ?? []) {
     const s = summaries.get(m.account_id as string)
     if (!s) continue
-    // Gasto/Ingreso sobre una posición puntual (tarjeta virtual) mueven esa
-    // posición directamente: el valor sale hacia o llega desde un comercio/red
-    // externa, no desde el efectivo de la cartera, así que no deben sumar a
-    // cash_ars/cash_usd. Gasto/Ingreso "en efectivo" (sin asset_id) sí son
-    // efectivo de la cartera y se suman como cualquier otro movimiento.
-    const isAssetCardMovement = (m.type === "expense" || m.type === "income") && m.asset_id != null
-    if (!isAssetCardMovement) {
+    if (!isAssetLinkedCardMovement(m.type as string, m.asset_id as string | null)) {
       s.cash_ars += Number(m.amount_ars ?? 0)
       s.cash_usd += Number(m.amount_usd ?? 0)
     }
@@ -672,17 +671,11 @@ export async function getPortfolioValuationHistory(
 /** Single-account cash for validation (sufficient funds on buy/withdraw). */
 async function getAccountCash(accountId: string): Promise<{ ars: number; usd: number }> {
   const supabase = await createClient()
-  const ars = { v: 0 }
-  const usd = { v: 0 }
 
   const { data: movements } = await supabase
     .from("investment_movements")
-    .select("amount_ars, amount_usd")
+    .select("type, asset_id, amount_ars, amount_usd")
     .eq("account_id", accountId)
-  for (const m of movements ?? []) {
-    ars.v += Number(m.amount_ars ?? 0)
-    usd.v += Number(m.amount_usd ?? 0)
-  }
 
   const { data: transfers } = await supabase
     .from("transactions")
@@ -690,12 +683,8 @@ async function getAccountCash(accountId: string): Promise<{ ars: number; usd: nu
     .eq("transaction_type", "transfer")
     .eq("is_projected", false)
     .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
-  for (const t of transfers ?? []) {
-    const sign = t.destination_account_id === accountId ? 1 : -1
-    ars.v += sign * Number(t.amount_ars ?? 0)
-    usd.v += sign * Number(t.amount_usd_oficial ?? 0)
-  }
-  return { ars: ars.v, usd: usd.v }
+
+  return computeAccountCash(accountId, movements ?? [], transfers ?? [])
 }
 
 // ─── Cash-flow mutations ─────────────────────────────────────────────────────
