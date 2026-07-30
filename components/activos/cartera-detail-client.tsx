@@ -140,6 +140,11 @@ export function CarteraDetailClient({
     [accounts],
   )
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
+  // Efectivo por cartera de inversión, para mostrar saldo disponible en los diálogos de movimiento.
+  const investmentCashByAccount = useMemo(
+    () => ({ [account.id]: { ars: summary.cash_ars, usd: summary.cash_usd } }),
+    [account.id, summary.cash_ars, summary.cash_usd],
+  )
 
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
   const unrealized = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
@@ -169,17 +174,21 @@ export function CarteraDetailClient({
             {canOperate && counterpartyAccounts.length > 0 && (
               <>
                 <CashFlowDialog mode="deposit" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                  investmentCashByAccount={investmentCashByAccount}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>} />
                 <CashFlowDialog mode="withdraw" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
+                  investmentCashByAccount={investmentCashByAccount}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>} />
               </>
             )}
             {canOperate && (
               <ConversionDialog investmentAccounts={activeInvestmentAccounts} defaultInvestmentId={account.id}
+                investmentCashByAccount={investmentCashByAccount} rates={detail.rates}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
             )}
             {canOperate && activeInvestmentAccounts.length > 1 && (
               <TransferBetweenDialog investmentAccounts={activeInvestmentAccounts} defaultFromId={account.id}
+                investmentCashByAccount={investmentCashByAccount}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
             )}
             {canOperate && expenseCategories.length > 0 && (
@@ -278,6 +287,7 @@ export function CarteraDetailClient({
           assets={detail.assets}
           accountNames={accountNames}
           investmentAccounts={activeInvestmentAccounts}
+          investmentCashByAccount={investmentCashByAccount}
           currentUserId={currentUserId}
           rate={rate}
           isAdmin={isAdmin}

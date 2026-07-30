@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,22 +17,29 @@ import {
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
+import { getAccountBalance } from "@/lib/actions/accounts"
 import { depositToInvestment, withdrawFromInvestment } from "@/lib/actions/investments"
-import { todayDateOnly } from "./constants"
+import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account } from "@/lib/types"
 
 interface CashFlowDialogProps {
   mode: "deposit" | "withdraw"
   investmentAccounts: Account[]
   counterpartyAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultInvestmentId?: string
   trigger: ReactNode
+}
+
+function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
+  return currency === "ARS" ? fmtArs(amount) : fmtUsd(amount)
 }
 
 export function CashFlowDialog({
   mode,
   investmentAccounts,
   counterpartyAccounts,
+  investmentCashByAccount,
   defaultInvestmentId,
   trigger,
 }: CashFlowDialogProps) {
@@ -45,11 +52,30 @@ export function CashFlowDialog({
   const [counterpartyId, setCounterpartyId] = useState(counterpartyAccounts[0]?.id ?? "")
   const [amount, setAmount] = useState("")
   const [date, setDate] = useState(todayDateOnly())
+  const [counterpartyBalance, setCounterpartyBalance] = useState<number | null>(null)
 
   const isDeposit = mode === "deposit"
   // La moneda la define la cuenta (banco/efectivo) que es monomoneda; la cartera
   // multi-moneda acepta cualquiera de las dos.
   const currency = (counterpartyAccounts.find((a) => a.id === counterpartyId)?.currency ?? "ARS") as "ARS" | "USD"
+
+  useEffect(() => {
+    if (!open || !counterpartyId) { setCounterpartyBalance(null); return }
+    let cancelled = false
+    getAccountBalance(counterpartyId).then((result) => {
+      if (!cancelled) setCounterpartyBalance(result.success ? result.balance : null)
+    })
+    return () => { cancelled = true }
+  }, [open, counterpartyId])
+
+  const investmentCash = investmentCashByAccount[investmentId]
+  const investmentAvailable = investmentCash != null ? (currency === "ARS" ? investmentCash.ars : investmentCash.usd) : null
+  const amountNum = Number.parseFloat(amount) || 0
+  // El retiro de la cartera se valida server-side (getAccountCash) — acá replicamos
+  // el mismo chequeo para avisar antes de enviar. El depósito no exige saldo mínimo
+  // en la cuenta de origen, así que del lado del depósito es solo informativo.
+  const overBudget = !isDeposit && investmentAvailable != null && amountNum > investmentAvailable + 1e-6
+  const counterpartyLow = isDeposit && counterpartyBalance != null && amountNum > counterpartyBalance + 1e-6
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -103,6 +129,11 @@ export function CashFlowDialog({
                 ))}
               </SelectContent>
             </Select>
+            {investmentAvailable != null && (
+              <p className="text-[11px] text-muted-foreground">
+                Efectivo actual ({currency}): {fmtByCurrency(currency, investmentAvailable)}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -115,13 +146,20 @@ export function CashFlowDialog({
                 ))}
               </SelectContent>
             </Select>
+            {counterpartyBalance != null && (
+              <p className="text-[11px] text-muted-foreground">Saldo actual: {fmtByCurrency(currency, counterpartyBalance)}</p>
+            )}
           </div>
 
           <div className="space-y-2">
             <Label className="text-xs">Monto ({currency})</Label>
             <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" />
-            <p className="text-[11px] text-muted-foreground">
-              La moneda la define la cuenta seleccionada. Para cambiar de moneda dentro de la cartera, usá “Convertir”.
+            <p className={`text-[11px] ${overBudget ? "text-destructive" : "text-muted-foreground"}`}>
+              {overBudget
+                ? "Supera el efectivo disponible en la cartera."
+                : counterpartyLow
+                  ? "Por encima del saldo registrado en la cuenta de origen (no bloquea el depósito)."
+                  : "La moneda la define la cuenta seleccionada. Para cambiar de moneda dentro de la cartera, usá “Convertir”."}
             </p>
           </div>
 
@@ -131,7 +169,7 @@ export function CashFlowDialog({
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading} className="gap-2">
+            <Button type="submit" disabled={loading || overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isDeposit ? "Depositar" : "Retirar"}
             </Button>

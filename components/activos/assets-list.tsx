@@ -12,6 +12,7 @@ interface AssetsListProps {
   assets: AssetView[]
   accountNames: Record<string, string>
   investmentAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
   currentUserId: string | null
   rate: number
   isAdmin: boolean
@@ -25,6 +26,7 @@ export function AssetsList({
   assets,
   accountNames,
   investmentAccounts,
+  investmentCashByAccount,
   currentUserId,
   rate,
   isAdmin,
@@ -108,6 +110,7 @@ export function AssetsList({
                             isViewer={isViewer}
                             canMutate={isAdmin || (currentUserId != null && asset.created_by === currentUserId)}
                             investmentAccounts={investmentAccounts}
+                            accountCash={investmentCashByAccount[asset.account_id]}
                             expenseCategories={expenseCategories}
                             incomeCategories={incomeCategories}
                           />
