@@ -12,26 +12,11 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.23.0";
+export const APP_VERSION = "0.22.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
-  {
-    version: "0.23.0",
-    date: "2026-07-31",
-    title: "El Doble Filo",
-    description:
-      "Activos suma las inversiones duales al estilo Binance: bloqueá una posición cripto en un contrato a plazo fijo y liquidalo manualmente cuando venza, con la opción de renovarlo automáticamente en un nuevo ciclo.",
-    changes: [
-      {
-        type: "new",
-        title: "Inversiones duales (Dual Investments)",
-        description:
-          "Bloqueá una porción de una posición cripto en un contrato Sell High o Buy Low con precio strike, APY y fecha de liquidación. Al vencer, se liquida manualmente indicando si se ejecutó (convirtió a la contraparte al precio strike) o no (se mantuvo en la moneda original) — no existe una fuente de precios de liquidación automática, así que la carga manual es siempre la fuente de verdad. Con la opción de auto-compound, la liquidación se reinvierte directamente en un nuevo ciclo del mismo par. El valor bloqueado se muestra por separado (\"Bloqueado en inversiones duales\") en cada cartera y en el total de Activos, sin duplicarse en el total general.",
-      },
-    ],
-  },
   {
     version: "0.22.0",
     date: "2026-07-30",

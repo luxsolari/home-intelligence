@@ -15,7 +15,6 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   category: "Categoría",
   account: "Cuenta",
   asset: "Activo",
-  dual_investment: "Inversión dual",
 }
 
 interface PendingRequestsProps {

@@ -132,7 +132,7 @@ export async function deleteUser(userId: string): Promise<{ success: boolean; er
     // here so the FK SET NULL cascade has nothing left to nullify.
     // Accounts first: their trigger reassigns the protected opening
     // reconciliation before the generic transaction ownership pass.
-    const tables = ["accounts", "transactions", "subscriptions", "assets", "dual_investments"] as const
+    const tables = ["accounts", "transactions", "subscriptions", "assets"] as const
     for (const table of tables) {
       const { error: createdByErr } = await adminClient
         .from(table)

@@ -10,7 +10,7 @@ export type RequestType = "deletion" | "edit"
 export interface MyRequest {
   id: string
   requestType: RequestType
-  resourceType: "transaction" | "subscription" | "asset" | "dual_investment"
+  resourceType: "transaction" | "subscription" | "asset"
   resourceLabel: string
   status: RequestStatus
   requestedAt: string
@@ -50,10 +50,9 @@ export async function getMyRequests(): Promise<{
     const txIds = allRows.filter((r) => r.resource_type === "transaction").map((r) => r.resource_id)
     const subIds = allRows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
     const assetIds = allRows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
-    const dualIds = allRows.filter((r) => r.resource_type === "dual_investment").map((r) => r.resource_id)
     const resolverIds = [...new Set(allRows.map((r) => r.resolved_by).filter(Boolean))] as string[]
 
-    const [txRes, subRes, assetRes, dualRes, resolverRes] = await Promise.all([
+    const [txRes, subRes, assetRes, resolverRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description").in("id", txIds)
         : { data: [] },
@@ -62,12 +61,6 @@ export async function getMyRequests(): Promise<{
         : { data: [] },
       assetIds.length > 0
         ? supabase.from("assets").select("id, name").in("id", assetIds)
-        : { data: [] },
-      dualIds.length > 0
-        ? supabase
-            .from("dual_investments")
-            .select("id, source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker)")
-            .in("id", dualIds)
         : { data: [] },
       resolverIds.length > 0
         ? supabase.from("profiles").select("id, full_name").in("id", resolverIds)
@@ -78,14 +71,6 @@ export async function getMyRequests(): Promise<{
     for (const r of (txRes.data || [])) labelMap.set(r.id, r.description || "Transacción")
     for (const r of (subRes.data || [])) labelMap.set(r.id, r.service_name || "Suscripción")
     for (const r of (assetRes.data || [])) labelMap.set(r.id, r.name || "Activo")
-    const dualRows = (dualRes.data || []) as unknown as Array<{
-      id: string
-      source_asset: { name: string; ticker: string | null } | null
-    }>
-    for (const r of dualRows) {
-      const sourceLabel = r.source_asset?.ticker || r.source_asset?.name
-      labelMap.set(r.id, sourceLabel ? `Inversión dual: ${sourceLabel}` : "Inversión dual")
-    }
 
     const resolverMap = new Map<string, string>()
     for (const r of (resolverRes.data || [])) resolverMap.set(r.id, r.full_name)

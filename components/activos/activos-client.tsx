@@ -1,15 +1,13 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, CreditCard, Gift, Landmark } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, CreditCard, Gift } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AccountCard } from "./account-card"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
-import { DualInvestmentForm } from "./dual-investment-form"
-import { DualInvestmentCard } from "./dual-investment-card"
 import { CarteraForm } from "./cartera-form"
 import { CarteraCardDialog } from "./cartera-card-dialog"
 import { CashFlowDialog } from "./cash-flow-dialog"
@@ -19,7 +17,7 @@ import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, Category, DualInvestmentView, InvestmentOverview, ValuationSnapshotPoint } from "@/lib/types"
+import type { Account, AssetView, Category, InvestmentOverview, ValuationSnapshotPoint } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -76,14 +74,6 @@ export function ActivosClient({
     () => Object.fromEntries(overview.accounts.map((s) => [s.account.id, { ars: s.cash_ars, usd: s.cash_usd }])),
     [overview.accounts],
   )
-  const dualByAccountId = useMemo(() => {
-    const groups = new Map<string, DualInvestmentView[]>()
-    for (const di of overview.dual_investments) {
-      if (!groups.has(di.account_id)) groups.set(di.account_id, [])
-      groups.get(di.account_id)!.push(di)
-    }
-    return groups
-  }, [overview.dual_investments])
 
   const totalValueUsd = toUsd(
     overview.total.cash_ars + overview.total.value_ars,
@@ -162,11 +152,6 @@ export function ActivosClient({
                 trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>}
               />
             )}
-            <DualInvestmentForm
-              accounts={activeInvestmentAccounts}
-              assets={overview.assets}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
-            />
           </div>
         )}
       </div>
@@ -194,13 +179,6 @@ export function ActivosClient({
           <p className="font-mono text-2xl font-bold">{overview.asset_count}</p>
           <p className="text-[11px] text-muted-foreground">{overview.account_count} carteras</p>
         </Card>
-        {(overview.total.locked_ars !== 0 || overview.total.locked_usd !== 0) && (
-          <Card className="p-4">
-            <p className="text-sm text-muted-foreground">Bloqueado en inversiones duales</p>
-            <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(toUsd(overview.total.locked_ars, overview.total.locked_usd, rate))}</p>
-            <p className="text-[11px] text-muted-foreground">{overview.dual_investments.length} {overview.dual_investments.length === 1 ? "contrato activo" : "contratos activos"}</p>
-          </Card>
-        )}
       </div>
 
       <ValuationChart title="Patrimonio en inversiones" data={valuationHistory} />
@@ -241,35 +219,6 @@ export function ActivosClient({
             incomeCategories={incomeCategories}
             onSelect={setSelected}
           />
-        </div>
-      )}
-
-      {/* Inversiones duales activas */}
-      {overview.dual_investments.length > 0 && (
-        <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Inversiones duales activas ({overview.dual_investments.length})</h3>
-          <div className="space-y-6">
-            {[...dualByAccountId.entries()].map(([accountId, items]) => (
-              <div key={accountId}>
-                <h4 className="mb-2 text-sm font-medium text-muted-foreground">{accountNames[accountId] ?? "Cartera"} ({items.length})</h4>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {items.map((di) => {
-                    const heldAssets = overview.assets.filter((a) => a.account_id === accountId)
-                    return (
-                      <DualInvestmentCard
-                        key={di.id}
-                        dualInvestment={di}
-                        heldAssets={heldAssets}
-                        isViewer={isViewer}
-                        canMutate={isAdmin || (currentUserId != null && di.created_by === currentUserId)}
-                        rate={rate}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
