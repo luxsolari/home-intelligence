@@ -46,6 +46,9 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo USD</span><span className="privacy-sensitive font-mono">{fmtUsd(summary.cash_usd)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo ARS</span><span className="privacy-sensitive font-mono">{fmtArs(summary.cash_ars)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Desplegado</span><span className="privacy-sensitive font-mono">{fmtUsd(deployedUsd)}</span></div>
+          {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
+            <div className="flex justify-between"><span className="text-muted-foreground">Bloqueado en inv. duales</span><span className="privacy-sensitive font-mono">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</span></div>
+          )}
           {hasDeployed && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">P&L no realizada</span>

@@ -26,7 +26,7 @@ export async function getPendingDeletions(): Promise<{
 
     const rows = (data || []) as Array<{
       id: string
-      resource_type: "transaction" | "subscription" | "category" | "account" | "asset"
+      resource_type: "transaction" | "subscription" | "category" | "account" | "asset" | "dual_investment"
       resource_id: string
       requested_by: string
       requested_at: string
@@ -55,8 +55,9 @@ export async function getPendingDeletions(): Promise<{
     const categoryIds = rows.filter((r) => r.resource_type === "category").map((r) => r.resource_id)
     const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
     const assetIds = rows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
+    const dualInvestmentIds = rows.filter((r) => r.resource_type === "dual_investment").map((r) => r.resource_id)
 
-    const [txRes, subRes, categoryRes, accountRes, assetRes] = await Promise.all([
+    const [txRes, subRes, categoryRes, accountRes, assetRes, dualRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
@@ -72,6 +73,12 @@ export async function getPendingDeletions(): Promise<{
       assetIds.length > 0
         ? supabase.from("assets").select("id, name").in("id", assetIds)
         : { data: [], error: null },
+      dualInvestmentIds.length > 0
+        ? supabase
+            .from("dual_investments")
+            .select("id, source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker)")
+            .in("id", dualInvestmentIds)
+        : { data: [], error: null },
     ])
 
     const txMap = new Map((txRes.data || []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
@@ -79,6 +86,11 @@ export async function getPendingDeletions(): Promise<{
     const categoryMap = new Map((categoryRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const accountMap = new Map((accountRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
     const assetMap = new Map((assetRes.data || []).map((r: { id: string; name: string }) => [r.id, r]))
+    const dualRows = (dualRes.data || []) as unknown as Array<{
+      id: string
+      source_asset: { name: string; ticker: string | null } | null
+    }>
+    const dualMap = new Map(dualRows.map((r) => [r.id, r]))
 
     const result: PendingDeletionWithDetail[] = rows.map((row) => {
       let resource_label = `ID: ${row.resource_id.slice(0, 8)}…`
@@ -97,6 +109,12 @@ export async function getPendingDeletions(): Promise<{
       } else if (row.resource_type === "asset") {
         const asset = assetMap.get(row.resource_id) as { name: string } | undefined
         if (asset) resource_label = asset.name
+      } else if (row.resource_type === "dual_investment") {
+        const di = dualMap.get(row.resource_id) as
+          | { source_asset: { name: string; ticker: string | null } | null }
+          | undefined
+        const sourceLabel = di?.source_asset?.ticker || di?.source_asset?.name
+        if (sourceLabel) resource_label = `Inversión dual: ${sourceLabel}`
       }
       return { ...row, requester: profileMap.get(row.requested_by) ?? null, resource_label }
     })
@@ -109,7 +127,7 @@ export async function getPendingDeletions(): Promise<{
 }
 
 export async function requestDeletion(
-  resourceType: "transaction" | "subscription" | "category" | "account" | "asset",
+  resourceType: "transaction" | "subscription" | "category" | "account" | "asset" | "dual_investment",
   resourceId: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -121,26 +139,52 @@ export async function requestDeletion(
       return { success: false, error: "Los espectadores no pueden solicitar eliminaciones" }
     }
 
-    const tableByResource = {
-      transaction: "transactions",
-      subscription: "subscriptions",
-      category: "categories",
-      account: "accounts",
-      asset: "assets",
-    } as const
-    const table = tableByResource[resourceType]
-    const { data: resource } = await supabase
-      .from(table)
-      .select("created_by")
-      .eq("id", resourceId)
-      .maybeSingle()
-    if (!resource) return { success: false, error: "El registro no existe" }
+    // dual_investment ownership is keyed off the SOURCE ASSET's owner, never
+    // the contract row's own created_by (which is audit metadata only) — an
+    // admin-opened contract on a member's asset must still scope as the
+    // member's "own" resource, not "others_admin".
+    let ownerId: string | null
+    if (resourceType === "dual_investment") {
+      const { data: di } = await supabase
+        .from("dual_investments")
+        .select("source_asset_id")
+        .eq("id", resourceId)
+        .maybeSingle()
+      if (!di) return { success: false, error: "El registro no existe" }
+      const { data: sourceAsset } = await supabase
+        .from("assets")
+        .select("created_by")
+        .eq("id", di.source_asset_id)
+        .maybeSingle()
+      ownerId = (sourceAsset?.created_by as string | null) ?? null
+    } else {
+      const tableByResource = {
+        transaction: "transactions",
+        subscription: "subscriptions",
+        category: "categories",
+        account: "accounts",
+        asset: "assets",
+      } as const
+      const table = tableByResource[resourceType]
+      const { data: resource } = await supabase
+        .from(table)
+        .select("created_by")
+        .eq("id", resourceId)
+        .maybeSingle()
+      if (!resource) return { success: false, error: "El registro no existe" }
+      ownerId = resource.created_by as string | null
+    }
 
-    if (currentProfile.role === "member" && resource.created_by !== currentProfile.id) {
-      const ownerProfile = resource.created_by ? await getProfileById(resource.created_by) : null
+    if (currentProfile.role === "member" && ownerId !== currentProfile.id) {
+      const ownerProfile = ownerId ? await getProfileById(ownerId) : null
       const scope: PermissionScope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
       const permissions = (await getMemberPermissions()).data ?? []
-      const mode = resolveEditMode(currentProfile.id, resourceType, permissions, scope)
+      const mode = resolveEditMode(
+        currentProfile.id,
+        resourceType === "dual_investment" ? "asset" : resourceType,
+        permissions,
+        scope,
+      )
       if (mode !== "request") {
         return { success: false, error: "No tenés permiso para solicitar esta eliminación" }
       }
@@ -220,6 +264,24 @@ export async function resolveDeletion(
           return { success: false, error: "Las categorías internas del sistema no se pueden eliminar" }
         }
       }
+      if (request.resource_type === "asset") {
+        const { count: dualCount } = await supabase
+          .from("dual_investments")
+          .select("id", { count: "exact", head: true })
+          .or(`source_asset_id.eq.${request.resource_id},settled_asset_id.eq.${request.resource_id}`)
+        if ((dualCount ?? 0) > 0) {
+          return { success: false, error: "No se puede eliminar: el activo está vinculado a una inversión dual" }
+        }
+      }
+      if (request.resource_type === "dual_investment") {
+        const { count: rolledCount } = await supabase
+          .from("dual_investments")
+          .select("id", { count: "exact", head: true })
+          .eq("rolled_from_id", request.resource_id)
+        if ((rolledCount ?? 0) > 0) {
+          return { success: false, error: "Este contrato tiene un ciclo posterior; eliminá ese primero" }
+        }
+      }
       // Actually perform the deletion
       const tableByResource = {
         transaction: "transactions",
@@ -227,6 +289,7 @@ export async function resolveDeletion(
         category: "categories",
         account: "accounts",
         asset: "assets",
+        dual_investment: "dual_investments",
       } as const
       const table = tableByResource[request.resource_type as keyof typeof tableByResource]
       if (!table) return { success: false, error: "Tipo de recurso no soportado" }
