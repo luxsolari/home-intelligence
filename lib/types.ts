@@ -58,7 +58,7 @@ export interface Account {
 
 export interface PendingDeletion {
   id: string
-  resource_type: "transaction" | "subscription" | "category" | "account" | "asset"
+  resource_type: "transaction" | "subscription" | "category" | "account" | "asset" | "dual_investment"
   resource_id: string
   requested_by: string
   requested_at: string
@@ -304,6 +304,43 @@ export type InvestmentMovementType =
   | "valuation"
   | "expense"
   | "income"
+  | "dual_lock"
+  | "dual_settle"
+
+export type DualInvestmentDirection = "buy_low" | "sell_high"
+export type DualInvestmentStatus = "pending" | "settling" | "settled" | "cancelled"
+
+/** Binance-style dual investment: a slice of a crypto position locked into a fixed-term contract. */
+export interface DualInvestment {
+  id: string
+  account_id: string
+  source_asset_id: string
+  direction: DualInvestmentDirection
+  principal_quantity: number
+  principal_cost_basis_ars: number
+  principal_cost_basis_usd: number
+  strike_price: number
+  apy: number // display-only estimate, never authoritative for settlement
+  counter_coin_id: string | null
+  counter_ticker: string | null
+  counter_name: string | null
+  subscribed_at: string
+  settlement_date: string
+  status: DualInvestmentStatus
+  exercised: boolean | null
+  settled_asset_id: string | null
+  settled_quantity: number | null
+  settled_at: string | null
+  rolled_from_id: string | null
+  notes: string | null
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+  creator?: { full_name: string; avatar_color: string | null } | null
+  source_asset?: { name: string; ticker: string | null; coin_id: string | null } | null
+  settled_asset?: { name: string; ticker: string | null; coin_id: string | null } | null
+}
 
 export interface Asset {
   id: string
@@ -346,6 +383,7 @@ export interface InvestmentMovement {
   cost_basis_removed_usd: number | null
   category_id: string | null
   group_id: string | null
+  dual_investment_id: string | null
   occurred_at: string
   movement_date: string
   notes: string | null
@@ -358,6 +396,8 @@ export interface InvestmentMovement {
 export interface AssetView extends Asset {
   current_value_ars: number
   current_value_usd: number
+  /** Sum of principal_quantity across this asset's pending dual investments — a unit-count annotation, distinct from the value-bucket locked_ars/usd fields on the account summary. */
+  locked_quantity: number
 }
 
 /** ARS-per-USD rates used for client-side FX normalization (configurable per view). */
@@ -379,16 +419,23 @@ export interface InvestmentAccountSummary extends RealizedBuckets {
   account: Account
   cash_ars: number
   cash_usd: number
-  cost_ars: number // deployed at cost
+  cost_ars: number // deployed at cost — includes pending dual investments' stored principal_cost_basis
   cost_usd: number
-  value_ars: number // current value bucket
+  value_ars: number // current value bucket — includes pending dual investments' strike-clamped estimate
   value_usd: number
+  /** Informational breakdown of the pending-dual-investment slice already folded into cost_ars/usd above — never re-added into a total. */
+  locked_cost_ars: number
+  locked_cost_usd: number
+  /** Informational breakdown of the pending-dual-investment slice already folded into value_ars/usd above — never re-added into a total. */
+  locked_ars: number
+  locked_usd: number
   asset_count: number
 }
 
 export interface InvestmentOverview {
   accounts: InvestmentAccountSummary[]
   assets: AssetView[] // all open positions across accounts, for the grouped list
+  dual_investments: DualInvestment[] // pending contracts across all accounts, for the grouped list
   total: {
     cash_ars: number
     cash_usd: number
@@ -396,6 +443,10 @@ export interface InvestmentOverview {
     cost_usd: number
     value_ars: number
     value_usd: number
+    locked_cost_ars: number
+    locked_cost_usd: number
+    locked_ars: number
+    locked_usd: number
   } & RealizedBuckets
   asset_count: number
   account_count: number
@@ -419,6 +470,8 @@ export interface InvestmentAccountDetail {
   summary: InvestmentAccountSummary
   assets: AssetView[]
   closed_assets: AssetView[]
+  dual_investments: DualInvestment[] // pending contracts for this account
+  dual_investments_closed: DualInvestment[] // settled + cancelled, for the read-only "liquidadas" section
   history: InvestmentHistoryEntry[]
   rates: InvestmentRates
 }
