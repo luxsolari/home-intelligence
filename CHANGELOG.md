@@ -12,11 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.23.0] "El Doble Filo" - 2026-07-31
-
-### New
-- **Inversiones duales (Dual Investments)** — Nuevo producto estructurado estilo Binance en `/activos`: bloqueá una porción de una posición cripto en un contrato Sell High/Buy Low con precio strike, APY y fecha de liquidación (`dual_investments`, migraciones `20260731000001`/`20260731000002`). La liquidación es siempre una carga manual — no existe una fuente de precio de liquidación automática — e indica si el contrato se ejecutó (convirtió a la contraparte al precio strike) o no (se mantuvo en la moneda original), con la opción de auto-compound para reinvertir directamente en un nuevo ciclo del mismo par. Las tres RPCs nuevas (`apply_dual_investment_open/settle/cancel`) se apartan deliberadamente del patrón de "valor absoluto precomputado" que usa el resto del módulo: calculan el delta contra la fila recién bloqueada con `SELECT ... FOR UPDATE`, en vez de contra un valor leído antes de tomar el lock, eliminando la ventana de "lost update" que un diseño de comparar-y-canjear hubiera dejado abierta. El valor bloqueado se pliega simétricamente (costo y valor) en `deriveInvestmentData()`, por lo que el snapshot diario, el resumen de cartera y el detalle nunca pueden divergir entre sí, y se expone por separado como "Bloqueado en inversiones duales" sin duplicarse en el total general. Ver `docs/16-investments-module-design.md` §15.
-
 ## [0.22.0] "Cuentas Claras" - 2026-07-30
 
 ### Fixed

@@ -42,15 +42,6 @@ export async function getNotifications(): Promise<AppNotification[]> {
           const { data } = await supabase.from("subscriptions").select("service_name").eq("id", resourceId).single()
           return data?.service_name || "una suscripción"
         }
-        if (resourceType === "dual_investment") {
-          const { data: di } = await supabase.from("dual_investments").select("source_asset_id").eq("id", resourceId).single()
-          if (di?.source_asset_id) {
-            const { data: asset } = await supabase.from("assets").select("name, ticker").eq("id", di.source_asset_id).single()
-            const label = asset?.ticker || asset?.name
-            if (label) return `Inversión dual: ${label}`
-          }
-          return "una inversión dual"
-        }
         return "un registro"
       }
 
@@ -58,7 +49,6 @@ export async function getNotifications(): Promise<AppNotification[]> {
         transaction: "/transacciones",
         subscription: "/suscripciones",
         asset: "/activos",
-        dual_investment: "/activos",
       }
 
       const [{ data: unresolvedDeletions }, { data: unresolvedEdits }] = await Promise.all([
