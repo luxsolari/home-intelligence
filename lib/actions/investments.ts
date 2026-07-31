@@ -29,6 +29,7 @@ import type {
   CryptoPrice,
   DualInvestment,
   DualInvestmentDirection,
+  DualInvestmentView,
   ExchangeRate,
   InvestmentAccountDetail,
   InvestmentAccountSummary,
@@ -325,7 +326,7 @@ type DerivedData = {
   summaries: Map<string, InvestmentAccountSummary>
   assetsByAccount: Map<string, AssetView[]>
   closedByAccount: Map<string, AssetView[]>
-  dualByAccount: Map<string, DualInvestment[]>
+  dualByAccount: Map<string, DualInvestmentView[]>
   dualClosedByAccount: Map<string, DualInvestment[]>
   prices: CryptoPriceMaps
   rates: InvestmentRates
@@ -355,7 +356,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
   const summaries = new Map<string, InvestmentAccountSummary>()
   const assetsByAccount = new Map<string, AssetView[]>()
   const closedByAccount = new Map<string, AssetView[]>()
-  const dualByAccount = new Map<string, DualInvestment[]>()
+  const dualByAccount = new Map<string, DualInvestmentView[]>()
   const dualClosedByAccount = new Map<string, DualInvestment[]>()
   for (const account of accounts) {
     summaries.set(account.id, { account, ...emptyBuckets(), asset_count: 0 })
@@ -452,16 +453,17 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
       dualClosedByAccount.get(raw.account_id)?.push(raw)
       continue
     }
-    dualByAccount.get(raw.account_id)?.push(raw)
     lockedQuantityByAsset.set(
       raw.source_asset_id,
       (lockedQuantityByAsset.get(raw.source_asset_id) ?? 0) + Number(raw.principal_quantity),
     )
 
-    const s = summaries.get(raw.account_id)
-    if (!s) continue
     const sourceAsset = assetById.get(raw.source_asset_id)
     const locked = computeDualInvestmentLockedValue(raw, sourceAsset, prices)
+    dualByAccount.get(raw.account_id)?.push({ ...raw, current_value_ars: locked.value_ars, current_value_usd: locked.value_usd })
+
+    const s = summaries.get(raw.account_id)
+    if (!s) continue
     s.value_ars += locked.value_ars
     s.value_usd += locked.value_usd
     s.locked_ars += locked.value_ars
@@ -512,7 +514,7 @@ export async function getInvestmentOverview(): Promise<{
     const total = emptyBuckets()
     let assetCount = 0
     const assets: AssetView[] = []
-    const dualInvestments: DualInvestment[] = []
+    const dualInvestments: DualInvestmentView[] = []
     for (const s of summaries) {
       total.cash_ars += s.cash_ars
       total.cash_usd += s.cash_usd

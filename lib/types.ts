@@ -342,6 +342,12 @@ export interface DualInvestment {
   settled_asset?: { name: string; ticker: string | null; coin_id: string | null } | null
 }
 
+/** A pending contract enriched with its live, strike-clamped locked-value estimate (see computeDualInvestmentLockedValue). */
+export interface DualInvestmentView extends DualInvestment {
+  current_value_ars: number
+  current_value_usd: number
+}
+
 export interface Asset {
   id: string
   account_id: string
@@ -435,7 +441,7 @@ export interface InvestmentAccountSummary extends RealizedBuckets {
 export interface InvestmentOverview {
   accounts: InvestmentAccountSummary[]
   assets: AssetView[] // all open positions across accounts, for the grouped list
-  dual_investments: DualInvestment[] // pending contracts across all accounts, for the grouped list
+  dual_investments: DualInvestmentView[] // pending contracts across all accounts, for the grouped list
   total: {
     cash_ars: number
     cash_usd: number
@@ -470,7 +476,7 @@ export interface InvestmentAccountDetail {
   summary: InvestmentAccountSummary
   assets: AssetView[]
   closed_assets: AssetView[]
-  dual_investments: DualInvestment[] // pending contracts for this account
+  dual_investments: DualInvestmentView[] // pending contracts for this account
   dual_investments_closed: DualInvestment[] // settled + cancelled, for the read-only "liquidadas" section
   history: InvestmentHistoryEntry[]
   rates: InvestmentRates
