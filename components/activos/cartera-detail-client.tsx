@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift, Landmark } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +24,8 @@ import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
 import { AssetForm } from "./asset-form"
+import { DualInvestmentForm } from "./dual-investment-form"
+import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment-card"
 import { CarteraForm } from "./cartera-form"
 import { CarteraCardDialog } from "./cartera-card-dialog"
 import { CashFlowDialog } from "./cash-flow-dialog"
@@ -50,6 +52,8 @@ const HISTORY_LABELS: Record<string, string> = {
   valuation: "Revaluación",
   expense: "Gasto",
   income: "Ingreso",
+  dual_lock: "Bloqueo inversión dual",
+  dual_settle: "Liquidación inversión dual",
 }
 
 interface Props {
@@ -171,6 +175,14 @@ export function CarteraDetailClient({
         {!isViewer && (
           <div className="flex flex-wrap gap-2">
             {canOperate && <AssetForm accounts={activeInvestmentAccounts} defaultAccountId={account.id} />}
+            {canOperate && (
+              <DualInvestmentForm
+                accounts={[account]}
+                assets={detail.assets}
+                defaultAccountId={account.id}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
+              />
+            )}
             {canOperate && counterpartyAccounts.length > 0 && (
               <>
                 <CashFlowDialog mode="deposit" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
@@ -257,6 +269,9 @@ export function CarteraDetailClient({
           <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo USD</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(summary.cash_usd)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo ARS</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Desplegado</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
+          {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
+            <div><p className="text-[10px] uppercase text-muted-foreground">Bloqueado en inversiones duales</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</p></div>
+          )}
         </div>
         {(hasDeployed || hasRealized) && (
           <div className="mt-4 flex flex-wrap gap-8 border-t pt-4">
@@ -298,6 +313,25 @@ export function CarteraDetailClient({
         />
       </div>
 
+      {/* Inversiones duales activas */}
+      {detail.dual_investments.length > 0 && (
+        <div>
+          <h3 className="mb-3 font-serif text-lg font-semibold">Inversiones duales activas ({detail.dual_investments.length})</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {detail.dual_investments.map((di) => (
+              <DualInvestmentCard
+                key={di.id}
+                dualInvestment={di}
+                heldAssets={detail.assets}
+                isViewer={isViewer}
+                canMutate={isAdmin || (currentUserId != null && di.created_by === currentUserId)}
+                rate={rate}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Posiciones cerradas */}
       {detail.closed_assets.length > 0 && (
         <details className="rounded-lg border p-4">
@@ -308,6 +342,23 @@ export function CarteraDetailClient({
                 <span className="privacy-sensitive">{a.name}</span>
                 <span className="text-xs text-muted-foreground">{a.closed_at ? formatDateOnlyCompactAR(a.closed_at) : ""}</span>
               </button>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {/* Inversiones duales liquidadas */}
+      {detail.dual_investments_closed.length > 0 && (
+        <details className="rounded-lg border p-4">
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Inversiones duales liquidadas ({detail.dual_investments_closed.length})</summary>
+          <div className="mt-3 divide-y">
+            {detail.dual_investments_closed.map((di) => (
+              <DualInvestmentClosedRow
+                key={di.id}
+                dualInvestment={di}
+                isAdmin={isAdmin}
+                canMutate={isAdmin || (currentUserId != null && di.created_by === currentUserId)}
+              />
             ))}
           </div>
         </details>

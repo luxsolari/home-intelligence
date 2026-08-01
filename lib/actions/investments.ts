@@ -27,6 +27,9 @@ import type {
   AssetType,
   AssetView,
   CryptoPrice,
+  DualInvestment,
+  DualInvestmentDirection,
+  DualInvestmentView,
   ExchangeRate,
   InvestmentAccountDetail,
   InvestmentAccountSummary,
@@ -230,6 +233,17 @@ function marketPriceKey(assetClass: string, symbol: string): string {
   return `${assetClass}:${normalized}`
 }
 
+/** Latest live crypto price for an asset, by coin_id first, ticker as fallback. */
+function getCryptoUnitPriceUsd(
+  asset: { coin_id: string | null; ticker: string | null },
+  prices: CryptoPriceMaps,
+): number | null {
+  const price =
+    (asset.coin_id ? prices.byCoinId.get(asset.coin_id) : undefined) ??
+    (asset.ticker ? prices.bySymbol.get(asset.ticker.toUpperCase()) : undefined)
+  return price ? Number(price.price_usd) : null
+}
+
 /** Current value of an open position, placed in its native currency bucket. */
 function computeAssetCurrentValue(
   asset: Asset,
@@ -239,11 +253,9 @@ function computeAssetCurrentValue(
   const qty = Number(asset.quantity ?? 0)
 
   if (asset.type === "crypto") {
-    const price =
-      (asset.coin_id ? prices.byCoinId.get(asset.coin_id) : undefined) ??
-      (asset.ticker ? prices.bySymbol.get(asset.ticker.toUpperCase()) : undefined)
-    if (price && qty) {
-      return { value_ars: 0, value_usd: Number(price.price_usd) * qty }
+    const priceUsd = getCryptoUnitPriceUsd(asset, prices)
+    if (priceUsd != null && qty) {
+      return { value_ars: 0, value_usd: priceUsd * qty }
     }
     // Sin precio aún: usar costo como fallback.
     return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
@@ -271,11 +283,37 @@ function computeAssetCurrentValue(
   return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
 }
 
+/**
+ * Conservative value of a pending dual investment's locked principal: the
+ * source asset's current live price, CLAMPED by the contract's own strike
+ * and direction so the estimate never exceeds what the strike conversion
+ * would actually pay out (sell_high caps at the strike once price rises
+ * past it; buy_low caps at the strike once price falls past it). No price
+ * yet → falls back to the stored cost basis, same convention as
+ * computeAssetCurrentValue.
+ */
+function computeDualInvestmentLockedValue(
+  di: { direction: DualInvestmentDirection; principal_quantity: number; strike_price: number; principal_cost_basis_ars: number; principal_cost_basis_usd: number },
+  sourceAsset: { coin_id: string | null; ticker: string | null } | undefined,
+  prices: CryptoPriceMaps,
+): { value_ars: number; value_usd: number } {
+  const principal = Number(di.principal_quantity)
+  const unitPriceUsd = sourceAsset ? getCryptoUnitPriceUsd(sourceAsset, prices) : null
+  if (unitPriceUsd == null) {
+    return { value_ars: Number(di.principal_cost_basis_ars), value_usd: Number(di.principal_cost_basis_usd) }
+  }
+  const strike = Number(di.strike_price)
+  const clampedUnitPrice = di.direction === "sell_high" ? Math.min(unitPriceUsd, strike) : Math.max(unitPriceUsd, strike)
+  return { value_ars: 0, value_usd: clampedUnitPrice * principal }
+}
+
 function emptyBuckets() {
   return {
     cash_ars: 0, cash_usd: 0,
     cost_ars: 0, cost_usd: 0,
     value_ars: 0, value_usd: 0,
+    locked_ars: 0, locked_usd: 0,
+    locked_cost_ars: 0, locked_cost_usd: 0,
     realized_proceeds_ars: 0, realized_proceeds_usd: 0,
     realized_cost_ars: 0, realized_cost_usd: 0,
   }
@@ -288,6 +326,8 @@ type DerivedData = {
   summaries: Map<string, InvestmentAccountSummary>
   assetsByAccount: Map<string, AssetView[]>
   closedByAccount: Map<string, AssetView[]>
+  dualByAccount: Map<string, DualInvestmentView[]>
+  dualClosedByAccount: Map<string, DualInvestment[]>
   prices: CryptoPriceMaps
   rates: InvestmentRates
 }
@@ -316,16 +356,20 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
   const summaries = new Map<string, InvestmentAccountSummary>()
   const assetsByAccount = new Map<string, AssetView[]>()
   const closedByAccount = new Map<string, AssetView[]>()
+  const dualByAccount = new Map<string, DualInvestmentView[]>()
+  const dualClosedByAccount = new Map<string, DualInvestment[]>()
   for (const account of accounts) {
     summaries.set(account.id, { account, ...emptyBuckets(), asset_count: 0 })
     assetsByAccount.set(account.id, [])
     closedByAccount.set(account.id, [])
+    dualByAccount.set(account.id, [])
+    dualClosedByAccount.set(account.id, [])
   }
 
   const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps(), getInvestmentRates()])
 
   if (accountIds.length === 0) {
-    return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
+    return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }
   }
 
   // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
@@ -385,9 +429,59 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
     .order("created_at", { ascending: true })
   if (assetsError) return { error: assetsError.message }
 
-  for (const raw of (assetsData ?? []) as Asset[]) {
+  const assetById = new Map<string, Asset>()
+  for (const raw of (assetsData ?? []) as Asset[]) assetById.set(raw.id, raw)
+
+  // Dual investments (pending contracts) → sum locked principal quantity per
+  // source asset, folded before the assets loop below so locked_quantity is
+  // ready to attach to each AssetView in one pass.
+  const { data: dualData, error: dualError } = await supabase
+    .from("dual_investments")
+    .select(`
+      *,
+      creator:profiles!dual_investments_created_by_fkey(full_name, avatar_color),
+      source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker, coin_id),
+      settled_asset:assets!dual_investments_settled_asset_id_fkey(name, ticker, coin_id)
+    `)
+    .in("account_id", accountIds)
+    .order("subscribed_at", { ascending: false })
+  if (dualError) return { error: dualError.message }
+
+  const lockedQuantityByAsset = new Map<string, number>()
+  for (const raw of (dualData ?? []) as DualInvestment[]) {
+    if (raw.status !== "pending") {
+      dualClosedByAccount.get(raw.account_id)?.push(raw)
+      continue
+    }
+    lockedQuantityByAsset.set(
+      raw.source_asset_id,
+      (lockedQuantityByAsset.get(raw.source_asset_id) ?? 0) + Number(raw.principal_quantity),
+    )
+
+    const sourceAsset = assetById.get(raw.source_asset_id)
+    const locked = computeDualInvestmentLockedValue(raw, sourceAsset, prices)
+    dualByAccount.get(raw.account_id)?.push({ ...raw, current_value_ars: locked.value_ars, current_value_usd: locked.value_usd })
+
+    const s = summaries.get(raw.account_id)
+    if (!s) continue
+    s.value_ars += locked.value_ars
+    s.value_usd += locked.value_usd
+    s.locked_ars += locked.value_ars
+    s.locked_usd += locked.value_usd
+    s.cost_ars += Number(raw.principal_cost_basis_ars)
+    s.cost_usd += Number(raw.principal_cost_basis_usd)
+    s.locked_cost_ars += Number(raw.principal_cost_basis_ars)
+    s.locked_cost_usd += Number(raw.principal_cost_basis_usd)
+  }
+
+  for (const raw of assetById.values()) {
     const value = computeAssetCurrentValue(raw, prices, marketPrices)
-    const view: AssetView = { ...raw, current_value_ars: value.value_ars, current_value_usd: value.value_usd }
+    const view: AssetView = {
+      ...raw,
+      current_value_ars: value.value_ars,
+      current_value_usd: value.value_usd,
+      locked_quantity: lockedQuantityByAsset.get(raw.id) ?? 0,
+    }
     if (raw.status === "closed") {
       closedByAccount.get(raw.account_id)?.push(view)
       continue
@@ -402,7 +496,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
     s.asset_count += 1
   }
 
-  return { accounts, summaries, assetsByAccount, closedByAccount, prices, rates }
+  return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }
 }
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
@@ -420,6 +514,7 @@ export async function getInvestmentOverview(): Promise<{
     const total = emptyBuckets()
     let assetCount = 0
     const assets: AssetView[] = []
+    const dualInvestments: DualInvestmentView[] = []
     for (const s of summaries) {
       total.cash_ars += s.cash_ars
       total.cash_usd += s.cash_usd
@@ -427,12 +522,17 @@ export async function getInvestmentOverview(): Promise<{
       total.cost_usd += s.cost_usd
       total.value_ars += s.value_ars
       total.value_usd += s.value_usd
+      total.locked_ars += s.locked_ars
+      total.locked_usd += s.locked_usd
+      total.locked_cost_ars += s.locked_cost_ars
+      total.locked_cost_usd += s.locked_cost_usd
       total.realized_proceeds_ars += s.realized_proceeds_ars
       total.realized_proceeds_usd += s.realized_proceeds_usd
       total.realized_cost_ars += s.realized_cost_ars
       total.realized_cost_usd += s.realized_cost_usd
       assetCount += s.asset_count
       assets.push(...(derived.assetsByAccount.get(s.account.id) ?? []))
+      dualInvestments.push(...(derived.dualByAccount.get(s.account.id) ?? []))
     }
 
     return {
@@ -440,6 +540,7 @@ export async function getInvestmentOverview(): Promise<{
       data: {
         accounts: summaries,
         assets,
+        dual_investments: dualInvestments,
         total,
         asset_count: assetCount,
         account_count: summaries.length,
@@ -535,6 +636,8 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         summary,
         assets: derived.assetsByAccount.get(accountId) ?? [],
         closed_assets: derived.closedByAccount.get(accountId) ?? [],
+        dual_investments: derived.dualByAccount.get(accountId) ?? [],
+        dual_investments_closed: derived.dualClosedByAccount.get(accountId) ?? [],
         history,
         rates: derived.rates,
       },
@@ -1828,6 +1931,304 @@ export async function moveAssetBetweenAccounts(
   }
 }
 
+// ─── Dual Investments (Binance-style structured product) ────────────────────
+// Locks a slice of a held crypto position into a fixed-term contract via
+// apply_dual_investment_open; at settlement (always a manual entry — no
+// automated settlement-price lookup exists), apply_dual_investment_settle
+// either credits back the same asset or converts into the counter asset at
+// the strike price, optionally re-locking the proceeds into a new cycle
+// (auto-compound, same pair only). See docs/16-investments-module-design.md §15.
+
+const createDualInvestmentSchema = z.object({
+  accountId: z.string().uuid(),
+  sourceAssetId: z.string().uuid(),
+  direction: z.enum(["buy_low", "sell_high"]),
+  principalQuantity: z.number().positive(),
+  strikePrice: z.number().positive(),
+  apy: z.number().nonnegative(),
+  counterCoinId: z.string().trim().max(80).nullable().optional(),
+  counterTicker: z.string().trim().max(30).nullable().optional(),
+  counterName: z.string().trim().max(120).nullable().optional(),
+  subscribedAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  settlementDate: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+
+export async function createDualInvestment(
+  input: z.infer<typeof createDualInvestmentSchema>,
+): Promise<{ success: boolean; error?: string; data?: { id: string } }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = createDualInvestmentSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    const supabase = await createClient()
+    const { data: assetRaw } = await supabase.from("assets").select("*").eq("id", d.sourceAssetId).maybeSingle()
+    if (!assetRaw) return { success: false, error: "Activo no encontrado" }
+    const a = assetRaw as Asset
+    if (a.account_id !== d.accountId) return { success: false, error: "El activo no pertenece a esa cartera" }
+    if (a.status === "closed") return { success: false, error: "La posición ya está cerrada" }
+    if (a.type !== "crypto") return { success: false, error: "Las inversiones duales solo aplican a criptomonedas" }
+
+    const assetPermission = await canDirectlyMutateAsset(profile, a.created_by)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(d.accountId, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const totalQty = Number(a.quantity ?? 0)
+    if (d.principalQuantity > totalQty + 1e-9) {
+      return { success: false, error: "No hay suficiente cantidad disponible en el activo" }
+    }
+    const fraction = totalQty > 0 ? d.principalQuantity / totalQty : 0
+
+    const { data, error } = await supabase.rpc("apply_dual_investment_open", {
+      p_source: { id: a.id },
+      p_contract: {
+        account_id: d.accountId,
+        direction: d.direction,
+        principal_quantity: d.principalQuantity,
+        principal_cost_basis_ars: Number(a.cost_basis_ars) * fraction,
+        principal_cost_basis_usd: Number(a.cost_basis_usd) * fraction,
+        strike_price: d.strikePrice,
+        apy: d.apy,
+        counter_coin_id: d.counterCoinId ?? null,
+        counter_ticker: d.counterTicker ?? null,
+        counter_name: d.counterName ?? null,
+        subscribed_at: d.subscribedAt,
+        settlement_date: d.settlementDate,
+        notes: d.notes ?? null,
+      },
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true, data: { id: data as string } }
+  } catch (error: unknown) {
+    logServerError("Error creating dual investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al crear la inversión dual") }
+  }
+}
+
+const settleDualInvestmentSchema = z.object({
+  dualInvestmentId: z.string().uuid(),
+  exercised: z.boolean(),
+  settledQuantity: z.number().positive(),
+  settledAssetId: z.string().uuid().nullable().optional(), // merge into an existing held asset
+  newAsset: z
+    .object({
+      name: z.string().trim().min(1).max(120),
+      ticker: z.string().trim().max(30).nullable().optional(),
+      coinId: z.string().trim().max(80).nullable().optional(),
+    })
+    .nullable()
+    .optional(), // create a new asset row — used only when settledAssetId is absent
+  settledAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  // Auto-compound, same pair only: server derives the new cycle's source/direction/counter
+  // from the settling contract's own outcome; only these three genuinely-per-cycle terms
+  // are user-entered.
+  autoCompound: z
+    .object({
+      strikePrice: z.number().positive(),
+      apy: z.number().nonnegative(),
+      settlementDate: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
+      notes: z.string().trim().max(2000).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+})
+
+export async function settleDualInvestment(
+  input: z.infer<typeof settleDualInvestmentSchema>,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = settleDualInvestmentSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
+
+    if (!d.settledAssetId && !d.newAsset) {
+      return { success: false, error: "Indicá en qué activo se acreditó la liquidación" }
+    }
+
+    const supabase = await createClient()
+    const { data: diRaw } = await supabase.from("dual_investments").select("*").eq("id", d.dualInvestmentId).maybeSingle()
+    if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
+    const di = diRaw as DualInvestment
+    if (di.status !== "pending") return { success: false, error: "La inversión dual ya fue liquidada o cancelada" }
+
+    const { data: sourceAsset } = await supabase.from("assets").select("created_by").eq("id", di.source_asset_id).maybeSingle()
+    const assetPermission = await canDirectlyMutateAsset(profile, (sourceAsset?.created_by as string | null) ?? null)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(di.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const settledAsset = d.settledAssetId
+      ? { id: d.settledAssetId, account_id: di.account_id }
+      : {
+          account_id: di.account_id,
+          type: "crypto",
+          name: d.newAsset!.name,
+          ticker: d.newAsset!.ticker ?? null,
+          coin_id: d.newAsset!.coinId ?? null,
+        }
+
+    const { error } = await supabase.rpc("apply_dual_investment_settle", {
+      p_settlement: {
+        id: d.dualInvestmentId,
+        exercised: d.exercised,
+        settled_asset: settledAsset,
+        settled_quantity: d.settledQuantity,
+        settled_at: d.settledAt,
+        notes: d.notes ?? null,
+      },
+      p_next: d.autoCompound
+        ? {
+            strike_price: d.autoCompound.strikePrice,
+            apy: d.autoCompound.apy,
+            settlement_date: d.autoCompound.settlementDate,
+            notes: d.autoCompound.notes ?? null,
+          }
+        : null,
+    })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error settling dual investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al liquidar la inversión dual") }
+  }
+}
+
+export async function cancelDualInvestment(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+
+    const supabase = await createClient()
+    const { data: diRaw } = await supabase.from("dual_investments").select("*").eq("id", id).maybeSingle()
+    if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
+    const di = diRaw as DualInvestment
+    if (di.status !== "pending") return { success: false, error: "La inversión dual ya fue liquidada o cancelada" }
+
+    const { data: sourceAsset } = await supabase.from("assets").select("created_by").eq("id", di.source_asset_id).maybeSingle()
+    const assetPermission = await canDirectlyMutateAsset(profile, (sourceAsset?.created_by as string | null) ?? null)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(di.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const { error } = await supabase.rpc("apply_dual_investment_cancel", { p_cancel: { id } })
+    if (error) return { success: false, error: error.message }
+
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error cancelling dual investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al cancelar la inversión dual") }
+  }
+}
+
+export async function updateDualInvestment(params: {
+  dualInvestmentId: string
+  strikePrice?: number
+  apy?: number
+  settlementDate?: string
+  counterCoinId?: string | null
+  counterTicker?: string | null
+  counterName?: string | null
+  notes?: string | null
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    if (params.settlementDate !== undefined && normalizeDateOnly(params.settlementDate) !== params.settlementDate) {
+      return { success: false, error: "Fecha inválida" }
+    }
+
+    const supabase = await createClient()
+    const { data: diRaw } = await supabase.from("dual_investments").select("*").eq("id", params.dualInvestmentId).maybeSingle()
+    if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
+    const di = diRaw as DualInvestment
+    if (di.status !== "pending") return { success: false, error: "Solo se pueden editar inversiones duales pendientes" }
+
+    const { data: sourceAsset } = await supabase.from("assets").select("created_by").eq("id", di.source_asset_id).maybeSingle()
+    const assetPermission = await canDirectlyMutateAsset(profile, (sourceAsset?.created_by as string | null) ?? null)
+    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
+    const accountPermission = await canMutateInvestmentAccount(di.account_id, profile)
+    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
+
+    const update: Record<string, unknown> = { updated_by: profile.id, updated_at: new Date().toISOString() }
+    if (params.strikePrice !== undefined) update.strike_price = params.strikePrice
+    if (params.apy !== undefined) update.apy = params.apy
+    if (params.settlementDate !== undefined) update.settlement_date = params.settlementDate
+    if (params.counterCoinId !== undefined) update.counter_coin_id = params.counterCoinId
+    if (params.counterTicker !== undefined) update.counter_ticker = params.counterTicker
+    if (params.counterName !== undefined) update.counter_name = params.counterName
+    if (params.notes !== undefined) update.notes = params.notes
+
+    const { error } = await supabase.from("dual_investments").update(update).eq("id", params.dualInvestmentId)
+    if (error) return { success: false, error: error.message }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error updating dual investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al actualizar la inversión dual") }
+  }
+}
+
+/**
+ * Solo se pueden eliminar contratos ya liquidados o cancelados — uno pendiente
+ * todavía tiene principal real bloqueado, y solo cancelDualInvestment sabe
+ * restituirlo de forma atómica.
+ */
+export async function deleteDualInvestment(id: string): Promise<{
+  success: boolean
+  pending?: boolean
+  error?: string
+}> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
+
+    const supabase = await createClient()
+    const { data: diRaw } = await supabase.from("dual_investments").select("status").eq("id", id).maybeSingle()
+    if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
+    if (diRaw.status === "pending" || diRaw.status === "settling") {
+      return { success: false, error: "Cancelá el contrato antes de eliminarlo" }
+    }
+
+    if (profile.role === "member") {
+      const result = await requestDeletion("dual_investment", id)
+      if (!result.success) return result
+      revalidateInvestmentPaths()
+      return { success: true, pending: true }
+    }
+
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from("dual_investments").delete().eq("id", id)
+    if (error) {
+      if (error.code === "23503") {
+        return { success: false, error: "Este contrato tiene un ciclo posterior; eliminá ese primero" }
+      }
+      return { success: false, error: error.message }
+    }
+    revalidateInvestmentPaths()
+    return { success: true }
+  } catch (error: unknown) {
+    logServerError("Error deleting dual investment:", error)
+    return { success: false, error: getErrorMessage(error, "Error al eliminar la inversión dual") }
+  }
+}
+
 export async function deleteInvestmentAccount(id: string): Promise<{
   success: boolean
   pending?: boolean
@@ -1862,6 +2263,15 @@ export async function deleteInvestmentAccount(id: string): Promise<{
       .delete()
       .eq("account_id", plan.movementAccountId)
     if (movementDelete.error) return { success: false, error: movementDelete.error.message }
+
+    // Debe ir antes del delete de assets: source_asset_id/settled_asset_id son
+    // ON DELETE RESTRICT, así que un contrato de inversión dual todavía
+    // referenciando un activo de esta cartera bloquearía su eliminación.
+    const dualInvestmentDelete = await adminClient
+      .from("dual_investments")
+      .delete()
+      .eq("account_id", plan.assetAccountId)
+    if (dualInvestmentDelete.error) return { success: false, error: dualInvestmentDelete.error.message }
 
     const assetDelete = await adminClient
       .from("assets")
@@ -1926,6 +2336,14 @@ export async function deleteAsset(id: string): Promise<{
     }
 
     const adminClient = createAdminClient()
+    const { count: dualCount } = await adminClient
+      .from("dual_investments")
+      .select("id", { count: "exact", head: true })
+      .or(`source_asset_id.eq.${id},settled_asset_id.eq.${id}`)
+    if ((dualCount ?? 0) > 0) {
+      return { success: false, error: "No se puede eliminar: el activo está vinculado a una inversión dual" }
+    }
+
     const { error } = await adminClient.from("assets").delete().eq("id", id)
     if (error) return { success: false, error: error.message }
     revalidateInvestmentPaths()

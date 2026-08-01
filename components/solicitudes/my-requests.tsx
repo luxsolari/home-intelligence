@@ -15,6 +15,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   subscription: "Suscripción",
   account: "Cuenta",
   asset: "Activo",
+  dual_investment: "Inversión dual",
 }
 
 function RequestRow({ request }: { request: MyRequest }) {
