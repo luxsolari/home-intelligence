@@ -2,6 +2,13 @@ const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/
 const DATE_ONLY_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})T/
 const HH_MM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/
 
+// Live here (not the "use client" provider modules) because Next.js
+// replaces every export of a "use client" file with a throwing stub when
+// imported into server code, so plain string constants needed by server
+// actions/components can't live there.
+export const DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
+export const DEFAULT_TIME_FORMAT = "24h"
+
 const AR_SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 type DateOnlyParts = {

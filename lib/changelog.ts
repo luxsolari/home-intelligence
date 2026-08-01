@@ -12,11 +12,30 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.23.0";
+export const APP_VERSION = "0.23.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.23.1",
+    date: "2026-08-01",
+    title: "El Doble Filo (parche)",
+    changes: [
+      {
+        type: "fixed",
+        title: "Límite de solicitudes de autenticación",
+        description:
+          "Cada carga de página podía disparar decenas de verificaciones de sesión independientes contra Supabase Auth, agotando el límite de solicitudes y devolviendo la pantalla de inicio de sesión incluso con la sesión activa. Ahora se verifica una sola vez por carga.",
+      },
+      {
+        type: "fixed",
+        title: "Zona horaria por defecto en el servidor",
+        description:
+          "Si la configuración de zona horaria no estaba disponible, el servidor podía fallar al calcular fechas en vez de usar el valor por defecto (Argentina).",
+      },
+    ],
+  },
   {
     version: "0.23.0",
     date: "2026-07-31",

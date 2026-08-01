@@ -8,8 +8,7 @@ import { ArrowLeft } from "lucide-react"
 import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
-import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
+import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
 import { ACCOUNT_TYPE_LABELS } from "@/components/cuentas/account-form"
 
 interface PageProps {

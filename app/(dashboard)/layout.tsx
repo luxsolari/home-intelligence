@@ -5,10 +5,11 @@ import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
-import { TimezoneProvider, DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
-import { TimeFormatProvider, DEFAULT_TIME_FORMAT } from "@/components/providers/time-format-context"
+import { TimezoneProvider } from "@/components/providers/timezone-context"
+import { TimeFormatProvider } from "@/components/providers/time-format-context"
 import { redirect } from "next/navigation"
 import { getAppEnvironment } from "@/lib/env"
+import { DEFAULT_TIMEZONE, DEFAULT_TIME_FORMAT } from "@/lib/date-utils"
 
 const DEFAULT_REFRESH_INTERVAL = 30_000
 

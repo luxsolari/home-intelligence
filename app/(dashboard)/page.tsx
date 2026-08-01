@@ -26,8 +26,16 @@ import {
   resolveProjectionSensitivity,
 } from "@/lib/projections"
 import { formatDateCompactAR } from "@/lib/utils"
-import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, formatDateTimeInTZ, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
-import { DEFAULT_TIMEZONE } from "@/components/providers/timezone-context"
+import {
+  DEFAULT_TIMEZONE,
+  addDaysToDateOnly,
+  addDaysToDateTime,
+  daysUntilDateOnly,
+  daysUntilDateTime,
+  formatDateTimeInTZ,
+  normalizeDateOnly,
+  parseFlexibleDateTime,
+} from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
 const CRYPTO_COLORS: Record<string, string> = {

@@ -1,5 +1,6 @@
 "use server"
 
+import { cache } from "react"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
@@ -18,7 +19,12 @@ export interface Profile {
   updated_at: string
 }
 
-export async function getCurrentUser() {
+// Memoized per-request (React.cache dedupes by call-tree, not across
+// requests): a single page render can fan out into dozens of server
+// actions that each need the current user, and supabase.auth.getUser()
+// is a real network round-trip to the Supabase Auth server — without this,
+// that fan-out was tripping Supabase's Auth API rate limit in production.
+export const getCurrentUser = cache(async () => {
   const supabase = await createClient()
   const {
     data: { user },
@@ -30,9 +36,9 @@ export async function getCurrentUser() {
   }
 
   return user
-}
+})
 
-export async function getCurrentProfile(): Promise<Profile | null> {
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   try {
     const supabase = await createClient()
     const user = await getCurrentUser()
@@ -53,7 +59,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     logServerError("Exception in getCurrentProfile:", err)
     return null
   }
-}
+})
 
 export async function getAllProfiles(): Promise<Profile[]> {
   const supabase = await createClient()
