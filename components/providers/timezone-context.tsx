@@ -1,8 +1,7 @@
 "use client"
 
 import { createContext, useContext } from "react"
-
-export const DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
+import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
 
 const TimezoneContext = createContext<string>(DEFAULT_TIMEZONE)
 

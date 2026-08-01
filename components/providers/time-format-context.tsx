@@ -1,8 +1,7 @@
 "use client"
 
 import { createContext, useContext } from "react"
-
-export const DEFAULT_TIME_FORMAT = "24h"
+import { DEFAULT_TIME_FORMAT } from "@/lib/date-utils"
 
 const TimeFormatContext = createContext<string>(DEFAULT_TIME_FORMAT)
 

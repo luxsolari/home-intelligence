@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] "El Doble Filo (parche)" - 2026-08-01
+
+### Fixed
+- **Límite de solicitudes de Supabase Auth en producción** — `getCurrentUser()`/`getCurrentProfile()` (`lib/actions/profiles.ts`) no memoizaban su resultado, así que cada carga de página disparaba una llamada de red independiente a `supabase.auth.getUser()` por cada server action que las invocaba (decenas, contando `investments.ts` sola). El volumen agotaba el límite de solicitudes de Supabase Auth (`over_request_rate_limit`, 429) y tiraba a los usuarios a `/auth/login` con la sesión activa. Se envolvieron ambas funciones con `cache()` de React para que se ejecuten una sola vez por request.
+- **`RangeError: Invalid time zone specified` cuando faltaba la configuración de zona horaria** — `DEFAULT_TIMEZONE`/`DEFAULT_TIME_FORMAT` vivían en módulos `"use client"` (`components/providers/timezone-context.tsx`, `time-format-context.tsx`); Next.js reemplaza todo export de un módulo `"use client"` por un stub que lanza si se invoca desde el servidor. Cuando la configuración `user_timezone` no estaba disponible, el fallback del servidor a `DEFAULT_TIMEZONE` terminaba pasando ese stub a `Intl.DateTimeFormat`, rompiendo el render. Ambas constantes se movieron a `lib/date-utils.ts` (sin `"use client"`).
+
 ## [0.23.0] "El Doble Filo" - 2026-07-31
 
 ### New
