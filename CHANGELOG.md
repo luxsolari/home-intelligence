@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] "Proyecciones Bajo Control" - 2026-08-07
+
+### Fixed
+- **Porcentajes de Ahorro/Gasto estimado fuera de rango** — `projectedIncome` (`app/(dashboard)/page.tsx`) se calculaba una sola vez usando el modelo de la tarjeta de ahorro y se reutilizaba, sin querer, como denominador de la tarjeta de gasto también; además ningún cálculo protegía contra un ingreso proyectado positivo pero ínfimo, lo que permitía porcentajes de miles de por ciento. Ambas tarjetas ahora comparten un único `projectedIncome`/`projectedExpenses`, y cuando el ingreso es insuficiente para que un porcentaje tenga sentido (`|tasa| > 300%` o ingreso ≤ 0) se muestra el monto en pesos en su lugar.
+- **Configuración de Proyecciones no aplicaba a todo el hogar** — `settings-projections.tsx` escribía en la tabla per-user `user_settings` (`upsertMultipleSettings`) pese a vivir detrás de la ruta admin-only `/admin/sistema`, así que los cambios de un administrador solo se aplicaban a su propia sesión. Ahora usa `upsertGlobalSetting`/`getGlobalSetting` sobre la tabla global `settings`, siguiendo el mismo patrón que `large_amount_multiplier`.
+- **Mes y días transcurridos de la proyección ignoraban la zona horaria** — `currentYear`/`currentMonth`/`elapsedDays` se derivaban del reloj del servidor antes incluso de resolver `user_timezone`, pudiendo consultar el mes incorrecto cerca de la medianoche en Buenos Aires. Ahora se resuelve la zona horaria primero y se deriva la fecha con `getDateOnlyInTZ`.
+
+### Improved
+- **Modelo de proyección unificado** — Ahorro estimado y Gasto estimado dejan de tener modelo, sensibilidad y toggle de transferencias independientes por tarjeta; ahora comparten una única configuración (`projection_model`, `projection_sensitivity`, `projection_include_transfers`), eliminando la clase de bug de la primera corrección de raíz.
+
+### New
+- **Gastos programados en la proyección** — Nuevo ajuste global `projection_include_scheduled_expenses`: cuando está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado (`Math.max` contra la estimación estadística, nunca se suman) para no contar un mismo gasto dos veces.
+
 ## [0.23.1] "El Doble Filo (parche)" - 2026-08-01
 
 ### Fixed
