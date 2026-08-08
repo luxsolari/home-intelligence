@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { upsertMultipleSettings } from "@/lib/actions/settings"
+import { upsertGlobalSetting } from "@/lib/actions/settings"
 import { Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
@@ -17,33 +17,19 @@ interface SettingsProjectionsProps {
 type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"
 type ProjectionSensitivity = "conservative" | "normal" | "aggressive"
 
-const DEFAULT_EXPENSE_PROJECTION_MODEL: ProjectionModel = "actual_to_date"
-const DEFAULT_SAVINGS_PROJECTION_MODEL: ProjectionModel = "prorated_current"
+const DEFAULT_PROJECTION_MODEL: ProjectionModel = "prorated_current"
 const DEFAULT_INCLUDE_TRANSFERS = true
+const DEFAULT_INCLUDE_SCHEDULED_EXPENSES = true
 const DEFAULT_PROJECTION_SENSITIVITY: ProjectionSensitivity = "normal"
 
-function getProjectionHelp(model: ProjectionModel, context: "expense_kpi" | "savings") {
-  if (context === "expense_kpi") {
-    if (model === "prorated_current") {
-      return "En Gasto estimado, Extrapolación mensual combina referencia del mes anterior con el ritmo del mes en curso: al inicio pesa más el histórico y luego converge al comportamiento actual."
-    }
-    if (model === "actual_to_date") {
-      return "En Gasto estimado, muestra el valor acumulado a la fecha, sin proyección."
-    }
-    return "En Gasto estimado, toma el total de gastos del mes anterior como estimación de cierre."
+function getProjectionHelp(model: ProjectionModel): string {
+  if (model === "prorated_current") {
+    return "Extrapolación mensual combina la referencia del mes anterior con el ritmo del mes en curso: al inicio pesa más el histórico y luego converge al comportamiento actual."
   }
-
-  if (context === "savings") {
-    if (model === "prorated_current") {
-      return "En Ahorro estimado, Extrapolación mensual proyecta ingresos y gastos al cierre de mes (estabilizado con histórico según sensibilidad)."
-    }
-    if (model === "actual_to_date") {
-      return "En Ahorro estimado, usa ingresos y gastos acumulados a la fecha, sin proyección."
-    }
-    return "En Ahorro estimado, toma ingresos y gastos del mes anterior como referencia de cierre."
+  if (model === "actual_to_date") {
+    return "Sin proyección: Ahorro estimado y Gasto estimado muestran el valor acumulado a la fecha, sin proyectar el resto del mes."
   }
-
-  return ""
+  return "Toma los ingresos y gastos del mes anterior como estimación de cierre."
 }
 
 export function SettingsProjections({ settings }: SettingsProjectionsProps) {
@@ -51,48 +37,34 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
-  const [savingsProjectionModel, setSavingsProjectionModel] = useState(
-    settings.savings_projection_model ||
-      settings.savings_projection_income_model ||
-      DEFAULT_SAVINGS_PROJECTION_MODEL,
+  const [projectionModel, setProjectionModel] = useState<ProjectionModel>(
+    settings.projection_model === "actual_to_date" ||
+      settings.projection_model === "last_month" ||
+      settings.projection_model === "prorated_current"
+      ? settings.projection_model
+      : DEFAULT_PROJECTION_MODEL,
   )
-  const [expenseKpiProjectionModel, setExpenseKpiProjectionModel] = useState(
-    settings.expense_projection_model || DEFAULT_EXPENSE_PROJECTION_MODEL,
+  const [includeTransfers, setIncludeTransfers] = useState(settings.projection_include_transfers !== "false")
+  const [includeScheduledExpenses, setIncludeScheduledExpenses] = useState(
+    settings.projection_include_scheduled_expenses !== "false",
   )
-  const [expenseProjectionIncludeTransfers, setExpenseProjectionIncludeTransfers] = useState(
-    settings.expense_projection_include_transfers === "true" ? true : DEFAULT_INCLUDE_TRANSFERS,
-  )
-  const [savingsProjectionIncludeTransfers, setSavingsProjectionIncludeTransfers] = useState(
-    settings.savings_projection_include_transfers === "true" ? true : DEFAULT_INCLUDE_TRANSFERS,
-  )
-  const [savingsProjectionSensitivity, setSavingsProjectionSensitivity] = useState<ProjectionSensitivity>(
+  const [projectionSensitivity, setProjectionSensitivity] = useState<ProjectionSensitivity>(
     settings.projection_sensitivity === "conservative" ||
       settings.projection_sensitivity === "aggressive" ||
       settings.projection_sensitivity === "normal"
       ? settings.projection_sensitivity
-      : settings.savings_projection_sensitivity === "conservative" ||
-          settings.savings_projection_sensitivity === "aggressive" ||
-          settings.savings_projection_sensitivity === "normal"
-        ? settings.savings_projection_sensitivity
-        : DEFAULT_PROJECTION_SENSITIVITY,
+      : DEFAULT_PROJECTION_SENSITIVITY,
   )
 
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
-    await upsertMultipleSettings([
-      { key: "savings_projection_model", value: savingsProjectionModel },
-      { key: "expense_projection_model", value: expenseKpiProjectionModel },
-      {
-        key: "expense_projection_include_transfers",
-        value: expenseProjectionIncludeTransfers ? "true" : "false",
-      },
-      {
-        key: "savings_projection_include_transfers",
-        value: savingsProjectionIncludeTransfers ? "true" : "false",
-      },
-      { key: "projection_sensitivity", value: savingsProjectionSensitivity },
+    await Promise.all([
+      upsertGlobalSetting("projection_model", projectionModel),
+      upsertGlobalSetting("projection_include_transfers", includeTransfers ? "true" : "false"),
+      upsertGlobalSetting("projection_include_scheduled_expenses", includeScheduledExpenses ? "true" : "false"),
+      upsertGlobalSetting("projection_sensitivity", projectionSensitivity),
     ])
     setSaving(false)
     setSaved(true)
@@ -104,23 +76,18 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
-    setSavingsProjectionModel(DEFAULT_SAVINGS_PROJECTION_MODEL)
-    setExpenseKpiProjectionModel(DEFAULT_EXPENSE_PROJECTION_MODEL)
-    setExpenseProjectionIncludeTransfers(DEFAULT_INCLUDE_TRANSFERS)
-    setSavingsProjectionIncludeTransfers(DEFAULT_INCLUDE_TRANSFERS)
-    setSavingsProjectionSensitivity(DEFAULT_PROJECTION_SENSITIVITY)
-    await upsertMultipleSettings([
-      { key: "savings_projection_model", value: DEFAULT_SAVINGS_PROJECTION_MODEL },
-      { key: "expense_projection_model", value: DEFAULT_EXPENSE_PROJECTION_MODEL },
-      {
-        key: "expense_projection_include_transfers",
-        value: DEFAULT_INCLUDE_TRANSFERS ? "true" : "false",
-      },
-      {
-        key: "savings_projection_include_transfers",
-        value: DEFAULT_INCLUDE_TRANSFERS ? "true" : "false",
-      },
-      { key: "projection_sensitivity", value: DEFAULT_PROJECTION_SENSITIVITY },
+    setProjectionModel(DEFAULT_PROJECTION_MODEL)
+    setIncludeTransfers(DEFAULT_INCLUDE_TRANSFERS)
+    setIncludeScheduledExpenses(DEFAULT_INCLUDE_SCHEDULED_EXPENSES)
+    setProjectionSensitivity(DEFAULT_PROJECTION_SENSITIVITY)
+    await Promise.all([
+      upsertGlobalSetting("projection_model", DEFAULT_PROJECTION_MODEL),
+      upsertGlobalSetting("projection_include_transfers", DEFAULT_INCLUDE_TRANSFERS ? "true" : "false"),
+      upsertGlobalSetting(
+        "projection_include_scheduled_expenses",
+        DEFAULT_INCLUDE_SCHEDULED_EXPENSES ? "true" : "false",
+      ),
+      upsertGlobalSetting("projection_sensitivity", DEFAULT_PROJECTION_SENSITIVITY),
     ])
     setSaving(false)
     setResetDone(true)
@@ -133,26 +100,27 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
       <LoadingOverlay active={saving} />
       <div>
         <h3 className="font-serif text-lg font-semibold">Proyecciones</h3>
-        <p className="text-sm text-muted-foreground">Configura por separado qué modelo usa cada KPI proyectado del dashboard</p>
+        <p className="text-sm text-muted-foreground">
+          Configuración global del hogar para Ahorro estimado y Gasto estimado en el dashboard.
+        </p>
       </div>
 
       <div className="rounded-md border border-border bg-muted/30 p-4">
         <p className="text-sm font-medium">Supuestos de cálculo</p>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-          <li>Ingresos y gastos proyectados usan el modelo seleccionado para cada KPI.</li>
+          <li>Ahorro estimado y Gasto estimado usan el mismo modelo, sensibilidad y transferencias: son dos vistas (ahorro vs. gasto) de una única proyección, no configuraciones independientes.</li>
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
-          <li>El switch de transferencias se aplica por separado a <strong>Gasto estimado</strong> y <strong>Ahorro estimado</strong>.</li>
           <li>Las transferencias a reservas <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
-          <li>Cuando activado, se incluyen todas las otras transferencias que impactan balance.</li>
-          <li>La tarjeta de <strong>Balance del mes</strong> mantiene su lógica de balance operativo.</li>
+          <li>Cuando "Incluir gastos programados" está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado — nunca se suman al valor estadístico, para no contar un mismo gasto dos veces.</li>
+          <li>Esta configuración es global: aplica a todo el hogar, no a cada usuario por separado.</li>
         </ul>
       </div>
 
       <div className="space-y-4">
         <div className="space-y-2 rounded-md border border-border p-4">
-          <Label htmlFor="expense-kpi-projection-model">Modelo de gastos mensuales proyectados</Label>
-          <Select value={expenseKpiProjectionModel} onValueChange={setExpenseKpiProjectionModel}>
-            <SelectTrigger id="expense-kpi-projection-model">
+          <Label htmlFor="projection-model">Modelo de proyección</Label>
+          <Select value={projectionModel} onValueChange={(value) => setProjectionModel(value as ProjectionModel)}>
+            <SelectTrigger id="projection-model">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -161,55 +129,42 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
               <SelectItem value="last_month">Mes anterior</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {getProjectionHelp(expenseKpiProjectionModel as ProjectionModel, "expense_kpi")}
-          </p>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sin proyección</strong>.</p>
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
-            <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a reservas)</span>
-            <Switch
-              checked={expenseProjectionIncludeTransfers}
-              onCheckedChange={setExpenseProjectionIncludeTransfers}
-              aria-label="Incluir transferencias en Gasto estimado"
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sí</strong>.</p>
-          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Gasto estimado</strong>. Las transferencias a reservas se excluyen automáticamente.</p>
+          <p className="text-xs text-muted-foreground">{getProjectionHelp(projectionModel)}</p>
+          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Extrapolación mensual</strong>.</p>
         </div>
 
         <div className="space-y-3 rounded-md border border-border p-4">
-          <Label htmlFor="savings-projection-model">Modelo de ahorro mensual proyectado</Label>
-          <Select value={savingsProjectionModel} onValueChange={setSavingsProjectionModel}>
-            <SelectTrigger id="savings-projection-model">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="prorated_current">Extrapolación mensual</SelectItem>
-              <SelectItem value="actual_to_date">Sin proyección</SelectItem>
-              <SelectItem value="last_month">Mes anterior</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            {getProjectionHelp(savingsProjectionModel as ProjectionModel, "savings")}
-          </p>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Extrapolación mensual</strong>.</p>
           <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a reservas)</span>
             <Switch
-              checked={savingsProjectionIncludeTransfers}
-              onCheckedChange={setSavingsProjectionIncludeTransfers}
-              aria-label="Incluir transferencias en Ahorro estimado"
+              checked={includeTransfers}
+              onCheckedChange={setIncludeTransfers}
+              aria-label="Incluir transferencias en las proyecciones"
             />
           </div>
-          <p className="text-xs text-muted-foreground">Predeterminado: <strong>Sí</strong>.</p>
-          <p className="text-xs text-muted-foreground">Afecta la tarjeta <strong>Ahorro estimado</strong>. Las transferencias a reservas se excluyen automáticamente.</p>
+          <p className="text-xs text-muted-foreground">
+            Predeterminado: <strong>Sí</strong>. Las transferencias a reservas se excluyen automáticamente.
+          </p>
+
+          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+            <span className="text-xs text-muted-foreground">Incluir gastos programados (Bola de Cristal)</span>
+            <Switch
+              checked={includeScheduledExpenses}
+              onCheckedChange={setIncludeScheduledExpenses}
+              aria-label="Incluir gastos programados en Gasto estimado"
+              disabled={projectionModel === "actual_to_date"}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Predeterminado: <strong>Sí</strong>. No aplica cuando el modelo es "Sin proyección".
+          </p>
         </div>
 
         <div className="space-y-2 rounded-md border border-border p-4">
           <Label htmlFor="projection-sensitivity">Sensibilidad</Label>
           <Select
-            value={savingsProjectionSensitivity}
-            onValueChange={(value) => setSavingsProjectionSensitivity(value as ProjectionSensitivity)}
+            value={projectionSensitivity}
+            onValueChange={(value) => setProjectionSensitivity(value as ProjectionSensitivity)}
           >
             <SelectTrigger id="projection-sensitivity">
               <SelectValue />
