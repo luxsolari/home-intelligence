@@ -14,13 +14,15 @@ import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/ex
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investments"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getSetting } from "@/lib/actions/settings"
+import { getGlobalSetting, getSetting } from "@/lib/actions/settings"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
 import {
   calculateExpenseRate,
   calculateMonthOverMonthChange,
   calculateSavingsRate,
+  isProjectionDegenerate,
   resolveExpenseProjectedValue,
+  resolveExpenseProjectedValueWithFloor,
   resolveIncomeProjectedValue,
   resolveProjectionModel,
   resolveProjectionSensitivity,
@@ -33,7 +35,9 @@ import {
   daysUntilDateOnly,
   daysUntilDateTime,
   formatDateTimeInTZ,
+  getDateOnlyInTZ,
   normalizeDateOnly,
+  parseDateOnly,
   parseFlexibleDateTime,
 } from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
@@ -328,9 +332,13 @@ function buildCryptoSparklineByCoin(history: CryptoPrice[], cutoffIso: string | 
 const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
 export default async function DashboardPage() {
+  const userTimezoneSetting = await getSetting("user_timezone")
+  const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
   const now = new Date()
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth() + 1
+  const todayParts = parseDateOnly(getDateOnlyInTZ(now, userTimezone))!
+  const currentYear = todayParts.year
+  const currentMonth = todayParts.month
+  const elapsedDays = Math.max(todayParts.day, 1)
   const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
   const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
   const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
@@ -340,6 +348,7 @@ export default async function DashboardPage() {
     topTransactions,
     currentMonthTotals,
     lastMonthTotals,
+    scheduledMonthTotals,
     yearlyTotals,
     initialExchangeRatesResult,
     exchangeHistoryResult,
@@ -348,16 +357,13 @@ export default async function DashboardPage() {
     cumulativeResult,
     lastVerazCheck,
     verazIntervalSetting,
-    savingsProjectionModelSetting,
-    legacySavingsIncomeProjectionModelSetting,
-    expenseKpiProjectionModelSetting,
-    expenseProjectionIncludeTransfersSetting,
-    savingsProjectionIncludeTransfersSetting,
+    projectionModelSetting,
     projectionSensitivitySetting,
+    projectionIncludeTransfersSetting,
+    projectionIncludeScheduledExpensesSetting,
     refreshIntervalSetting,
     trackedCryptosSetting,
     customCryptosSetting,
-    userTimezoneSetting,
     investmentOverviewResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
@@ -368,6 +374,7 @@ export default async function DashboardPage() {
     }),
     getMonthlyTotals(currentYear, currentMonth),
     getMonthlyTotals(lastMonthYear, lastMonth),
+    getMonthlyTotals(currentYear, currentMonth, { isProjected: true }),
     getYearlyTotals(currentYear),
     getLatestExchangeRates(),
     getExchangeRateHistory(5000),
@@ -376,16 +383,13 @@ export default async function DashboardPage() {
     getCumulativeBalance(),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
-    getSetting("savings_projection_model"),
-    getSetting("savings_projection_income_model"),
-    getSetting("expense_projection_model"),
-    getSetting("expense_projection_include_transfers"),
-    getSetting("savings_projection_include_transfers"),
-    getSetting("projection_sensitivity"),
+    getGlobalSetting("projection_model"),
+    getGlobalSetting("projection_sensitivity"),
+    getGlobalSetting("projection_include_transfers"),
+    getGlobalSetting("projection_include_scheduled_expenses"),
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
-    getSetting("user_timezone"),
     getInvestmentOverview(),
   ])
 
@@ -399,7 +403,6 @@ export default async function DashboardPage() {
 
   const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
-  const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
   const trackedCoinIds = (trackedCryptosSetting || "")
     .split(",")
     .map((coin) => coin.trim())
@@ -432,15 +435,11 @@ export default async function DashboardPage() {
   const lastIncome = lastMonthTotals?.income.ars || 0
   const lastOperatingExpenses = lastMonthTotals?.expense.ars || 0
 
-  const elapsedDays = Math.max(now.getDate(), 1)
   const daysInMonth = new Date(currentYear, currentMonth, 0).getDate()
-  const savingsProjectionModel = resolveProjectionModel(
-    savingsProjectionModelSetting || legacySavingsIncomeProjectionModelSetting,
-    "prorated_current",
-  )
-  const expenseKpiProjectionModel = resolveProjectionModel(expenseKpiProjectionModelSetting, "actual_to_date")
-  const expenseProjectionIncludesTransfers = expenseProjectionIncludeTransfersSetting === "true"
-  const savingsProjectionIncludesTransfers = savingsProjectionIncludeTransfersSetting === "true"
+  const projectionModel = resolveProjectionModel(projectionModelSetting, "prorated_current")
+  // !== "false" (not === "true") so a missing/null setting defaults to the documented "true" default.
+  const projectionIncludesTransfers = projectionIncludeTransfersSetting !== "false"
+  const projectionIncludesScheduledExpenses = projectionIncludeScheduledExpensesSetting !== "false"
   const projectionSensitivity = resolveProjectionSensitivity(projectionSensitivitySetting, "normal")
 
   // For projections: use non-savings transfers when transfer inclusion is enabled
@@ -449,61 +448,71 @@ export default async function DashboardPage() {
   const currentBalanceExpensesNonSavings = currentOperatingExpenses + currentNonSavingsDeductingTransfers
   const lastBalanceExpensesNonSavings = lastOperatingExpenses + lastNonSavingsDeductingTransfers
 
-  const currentExpensesForExpenseProjection = expenseProjectionIncludesTransfers
+  const currentExpensesForProjection = projectionIncludesTransfers
     ? currentBalanceExpensesNonSavings
     : currentOperatingExpenses
-  const lastExpensesForExpenseProjection = expenseProjectionIncludesTransfers
+  const lastExpensesForProjection = projectionIncludesTransfers
     ? lastBalanceExpensesNonSavings
     : lastOperatingExpenses
 
-  const currentExpensesForSavingsProjection = savingsProjectionIncludesTransfers
-    ? currentBalanceExpensesNonSavings
-    : currentOperatingExpenses
-  const lastExpensesForSavingsProjection = savingsProjectionIncludesTransfers
-    ? lastBalanceExpensesNonSavings
-    : lastOperatingExpenses
+  // Movimientos programados (Bola de Cristal) del mes en curso, mismo criterio de transferencias
+  const scheduledOperatingExpenses = scheduledMonthTotals?.expense.ars || 0
+  const scheduledNonSavingsDeductingTransfers = scheduledMonthTotals?.transfer_deducting_non_savings?.ars || 0
+  const scheduledBalanceExpensesNonSavings = scheduledOperatingExpenses + scheduledNonSavingsDeductingTransfers
+  const scheduledExpensesRemaining = projectionIncludesTransfers
+    ? scheduledBalanceExpensesNonSavings
+    : scheduledOperatingExpenses
+
   const projectedIncome = resolveIncomeProjectedValue(
-    savingsProjectionModel,
+    projectionModel,
     currentIncome,
     lastIncome,
     elapsedDays,
     daysInMonth,
     projectionSensitivity,
   )
-  const projectedExpenses = resolveExpenseProjectedValue(
-    expenseKpiProjectionModel,
-    currentExpensesForExpenseProjection,
-    lastExpensesForExpenseProjection,
+  const statisticalExpenses = resolveExpenseProjectedValue(
+    projectionModel,
+    currentExpensesForProjection,
+    lastExpensesForProjection,
     elapsedDays,
     daysInMonth,
     projectionSensitivity,
   )
-  const projectedExpensesForSavings = resolveExpenseProjectedValue(
-    savingsProjectionModel,
-    currentExpensesForSavingsProjection,
-    lastExpensesForSavingsProjection,
-    elapsedDays,
-    daysInMonth,
-    projectionSensitivity,
+  const projectedExpenses = resolveExpenseProjectedValueWithFloor(
+    projectionModel,
+    statisticalExpenses,
+    currentExpensesForProjection,
+    scheduledExpensesRemaining,
+    projectionIncludesScheduledExpenses,
   )
   const projectedExpenseRate = calculateExpenseRate(projectedIncome, projectedExpenses)
-  const currentExpenseRate = calculateExpenseRate(currentIncome, currentExpensesForExpenseProjection)
-  const savingsRateProjected = calculateSavingsRate(projectedIncome, projectedExpensesForSavings)
-  const savingsRateActual = calculateSavingsRate(currentIncome, currentExpensesForSavingsProjection)
+  const currentExpenseRate = calculateExpenseRate(currentIncome, currentExpensesForProjection)
+  const savingsRateProjected = calculateSavingsRate(projectedIncome, projectedExpenses)
+  const savingsRateActual = calculateSavingsRate(currentIncome, currentExpensesForProjection)
   const incomeChange = calculateMonthOverMonthChange(currentIncome, lastIncome)
   const expenseChange = calculateMonthOverMonthChange(currentOperatingExpenses, lastOperatingExpenses)
+
+  const projectedIsDegenerate = isProjectionDegenerate(projectedIncome, projectedExpenseRate)
+  const actualIsDegenerate = isProjectionDegenerate(currentIncome, currentExpenseRate)
+  const projectedSavingsAmount = projectedIncome - projectedExpenses
+  const actualSavingsAmount = currentIncome - currentExpensesForProjection
 
   const kpiData = {
     totalIncome: currentIncome,
     totalExpenses: currentOperatingExpenses,
     projectionBaseCurrentExpenses: currentOperatingExpenses,
+    actualExpensesForProjection: currentExpensesForProjection,
     projectedExpenses,
     projectedExpenseRate,
     currentExpenseRate,
-    expenseKpiProjectionModel,
-    expenseProjectionIncludesTransfers,
-    savingsProjectionModel,
-    savingsProjectionIncludesTransfers,
+    projectionModel,
+    projectionIncludesTransfers,
+    projectionIncludesScheduledExpenses,
+    projectedIsDegenerate,
+    actualIsDegenerate,
+    projectedSavingsAmount,
+    actualSavingsAmount,
     balance,
     savingsRateActual,
     savingsRateProjected,
