@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { Profile } from "./profiles"
+import { upsertMultipleGlobalSettings } from "./settings"
+
+const { upsertMock, fromMock, getCurrentProfileMock } = vi.hoisted(() => ({
+  upsertMock: vi.fn(),
+  fromMock: vi.fn(),
+  getCurrentProfileMock: vi.fn(),
+}))
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn(async () => ({
+    from: fromMock,
+  })),
+}))
+
+vi.mock("@/lib/actions/profiles", () => ({
+  getCurrentProfile: getCurrentProfileMock,
+}))
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}))
+
+const ADMIN_PROFILE: Profile = {
+  id: "admin-1",
+  full_name: "Admin Tester",
+  role: "admin",
+  avatar_color: "#000000",
+  avatar_url: null,
+  created_at: "2026-01-01T00:00:00.000Z",
+  updated_at: "2026-01-01T00:00:00.000Z",
+}
+
+const MEMBER_PROFILE: Profile = {
+  ...ADMIN_PROFILE,
+  id: "member-1",
+  role: "member",
+}
+
+describe("upsertMultipleGlobalSettings", () => {
+  beforeEach(() => {
+    upsertMock.mockReset()
+    fromMock.mockReset()
+    fromMock.mockReturnValue({ upsert: upsertMock })
+    getCurrentProfileMock.mockReset()
+  })
+
+  it("writes every entry in a single upsert call when the caller is admin", async () => {
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    upsertMock.mockResolvedValue({ error: null })
+
+    const entries = [
+      { key: "projection_model", value: "prorated_current" },
+      { key: "projection_sensitivity", value: "normal" },
+      { key: "projection_include_transfers", value: "true" },
+      { key: "projection_include_scheduled_expenses", value: "true" },
+    ]
+    const result = await upsertMultipleGlobalSettings(entries)
+
+    expect(result).toEqual({ success: true })
+    expect(fromMock).toHaveBeenCalledTimes(1)
+    expect(fromMock).toHaveBeenCalledWith("settings")
+    expect(upsertMock).toHaveBeenCalledTimes(1)
+    const [rows, options] = upsertMock.mock.calls[0]
+    expect(rows).toHaveLength(4)
+    expect(rows.map((row: { key: string }) => row.key)).toEqual([
+      "projection_model",
+      "projection_sensitivity",
+      "projection_include_transfers",
+      "projection_include_scheduled_expenses",
+    ])
+    expect(options).toEqual({ onConflict: "key" })
+  })
+
+  it("rejects the write without touching the database when the caller is not admin", async () => {
+    getCurrentProfileMock.mockResolvedValue(MEMBER_PROFILE)
+
+    const result = await upsertMultipleGlobalSettings([{ key: "projection_model", value: "last_month" }])
+
+    expect(result).toEqual({ success: false, error: "Sin permisos" })
+    expect(fromMock).not.toHaveBeenCalled()
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
+
+  it("rejects the write when there is no authenticated profile", async () => {
+    getCurrentProfileMock.mockResolvedValue(null)
+
+    const result = await upsertMultipleGlobalSettings([{ key: "projection_model", value: "last_month" }])
+
+    expect(result).toEqual({ success: false, error: "No autenticado" })
+    expect(fromMock).not.toHaveBeenCalled()
+  })
+
+  it("surfaces a database failure instead of reporting success", async () => {
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    upsertMock.mockResolvedValue({ error: { message: "connection reset" } })
+
+    const result = await upsertMultipleGlobalSettings([
+      { key: "projection_model", value: "prorated_current" },
+      { key: "projection_sensitivity", value: "normal" },
+    ])
+
+    expect(result).toEqual({ success: false, error: "connection reset" })
+  })
+})

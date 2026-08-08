@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { upsertGlobalSetting } from "@/lib/actions/settings"
-import { Loader2, RotateCcw, Save } from "lucide-react"
+import { upsertMultipleGlobalSettings } from "@/lib/actions/settings"
+import { AlertCircle, Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
@@ -37,6 +37,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [projectionModel, setProjectionModel] = useState<ProjectionModel>(
     settings.projection_model === "actual_to_date" ||
       settings.projection_model === "last_month" ||
@@ -60,39 +61,63 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
-    await Promise.all([
-      upsertGlobalSetting("projection_model", projectionModel),
-      upsertGlobalSetting("projection_include_transfers", includeTransfers ? "true" : "false"),
-      upsertGlobalSetting("projection_include_scheduled_expenses", includeScheduledExpenses ? "true" : "false"),
-      upsertGlobalSetting("projection_sensitivity", projectionSensitivity),
-    ])
-    setSaving(false)
-    setSaved(true)
-    router.refresh()
-    setTimeout(() => setSaved(false), 2000)
+    setSaveError(null)
+    try {
+      const result = await upsertMultipleGlobalSettings([
+        { key: "projection_model", value: projectionModel },
+        { key: "projection_include_transfers", value: includeTransfers ? "true" : "false" },
+        { key: "projection_include_scheduled_expenses", value: includeScheduledExpenses ? "true" : "false" },
+        { key: "projection_sensitivity", value: projectionSensitivity },
+      ])
+
+      if (!result.success) {
+        setSaveError(result.error || "No se pudieron guardar los cambios")
+        return
+      }
+
+      setSaved(true)
+      router.refresh()
+      setTimeout(() => setSaved(false), 2000)
+    } catch {
+      setSaveError("Ocurrió un error inesperado al guardar")
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleResetDefaults = async () => {
     setSaving(true)
     setSaved(false)
     setResetDone(false)
-    setProjectionModel(DEFAULT_PROJECTION_MODEL)
-    setIncludeTransfers(DEFAULT_INCLUDE_TRANSFERS)
-    setIncludeScheduledExpenses(DEFAULT_INCLUDE_SCHEDULED_EXPENSES)
-    setProjectionSensitivity(DEFAULT_PROJECTION_SENSITIVITY)
-    await Promise.all([
-      upsertGlobalSetting("projection_model", DEFAULT_PROJECTION_MODEL),
-      upsertGlobalSetting("projection_include_transfers", DEFAULT_INCLUDE_TRANSFERS ? "true" : "false"),
-      upsertGlobalSetting(
-        "projection_include_scheduled_expenses",
-        DEFAULT_INCLUDE_SCHEDULED_EXPENSES ? "true" : "false",
-      ),
-      upsertGlobalSetting("projection_sensitivity", DEFAULT_PROJECTION_SENSITIVITY),
-    ])
-    setSaving(false)
-    setResetDone(true)
-    router.refresh()
-    setTimeout(() => setResetDone(false), 2000)
+    setSaveError(null)
+    try {
+      const result = await upsertMultipleGlobalSettings([
+        { key: "projection_model", value: DEFAULT_PROJECTION_MODEL },
+        { key: "projection_include_transfers", value: DEFAULT_INCLUDE_TRANSFERS ? "true" : "false" },
+        {
+          key: "projection_include_scheduled_expenses",
+          value: DEFAULT_INCLUDE_SCHEDULED_EXPENSES ? "true" : "false",
+        },
+        { key: "projection_sensitivity", value: DEFAULT_PROJECTION_SENSITIVITY },
+      ])
+
+      if (!result.success) {
+        setSaveError(result.error || "No se pudieron restaurar los valores")
+        return
+      }
+
+      setProjectionModel(DEFAULT_PROJECTION_MODEL)
+      setIncludeTransfers(DEFAULT_INCLUDE_TRANSFERS)
+      setIncludeScheduledExpenses(DEFAULT_INCLUDE_SCHEDULED_EXPENSES)
+      setProjectionSensitivity(DEFAULT_PROJECTION_SENSITIVITY)
+      setResetDone(true)
+      router.refresh()
+      setTimeout(() => setResetDone(false), 2000)
+    } catch {
+      setSaveError("Ocurrió un error inesperado al restaurar")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -192,6 +217,12 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           {saved ? "Guardado" : "Guardar cambios"}
         </Button>
       </div>
+
+      {saveError && (
+        <div className="flex items-center gap-2 rounded-md border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+          <AlertCircle className="h-4 w-4" /> {saveError}
+        </div>
+      )}
     </div>
   )
 }
