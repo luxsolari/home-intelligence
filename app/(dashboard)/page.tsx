@@ -459,6 +459,7 @@ export default async function DashboardPage() {
   const scheduledOperatingExpenses = scheduledMonthTotals?.expense.ars || 0
   const scheduledNonSavingsDeductingTransfers = scheduledMonthTotals?.transfer_deducting_non_savings?.ars || 0
   const scheduledBalanceExpensesNonSavings = scheduledOperatingExpenses + scheduledNonSavingsDeductingTransfers
+  // Incluye programados con fecha ya pasada pero no confirmados/eliminados: no hay concepto de "vencido" para movimientos programados.
   const scheduledExpensesRemaining = projectionIncludesTransfers
     ? scheduledBalanceExpensesNonSavings
     : scheduledOperatingExpenses
@@ -501,7 +502,6 @@ export default async function DashboardPage() {
   const kpiData = {
     totalIncome: currentIncome,
     totalExpenses: currentOperatingExpenses,
-    projectionBaseCurrentExpenses: currentOperatingExpenses,
     actualExpensesForProjection: currentExpensesForProjection,
     projectedExpenses,
     projectedExpenseRate,

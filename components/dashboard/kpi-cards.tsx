@@ -128,7 +128,6 @@ interface KPICardsProps {
   data: {
     totalIncome: number
     totalExpenses: number
-    projectionBaseCurrentExpenses: number
     actualExpensesForProjection: number
     projectedExpenses: number
     projectedExpenseRate: number

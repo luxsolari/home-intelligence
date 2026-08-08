@@ -32,7 +32,7 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "fixed",
         title: "Configuración de proyecciones no persistía a nivel hogar",
         description:
-          "Los cambios en Proyecciones (Admin > Sistema) se guardaban como preferencia personal de quien los editaba en vez de aplicarse a todo el hogar. Ahora usan la configuración global del sistema, igual que Cotizaciones y Transacciones.",
+          "Los cambios en Proyecciones (Admin > Sistema) se guardaban como preferencia personal de quien los editaba en vez de aplicarse a todo el hogar. Ahora usan la configuración global del sistema, igual que Transacciones.",
       },
       {
         type: "improved",
