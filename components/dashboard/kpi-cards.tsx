@@ -129,13 +129,17 @@ interface KPICardsProps {
     totalIncome: number
     totalExpenses: number
     projectionBaseCurrentExpenses: number
+    actualExpensesForProjection: number
     projectedExpenses: number
     projectedExpenseRate: number
     currentExpenseRate: number
-    expenseKpiProjectionModel: ProjectionModel
-    expenseProjectionIncludesTransfers: boolean
-    savingsProjectionModel: ProjectionModel
-    savingsProjectionIncludesTransfers: boolean
+    projectionModel: ProjectionModel
+    projectionIncludesTransfers: boolean
+    projectionIncludesScheduledExpenses: boolean
+    projectedIsDegenerate: boolean
+    actualIsDegenerate: boolean
+    projectedSavingsAmount: number
+    actualSavingsAmount: number
     balance: number
     savingsRateActual: number
     savingsRateProjected: number
@@ -218,52 +222,94 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", current
       />
       <KPICard
         title="Ahorro estimado"
-        titleHelp={`Porcentaje estimado de ahorro al cierre de mes: (ingresos proyectados - gastos proyectados) / ingresos proyectados. Para esta proyección, ${data.savingsProjectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
-        value={`${data.savingsRateProjected.toFixed(2)}%`}
+        titleHelp={`Estimación de ahorro al cierre de mes: ingresos proyectados menos gastos proyectados. Para esta proyección, ${data.projectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}. Cuando el ingreso proyectado es insuficiente para expresar un porcentaje con sentido, se muestra el monto en pesos en su lugar.`}
+        value={
+          data.projectedIsDegenerate
+            ? formatCurrency(data.projectedSavingsAmount)
+            : `${data.savingsRateProjected.toFixed(2)}%`
+        }
         subtitle={
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
               <Badge className={cn("text-[10px] font-normal max-w-[180px]", getCategoryBadgeStyle())}>
-                {projectionModelLabel[data.savingsProjectionModel]}
+                {projectionModelLabel[data.projectionModel]}
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye transferencias</span>
               <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
-                {data.savingsProjectionIncludesTransfers ? "Sí" : "No"}
+                {data.projectionIncludesTransfers ? "Sí" : "No"}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye gastos programados</span>
+              <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
+                {data.projectionModel === "actual_to_date"
+                  ? "No aplica"
+                  : data.projectionIncludesScheduledExpenses
+                    ? "Sí"
+                    : "No"}
               </Badge>
             </div>
             <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground whitespace-nowrap">A la fecha</span>
-              <span className="privacy-sensitive font-semibold text-foreground">{data.savingsRateActual.toFixed(2)}%</span>
+              <span className="privacy-sensitive font-semibold text-foreground">
+                {data.actualIsDegenerate ? formatCurrency(data.actualSavingsAmount) : `${data.savingsRateActual.toFixed(2)}%`}
+              </span>
             </div>
           </div>
         }
         icon={<PiggyBank className="h-5 w-5" />}
-        variant={data.savingsRateProjected >= 20 ? "income" : "default"}
+        variant={
+          data.projectedIsDegenerate
+            ? data.projectedSavingsAmount > 0
+              ? "income"
+              : "default"
+            : data.savingsRateProjected >= 20
+              ? "income"
+              : "default"
+        }
       />
       <KPICard
         title="Gasto estimado"
-        titleHelp={`Porcentaje de gasto estimado al cierre de mes respecto a los ingresos proyectados. Para esta proyección, ${data.expenseProjectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}.`}
-        value={`${data.projectedExpenseRate.toFixed(2)}%`}
+        titleHelp={`Estimación de gasto al cierre de mes respecto a los ingresos proyectados. Para esta proyección, ${data.projectionIncludesTransfers ? "se incluyen todas las transferencias que impactan balance excepto a ahorros" : "no se incluyen transferencias"}. Cuando el ingreso proyectado es insuficiente para expresar un porcentaje con sentido, se muestra el monto en pesos en su lugar.`}
+        value={
+          data.projectedIsDegenerate
+            ? formatCurrency(data.projectedExpenses)
+            : `${data.projectedExpenseRate.toFixed(2)}%`
+        }
         subtitle={
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Modelo</span>
               <Badge className={cn("text-[10px] font-normal max-w-[180px]", getCategoryBadgeStyle())}>
-                {projectionModelLabel[data.expenseKpiProjectionModel]}
+                {projectionModelLabel[data.projectionModel]}
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye transferencias</span>
               <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
-                {data.expenseProjectionIncludesTransfers ? "Sí" : "No"}
+                {data.projectionIncludesTransfers ? "Sí" : "No"}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Incluye gastos programados</span>
+              <Badge className={cn("text-[10px] font-normal", getMetricBadgeStyle())}>
+                {data.projectionModel === "actual_to_date"
+                  ? "No aplica"
+                  : data.projectionIncludesScheduledExpenses
+                    ? "Sí"
+                    : "No"}
               </Badge>
             </div>
             <div className={cn("inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1", getMetricBadgeStyle())}>
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground whitespace-nowrap">A la fecha</span>
-              <span className="privacy-sensitive font-semibold text-foreground">{data.currentExpenseRate.toFixed(2)}%</span>
+              <span className="privacy-sensitive font-semibold text-foreground">
+                {data.actualIsDegenerate
+                  ? formatCurrency(data.actualExpensesForProjection)
+                  : `${data.currentExpenseRate.toFixed(2)}%`}
+              </span>
             </div>
           </div>
         }
