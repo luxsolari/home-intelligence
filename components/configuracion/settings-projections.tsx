@@ -111,7 +111,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <li>Ahorro estimado y Gasto estimado usan el mismo modelo, sensibilidad y transferencias: son dos vistas (ahorro vs. gasto) de una única proyección, no configuraciones independientes.</li>
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
           <li>Las transferencias a reservas <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
-          <li>Cuando "Incluir gastos programados" está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado — nunca se suman al valor estadístico, para no contar un mismo gasto dos veces.</li>
+          <li>Cuando “Incluir gastos programados” está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado — nunca se suman al valor estadístico, para no contar un mismo gasto dos veces.</li>
           <li>Esta configuración es global: aplica a todo el hogar, no a cada usuario por separado.</li>
         </ul>
       </div>
@@ -156,7 +156,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Predeterminado: <strong>Sí</strong>. No aplica cuando el modelo es "Sin proyección".
+            Predeterminado: <strong>Sí</strong>. No aplica cuando el modelo es “Sin proyección”.
           </p>
         </div>
 
