@@ -60,6 +60,10 @@ import type { Account, AssetView, Category } from "@/lib/types"
 
 type CoinResult = { id: string; symbol: string; name: string }
 
+function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
+  return currency === "ARS" ? fmtArs(amount) : fmtUsd(amount)
+}
+
 export function AssetActions({
   asset,
   isAdmin,
@@ -133,9 +137,15 @@ export function AssetActions({
   const buyOverBudget =
     buyFunding === "cash" && buyAvailableCash != null && buyCostAmountNum > buyAvailableCash + 1e-6
 
+  // Precio unitario vigente del activo. Si existe, el monto fiat se deriva de
+  // la cantidad y los campos de monto quedan detrás de un override opcional.
+  const livePrice = asset.live_unit_price
+  const priceCurrency = livePrice?.currency ?? "USD"
+
   // Gasto (tarjeta virtual)
   const [expenseQty, setExpenseQty] = useState("")
-  const [expenseCurrency, setExpenseCurrency] = useState<"ARS" | "USD">("USD")
+  const [expenseOverride, setExpenseOverride] = useState(false)
+  const [expenseCurrency, setExpenseCurrency] = useState<"ARS" | "USD">(priceCurrency)
   const [expenseAmount, setExpenseAmount] = useState("")
   const [expenseCategoryId, setExpenseCategoryId] = useState(expenseCategories[0]?.id ?? "")
   const [expenseDate, setExpenseDate] = useState(todayDateOnly())
@@ -143,11 +153,18 @@ export function AssetActions({
 
   // Ingreso (cashback tarjeta virtual)
   const [incomeQty, setIncomeQty] = useState("")
-  const [incomeCurrency, setIncomeCurrency] = useState<"ARS" | "USD">("USD")
+  const [incomeOverride, setIncomeOverride] = useState(false)
+  const [incomeCurrency, setIncomeCurrency] = useState<"ARS" | "USD">(priceCurrency)
   const [incomeAmount, setIncomeAmount] = useState("")
   const [incomeCategoryId, setIncomeCategoryId] = useState(incomeCategories[0]?.id ?? "")
   const [incomeDate, setIncomeDate] = useState(todayDateOnly())
   const [incomeNotes, setIncomeNotes] = useState("")
+
+  // Sin precio en vivo el monto es obligatorio: no hay de dónde derivarlo.
+  const expenseNeedsAmount = livePrice == null || expenseOverride
+  const incomeNeedsAmount = livePrice == null || incomeOverride
+  const expenseDerived = livePrice != null ? (Number.parseFloat(expenseQty) || 0) * livePrice.price : null
+  const incomeDerived = livePrice != null ? (Number.parseFloat(incomeQty) || 0) * livePrice.price : null
 
   async function searchCoin() {
     if (swapQuery.trim().length < 2) return
@@ -271,8 +288,8 @@ export function AssetActions({
       const result = await registerAssetExpense({
         assetId: asset.id,
         quantitySpent: Number.parseFloat(expenseQty) || 0,
-        spendCurrency: expenseCurrency,
-        spendAmount: Number.parseFloat(expenseAmount) || 0,
+        spendCurrency: expenseNeedsAmount ? expenseCurrency : null,
+        spendAmount: expenseNeedsAmount ? Number.parseFloat(expenseAmount) || 0 : null,
         categoryId: expenseCategoryId,
         date: expenseDate,
         notes: expenseNotes.trim() || null,
@@ -289,8 +306,8 @@ export function AssetActions({
       const result = await registerAssetIncome({
         assetId: asset.id,
         quantityReceived: Number.parseFloat(incomeQty) || 0,
-        valueCurrency: incomeCurrency,
-        valueAmount: Number.parseFloat(incomeAmount) || 0,
+        valueCurrency: incomeNeedsAmount ? incomeCurrency : null,
+        valueAmount: incomeNeedsAmount ? Number.parseFloat(incomeAmount) || 0 : null,
         categoryId: incomeCategoryId,
         date: incomeDate,
         notes: incomeNotes.trim() || null,
@@ -555,22 +572,52 @@ export function AssetActions({
           <DialogHeader><DialogTitle className="font-serif">Gasto con {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleExpense} className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-xs">Cantidad gastada (de {asset.quantity})</Label>
+              <Label className="text-xs">Cantidad gastada (de {asset.quantity}{asset.ticker ? ` ${asset.ticker}` : ""})</Label>
               <Input type="number" step="0.00000001" min="0" value={expenseQty} onChange={(e) => setExpenseQty(e.target.value)} required />
+              {livePrice != null && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    Valor estimado: {fmtByCurrency(livePrice.currency, expenseDerived ?? 0)}
+                    <span className="hidden sm:inline"> · {fmtByCurrency(livePrice.currency, livePrice.price)} por unidad</span>
+                  </p>
+                  <button
+                    type="button"
+                    className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    onClick={() => {
+                      // Al abrir el override, partir del valor estimado: normalmente
+                      // se ajusta, no se recalcula desde cero.
+                      if (!expenseOverride && !expenseAmount && expenseDerived) {
+                        setExpenseAmount(expenseDerived.toFixed(2))
+                        setExpenseCurrency(livePrice.currency)
+                      }
+                      setExpenseOverride((v) => !v)
+                    }}
+                  >
+                    {expenseOverride ? "Usar el precio actual" : "Especificar el valor real"}
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label className="text-xs">Moneda del gasto</Label>
-                <Select value={expenseCurrency} onValueChange={(v) => setExpenseCurrency(v as "ARS" | "USD")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
-                </Select>
+            {expenseNeedsAmount && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label className="text-xs">Moneda del gasto</Label>
+                  <Select value={expenseCurrency} onValueChange={(v) => setExpenseCurrency(v as "ARS" | "USD")}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">Monto gastado</Label>
+                  <Input type="number" step="0.01" min="0" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} required />
+                </div>
+                {livePrice == null && (
+                  <p className="col-span-2 text-[11px] text-muted-foreground">
+                    Sin cotización sincronizada para este activo: ingresá el monto a mano.
+                  </p>
+                )}
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs">Monto gastado</Label>
-                <Input type="number" step="0.01" min="0" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} required />
-              </div>
-            </div>
+            )}
             <div className="space-y-2">
               <Label className="text-xs">Categoría</Label>
               <Select value={expenseCategoryId} onValueChange={setExpenseCategoryId}>
@@ -593,20 +640,50 @@ export function AssetActions({
             <div className="space-y-2">
               <Label className="text-xs">Cantidad recibida</Label>
               <Input type="number" step="0.00000001" min="0" value={incomeQty} onChange={(e) => setIncomeQty(e.target.value)} required />
+              {livePrice != null && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    Valor estimado: {fmtByCurrency(livePrice.currency, incomeDerived ?? 0)}
+                    <span className="hidden sm:inline"> · {fmtByCurrency(livePrice.currency, livePrice.price)} por unidad</span>
+                  </p>
+                  <button
+                    type="button"
+                    className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    onClick={() => {
+                      // Al abrir el override, partir del valor estimado: normalmente
+                      // se ajusta, no se recalcula desde cero.
+                      if (!incomeOverride && !incomeAmount && incomeDerived) {
+                        setIncomeAmount(incomeDerived.toFixed(2))
+                        setIncomeCurrency(livePrice.currency)
+                      }
+                      setIncomeOverride((v) => !v)
+                    }}
+                  >
+                    {incomeOverride ? "Usar el precio actual" : "Especificar el valor real"}
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label className="text-xs">Moneda del valor</Label>
-                <Select value={incomeCurrency} onValueChange={(v) => setIncomeCurrency(v as "ARS" | "USD")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
-                </Select>
+            {incomeNeedsAmount && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label className="text-xs">Moneda del valor</Label>
+                  <Select value={incomeCurrency} onValueChange={(v) => setIncomeCurrency(v as "ARS" | "USD")}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="ARS">ARS</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">Valor recibido</Label>
+                  <Input type="number" step="0.01" min="0" value={incomeAmount} onChange={(e) => setIncomeAmount(e.target.value)} required />
+                </div>
+                {livePrice == null && (
+                  <p className="col-span-2 text-[11px] text-muted-foreground">
+                    Sin cotización sincronizada para este activo: ingresá el valor a mano.
+                  </p>
+                )}
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs">Valor recibido</Label>
-                <Input type="number" step="0.01" min="0" value={incomeAmount} onChange={(e) => setIncomeAmount(e.target.value)} required />
-              </div>
-            </div>
+            )}
             <div className="space-y-2">
               <Label className="text-xs">Categoría</Label>
               <Select value={incomeCategoryId} onValueChange={setIncomeCategoryId}>
