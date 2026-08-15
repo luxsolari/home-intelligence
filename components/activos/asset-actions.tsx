@@ -317,7 +317,13 @@ export function AssetActions({
         date: expenseDate,
         notes: expenseNotes.trim() || null,
       })
-      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      if (!result.success) {
+        // El servidor no pudo derivar el monto: revelar los campos en vez de
+        // pedir un valor que no está a la vista.
+        if (result.needsManualAmount) setExpenseOverride(true)
+        toast({ title: "Error", description: result.error, variant: "destructive" })
+        return
+      }
       setExpenseOpen(false); router.refresh()
       toast({
         title: "Gasto registrado",
@@ -343,7 +349,12 @@ export function AssetActions({
         date: incomeDate,
         notes: incomeNotes.trim() || null,
       })
-      if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
+      if (!result.success) {
+        // Ver la nota en handleExpense.
+        if (result.needsManualAmount) setIncomeOverride(true)
+        toast({ title: "Error", description: result.error, variant: "destructive" })
+        return
+      }
       setIncomeOpen(false); router.refresh()
       toast({
         title: "Ingreso registrado",

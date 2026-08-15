@@ -268,23 +268,22 @@ function likeLiteral(value: string): string {
 }
 
 /**
- * Precio unitario vigente de UN activo, consultado directamente.
+ * Precio SINCRONIZADO de un solo activo (cripto en USD, bursátiles en ARS),
+ * con una consulta acotada en vez del historial completo. Null si no hay fila.
  *
- * Equivalente a getAssetUnitPrice() pero sin construir los mapas completos:
- * getCryptoPriceMaps()/getMarketPriceMaps() traen el historial entero de
- * precios (tablas append-only que crecen con cada sync), lo cual se justifica
- * al pintar la cartera completa pero no al registrar un solo movimiento.
- *
- * Espeja la precedencia de los mapas: cripto por coin_id y luego por ticker;
- * bursátiles por (asset_class, símbolo). Los mapas comparan en mayúsculas, así
- * que acá se usa ilike sin comodines — igualdad sin distinguir mayúsculas.
+ * No consulta los precios manuales: eso lo decide resolveAssetUnitPrice() a
+ * partir del resultado, para que un miss acá no se confunda con "hay un precio
+ * manual" y saltee el fallback a los mapas.
  */
-async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | null> {
-  if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
-  const supabase = await createClient()
-
+async function querySyncedUnitPrice(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  asset: Asset,
+): Promise<number | null> {
   if (asset.type === "crypto") {
-    let priceUsd: number | null = null
+    // Dos consultas secuenciales en vez de un .or(): la sintaxis de filtro de
+    // PostgREST se arma por interpolación de strings y un ticker con coma o
+    // paréntesis rompería la expresión. La segunda solo corre si la primera
+    // no encontró nada, así que el caso normal (coin_id cargado) es una sola.
     if (asset.coin_id) {
       const { data } = await supabase
         .from("crypto_prices")
@@ -293,9 +292,9 @@ async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | nu
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle()
-      if (data) priceUsd = Number(data.price_usd)
+      if (data) return Number(data.price_usd)
     }
-    if (priceUsd == null && asset.ticker) {
+    if (asset.ticker) {
       const { data } = await supabase
         .from("crypto_prices")
         .select("price_usd")
@@ -303,30 +302,59 @@ async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | nu
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle()
-      if (data) priceUsd = Number(data.price_usd)
+      if (data) return Number(data.price_usd)
     }
-    return resolveAssetUnitPrice(asset.type, { cryptoPriceUsd: priceUsd })
+    return null
   }
 
   // Los FCI se buscan por nombre de fondo; el resto, por ticker.
   const symbol = asset.type === "fci" ? asset.name : asset.ticker
-  let marketPriceArs: number | null = null
-  if (symbol?.trim()) {
-    const { data } = await supabase
-      .from("market_prices")
-      .select("price_ars")
-      .eq("asset_class", asset.type)
-      .ilike("symbol", likeLiteral(symbol.trim()))
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (data) marketPriceArs = Number(data.price_ars)
+  if (!symbol?.trim()) return null
+  const { data } = await supabase
+    .from("market_prices")
+    .select("price_ars")
+    .eq("asset_class", asset.type)
+    .ilike("symbol", likeLiteral(symbol.trim()))
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return data ? Number(data.price_ars) : null
+}
+
+/**
+ * Precio unitario vigente de UN activo, para el camino de escritura.
+ *
+ * Camino rápido: una consulta acotada al activo. getCryptoPriceMaps() y
+ * getMarketPriceMaps() traen el historial entero de precios (tablas append-only
+ * que crecen con cada sync), lo cual se justifica al pintar la cartera completa
+ * pero no al registrar un solo movimiento.
+ *
+ * Si la consulta acotada no encuentra precio sincronizado, cae a los mapas.
+ * No es redundante: marketPriceKey() normaliza con trim() de ambos lados, así
+ * que matchea filas guardadas con espacios alrededor del símbolo — algo que un
+ * ilike no puede replicar, porque solo puede recortar el término buscado y no
+ * la columna. Los mapas son además lo que usó la vista para decidir si mostrar
+ * un precio, así que este fallback garantiza que la escritura nunca sea más
+ * estricta que lo que el usuario ya vio en pantalla.
+ */
+async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | null> {
+  if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
+
+  const supabase = await createClient()
+  const synced = await querySyncedUnitPrice(supabase, asset)
+  // Solo se corta acá con un precio utilizable. Un 0 (o negativo) no es un
+  // precio válido pero tampoco autoriza a devolver null: en los tipos
+  // bursátiles todavía queda el precio manual, y esa precedencia vive en los
+  // mapas. Con un valor no positivo se sigue de largo al camino completo.
+  if (synced != null && synced > 0) {
+    return resolveAssetUnitPrice(
+      asset.type,
+      asset.type === "crypto" ? { cryptoPriceUsd: synced } : { marketPriceArs: synced },
+    )
   }
-  return resolveAssetUnitPrice(asset.type, {
-    marketPriceArs,
-    manualUnitPriceUsd: asset.current_unit_price_usd,
-    manualUnitPriceArs: asset.current_unit_price_ars,
-  })
+
+  const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
+  return getAssetUnitPrice(asset, prices, marketPrices)
 }
 
 /** Precio unitario vigente de un activo, o null si cotiza por valor declarado o no hay precio. */
@@ -1487,7 +1515,13 @@ const assetExpenseSchema = z.object({
  */
 export async function registerAssetExpense(
   input: z.infer<typeof assetExpenseSchema>,
-): Promise<{ success: boolean; error?: string; amount?: MovementAmount }> {
+): Promise<{
+  success: boolean
+  error?: string
+  amount?: MovementAmount
+  /** El cliente debe revelar los campos de monto: no hubo precio para derivarlo. */
+  needsManualAmount?: boolean
+}> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -1528,7 +1562,8 @@ export async function registerAssetExpense(
     if (!spend) {
       return {
         success: false,
-        error: "Sin precio sincronizado para este activo: ingresá el monto del gasto a mano",
+        error: "Sin cotización sincronizada para este activo. Ingresá el monto del gasto a mano.",
+        needsManualAmount: true,
       }
     }
 
@@ -1597,7 +1632,13 @@ const assetIncomeSchema = z.object({
  */
 export async function registerAssetIncome(
   input: z.infer<typeof assetIncomeSchema>,
-): Promise<{ success: boolean; error?: string; amount?: MovementAmount }> {
+): Promise<{
+  success: boolean
+  error?: string
+  amount?: MovementAmount
+  /** El cliente debe revelar los campos de monto: no hubo precio para derivarlo. */
+  needsManualAmount?: boolean
+}> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -1633,7 +1674,8 @@ export async function registerAssetIncome(
     if (!value) {
       return {
         success: false,
-        error: "Sin precio sincronizado para este activo: ingresá el valor recibido a mano",
+        error: "Sin cotización sincronizada para este activo. Ingresá el valor recibido a mano.",
+        needsManualAmount: true,
       }
     }
 
