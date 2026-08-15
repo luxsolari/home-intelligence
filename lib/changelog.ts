@@ -29,6 +29,18 @@ export const CHANGELOG: ChangelogVersion[] = [
           "Al registrar un gasto o un ingreso sobre una posición (por ejemplo, pagar con la tarjeta de una cripto o recibir cashback), ya no hace falta calcular a mano el equivalente en pesos o dólares: alcanza con la cantidad, y el valor se deriva de la cotización vigente del activo. Si la operación se liquidó a un precio distinto al de mercado, “Especificar el valor real” permite cargarlo igual que antes. Los activos que todavía no tienen cotización sincronizada siguen pidiendo el monto a mano.",
       },
       {
+        type: "improved",
+        title: "Un precio en cero ya no borra una posición del total",
+        description:
+          "Si una sincronización fallaba y guardaba un precio de 0, la posición pasaba a valer 0 y desaparecía del total de la cartera. Ahora un precio en cero se trata como “sin cotización”: la posición se valúa con el precio cargado a mano o con su costo, y las operaciones que calculan el valor automáticamente piden el monto en vez de registrar un movimiento en cero.",
+      },
+      {
+        type: "fixed",
+        title: "El valor manual de un gasto se arrastraba al siguiente",
+        description:
+          "Después de registrar un gasto o un ingreso usando “Especificar el valor real”, el diálogo quedaba en ese modo con el monto anterior cargado, así que la operación siguiente podía guardarse con el valor de la anterior. Los diálogos ahora se abren siempre en limpio, y el aviso de confirmación muestra el monto que realmente quedó registrado.",
+      },
+      {
         type: "fixed",
         title: "La barra espaciadora cerraba los diálogos de una posición",
         description:

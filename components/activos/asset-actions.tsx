@@ -166,6 +166,29 @@ export function AssetActions({
   const expenseDerived = livePrice != null ? (Number.parseFloat(expenseQty) || 0) * livePrice.price : null
   const incomeDerived = livePrice != null ? (Number.parseFloat(incomeQty) || 0) * livePrice.price : null
 
+  // Los diálogos se abren siempre en limpio. Sin esto el override quedaría
+  // activado entre aperturas y el gasto siguiente reutilizaría en silencio el
+  // monto manual del anterior en vez de derivarlo de la cantidad.
+  function openExpense() {
+    setExpenseQty("")
+    setExpenseAmount("")
+    setExpenseOverride(false)
+    setExpenseCurrency(priceCurrency)
+    setExpenseDate(todayDateOnly())
+    setExpenseNotes("")
+    setExpenseOpen(true)
+  }
+
+  function openIncome() {
+    setIncomeQty("")
+    setIncomeAmount("")
+    setIncomeOverride(false)
+    setIncomeCurrency(priceCurrency)
+    setIncomeDate(todayDateOnly())
+    setIncomeNotes("")
+    setIncomeOpen(true)
+  }
+
   async function searchCoin() {
     if (swapQuery.trim().length < 2) return
     setSearching(true)
@@ -295,7 +318,15 @@ export function AssetActions({
         notes: expenseNotes.trim() || null,
       })
       if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
-      setExpenseOpen(false); router.refresh(); toast({ title: "Gasto registrado" })
+      setExpenseOpen(false); router.refresh()
+      toast({
+        title: "Gasto registrado",
+        // El monto llega del servidor: si se derivó del precio en vivo puede
+        // diferir del estimado que mostraba el diálogo.
+        description: result.amount
+          ? `${fmtByCurrency(result.amount.currency, result.amount.amount)} · ${expenseQty} ${asset.ticker ?? "unidades"}`
+          : undefined,
+      })
     } finally { setBusy(false) }
   }
 
@@ -313,7 +344,13 @@ export function AssetActions({
         notes: incomeNotes.trim() || null,
       })
       if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
-      setIncomeOpen(false); router.refresh(); toast({ title: "Ingreso registrado" })
+      setIncomeOpen(false); router.refresh()
+      toast({
+        title: "Ingreso registrado",
+        description: result.amount
+          ? `${fmtByCurrency(result.amount.currency, result.amount.amount)} · ${incomeQty} ${asset.ticker ?? "unidades"}`
+          : undefined,
+      })
     } finally { setBusy(false) }
   }
 
@@ -351,10 +388,10 @@ export function AssetActions({
               )}
               <DropdownMenuItem onSelect={() => setRevalueOpen(true)}><RefreshCw className="mr-2 h-4 w-4" /> Revaluar</DropdownMenuItem>
               {hasQuantity && expenseCategories.length > 0 && (
-                <DropdownMenuItem onSelect={() => setExpenseOpen(true)}><CreditCard className="mr-2 h-4 w-4" /> Gasto</DropdownMenuItem>
+                <DropdownMenuItem onSelect={openExpense}><CreditCard className="mr-2 h-4 w-4" /> Gasto</DropdownMenuItem>
               )}
               {hasQuantity && incomeCategories.length > 0 && (
-                <DropdownMenuItem onSelect={() => setIncomeOpen(true)}><Gift className="mr-2 h-4 w-4" /> Ingreso</DropdownMenuItem>
+                <DropdownMenuItem onSelect={openIncome}><Gift className="mr-2 h-4 w-4" /> Ingreso</DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
             </>

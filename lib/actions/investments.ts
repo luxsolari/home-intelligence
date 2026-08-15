@@ -24,6 +24,7 @@ import {
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
   resolveMovementAmount,
+  type MovementAmount,
 } from "@/lib/asset-valuation-utils"
 import { toLocalDateString } from "@/lib/utils"
 import type {
@@ -255,6 +256,77 @@ function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): num
   if (!symbol) return null
   const live = marketPrices.get(marketPriceKey(asset.type, symbol))
   return live ? Number(live.price_ars) : null
+}
+
+/**
+ * Escapa los comodines de LIKE para que ilike se comporte como igualdad sin
+ * distinguir mayúsculas. Importante en FCI, donde se busca por nombre de fondo
+ * y un "%" o "_" en el nombre haría matchear cualquier otro fondo.
+ */
+function likeLiteral(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
+/**
+ * Precio unitario vigente de UN activo, consultado directamente.
+ *
+ * Equivalente a getAssetUnitPrice() pero sin construir los mapas completos:
+ * getCryptoPriceMaps()/getMarketPriceMaps() traen el historial entero de
+ * precios (tablas append-only que crecen con cada sync), lo cual se justifica
+ * al pintar la cartera completa pero no al registrar un solo movimiento.
+ *
+ * Espeja la precedencia de los mapas: cripto por coin_id y luego por ticker;
+ * bursátiles por (asset_class, símbolo). Los mapas comparan en mayúsculas, así
+ * que acá se usa ilike sin comodines — igualdad sin distinguir mayúsculas.
+ */
+async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | null> {
+  if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
+  const supabase = await createClient()
+
+  if (asset.type === "crypto") {
+    let priceUsd: number | null = null
+    if (asset.coin_id) {
+      const { data } = await supabase
+        .from("crypto_prices")
+        .select("price_usd")
+        .eq("coin_id", asset.coin_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (data) priceUsd = Number(data.price_usd)
+    }
+    if (priceUsd == null && asset.ticker) {
+      const { data } = await supabase
+        .from("crypto_prices")
+        .select("price_usd")
+        .ilike("symbol", likeLiteral(asset.ticker))
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (data) priceUsd = Number(data.price_usd)
+    }
+    return resolveAssetUnitPrice(asset.type, { cryptoPriceUsd: priceUsd })
+  }
+
+  // Los FCI se buscan por nombre de fondo; el resto, por ticker.
+  const symbol = asset.type === "fci" ? asset.name : asset.ticker
+  let marketPriceArs: number | null = null
+  if (symbol?.trim()) {
+    const { data } = await supabase
+      .from("market_prices")
+      .select("price_ars")
+      .eq("asset_class", asset.type)
+      .ilike("symbol", likeLiteral(symbol.trim()))
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data) marketPriceArs = Number(data.price_ars)
+  }
+  return resolveAssetUnitPrice(asset.type, {
+    marketPriceArs,
+    manualUnitPriceUsd: asset.current_unit_price_usd,
+    manualUnitPriceArs: asset.current_unit_price_ars,
+  })
 }
 
 /** Precio unitario vigente de un activo, o null si cotiza por valor declarado o no hay precio. */
@@ -1415,7 +1487,7 @@ const assetExpenseSchema = z.object({
  */
 export async function registerAssetExpense(
   input: z.infer<typeof assetExpenseSchema>,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; amount?: MovementAmount }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -1444,14 +1516,13 @@ export async function registerAssetExpense(
     }
 
     // Monto fiat: override manual si vino, si no cantidad × precio en vivo.
-    const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
     const override =
       d.spendCurrency != null && d.spendAmount != null
         ? { currency: d.spendCurrency, amount: d.spendAmount }
         : null
     const spend = resolveMovementAmount(
       d.quantitySpent,
-      getAssetUnitPrice(a, prices, marketPrices),
+      await getAssetUnitPriceDirect(a),
       override,
     )
     if (!spend) {
@@ -1498,7 +1569,10 @@ export async function registerAssetExpense(
     if (error) return { success: false, error: error.message }
 
     revalidateInvestmentPaths()
-    return { success: true }
+    // Se devuelve el monto efectivamente registrado: cuando se deriva del
+    // precio en vivo puede diferir del estimado que vio el cliente si hubo un
+    // sync entremedio, así que la UI muestra el valor real, no el previsto.
+    return { success: true, amount: spend }
   } catch (error: unknown) {
     logServerError("Error registering asset expense:", error)
     return { success: false, error: getErrorMessage(error, "Error al registrar el gasto") }
@@ -1523,7 +1597,7 @@ const assetIncomeSchema = z.object({
  */
 export async function registerAssetIncome(
   input: z.infer<typeof assetIncomeSchema>,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; amount?: MovementAmount }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -1547,14 +1621,13 @@ export async function registerAssetIncome(
     if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
     // Valor fiat acreditado: override manual si vino, si no cantidad × precio en vivo.
-    const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
     const override =
       d.valueCurrency != null && d.valueAmount != null
         ? { currency: d.valueCurrency, amount: d.valueAmount }
         : null
     const value = resolveMovementAmount(
       d.quantityReceived,
-      getAssetUnitPrice(a, prices, marketPrices),
+      await getAssetUnitPriceDirect(a),
       override,
     )
     if (!value) {
@@ -1589,7 +1662,8 @@ export async function registerAssetIncome(
     if (error) return { success: false, error: error.message }
 
     revalidateInvestmentPaths()
-    return { success: true }
+    // Ver la nota en registerAssetExpense: se devuelve el valor real registrado.
+    return { success: true, amount: value }
   } catch (error: unknown) {
     logServerError("Error registering asset income:", error)
     return { success: false, error: getErrorMessage(error, "Error al registrar el ingreso") }

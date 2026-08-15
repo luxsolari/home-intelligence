@@ -30,9 +30,23 @@ describe("resolveAssetUnitPrice", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: null })).toBeNull()
   })
 
-  it("ignora precios no positivos", () => {
+  // Divergencia deliberada respecto de < 0.25.0, donde un precio sincronizado
+  // de 0 pasaba el chequeo `!= null` y valuaba la posición en 0. Ahora cuenta
+  // como "sin precio" y cae al costo. Ver la nota en positive().
+  it("trata un precio sincronizado de 0 como ausente, no como valor cero", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: 0 })).toBeNull()
+    expect(resolveAssetUnitPrice("stock", { marketPriceArs: 0 })).toBeNull()
+  })
+
+  it("descarta precios negativos", () => {
+    expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: -1 })).toBeNull()
     expect(resolveAssetUnitPrice("stock", { marketPriceArs: -5 })).toBeNull()
+  })
+
+  it("un precio de mercado en 0 cae al precio manual, no a cero", () => {
+    expect(
+      resolveAssetUnitPrice("stock", { marketPriceArs: 0, manualUnitPriceUsd: 12 }),
+    ).toEqual({ currency: "USD", price: 12 })
   })
 
   it("prioriza el precio de mercado en ARS para activos bursátiles", () => {
