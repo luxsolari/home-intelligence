@@ -35,15 +35,21 @@ app/                          # Next.js App Router
   (dashboard)/                # Route group - all protected pages
     layout.tsx                # Dashboard layout (sidebar, header, auth check)
     page.tsx                  # Home dashboard (/)
-    activos/                  # Assets (/activos)
+    activos/                  # Investment carteras (/activos, /activos/[id])
     admin/                    # Admin section with own layout
+      permisos/               # Member permissions (/admin/permisos)
+      sistema/                # System settings incl. projections (/admin/sistema)
       solicitudes/            # Pending deletion requests (/admin/solicitudes)
       usuarios/               # User management (/admin/usuarios)
     balance-anual/            # Annual balance (/balance-anual)
     balance-mensual/          # Monthly balance (/balance-mensual)
+    balances/                 # Balances overview (/balances)
     configuracion/            # Settings (/configuracion)
     cotizaciones/             # Exchange rates (/cotizaciones)
+    cuentas/                  # Accounts (/cuentas, /cuentas/[id])
     perfil/                   # User profile (/perfil)
+    proyecciones/             # Projections (/proyecciones)
+    solicitudes/              # Member-facing deletion requests (/solicitudes)
     suscripciones/            # Subscriptions (/suscripciones)
     transacciones/            # Transactions (/transacciones)
   api/                        # API routes
@@ -55,21 +61,25 @@ app/                          # Next.js App Router
     transactions/[id]/        # Single transaction CRUD
   auth/                       # Auth pages (login, sign-up, callback, error)
 components/
-  ui/                         # ~58 shadcn/ui components
-  activos/                    # Asset components
+  ui/                         # shadcn/ui components (copy-paste, not npm)
+  activos/                    # Investment cartera + asset components
   admin/                      # Admin components
   balance/                    # Balance tables/selectors
   configuracion/              # Settings tabs
   cotizaciones/               # Exchange rate components
+  cuentas/                    # Account form/list components
   dashboard/                  # Dashboard widgets
+  financial/                  # Shared financial display components
   layout/                     # Sidebar, header, notifications
   perfil/                     # Profile form, avatar cropper
-  providers/                  # TimezoneProvider context
+  providers/                  # TimezoneProvider, theme, time-format contexts
+  proyecciones/               # Projection components
+  solicitudes/                # Deletion-request components
   suscripciones/              # Subscription components
   sync/                       # Auto-sync on load
   transactions/               # Transaction form, table, filters
 lib/
-  actions/                    # 15 Server Action modules (the main business logic layer)
+  actions/                    # Server Action modules (the main business logic layer)
   supabase/                   # 4 Supabase clients: server.ts, client.ts, admin.ts, proxy.ts
   types.ts                    # All TypeScript interfaces
   date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
@@ -122,7 +132,7 @@ No Redux/Zustand. Use:
 - React Context for cross-cutting concerns (timezone)
 
 ### Auth Guards (No Middleware)
-There is **no `middleware.ts`** file. Auth is enforced at the layout level:
+There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) is a deliberate no-op pass-through: it matches all non-asset routes but only returns `NextResponse.next()`. Do not add auth checks there without revisiting this section. Auth is enforced at the layout level:
 - `app/(dashboard)/layout.tsx` - Calls `getCurrentProfile()`; redirects to `/auth/login` if null. Also loads timezone and data scope.
 - `app/(dashboard)/admin/layout.tsx` - Checks `profile.role !== "admin"`; redirects to `/` if not admin.
 
@@ -151,9 +161,17 @@ A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financia
 - **exchange_rates** - USD exchange rate history (oficial, crypto, tarjeta, mep)
 - **crypto_prices** - Cryptocurrency price tracking
 - **subscriptions** - Recurring service subscriptions
-- **assets** - Investment/savings tracking
-- **settings** - Key-value app settings
+- **accounts** - Bank/cash/investment accounts; `type='investment'` rows are the carteras behind `/activos`
+- **assets** - Positions held inside an investment account
+- **investment_movements** - Movement ledger per cartera (deposit/withdraw/buy/sell/expense/income/swap/…)
+- **investment_valuation_snapshots** - Daily cartera valuation history
+- **market_prices** - Synced stock/CEDEAR/FCI/bond prices in ARS
+- **dual_investments** - Dual investment (Sell High/Buy Low) contracts
+- **settings** - Key-value app settings (household-global)
+- **user_settings** - Per-user preferences (distinct from the global `settings` table)
+- **member_permissions** - Per-member permission grants
 - **pending_deletions** - Deletion request queue (member requests, admin approves)
+- **pending_edits** - Edit request queue, same approval flow as deletions
 - **subscription_categories** - Subscription category taxonomy
 
 ### RLS Policy Pattern
@@ -169,7 +187,7 @@ All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE 
 - `set_first_user_admin` - Promotes first registered user to admin role
 
 ### Migrations
-SQL migration files live in `supabase/migrations/` using Supabase CLI timestamp naming (`YYYYMMDDHHMMSS_description.sql`). Currently at migration 039.
+SQL migration files live in `supabase/migrations/` using Supabase CLI timestamp naming (`YYYYMMDDHHMMSS_description.sql`). Run `ls supabase/migrations | tail -1` for the latest — don't rely on a count recorded here, it goes stale.
 - Run `supabase migration up` to apply **only new/pending migrations** without wiping existing data. Use this for incremental updates.
 - Run `supabase db reset` to wipe the DB and replay **all** migrations from scratch. Use this only when you need a completely clean slate (schema changes, testing seed state, etc.). **This destroys all local data.**
 - Run `supabase db push` to push new migrations to a remote project.
@@ -252,18 +270,20 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Always validate inputs server-side with Zod
 - Always verify auth in Server Actions (`supabase.auth.getUser()`)
 - Always check user role before privileged operations
-- Never expose `SUPABASE_SERVICE_ROLE_KEY` to client
+- Never expose `SUPABASE_SECRET_KEY` to client
 - RLS must be active on all tables
 - Use `createClient()` (server) by default, `createAdminClient()` only for auth/admin ops
 
 ## Environment Variables
 No `.env.example` file exists. `.env.local` is gitignored and must be created manually on each machine.
 
+> **Variable names:** the code reads `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` — **not** the `ANON_KEY`/`SERVICE_ROLE_KEY` names used in Supabase's own docs. See `lib/supabase/client.ts`, `server.ts`, `proxy.ts` and `admin.ts`. Using the Supabase-documented names produces a confusing runtime failure, because the client is constructed with `undefined` as its key.
+
 **For local development** — get values from `supabase status --output env` after starting the local stack:
 ```
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY from supabase status --output env>
-SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<ANON_KEY from supabase status --output env>
+SUPABASE_SECRET_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
@@ -271,9 +291,9 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 **For production/preview** — managed via the Vercel–Supabase integration (auto-injected per environment):
 ```
-NEXT_PUBLIC_SUPABASE_URL      # Supabase project URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY # Supabase anon key (public, RLS-protected)
-SUPABASE_SERVICE_ROLE_KEY     # Service role key (server-only, bypasses RLS)
+NEXT_PUBLIC_SUPABASE_URL             # Supabase project URL
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY # Publishable/anon key (public, RLS-protected)
+SUPABASE_SECRET_KEY                  # Secret/service-role key (server-only, bypasses RLS)
 ```
 
 ## Local Development Setup

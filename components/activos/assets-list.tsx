@@ -83,6 +83,12 @@ export function AssetsList({
                         tabIndex={0}
                         onClick={() => onSelect(asset)}
                         onKeyDown={(event) => {
+                          // Los diálogos de AssetActions se renderizan dentro de esta fila.
+                          // Aunque Radix los portalea al <body>, los eventos de React siguen
+                          // burbujeando por el árbol de componentes, no por el DOM: sin este
+                          // guard, un espacio tipeado en cualquier input del diálogo abriría
+                          // el detalle del activo y se comería la tecla.
+                          if (event.target !== event.currentTarget) return
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault()
                             onSelect(asset)
@@ -103,7 +109,10 @@ export function AssetsList({
                         </TableCell>
                         <TableCell className="privacy-sensitive text-right font-mono">{fmtUsd(asset.current_value_usd || toUsd(asset.current_value_ars, 0, rate))}</TableCell>
                         <TableCell className="privacy-sensitive hidden text-right font-mono sm:table-cell">{fmtArs(valueArs)}</TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
+                        <TableCell
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
                           <AssetActions
                             asset={asset}
                             isAdmin={isAdmin}

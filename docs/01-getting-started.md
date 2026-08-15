@@ -80,8 +80,8 @@ Crea `.env.local` en la raíz del proyecto con los valores que muestra `supabase
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<Publishable key de supabase status>
-SUPABASE_SERVICE_ROLE_KEY=<Secret key de supabase status>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<Publishable key de supabase status>
+SUPABASE_SECRET_KEY=<Secret key de supabase status>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 

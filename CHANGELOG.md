@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] "Cantidad Justa" - 2026-08-15
+
+### New
+- **Montos derivados en gastos/ingresos sobre activos** — `registerAssetExpense`/`registerAssetIncome` (`lib/actions/investments.ts`) pasan a tener `spendCurrency`/`spendAmount` y `valueCurrency`/`valueAmount` opcionales: cuando no vienen, el monto fiat se deriva de `cantidad × precio unitario vigente` vía `resolveMovementAmount()`. Cripto deriva en USD (`crypto_prices`); acciones/CEDEARs/FCI/bonos derivan en ARS (`market_prices`, con fallback al precio manual cargado por Revaluar). Sin precio disponible la acción rechaza y la UI pide el monto a mano.
+- **`AssetView.live_unit_price`** — Nuevo campo (`LiveUnitPrice | null`) que expone el precio unitario resuelto. Cumple la invariante `price × quantity === current_value_*`, porque `computeAssetCurrentValue()` y el campo salen ahora del mismo resolutor.
+- **`lib/asset-valuation-utils.ts`** — Módulo puro y testeado con `resolveAssetUnitPrice()` / `resolveMovementAmount()` y la definición canónica de `QUANTITY_ASSET_TYPES`, que estaba duplicada entre `lib/actions/investments.ts` y `components/activos/constants.ts`.
+
+### Changed
+- **Un precio sincronizado de 0 pasa a contar como "sin precio"** — Antes `computeAssetCurrentValue()` solo chequeaba `!= null`, así que una fila de `crypto_prices`/`market_prices` con precio 0 (sync fallido, dato corrupto) valuaba la posición en 0 y la borraba del total de la cartera. Ahora `resolveAssetUnitPrice()` exige un precio estrictamente positivo: 0 y negativos caen al mismo fallback que "no hay cotización" (precio manual → costo base), y las operaciones que derivan montos piden el valor a mano en vez de registrar un movimiento de valor cero.
+- **Los movimientos derivados quedan en la moneda de cotización del activo** — Cripto deriva en USD y bursátiles en ARS, que puede no ser la moneda del costo base de la posición. En un gasto sobre un activo eso deja `realized_proceeds_*` y `realized_cost_*` en baldes distintos, resueltos al normalizar por FX en lectura (según el toggle de cotización de la cartera) en vez de congelar un tipo de cambio en la escritura. Para que los baldes coincidan se puede usar el override manual y elegir la moneda del costo.
+- **`registerAssetExpense`/`registerAssetIncome` devuelven el monto registrado** — El diálogo muestra en el toast el valor que efectivamente se guardó, que puede diferir del estimado si hubo un sync de precios entre el render y el envío.
+- **Consulta de precio puntual en el camino de escritura** — Ambas acciones resolvían el precio construyendo los mapas completos (`select("*")` sobre el historial entero de precios). Ahora usan `getAssetUnitPriceDirect()`, una consulta acotada al activo con `limit(1)` (cripto por `coin_id` y luego por ticker; bursátiles por `asset_class` + símbolo, con los comodines de LIKE escapados). Si esa consulta no devuelve un precio positivo, cae a los mapas completos: `marketPriceKey()` normaliza con `trim()` de ambos lados y por lo tanto matchea símbolos guardados con espacios, algo que un `ilike` no puede replicar porque solo puede recortar el término buscado. El fallback garantiza que la escritura nunca sea más estricta que el precio que la vista ya mostró.
+- **`needsManualAmount` en el resultado de ambas acciones** — Cuando el servidor no puede derivar el monto, el diálogo revela los campos de monto automáticamente en vez de pedir un valor cuyo campo está oculto detrás del toggle de override.
+
+### Fixed
+- **Espacio y Enter se perdían dentro de los diálogos de una posición** — La fila de `components/activos/assets-list.tsx` es `role="button"` con un `onKeyDown` que intercepta `" "`/`"Enter"`, hace `preventDefault()` y abre el modal de detalle; `AssetActions` renderiza sus siete diálogos dentro del subárbol de esa fila. Radix los portalea al `<body>`, pero React propaga los eventos sintéticos por el **árbol de componentes**, no por el DOM, así que cada tecla tipeada en un diálogo llegaba al handler de la fila. El handler ahora solo actúa cuando `event.target === event.currentTarget`, y la celda de acciones corta también la propagación de `keydown` (antes solo la de `click`).
+
 ## [0.24.0] "Proyecciones Bajo Control" - 2026-08-07
 
 ### Fixed

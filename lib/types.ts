@@ -398,10 +398,18 @@ export interface InvestmentMovement {
   updated_at: string
 }
 
+/** Precio unitario vigente de un activo, en la moneda en que se cotiza. */
+export interface LiveUnitPrice {
+  currency: "ARS" | "USD"
+  price: number
+}
+
 /** An open/closed position enriched with its current value split by currency bucket. */
 export interface AssetView extends Asset {
   current_value_ars: number
   current_value_usd: number
+  /** Precio unitario vigente, o null si cotiza por valor declarado o no hay precio sincronizado. Cumple `price × quantity === current_value_*`. */
+  live_unit_price: LiveUnitPrice | null
   /** Sum of principal_quantity across this asset's pending dual investments — a unit-count annotation, distinct from the value-bucket locked_ars/usd fields on the account summary. */
   locked_quantity: number
 }
