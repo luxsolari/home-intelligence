@@ -32,8 +32,8 @@ export const ASSET_TYPE_BADGE: Record<AssetType, string> = {
   hard_asset: "bg-stone-100 text-stone-800 dark:bg-stone-800/40 dark:text-stone-300",
 }
 
-/** Tipos con cantidad × precio (vs. valor declarado). */
-export const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci", "bond"]
+/** Tipos con cantidad × precio (vs. valor declarado). Definición única en lib/asset-valuation-utils. */
+export { QUANTITY_ASSET_TYPES } from "@/lib/asset-valuation-utils"
 
 export type RateKey = "crypto" | "oficial" | "mep"
 

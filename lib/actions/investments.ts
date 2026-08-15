@@ -20,6 +20,11 @@ import {
 } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import { toArs, toUsd } from "@/components/activos/constants"
+import {
+  QUANTITY_ASSET_TYPES,
+  resolveAssetUnitPrice,
+  resolveMovementAmount,
+} from "@/lib/asset-valuation-utils"
 import { toLocalDateString } from "@/lib/utils"
 import type {
   Account,
@@ -36,6 +41,7 @@ import type {
   InvestmentHistoryEntry,
   InvestmentOverview,
   InvestmentRates,
+  LiveUnitPrice,
   MarketPrice,
   PermissionScope,
   ValuationSnapshotPoint,
@@ -47,8 +53,6 @@ const INVESTMENT_CATEGORY = {
   withdraw: "00000000-0000-0000-0000-000000000011", // Transf. desde Cta. Inversión
   between: "00000000-0000-0000-0000-000000000012", // Transf. entre carteras
 } as const
-
-const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci", "bond"]
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -244,43 +248,56 @@ function getCryptoUnitPriceUsd(
   return price ? Number(price.price_usd) : null
 }
 
+/** Precio de mercado sincronizado de un activo bursátil, en ARS. */
+function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): number | null {
+  // Los FCI se buscan por nombre de fondo; el resto, por ticker.
+  const symbol = asset.type === "fci" ? asset.name : asset.ticker
+  if (!symbol) return null
+  const live = marketPrices.get(marketPriceKey(asset.type, symbol))
+  return live ? Number(live.price_ars) : null
+}
+
+/** Precio unitario vigente de un activo, o null si cotiza por valor declarado o no hay precio. */
+function getAssetUnitPrice(
+  asset: Asset,
+  prices: CryptoPriceMaps,
+  marketPrices: MarketPriceMaps,
+): LiveUnitPrice | null {
+  return resolveAssetUnitPrice(asset.type, {
+    cryptoPriceUsd: getCryptoUnitPriceUsd(asset, prices),
+    marketPriceArs: getMarketUnitPriceArs(asset, marketPrices),
+    manualUnitPriceUsd: asset.current_unit_price_usd,
+    manualUnitPriceArs: asset.current_unit_price_ars,
+  })
+}
+
 /** Current value of an open position, placed in its native currency bucket. */
 function computeAssetCurrentValue(
   asset: Asset,
   prices: CryptoPriceMaps,
   marketPrices: MarketPriceMaps,
 ): { value_ars: number; value_usd: number } {
-  const qty = Number(asset.quantity ?? 0)
-
-  if (asset.type === "crypto") {
-    const priceUsd = getCryptoUnitPriceUsd(asset, prices)
-    if (priceUsd != null && qty) {
-      return { value_ars: 0, value_usd: priceUsd * qty }
-    }
-    // Sin precio aún: usar costo como fallback.
-    return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+  const costFallback = {
+    value_ars: Number(asset.cost_basis_ars),
+    value_usd: Number(asset.cost_basis_usd),
   }
 
   if (asset.type === "real_estate" || asset.type === "hard_asset") {
     const ars = Number(asset.stated_value_ars ?? 0)
     const usd = Number(asset.stated_value_usd ?? 0)
     if (ars || usd) return { value_ars: ars, value_usd: usd }
-    return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+    return costFallback
   }
 
-  // stock / cedear / fci / bond → precio de mercado en vivo (por ticker o, en fci, por nombre)
-  if (qty) {
-    const symbol = asset.type === "fci" ? asset.name : asset.ticker
-    const live = symbol ? marketPrices.get(marketPriceKey(asset.type, symbol)) : undefined
-    if (live) return { value_ars: Number(live.price_ars) * qty, value_usd: 0 }
+  const qty = Number(asset.quantity ?? 0)
+  const unit = getAssetUnitPrice(asset, prices, marketPrices)
+  if (unit && qty) {
+    return unit.currency === "USD"
+      ? { value_ars: 0, value_usd: unit.price * qty }
+      : { value_ars: unit.price * qty, value_usd: 0 }
   }
-
-  // Sin sincronización aún: caer al precio manual cargado en el activo.
-  const unitUsd = Number(asset.current_unit_price_usd ?? 0)
-  const unitArs = Number(asset.current_unit_price_ars ?? 0)
-  if (unitUsd && qty) return { value_ars: 0, value_usd: unitUsd * qty }
-  if (unitArs && qty) return { value_ars: unitArs * qty, value_usd: 0 }
-  return { value_ars: Number(asset.cost_basis_ars), value_usd: Number(asset.cost_basis_usd) }
+  // Sin precio disponible: usar costo como fallback.
+  return costFallback
 }
 
 /**
@@ -480,6 +497,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
       ...raw,
       current_value_ars: value.value_ars,
       current_value_usd: value.value_usd,
+      live_unit_price: getAssetUnitPrice(raw, prices, marketPrices),
       locked_quantity: lockedQuantityByAsset.get(raw.id) ?? 0,
     }
     if (raw.status === "closed") {
@@ -1381,8 +1399,10 @@ export async function sellAsset(
 const assetExpenseSchema = z.object({
   assetId: z.string().uuid(),
   quantitySpent: z.number().positive(),
-  spendCurrency: z.enum(["ARS", "USD"]),
-  spendAmount: z.number().nonnegative(),
+  // Opcionales: si no vienen, el monto se deriva de cantidad × precio en vivo.
+  // Sirven como override cuando la operación se liquidó a un precio distinto al spot.
+  spendCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
+  spendAmount: z.number().nonnegative().nullable().optional(),
   categoryId: z.string().uuid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
@@ -1423,6 +1443,24 @@ export async function registerAssetExpense(
       return { success: false, error: "No podés gastar más cantidad de la que tenés" }
     }
 
+    // Monto fiat: override manual si vino, si no cantidad × precio en vivo.
+    const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
+    const override =
+      d.spendCurrency != null && d.spendAmount != null
+        ? { currency: d.spendCurrency, amount: d.spendAmount }
+        : null
+    const spend = resolveMovementAmount(
+      d.quantitySpent,
+      getAssetUnitPrice(a, prices, marketPrices),
+      override,
+    )
+    if (!spend) {
+      return {
+        success: false,
+        error: "Sin precio sincronizado para este activo: ingresá el monto del gasto a mano",
+      }
+    }
+
     const fraction = totalQty > 0 ? Math.min(1, d.quantitySpent / totalQty) : 1
     const costRemovedArs = Number(a.cost_basis_ars) * fraction
     const costRemovedUsd = Number(a.cost_basis_usd) * fraction
@@ -1442,8 +1480,8 @@ export async function registerAssetExpense(
     const movement = {
       account_id: a.account_id,
       type: "expense",
-      amount_ars: d.spendCurrency === "ARS" ? -d.spendAmount : 0,
-      amount_usd: d.spendCurrency === "USD" ? -d.spendAmount : 0,
+      amount_ars: spend.currency === "ARS" ? -spend.amount : 0,
+      amount_usd: spend.currency === "USD" ? -spend.amount : 0,
       quantity_delta: -d.quantitySpent,
       cost_basis_removed_ars: costRemovedArs,
       cost_basis_removed_usd: costRemovedUsd,
@@ -1470,8 +1508,9 @@ export async function registerAssetExpense(
 const assetIncomeSchema = z.object({
   assetId: z.string().uuid(),
   quantityReceived: z.number().positive(),
-  valueCurrency: z.enum(["ARS", "USD"]),
-  valueAmount: z.number().nonnegative(),
+  // Opcionales: si no vienen, el valor se deriva de cantidad × precio en vivo.
+  valueCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
+  valueAmount: z.number().nonnegative().nullable().optional(),
   categoryId: z.string().uuid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
@@ -1507,6 +1546,24 @@ export async function registerAssetIncome(
     const accountPermission = await canMutateInvestmentAccount(a.account_id, profile)
     if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
+    // Valor fiat acreditado: override manual si vino, si no cantidad × precio en vivo.
+    const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
+    const override =
+      d.valueCurrency != null && d.valueAmount != null
+        ? { currency: d.valueCurrency, amount: d.valueAmount }
+        : null
+    const value = resolveMovementAmount(
+      d.quantityReceived,
+      getAssetUnitPrice(a, prices, marketPrices),
+      override,
+    )
+    if (!value) {
+      return {
+        success: false,
+        error: "Sin precio sincronizado para este activo: ingresá el valor recibido a mano",
+      }
+    }
+
     const assetPayload = {
       id: a.id,
       quantity: Number(a.quantity ?? 0) + d.quantityReceived,
@@ -1516,8 +1573,8 @@ export async function registerAssetIncome(
     const movement = {
       account_id: a.account_id,
       type: "income",
-      amount_ars: d.valueCurrency === "ARS" ? d.valueAmount : 0,
-      amount_usd: d.valueCurrency === "USD" ? d.valueAmount : 0,
+      amount_ars: value.currency === "ARS" ? value.amount : 0,
+      amount_usd: value.currency === "USD" ? value.amount : 0,
       quantity_delta: d.quantityReceived,
       category_id: d.categoryId,
       movement_date: d.date,
