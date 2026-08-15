@@ -198,7 +198,7 @@ document.cookie.split(";").forEach(c => {
 ```bash
 # .env.local
 NEXT_PUBLIC_SUPABASE_URL=tu_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=tu_key
 ```
 
 3. Reinicia servidor después de cambiar .env
@@ -248,8 +248,8 @@ Error: Supabase URL and Key are required
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJxxx...
-SUPABASE_SERVICE_ROLE_KEY=eyJxxx...
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJxxx...
+SUPABASE_SECRET_KEY=eyJxxx...
 ```
 
 2. Obtén credenciales de Supabase Dashboard:
