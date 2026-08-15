@@ -12,11 +12,30 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.24.0";
+export const APP_VERSION = "0.25.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.25.0",
+    date: "2026-08-15",
+    title: "Cantidad Justa",
+    changes: [
+      {
+        type: "new",
+        title: "Gastos e ingresos sobre una posición se cargan solo con la cantidad",
+        description:
+          "Al registrar un gasto o un ingreso sobre una posición (por ejemplo, pagar con la tarjeta de una cripto o recibir cashback), ya no hace falta calcular a mano el equivalente en pesos o dólares: alcanza con la cantidad, y el valor se deriva de la cotización vigente del activo. Si la operación se liquidó a un precio distinto al de mercado, “Especificar el valor real” permite cargarlo igual que antes. Los activos que todavía no tienen cotización sincronizada siguen pidiendo el monto a mano.",
+      },
+      {
+        type: "fixed",
+        title: "La barra espaciadora cerraba los diálogos de una posición",
+        description:
+          "En Activos, escribir un espacio dentro de cualquier diálogo de una posición (Gasto, Ingreso, Vender, Comprar más, Swap, Mover, Revaluar) se comía la tecla y abría el detalle del activo por encima. Enter tampoco enviaba el formulario. Los diálogos ahora ignoran las teclas de la fila que los contiene.",
+      },
+    ],
+  },
   {
     version: "0.24.0",
     date: "2026-08-07",

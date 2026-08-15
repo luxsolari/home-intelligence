@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] "Cantidad Justa" - 2026-08-15
+
+### New
+- **Montos derivados en gastos/ingresos sobre activos** — `registerAssetExpense`/`registerAssetIncome` (`lib/actions/investments.ts`) pasan a tener `spendCurrency`/`spendAmount` y `valueCurrency`/`valueAmount` opcionales: cuando no vienen, el monto fiat se deriva de `cantidad × precio unitario vigente` vía `resolveMovementAmount()`. Cripto deriva en USD (`crypto_prices`); acciones/CEDEARs/FCI/bonos derivan en ARS (`market_prices`, con fallback al precio manual cargado por Revaluar). Sin precio disponible la acción rechaza y la UI pide el monto a mano.
+- **`AssetView.live_unit_price`** — Nuevo campo (`LiveUnitPrice | null`) que expone el precio unitario resuelto. Cumple la invariante `price × quantity === current_value_*`, porque `computeAssetCurrentValue()` y el campo salen ahora del mismo resolutor.
+- **`lib/asset-valuation-utils.ts`** — Módulo puro y testeado con `resolveAssetUnitPrice()` / `resolveMovementAmount()` y la definición canónica de `QUANTITY_ASSET_TYPES`, que estaba duplicada entre `lib/actions/investments.ts` y `components/activos/constants.ts`.
+
+### Fixed
+- **Espacio y Enter se perdían dentro de los diálogos de una posición** — La fila de `components/activos/assets-list.tsx` es `role="button"` con un `onKeyDown` que intercepta `" "`/`"Enter"`, hace `preventDefault()` y abre el modal de detalle; `AssetActions` renderiza sus siete diálogos dentro del subárbol de esa fila. Radix los portalea al `<body>`, pero React propaga los eventos sintéticos por el **árbol de componentes**, no por el DOM, así que cada tecla tipeada en un diálogo llegaba al handler de la fila. El handler ahora solo actúa cuando `event.target === event.currentTarget`, y la celda de acciones corta también la propagación de `keydown` (antes solo la de `click`).
+
 ## [0.24.0] "Proyecciones Bajo Control" - 2026-08-07
 
 ### Fixed
