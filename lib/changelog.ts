@@ -12,11 +12,48 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.23.1";
+export const APP_VERSION = "0.24.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.24.0",
+    date: "2026-08-07",
+    title: "Proyecciones Bajo Control",
+    changes: [
+      {
+        type: "fixed",
+        title: "Porcentajes de Ahorro/Gasto estimado fuera de rango",
+        description:
+          "Gasto estimado reutilizaba por error el ingreso proyectado de Ahorro estimado como denominador propio, y ningún cálculo protegía contra un ingreso proyectado cercano a cero, lo que podía mostrar porcentajes de miles de por ciento. Ahora ambas tarjetas comparten un único cálculo y, si el ingreso proyectado es demasiado chico para que un porcentaje tenga sentido, se muestra el monto en pesos en su lugar.",
+      },
+      {
+        type: "fixed",
+        title: "Configuración de proyecciones no persistía a nivel hogar",
+        description:
+          "Los cambios en Proyecciones (Admin > Sistema) se guardaban como preferencia personal de quien los editaba en vez de aplicarse a todo el hogar. Ahora usan la configuración global del sistema, igual que Transacciones.",
+      },
+      {
+        type: "improved",
+        title: "Modelo de proyección unificado",
+        description:
+          "Ahorro estimado y Gasto estimado ahora comparten un único modelo, sensibilidad y toggle de transferencias en vez de configurarse por separado.",
+      },
+      {
+        type: "new",
+        title: "Gastos programados en la proyección",
+        description:
+          "Gasto estimado puede incorporar los movimientos programados de Bola de Cristal como piso del gasto proyectado del resto del mes, sin sumarlos por separado al cálculo estadístico.",
+      },
+      {
+        type: "fixed",
+        title: "Cálculo de mes y días transcurridos ignoraba la zona horaria",
+        description:
+          "El mes y los días transcurridos usados en las proyecciones se calculaban con el reloj del servidor en vez de la zona horaria configurada, lo que cerca de la medianoche podía consultar el mes incorrecto.",
+      },
+    ],
+  },
   {
     version: "0.23.1",
     date: "2026-08-01",

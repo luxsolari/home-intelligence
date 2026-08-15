@@ -587,12 +587,15 @@ await supabase.from('profiles').delete()  // Mejor, usa RLS
 
 ### Claves de Proyecciones (actuales)
 
-Defaults recomendados para instalación nueva o reset:
+Configuración global (tabla `settings`, admin-only vía `upsertGlobalSetting`/`getGlobalSetting`).
+Un único modelo aplica a ingresos y gastos: Ahorro estimado y Gasto estimado son
+dos vistas de la misma proyección, no configuraciones independientes. Ver
+`docs/superpowers/specs/2026-08-07-projection-kpis-rework-design.md`.
 
-- `projection_model`: `prorated_current`
-- `projection_sensitivity`: `normal`
-- `expense_projection_include_transfers`: `false`
-- `savings_projection_include_transfers`: `false`
+- `projection_model`: `prorated_current` | `actual_to_date` | `last_month` (default `prorated_current`)
+- `projection_sensitivity`: `conservative` | `normal` | `aggressive` (default `normal`)
+- `projection_include_transfers`: `true` | `false` (default `true`)
+- `projection_include_scheduled_expenses`: `true` | `false` (default `true`) — gasto proyectado usa como piso lo ya ocurrido más lo programado en Bola de Cristal, sin sumarlo al valor estadístico
 
 ### Checklist de migración de settings
 

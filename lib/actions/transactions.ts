@@ -719,7 +719,12 @@ export async function deleteTransaction(id: string): Promise<{
   return { success: true }
 }
 
-export async function getMonthlyTotals(year: number, month: number) {
+export async function getMonthlyTotals(
+  year: number,
+  month: number,
+  options: { isProjected?: boolean } = {},
+) {
+  const { isProjected = false } = options
   const supabase = await createClient()
   const scope = await getDataScope()
 
@@ -737,7 +742,7 @@ export async function getMonthlyTotals(year: number, month: number) {
       is_account_opening_balance,
       category:categories(is_savings_transfer)
     `)
-    .eq("is_projected", false)
+    .eq("is_projected", isProjected)
     .eq("year", year)
     .eq("month", month)
 

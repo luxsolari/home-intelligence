@@ -4,7 +4,9 @@ import {
   calculateMonthOverMonthChange,
   calculateSavingsRate,
   getCurrentWeight,
+  isProjectionDegenerate,
   resolveExpenseProjectedValue,
+  resolveExpenseProjectedValueWithFloor,
   resolveIncomeProjectedValue,
   resolveProjectionModel,
   resolveProjectionSensitivity,
@@ -70,5 +72,36 @@ describe("projections math", () => {
 
     expect(conservative).toBeLessThan(normal)
     expect(normal).toBeLessThan(aggressive)
+  })
+
+  it("flags degenerate rates: non-positive income or |rate| over the threshold", () => {
+    expect(isProjectionDegenerate(0, 40)).toBe(true)
+    expect(isProjectionDegenerate(-100, 40)).toBe(true)
+    expect(isProjectionDegenerate(100, 301)).toBe(true)
+    expect(isProjectionDegenerate(100, -301)).toBe(true)
+  })
+
+  it("does not flag a normal rate as degenerate", () => {
+    expect(isProjectionDegenerate(100, 40)).toBe(false)
+    expect(isProjectionDegenerate(100, -40)).toBe(false)
+    expect(isProjectionDegenerate(100, 300)).toBe(false)
+  })
+
+  it("expense floor: returns the statistical value when scheduled expenses are excluded", () => {
+    expect(resolveExpenseProjectedValueWithFloor("prorated_current", 600, 450, 200, false)).toBe(600)
+  })
+
+  it("expense floor: floors up to the known total when it exceeds the statistical estimate", () => {
+    // known = actual 450 + scheduled 300 = 750, which is greater than the statistical 600
+    expect(resolveExpenseProjectedValueWithFloor("prorated_current", 600, 450, 300, true)).toBe(750)
+  })
+
+  it("expense floor: keeps the statistical estimate when it already exceeds the known total", () => {
+    // known = actual 450 + scheduled 50 = 500, which is less than the statistical 600
+    expect(resolveExpenseProjectedValueWithFloor("prorated_current", 600, 450, 50, true)).toBe(600)
+  })
+
+  it("expense floor: is a no-op under actual_to_date regardless of the toggle", () => {
+    expect(resolveExpenseProjectedValueWithFloor("actual_to_date", 450, 450, 300, true)).toBe(450)
   })
 })

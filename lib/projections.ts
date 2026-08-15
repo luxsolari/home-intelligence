@@ -89,3 +89,22 @@ export function resolveProjectionSensitivity(
 
   return fallback
 }
+
+export const PROJECTION_DEGENERATE_RATE_THRESHOLD = 300
+
+export function isProjectionDegenerate(income: number, rate: number): boolean {
+  return income <= 0 || Math.abs(rate) > PROJECTION_DEGENERATE_RATE_THRESHOLD
+}
+
+export function resolveExpenseProjectedValueWithFloor(
+  model: ProjectionModel,
+  statisticalExpenses: number,
+  currentExpenses: number,
+  scheduledExpensesRemaining: number,
+  includeScheduledExpenses: boolean,
+): number {
+  if (model === "actual_to_date" || !includeScheduledExpenses) return statisticalExpenses
+
+  const knownExpenses = currentExpenses + scheduledExpensesRemaining
+  return Math.max(statisticalExpenses, knownExpenses)
+}
