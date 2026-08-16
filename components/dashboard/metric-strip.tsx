@@ -65,7 +65,8 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
           className={cn(
             "privacy-sensitive",
             !hasNumericChange && "text-muted-foreground",
-            hasNumericChange && (isFavorable ? "text-income" : "text-expense"),
+            // Sin color cuando change es exactamente 0: ni favorable ni desfavorable.
+            (isPositive || isNegative) && (isFavorable ? "text-income" : "text-expense"),
           )}
         >
           {hasNumericChange ? `${isPositive ? "+" : ""}${change.toFixed(2)}%` : "N/A"}
