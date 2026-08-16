@@ -131,7 +131,12 @@ export function ProjectionCard({
               <SplitBar split={projectedSplit} height="thick" />
               {projectedSplit.mode === "ratio" && (
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="privacy-sensitive font-serif text-2xl font-bold tracking-tight text-income [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums] whitespace-nowrap",
+                      projectedSplit.savingsPercent < 0 ? "text-expense" : "text-income",
+                    )}
+                  >
                     {formatPercent(projectedSplit.savingsPercent)}
                   </span>
                   <span className="privacy-sensitive font-mono text-sm text-expense [font-variant-numeric:tabular-nums] whitespace-nowrap">
@@ -150,7 +155,12 @@ export function ProjectionCard({
               <SplitBar split={actualSplit} height="thin" />
               {actualSplit.mode === "ratio" && (
                 <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                  <span className="privacy-sensitive font-mono text-income [font-variant-numeric:tabular-nums]">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono [font-variant-numeric:tabular-nums]",
+                      actualSplit.savingsPercent < 0 ? "text-expense" : "text-income",
+                    )}
+                  >
                     {formatPercent(actualSplit.savingsPercent)}
                   </span>
                   <span className="privacy-sensitive font-mono text-expense [font-variant-numeric:tabular-nums]">
