@@ -5,6 +5,10 @@
 
 # dependencies
 /node_modules
+.pnpm-store/
+
+# macOS
+.DS_Store
 
 # next.js
 /.next/

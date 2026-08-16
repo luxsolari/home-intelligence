@@ -1,12 +1,13 @@
 {
   "name": "home-intelligence",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "scripts": {
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint . && pnpm lint:dates",
     "lint:dates": "node scripts/validate-date-contract.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "next start"
