@@ -21,12 +21,15 @@ Family finance management web app for the Argentine market with multi-currency s
 
 ```bash
 pnpm dev            # Start dev server (localhost:3000)
-pnpm build          # Production build (TS errors ignored in config)
-pnpm lint           # ESLint + date contract validation
+pnpm build          # Production build (fails on TypeScript errors)
+pnpm typecheck      # tsc --noEmit — type errors only, much faster than a full build
+pnpm lint           # ESLint + date contract validation (does NOT type check)
 pnpm lint:dates     # Check for risky date patterns (bare new Date() on date-only fields)
 pnpm test           # Run vitest tests
 pnpm test:watch     # Watch mode tests
 ```
+
+> **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
 
 ## Project Structure
 
@@ -355,6 +358,7 @@ Root-level files:
 - **Keep docs in sync**: After any feature or refactor, update affected docs in `docs/` before creating new doc files
 - **Ask questions**: When design choices are ambiguous or a task needs clarification, ask before proceeding — do not guess and implement
 - **No `any` types**: Use proper TypeScript types from `lib/types.ts`
+- **Type check before committing**: Run `pnpm typecheck` after touching any `.ts`/`.tsx` file. `pnpm lint` does not type check, so a green lint is not evidence the code compiles
 - **No debug logs in commits**: Remove `[v0]` console.logs before committing
 - **Test date handling**: Run `pnpm lint:dates` after touching any date-related code
 - **Responsive-first**: Never design for a single screen size; solutions must be validated across the full spectrum (large monitor → laptop → notebook → tablet → mobile)

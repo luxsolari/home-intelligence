@@ -20,7 +20,7 @@
 - **Every currency and percentage value keeps its `privacy-sensitive` class.** Privacy mode blurs via `[data-privacy-mode="on"]`; dropping the class silently breaks it.
 - **Percentage formatting stays `.toFixed(2)` + `%`**, matching current output (`34.97%`). Do not switch to `Intl.NumberFormat` — that is an unrelated change.
 - **Test files live at `lib/**/*.test.ts`.** The vitest environment is `node`; there is no DOM. Do not attempt to render React in a test.
-- **Run `pnpm exec tsc --noEmit` before every commit that touches a `.ts`/`.tsx` file.** This is not optional and not covered by anything else: `pnpm lint` is `eslint . && pnpm lint:dates` and does no type checking, and `next build` has TS errors disabled in config. `tsc --noEmit` passes clean on the tree this plan starts from, so any error it reports is yours.
+- **Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file.** `pnpm lint` is `eslint . && pnpm lint:dates` and does no type checking. `pnpm typecheck` passes clean on the tree this plan starts from, so any error it reports is yours.
 - Run `pnpm lint` and `pnpm test` before every commit.
 
 ---
@@ -44,7 +44,7 @@ git cherry-pick 663caf4 d257c36
 
 - [ ] **Step 2: Confirm a clean starting point**
 
-Run: `git status && pnpm exec tsc --noEmit && pnpm test`
+Run: `git status && pnpm typecheck && pnpm test`
 Expected: working tree clean apart from untracked files that predate this work (`.DS_Store`, `.pnpm-store/`), `tsc` reports no errors, tests pass.
 
 If `tsc` reports errors here, stop — the baseline is not clean and this plan's type gate is unusable until that is resolved.
@@ -317,7 +317,7 @@ Expected: PASS — 11 tests
 
 - [ ] **Step 5: Run the full suite, typecheck and lint**
 
-Run: `pnpm test && pnpm exec tsc --noEmit && pnpm lint`
+Run: `pnpm test && pnpm typecheck && pnpm lint`
 Expected: all pass, no new lint errors
 
 - [ ] **Step 6: Commit**
@@ -534,7 +534,7 @@ export function ProjectionCard({
 
 - [ ] **Step 2: Verify it typechecks and lints**
 
-Run: `pnpm exec tsc --noEmit && pnpm lint`
+Run: `pnpm typecheck && pnpm lint`
 Expected: no errors
 
 Note: the component is not yet rendered anywhere, so there is nothing to see in the browser at this step. That is expected — Task 5 wires it in.
@@ -659,7 +659,7 @@ export function MetricStrip({ left, right }: MetricStripProps) {
 
 - [ ] **Step 2: Verify it typechecks and lints**
 
-Run: `pnpm exec tsc --noEmit && pnpm lint`
+Run: `pnpm typecheck && pnpm lint`
 Expected: no errors
 
 - [ ] **Step 3: Commit**
@@ -708,7 +708,7 @@ In `components/dashboard/saldo-actual-card.tsx:56`, add `h-full`:
 
 - [ ] **Step 3: Verify typecheck and lint**
 
-Run: `pnpm exec tsc --noEmit && pnpm lint`
+Run: `pnpm typecheck && pnpm lint`
 Expected: no errors
 
 - [ ] **Step 4: Commit**
@@ -924,7 +924,7 @@ Note the titles: `Balance del mes` has no `<br />` and no `(a la fecha)` — tha
 
 - [ ] **Step 4: Verify typecheck, lint and the full test suite**
 
-Run: `pnpm exec tsc --noEmit && pnpm lint && pnpm test`
+Run: `pnpm typecheck && pnpm lint && pnpm test`
 
 Expected: all pass, and `tsc` is now clean again — the four call sites that broke it in Step 1 are gone. `pnpm lint` includes `lint:dates`, which matters because `SaldoActualCard` imports `formatDateOnlyCompactAR`; no date logic changed, so it must stay clean.
 
@@ -1086,10 +1086,10 @@ Expected: both read `0.26.0`
 
 - [ ] **Step 6: Final full verification**
 
-Run: `pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm build`
+Run: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`
 Expected: all pass.
 
-`tsc --noEmit` leads deliberately: `next build` has TS errors disabled in config, so a green build proves nothing about types.
+`pnpm typecheck` leads because it is far faster than a full build — but `pnpm build` now also fails on type errors, so this is belt and braces.
 
 - [ ] **Step 7: Commit**
 
@@ -1104,7 +1104,7 @@ git commit -m "chore: bump to 0.26.0 and update changelogs"
 
 **Why there are no component tests.** `vitest.config.ts` sets `environment: "node"` and `include: ["lib/**/*.test.ts"]`. There is no React Testing Library, no jsdom. Adding that infrastructure is outside this spec's scope. That is why Task 1 extracts every branch worth testing — clamping, degenerate mode, chip omission — into pure functions in `lib/`, and why Task 6 verifies the rest in a real browser rather than pretending a test covers it.
 
-**Why `tsc --noEmit` is a required gate.** Nothing else in this repo type checks. `pnpm lint` is `eslint . && pnpm lint:dates`; `next build` has TS errors disabled per CLAUDE.md. This plan changes typed prop interfaces across four components, so a mistyped prop name would otherwise pass every gate and fail at runtime. The baseline tree passes `tsc` clean, so there is no pre-existing noise to filter out.
+**Why `pnpm typecheck` is a required gate.** `pnpm lint` is `eslint . && pnpm lint:dates` and does not type check. This plan changes typed prop interfaces across four components, so a mistyped prop name would pass lint and fail at runtime. `pnpm build` catches type errors too, but takes minutes rather than seconds. The baseline tree is clean, so there is no pre-existing noise to filter out.
 
 **Accepted duplication: `formatCurrency`.** After this plan, `kpi-cards.tsx`, `saldo-actual-card.tsx` and `projection-card.tsx` each define their own identical `Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" })` helper. This is deliberate. The codebase has 27 such inline formatters and no shared helper; extracting one for three files while leaving 24 untouched would make the inconsistency worse, not better. A repo-wide sweep is the right fix and is out of scope here.
 

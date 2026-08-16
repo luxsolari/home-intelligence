@@ -7,6 +7,7 @@
     "dev": "next dev",
     "lint": "eslint . && pnpm lint:dates",
     "lint:dates": "node scripts/validate-date-contract.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "next start"
