@@ -53,7 +53,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
   const showBreakdown = currentMonthNetARS !== undefined && prevMonthClosingARS !== undefined
 
   return (
-    <Card className="border border-border flex flex-col">
+    <Card className="border border-border h-full flex flex-col">
       <CardContent className="p-4 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0 space-y-1">
@@ -73,7 +73,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
 
             <p
               className={cn(
-                "privacy-sensitive break-words font-serif text-xl font-bold leading-tight tracking-tight [font-variant-numeric:tabular-nums]",
+                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold leading-tight tracking-tight [font-variant-numeric:tabular-nums]",
                 valueVariant === "income" && "text-income",
                 valueVariant === "expense" && "text-expense",
               )}
