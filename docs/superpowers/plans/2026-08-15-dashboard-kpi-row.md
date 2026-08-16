@@ -8,6 +8,8 @@
 
 **Tech Stack:** Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS v4, shadcn/ui, Vitest.
 
+**Task order:** 0 branch → 1 pure helpers (TDD) → 2 `ProjectionCard` → 3 `MetricStrip` → 4 `SaldoActualCard` typography → 5 `KPICard` reduction + composition (atomic, the first visible change) → 6 browser verification → 7 version bump.
+
 ## Global Constraints
 
 - **No changes to projection math.** `lib/projections.ts` and the computation block in `app/(dashboard)/page.tsx` are untouched. `KPICardsProps.data` keeps its exact current shape.
@@ -18,7 +20,34 @@
 - **Every currency and percentage value keeps its `privacy-sensitive` class.** Privacy mode blurs via `[data-privacy-mode="on"]`; dropping the class silently breaks it.
 - **Percentage formatting stays `.toFixed(2)` + `%`**, matching current output (`34.97%`). Do not switch to `Intl.NumberFormat` — that is an unrelated change.
 - **Test files live at `lib/**/*.test.ts`.** The vitest environment is `node`; there is no DOM. Do not attempt to render React in a test.
+- **Run `pnpm exec tsc --noEmit` before every commit that touches a `.ts`/`.tsx` file.** This is not optional and not covered by anything else: `pnpm lint` is `eslint . && pnpm lint:dates` and does no type checking, and `next build` has TS errors disabled in config. `tsc --noEmit` passes clean on the tree this plan starts from, so any error it reports is yours.
 - Run `pnpm lint` and `pnpm test` before every commit.
+
+---
+
+### Task 0: Branch
+
+This work is unrelated to `fix/activos-dialog-keydown-and-derived-amounts`, which is the branch the spec and plan were committed on.
+
+**Files:** none
+
+- [ ] **Step 1: Branch from main and bring the docs along**
+
+```bash
+git checkout main
+git pull
+git checkout -b feat/dashboard-kpi-row-tiers
+git cherry-pick 663caf4 d257c36
+```
+
+`663caf4` is the design spec, `d257c36` is this plan. Cherry-picking them means the docs travel with the implementation instead of stranding on the activos branch.
+
+- [ ] **Step 2: Confirm a clean starting point**
+
+Run: `git status && pnpm exec tsc --noEmit && pnpm test`
+Expected: working tree clean apart from untracked files that predate this work (`.DS_Store`, `.pnpm-store/`), `tsc` reports no errors, tests pass.
+
+If `tsc` reports errors here, stop — the baseline is not clean and this plan's type gate is unusable until that is resolved.
 
 ---
 
@@ -123,6 +152,28 @@ describe("resolveProjectionSplit", () => {
     expect(split.expenseBarWidth).toBe(0)
     expect(split.savingsAmount).toBe(-5_000)
     expect(split.expenseAmount).toBe(5_000)
+  })
+
+  it("resuelve cada fila de forma independiente: proyectado y a la fecha pueden diferir", () => {
+    // Caso real a principio de mes: todavia no entro el sueldo, asi que lo real
+    // es degenerado, pero la proyeccion ya tiene sentido.
+    const projected = resolveProjectionSplit({
+      isDegenerate: false,
+      savingsRate: 30,
+      expenseRate: 70,
+      savingsAmount: 300,
+      expenseAmount: 700,
+    })
+    const actual = resolveProjectionSplit({
+      isDegenerate: true,
+      savingsRate: 0,
+      expenseRate: 0,
+      savingsAmount: -900,
+      expenseAmount: 900,
+    })
+
+    expect(projected.mode).toBe("ratio")
+    expect(actual.mode).toBe("amounts")
   })
 })
 
@@ -262,11 +313,11 @@ export function buildProjectionConfigChips(
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm vitest run lib/kpi-projection-display.test.ts`
-Expected: PASS — 10 tests
+Expected: PASS — 11 tests
 
-- [ ] **Step 5: Run the full suite and lint**
+- [ ] **Step 5: Run the full suite, typecheck and lint**
 
-Run: `pnpm test && pnpm lint`
+Run: `pnpm test && pnpm exec tsc --noEmit && pnpm lint`
 Expected: all pass, no new lint errors
 
 - [ ] **Step 6: Commit**
@@ -476,10 +527,15 @@ export function ProjectionCard({
 }
 ```
 
+**Two behaviors to preserve exactly as written:**
+
+- **The two rows resolve independently.** `projectedIsDegenerate` and `actualIsDegenerate` are computed separately in `page.tsx`, so the card can legitimately show a split bar on top and currency amounts below. This is the common state early in a month: actuals are degenerate before payday income posts while the projection is already meaningful. Do not add a rule forcing both rows into the same mode — each row tells the truth about its own data.
+- **`font-serif` vs `font-mono` is a semantic convention, not a visual one.** `--font-serif` and `--font-mono` both resolve to Space Mono (`app/globals.css:105-106`). The codebase uses `font-serif` for hero values and `font-mono` for secondary figures. The component above follows that. Do not "fix" the apparent inconsistency by collapsing them.
+
 - [ ] **Step 2: Verify it typechecks and lints**
 
-Run: `pnpm lint`
-Expected: no errors for `components/dashboard/projection-card.tsx`
+Run: `pnpm exec tsc --noEmit && pnpm lint`
+Expected: no errors
 
 Note: the component is not yet rendered anywhere, so there is nothing to see in the browser at this step. That is expected — Task 5 wires it in.
 
@@ -528,9 +584,12 @@ interface MetricStripProps {
 }
 
 function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "end" }) {
-  const hasNumericChange = typeof item.change === "number"
-  const isPositive = hasNumericChange && item.change > 0
-  const isNegative = hasNumericChange && item.change < 0
+  // Se copia a una const local para que TypeScript estreche el tipo: el
+  // estrechamiento sobre item.change (acceso a propiedad) es mas fragil.
+  const change = item.change
+  const hasNumericChange = change !== null
+  const isPositive = hasNumericChange && change > 0
+  const isNegative = hasNumericChange && change < 0
   const isFavorable = item.variant === "expense" ? isNegative : isPositive
 
   return (
@@ -573,7 +632,7 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
             hasNumericChange && (isFavorable ? "text-income" : "text-expense"),
           )}
         >
-          {hasNumericChange ? `${isPositive ? "+" : ""}${item.change.toFixed(2)}%` : "N/A"}
+          {hasNumericChange ? `${isPositive ? "+" : ""}${change.toFixed(2)}%` : "N/A"}
         </span>
         {item.changeLabel && <span className="text-muted-foreground">{item.changeLabel}</span>}
       </span>
@@ -583,7 +642,8 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
 
 export function MetricStrip({ left, right }: MetricStripProps) {
   return (
-    <Card className="border border-border">
+    // py-0 es necesario: Card trae py-6 propio, que haria la franja ~48px mas alta.
+    <Card className="border border-border py-0">
       <CardContent className="grid grid-cols-2 items-center gap-0 p-0">
         <div className="px-4 py-3">
           <StripHalf item={left} align="start" />
@@ -599,8 +659,8 @@ export function MetricStrip({ left, right }: MetricStripProps) {
 
 - [ ] **Step 2: Verify it typechecks and lints**
 
-Run: `pnpm lint`
-Expected: no errors for `components/dashboard/metric-strip.tsx`
+Run: `pnpm exec tsc --noEmit && pnpm lint`
+Expected: no errors
 
 - [ ] **Step 3: Commit**
 
@@ -611,43 +671,18 @@ git commit -m "feat: add ingresos/gastos metric strip"
 
 ---
 
-### Task 4: Normalize KPICard and SaldoActualCard typography
+### Task 4: SaldoActualCard typography
 
-Removes the two remaining causes of misalignment: hardcoded title line breaks and the one-off value type scale.
+Small and self-contained: removes the one-off type scale that keeps the hero value from sharing a baseline with its neighbors. Compiles and is reviewable on its own.
 
 **Files:**
-- Modify: `components/dashboard/kpi-cards.tsx` (the `KPICard` function, lines 30-125)
-- Modify: `components/dashboard/saldo-actual-card.tsx:74-82`
+- Modify: `components/dashboard/saldo-actual-card.tsx:56, 74-82`
 
 **Interfaces:**
 - Consumes: nothing new.
-- Produces: `KPICard` with an unchanged prop signature. Task 5 still renders it for Balance del mes.
+- Produces: nothing new. Props unchanged.
 
-- [ ] **Step 1: Add tabular numerals to the KPICard value**
-
-In `components/dashboard/kpi-cards.tsx`, in `KPICard`, replace the value `<p>` className:
-
-```tsx
-            <p
-              className={cn(
-                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums]",
-                resolvedValueVariant === "income" && "text-income",
-                resolvedValueVariant === "expense" && "text-expense",
-              )}
-            >
-```
-
-- [ ] **Step 2: Remove the floored footer**
-
-In the same file, in `KPICard`, replace `"mt-auto pt-3 flex items-center gap-1 text-xs"` with:
-
-```tsx
-          <div className="pt-3 flex items-center gap-1 text-xs">
-```
-
-Rationale: `mt-auto` pushed the change row to the bottom of a stretched card, which is what produced the void. With comparable content in tier 1 there is nothing to push against.
-
-- [ ] **Step 3: Align the SaldoActualCard value to the same scale**
+- [ ] **Step 1: Align the value to the shared scale**
 
 In `components/dashboard/saldo-actual-card.tsx`, replace the value `<p>` className (currently `text-xl` with `break-words`):
 
@@ -661,7 +696,9 @@ In `components/dashboard/saldo-actual-card.tsx`, replace the value `<p>` classNa
             >
 ```
 
-- [ ] **Step 4: Give SaldoActualCard the same height contract as KPICard**
+`break-words` is dropped because tier 1 gives this card ~490px at desktop — the value no longer needs to wrap, and wrapping is what broke its baseline against the other cards.
+
+- [ ] **Step 2: Give it the same height contract as KPICard**
 
 In `components/dashboard/saldo-actual-card.tsx:56`, add `h-full`:
 
@@ -669,32 +706,129 @@ In `components/dashboard/saldo-actual-card.tsx:56`, add `h-full`:
     <Card className="border border-border h-full flex flex-col">
 ```
 
-- [ ] **Step 5: Verify lint passes**
+- [ ] **Step 3: Verify typecheck and lint**
 
-Run: `pnpm lint`
+Run: `pnpm exec tsc --noEmit && pnpm lint`
 Expected: no errors
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add components/dashboard/kpi-cards.tsx components/dashboard/saldo-actual-card.tsx
-git commit -m "refactor: normalize KPI card value typography and height contract"
+git add components/dashboard/saldo-actual-card.tsx
+git commit -m "refactor: align saldo actual value to the shared KPI type scale"
 ```
 
 ---
 
-### Task 5: Two-tier composition
+### Task 5: Reduce KPICard and compose the two tiers
 
-The task that actually changes what the user sees. Deletes the two projection `KPICard` calls and both Ingresos/Gastos `KPICard` calls.
+**This is one atomic change.** Reducing `KPICardProps` and deleting the call sites that use the removed props cannot be split — the tree does not compile between them. It is also the task that changes what the user actually sees.
 
 **Files:**
-- Modify: `components/dashboard/kpi-cards.tsx` (the `KPICards` function, lines 157-320)
+- Modify: `components/dashboard/kpi-cards.tsx` (imports, `KPICardProps`, `KPICard`, and the whole `KPICards` body)
 
 **Interfaces:**
-- Consumes: `ProjectionCard` (Task 2), `MetricStrip` (Task 3), `KPICard` (Task 4).
-- Produces: `KPICards` with an unchanged prop signature — `app/(dashboard)/page.tsx` needs no edit.
+- Consumes: `ProjectionCard` (Task 2), `MetricStrip` and `MetricStripItem` (Task 3).
+- Produces: `KPICards` with an **unchanged** public prop signature — `app/(dashboard)/page.tsx` needs no edit. `KPICard` becomes internal-only with a reduced signature.
 
-- [ ] **Step 1: Update the imports**
+- [ ] **Step 1: Replace `KPICardProps` and `KPICard`**
+
+In `components/dashboard/kpi-cards.tsx`, replace everything from `interface KPICardProps {` through the closing brace of `function KPICard` with:
+
+```tsx
+interface KPICardProps {
+  // string, no ReactNode: los títulos son de una sola línea por contrato de diseño.
+  title: string
+  titleHelp?: React.ReactNode
+  value: string
+  subtitle?: React.ReactNode
+  icon: React.ReactNode
+  variant?: "default" | "income" | "expense"
+  valueVariant?: "default" | "income" | "expense"
+  subtitleVariant?: "default" | "income" | "expense"
+}
+
+function KPICard({
+  title,
+  titleHelp,
+  value,
+  subtitle,
+  icon,
+  variant = "default",
+  valueVariant,
+  subtitleVariant,
+}: KPICardProps) {
+  const resolvedValueVariant = valueVariant ?? variant
+  const resolvedSubtitleVariant = subtitleVariant ?? "default"
+
+  return (
+    <Card className="border border-border h-full flex flex-col">
+      <CardContent className="p-4 flex flex-col flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="leading-tight">{title}</span>
+              {titleHelp && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label="Info" className="inline-flex">
+                      <CircleHelp className="h-3 w-3 text-muted-foreground/80" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6} className="max-w-72 text-[11px] leading-relaxed">
+                    {titleHelp}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+            <p
+              className={cn(
+                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums]",
+                resolvedValueVariant === "income" && "text-income",
+                resolvedValueVariant === "expense" && "text-expense",
+              )}
+            >
+              {value}
+            </p>
+            {subtitle && (
+              <div
+                className={cn(
+                  "text-xs",
+                  resolvedSubtitleVariant === "default" && "text-muted-foreground",
+                  resolvedSubtitleVariant === "income" && "text-income",
+                  resolvedSubtitleVariant === "expense" && "text-expense",
+                )}
+              >
+                {subtitle}
+              </div>
+            )}
+          </div>
+          <div
+            className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+              variant === "income" && "bg-income/10 text-income",
+              variant === "expense" && "bg-expense/10 text-expense",
+              variant === "default" && "bg-muted text-muted-foreground",
+            )}
+          >
+            {icon}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+```
+
+What this deletes and why:
+- **`change` / `changeLabel` props and the whole footer block** — no caller passes them after Task 5. The variation figures now live in `MetricStrip`, which carries its own arrow and favorability logic (Task 3).
+- **`hasNumericChange`, `isPositive`, `isNegative`, `isExpense`, `isFavorableChange`, `isUnfavorableChange`** — all existed only to color that footer.
+- **`mt-auto` on the footer** — this is what pinned the change row to the floor of a stretched card and produced the void.
+- **`title: React.ReactNode` → `title: string`** — makes the one-line-title rule a compile error rather than a convention, so the `<br />` hack cannot come back.
+
+Between this step and Step 3 the file does not compile — four call sites still pass the removed props. That is expected. Do not commit here; Steps 2 and 3 finish the change.
+
+- [ ] **Step 2: Update the imports**
 
 At the top of `components/dashboard/kpi-cards.tsx`, the import block becomes:
 
@@ -702,22 +836,24 @@ At the top of `components/dashboard/kpi-cards.tsx`, the import block becomes:
 import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Wallet, ArrowUpRight, ArrowDownRight, CircleHelp } from "lucide-react"
+import { Wallet, CircleHelp } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { ProjectionModel } from "@/lib/projections"
 import { SaldoActualCard } from "@/components/dashboard/saldo-actual-card"
 import { ProjectionCard } from "@/components/dashboard/projection-card"
 import { MetricStrip } from "@/components/dashboard/metric-strip"
 ```
 
-`Badge`, `PiggyBank`, `TrendingUp`, `TrendingDown`, `getCategoryBadgeStyle`, and `getMetricBadgeStyle` are no longer used here — removing them is what makes the badge-stack deletion real. Delete the now-unused `projectionModelLabel` constant and the `ProjectionModel` type alias at lines 9-15; the type now comes from `lib/projections.ts`.
+Everything dropped from the old import block, and why:
 
-- [ ] **Step 2: Import ProjectionModel from its real home**
+| Dropped | Reason |
+|---|---|
+| `Badge`, `getCategoryBadgeStyle`, `getMetricBadgeStyle` | the badge stacks are gone — `ProjectionCard` renders plain chips |
+| `PiggyBank` | Ahorro estimado no longer exists as its own card |
+| `TrendingUp`, `TrendingDown` | Ingresos/Gastos moved to `MetricStrip`, which imports its own arrows; `ProjectionCard` imports its own `TrendingDown` |
+| `ArrowUpRight`, `ArrowDownRight` | used only by the variation footer that Step 1 deleted |
 
-Replace the deleted local type alias with:
-
-```tsx
-import type { ProjectionModel } from "@/lib/projections"
-```
+Also delete the now-unused local `ProjectionModel` type alias and the `projectionModelLabel` constant at lines 9-15. `ProjectionModel` now comes from `lib/projections.ts` (imported above), and the label map lives in `lib/kpi-projection-display.ts` from Task 1.
 
 - [ ] **Step 3: Replace the JSX body of `KPICards`**
 
@@ -786,10 +922,13 @@ Replace everything from `return (` through the closing `)` of the `KPICards` fun
 
 Note the titles: `Balance del mes` has no `<br />` and no `(a la fecha)` — that qualifier now lives only in the tooltip, so every tier-1 title is one line.
 
-- [ ] **Step 4: Verify lint and the full test suite**
+- [ ] **Step 4: Verify typecheck, lint and the full test suite**
 
-Run: `pnpm lint && pnpm test && pnpm lint:dates`
-Expected: all pass. `lint:dates` is run because `SaldoActualCard` imports `formatDateOnlyCompactAR`; no date logic changed, so it must stay clean.
+Run: `pnpm exec tsc --noEmit && pnpm lint && pnpm test`
+
+Expected: all pass, and `tsc` is now clean again — the four call sites that broke it in Step 1 are gone. `pnpm lint` includes `lint:dates`, which matters because `SaldoActualCard` imports `formatDateOnlyCompactAR`; no date logic changed, so it must stay clean.
+
+If `tsc` still reports an error on `KPICard`, a call site is passing a prop the reduced `KPICardProps` no longer accepts — delete the prop, do not re-add it to the interface.
 
 - [ ] **Step 5: Verify in the browser**
 
@@ -805,6 +944,8 @@ Start the dev server via the preview tool (never `pnpm dev` in a shell) and load
 git add components/dashboard/kpi-cards.tsx
 git commit -m "feat: restructure dashboard KPI row into two tiers"
 ```
+
+This is the first commit where the dashboard visibly changes. Everything before it was additive or cosmetic.
 
 ---
 
@@ -945,8 +1086,10 @@ Expected: both read `0.26.0`
 
 - [ ] **Step 6: Final full verification**
 
-Run: `pnpm lint && pnpm test && pnpm lint:dates && pnpm build`
-Expected: all pass
+Run: `pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm build`
+Expected: all pass.
+
+`tsc --noEmit` leads deliberately: `next build` has TS errors disabled in config, so a green build proves nothing about types.
 
 - [ ] **Step 7: Commit**
 
@@ -960,6 +1103,10 @@ git commit -m "chore: bump to 0.26.0 and update changelogs"
 ## Notes for the implementer
 
 **Why there are no component tests.** `vitest.config.ts` sets `environment: "node"` and `include: ["lib/**/*.test.ts"]`. There is no React Testing Library, no jsdom. Adding that infrastructure is outside this spec's scope. That is why Task 1 extracts every branch worth testing — clamping, degenerate mode, chip omission — into pure functions in `lib/`, and why Task 6 verifies the rest in a real browser rather than pretending a test covers it.
+
+**Why `tsc --noEmit` is a required gate.** Nothing else in this repo type checks. `pnpm lint` is `eslint . && pnpm lint:dates`; `next build` has TS errors disabled per CLAUDE.md. This plan changes typed prop interfaces across four components, so a mistyped prop name would otherwise pass every gate and fail at runtime. The baseline tree passes `tsc` clean, so there is no pre-existing noise to filter out.
+
+**Accepted duplication: `formatCurrency`.** After this plan, `kpi-cards.tsx`, `saldo-actual-card.tsx` and `projection-card.tsx` each define their own identical `Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" })` helper. This is deliberate. The codebase has 27 such inline formatters and no shared helper; extracting one for three files while leaving 24 untouched would make the inconsistency worse, not better. A repo-wide sweep is the right fix and is out of scope here.
 
 **Why the ahorro/gasto merge is safe.** `calculateSavingsRate(I, E) = (I−E)/I` and `calculateExpenseRate(I, E) = E/I` are called with the same operands at `app/(dashboard)/page.tsx:490-493`, so they sum to exactly 100% for every input. This is an algebraic identity, not a data coincidence, and the shared config it depends on was established deliberately by the 2026-08-07 projection rework.
 
