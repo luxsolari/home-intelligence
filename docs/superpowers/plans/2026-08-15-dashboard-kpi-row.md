@@ -488,7 +488,14 @@ export function ProjectionCard({
               <SplitBar split={projectedSplit} height="thick" />
               {projectedSplit.mode === "ratio" && (
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="privacy-sensitive font-serif text-2xl font-bold tracking-tight text-income [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums] whitespace-nowrap",
+                      // Al gastar de mas la tasa de ahorro es negativa: la etiqueta
+                      // tiene que leerse en rojo, no en verde.
+                      projectedSplit.savingsPercent < 0 ? "text-expense" : "text-income",
+                    )}
+                  >
                     {formatPercent(projectedSplit.savingsPercent)}
                   </span>
                   <span className="privacy-sensitive font-mono text-sm text-expense [font-variant-numeric:tabular-nums] whitespace-nowrap">
@@ -507,7 +514,12 @@ export function ProjectionCard({
               <SplitBar split={actualSplit} height="thin" />
               {actualSplit.mode === "ratio" && (
                 <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                  <span className="privacy-sensitive font-mono text-income [font-variant-numeric:tabular-nums]">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono [font-variant-numeric:tabular-nums]",
+                      actualSplit.savingsPercent < 0 ? "text-expense" : "text-income",
+                    )}
+                  >
                     {formatPercent(actualSplit.savingsPercent)}
                   </span>
                   <span className="privacy-sensitive font-mono text-expense [font-variant-numeric:tabular-nums]">
@@ -641,7 +653,10 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
           className={cn(
             "privacy-sensitive",
             !hasNumericChange && "text-muted-foreground",
-            hasNumericChange && (isFavorable ? "text-income" : "text-expense"),
+            // Sin color cuando change es exactamente 0: ni favorable ni desfavorable.
+            // isFavorable es false para ambos variants en ese caso, asi que sin
+            // este guard el 0,00% se pintaria de rojo. Igual criterio que KPICard.
+            (isPositive || isNegative) && (isFavorable ? "text-income" : "text-expense"),
           )}
         >
           {hasNumericChange ? `${isPositive ? "+" : ""}${change.toFixed(2)}%` : "N/A"}
