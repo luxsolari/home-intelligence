@@ -32,7 +32,7 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
     <div
       className={cn(
         "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1",
-        align === "end" && "sm:justify-end",
+        align === "end" && "justify-end",
       )}
     >
       <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium uppercase tracking-wider text-muted-foreground">

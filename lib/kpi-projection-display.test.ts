@@ -140,4 +140,24 @@ describe("buildProjectionConfigChips", () => {
 
     expect(chips.map((chip) => chip.key)).toEqual(["model", "transfers", "scheduled"])
   })
+
+  it("combina transferencias incluidas con programados excluidos", () => {
+    const chips = buildProjectionConfigChips("prorated_current", true, false)
+
+    expect(chips.map((chip) => chip.label)).toEqual([
+      "EXTRAPOLACIÓN",
+      "+TRANSF",
+      "SIN PROGRAM",
+    ])
+  })
+
+  it("combina transferencias excluidas con programados incluidos", () => {
+    const chips = buildProjectionConfigChips("last_month", false, true)
+
+    expect(chips.map((chip) => chip.label)).toEqual([
+      "MES ANTERIOR",
+      "SIN TRANSF",
+      "+PROGRAM",
+    ])
+  })
 })

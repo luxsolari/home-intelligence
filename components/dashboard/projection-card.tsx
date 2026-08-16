@@ -35,16 +35,46 @@ const formatCurrency = (value: number) =>
 
 const formatPercent = (value: number) => `${value.toFixed(2)}%`
 
+// Explicación del modelo activo para el tooltip: qué representa cada uno de
+// los tres modelos posibles de proyección.
+const projectionModelExplanation: Record<ProjectionModel, string> = {
+  prorated_current: "Extrapolación mensual: toma el ritmo de ingresos y gastos de lo que va del mes y lo proyecta al mes completo",
+  actual_to_date: "Sin proyección: muestra solo los montos reales ocurridos hasta hoy, sin estimar el resto del mes",
+  last_month: "Mes anterior: usa el resultado del mes anterior como estimación de cierre",
+}
+
 // Barra dividida ahorro/gasto. En modo "amounts" no hay 100% que dividir,
 // así que se muestran los montos en pesos en su lugar.
-function SplitBar({ split, height }: { split: ProjectionSplit; height: "thick" | "thin" }) {
+function SplitBar({
+  split,
+  height,
+  labeled,
+}: {
+  split: ProjectionSplit
+  height: "thick" | "thin"
+  // Cuando la fila no tiene ya una etiqueta visible propia (como el bloque
+  // "A la fecha"), agrega etiquetas para lectores de pantalla.
+  labeled?: boolean
+}) {
   if (split.mode === "amounts") {
     return (
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="privacy-sensitive font-mono text-income">
+        <span
+          className={cn(
+            "privacy-sensitive font-mono",
+            split.savingsAmount < 0 ? "text-expense" : "text-income",
+          )}
+        >
+          {labeled && <span className="sr-only">Ahorro: </span>}
           {formatCurrency(split.savingsAmount)}
         </span>
-        <span className="privacy-sensitive font-mono text-expense">
+        <span
+          className={cn(
+            "privacy-sensitive font-mono",
+            split.expenseAmount < 0 ? "text-income" : "text-expense",
+          )}
+        >
+          {labeled && <span className="sr-only">Gasto: </span>}
           {formatCurrency(split.expenseAmount)}
         </span>
       </div>
@@ -54,7 +84,7 @@ function SplitBar({ split, height }: { split: ProjectionSplit; height: "thick" |
   return (
     <div
       className={cn(
-        "flex w-full overflow-hidden rounded-sm bg-muted",
+        "privacy-sensitive flex w-full overflow-hidden rounded-sm bg-muted",
         height === "thick" ? "h-2" : "h-1",
       )}
       role="presentation"
@@ -102,10 +132,18 @@ export function ProjectionCard({
     projectionIncludesScheduledExpenses,
   )
 
-  const tooltipText = `Estimación de cierre de mes: ahorro e ingreso proyectados contra gasto proyectado. Para esta proyección, ${
+  const tooltipText = `Estimación de cierre de mes: ahorro e ingreso proyectados contra gasto proyectado. ${
+    projectionModelExplanation[projectionModel]
+  }. Para esta proyección, ${
     projectionIncludesTransfers
       ? "se incluyen todas las transferencias que impactan balance excepto a ahorros"
       : "no se incluyen transferencias"
+  }${
+    projectionModel !== "actual_to_date"
+      ? projectionIncludesScheduledExpenses
+        ? ", y se incluyen los gastos programados futuros"
+        : ", y no se incluyen los gastos programados futuros"
+      : ""
   }. La barra fina muestra el mismo reparto con los valores reales a la fecha. Cuando el ingreso proyectado es insuficiente para expresar un porcentaje con sentido, se muestran los montos en pesos en su lugar.`
 
   return (
@@ -139,7 +177,12 @@ export function ProjectionCard({
                   >
                     {formatPercent(projectedSplit.savingsPercent)}
                   </span>
-                  <span className="privacy-sensitive font-mono text-sm text-expense [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono text-sm [font-variant-numeric:tabular-nums] whitespace-nowrap",
+                      projectedSplit.expensePercent < 0 ? "text-income" : "text-expense",
+                    )}
+                  >
                     {formatPercent(projectedSplit.expensePercent)}
                   </span>
                 </div>
@@ -152,7 +195,7 @@ export function ProjectionCard({
 
             <div className="space-y-1">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">A la fecha</span>
-              <SplitBar split={actualSplit} height="thin" />
+              <SplitBar split={actualSplit} height="thin" labeled />
               {actualSplit.mode === "ratio" && (
                 <div className="flex items-baseline justify-between gap-2 text-[11px]">
                   <span
@@ -161,9 +204,16 @@ export function ProjectionCard({
                       actualSplit.savingsPercent < 0 ? "text-expense" : "text-income",
                     )}
                   >
+                    <span className="sr-only">Ahorro: </span>
                     {formatPercent(actualSplit.savingsPercent)}
                   </span>
-                  <span className="privacy-sensitive font-mono text-expense [font-variant-numeric:tabular-nums]">
+                  <span
+                    className={cn(
+                      "privacy-sensitive font-mono [font-variant-numeric:tabular-nums]",
+                      actualSplit.expensePercent < 0 ? "text-income" : "text-expense",
+                    )}
+                  >
+                    <span className="sr-only">Gasto: </span>
                     {formatPercent(actualSplit.expensePercent)}
                   </span>
                 </div>
@@ -182,7 +232,7 @@ export function ProjectionCard({
             </div>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-expense/10 text-expense">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <TrendingDown className="h-5 w-5" />
           </div>
         </div>

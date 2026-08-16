@@ -37,7 +37,7 @@ function KPICard({
     <Card className="border border-border h-full flex flex-col">
       <CardContent className="p-4 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1 flex-1 min-w-0">
+          <div className="space-y-1 flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <span className="leading-tight">{title}</span>
               {titleHelp && (
