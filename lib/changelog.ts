@@ -12,11 +12,42 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.25.0";
+export const APP_VERSION = "0.26.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.26.0",
+    date: "2026-08-15",
+    title: "Dos Niveles",
+    changes: [
+      {
+        type: "improved",
+        title: "El panel principal ordena sus métricas en dos niveles",
+        description:
+          "Las seis tarjetas del encabezado competían por el mismo ancho y quedaban con huecos vacíos al forzarlas a la misma altura. Ahora hay dos niveles: saldo actual, balance del mes y proyección de cierre arriba, y una franja compacta debajo con los ingresos y gastos del mes, que son justamente los que forman ese balance.",
+      },
+      {
+        type: "improved",
+        title: "Ahorro y gasto estimados se unificaron en una sola tarjeta",
+        description:
+          "Las dos tarjetas mostraban siempre el mismo reparto visto de dos maneras: sus porcentajes suman 100 por definición. Ahora hay una única tarjeta de proyección de cierre con una barra dividida entre ahorro y gasto, y una segunda barra más fina con el reparto real a la fecha para comparar de un vistazo cuánto se está desviando la proyección.",
+      },
+      {
+        type: "improved",
+        title: "La configuración de la proyección ocupa una sola línea",
+        description:
+          "El modelo, la inclusión de transferencias y la de gastos programados se mostraban como seis filas de etiquetas repetidas en las dos tarjetas. Ahora son una línea compacta de etiquetas, y la explicación completa de qué significa cada una está en el ícono de ayuda.",
+      },
+      {
+        type: "fixed",
+        title: "Las tarjetas del panel ya no quedan con huecos en el medio",
+        description:
+          "Al forzar la misma altura sobre tarjetas con muy distinta cantidad de contenido, las más cortas quedaban con un espacio vacío grande y el dato de variación pegado al piso. Además, todos los montos comparten ahora el mismo tamaño y la misma línea de base, con números de ancho fijo para que no bailen entre tarjetas.",
+      },
+    ],
+  },
   {
     version: "0.25.0",
     date: "2026-08-15",

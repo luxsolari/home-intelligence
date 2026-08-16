@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-08-15
+
+### Changed
+- Dashboard KPI row restructured into two tiers: Saldo Actual, Balance del mes and Proyección de cierre on top, with an Ingresos/Gastos strip below.
+- Ahorro estimado and Gasto estimado merged into a single Proyección de cierre card with a split bar, removing the duplicated metadata stack.
+- Projection config (model, transfers, scheduled expenses) collapsed from six badge rows to one chip line, with the full explanation moved into the tooltip.
+
+### Fixed
+- KPI cards no longer render a large empty gap caused by forcing equal height over unequal content.
+- All KPI values now share one type scale and baseline, with tabular numerals.
+
 ## [0.25.0] "Cantidad Justa" - 2026-08-15
 
 ### New
