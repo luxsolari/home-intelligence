@@ -37,10 +37,22 @@ This work is unrelated to `fix/activos-dialog-keydown-and-derived-amounts`, whic
 git checkout main
 git pull
 git checkout -b feat/dashboard-kpi-row-tiers
-git cherry-pick 663caf4 d257c36
+git cherry-pick 663caf4 d257c36 a1aac6a b36105a 5672b8a
 ```
 
-`663caf4` is the design spec, `d257c36` is this plan. Cherry-picking them means the docs travel with the implementation instead of stranding on the activos branch.
+The five commits, in order:
+
+| Commit | What |
+|---|---|
+| `663caf4` | design spec |
+| `d257c36` | this plan |
+| `a1aac6a` | plan revisions after audit |
+| `b36105a` | remove `ignoreBuildErrors`, add `pnpm typecheck`, correct CLAUDE.md |
+| `5672b8a` | ignore `.DS_Store` and `.pnpm-store` |
+
+They were authored on `fix/activos-dialog-keydown-and-derived-amounts`, which carries 18 unrelated commits. Branching from `main` and cherry-picking keeps this PR to its own work.
+
+`b36105a` is a prerequisite, not a nicety — every verification step in this plan calls `pnpm typecheck`, which does not exist as a script before that commit.
 
 - [ ] **Step 2: Confirm a clean starting point**
 
