@@ -99,6 +99,9 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20260617000007_harden_multi_account_invariants.sql` | Invariantes de transferencias, registros internos, categorías de tarjeta y RLS |
 | `20260617000008_enforce_account_transaction_semantics.sql` | Validación DB de cuentas/transacciones y propiedad en INSERT |
 | `20260617000009_fix_encoding_remediation.sql` | Remediación de encoding y funciones de invariantes |
+| `20260617000010_per_user_legacy_accounts_backfill.sql` | Reemplaza el backfill global a la cuenta MercadoPago compartida por una cuenta de legado por usuario |
+| `20260617000011_add_legacy_account_type.sql` | Agrega el tipo `legacy` al CHECK de `accounts.type` y reclasifica las cuentas creadas en la 000010 |
+| `20260617000012_rename_legacy_accounts.sql` | Renombra las cuentas de legado a un nombre más limpio |
 | `20260617000013_asset_deployment_transactions.sql` | Columnas, categorías y backfill inicial de despliegues |
 | `20260618000000_remove_activos_generales_seed.sql` | Elimina la cartera de inversión pre-sembrada |
 | `20260618000001_savings_transfer_to_internal.sql` | Convierte transferencias de ahorro en internas |
@@ -126,6 +129,18 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20260629000003_asset_permissions_plumbing.sql` | Agrega `asset` a constraints de permisos y solicitudes de edición |
 | `20260629000004_investment_rpcs.sql` | RPC transaccional `apply_asset_change` y helpers de autorización para cambios de activos |
 | `20260629000005_investment_phase2_rpcs.sql` | RPCs transaccionales para swaps y movimientos entre carteras |
+| `20260629000006_veraz_per_user.sql` | Veraz pasa a ser por usuario: limpia los seeds globales heredados en `settings` para que no se filtren a quien no guardó los suyos |
+| `20260629000007_large_amount_global_setting.sql` | Mueve el umbral de "monto grande" de por-usuario a global, sembrando defaults sin pisar los del admin |
+| `20260701000001_create_market_prices.sql` | Tabla `market_prices` con precios en vivo de acciones, CEDEARs, bonos y FCI (extiende a los demás tipos el patrón que ya usaba `crypto_prices`) |
+| `20260701000002_create_investment_valuation_snapshots.sql` | Snapshots diarios de valuación por cartera para graficar valor en el tiempo; una fila por `(account_id, recorded_at)`, sin backfill retroactivo |
+| `20260701000003_investment_expense_income_movements.sql` | Movimientos `expense`/`income` directamente sobre un activo (ej. tarjeta virtual Nexo/Binance), etiquetados con `category_id` |
+| `20260701000004_asset_move_network_fee.sql` | `apply_asset_move()` acepta `quantity_from`/`quantity_to` independientes para reflejar la comisión de red en movimientos cripto entre carteras |
+| `20260701000005_expense_pseudotransfer_destination.sql` | Pseudotransferencias: un gasto con categoría `is_internal_transfer` puede llevar `destination_account_id` (ej. pagar una tarjeta de crédito) |
+| `20260701000006_expense_pseudotransfer_destination_check.sql` | Corrige el CHECK a nivel tabla que la 20260701000005 dejó sin relajar y que seguía exigiendo `transaction_type = 'transfer'` |
+| `20260731000001_create_dual_investments.sql` | Tabla `dual_investments`: contratos duales estilo Binance (Sell High / Buy Low) sobre posiciones cripto, con liquidación manual |
+| `20260731000002_dual_investment_rpcs.sql` | RPCs atómicas de apertura, liquidación y cancelación de duales, con re-derivación server-side |
+| `20260807000001_projection_settings_global.sql` | Config de proyecciones pasa a scope global de admin y unifica las claves por tarjeta (ahorro/gasto) en una sola |
+| `20260907000001_fix_auth_user_null_tokens.sql` | Coerce a `''` las columnas de token en `auth.users` que la migración 038 dejó en `NULL` (rompía los endpoints admin de GoTrue) |
 
 ## Adding a New Migration
 
@@ -155,5 +170,7 @@ See [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer
 
 ---
 
-**Last Updated**: June 2026
-**Current Migration Version**: `20260629000005`
+**Last Updated**: September 2026
+**Current Migration Version**: `20260907000001`
+
+> La fuente de verdad es `supabase/migrations/`; esta tabla es una guía de lectura.

@@ -12,7 +12,7 @@ Antes de comenzar, asegúrate de tener instalado:
 - **Docker**
   - macOS: [Colima](https://github.com/abiosoft/colima) (recomendado) o Docker Desktop
   - Windows: [Docker Desktop](https://www.docker.com/products/docker-desktop/) con backend WSL2
-  - Linux: Docker Engine
+  - Linux: Docker Engine, o [Podman](https://podman.io/) rootless (ver más abajo)
 - **Supabase CLI**
   - macOS: `brew install supabase/tap/supabase`
   - Windows / Linux: ver [Supabase CLI install docs](https://supabase.com/docs/guides/local-development/cli/getting-started)
@@ -55,6 +55,32 @@ DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase db
 DOCKER_HOST="unix:///Users/<tu-usuario>/.colima/default/docker.sock" supabase status
 ```
 
+#### Linux con Podman (rootless)
+
+Podman expone una API compatible con Docker por socket; el CLI de Supabase habla con ella
+igual que con Docker.
+
+```bash
+# 1. Habilitá el socket compatible con Docker (una sola vez, sin sudo)
+systemctl --user enable --now podman.socket
+
+# 2. Creá los directorios que el CLI monta y el repo no versiona.
+#    Docker los crea solo; Podman falla con "statfs ... no such file or directory".
+mkdir -p supabase/{snippets,functions,schemas}
+
+# 3. Apuntá el CLI al socket de Podman (agregalo a tu ~/.bashrc para no repetirlo)
+export DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"
+
+# 4. Levantá el stack — las migraciones se aplican solas en el primer arranque
+supabase start
+
+# 5. Credenciales locales
+supabase status -o env
+```
+
+> `supabase start` aplica todas las migraciones automáticamente la primera vez. No hace falta
+> `supabase db reset` en una instalación nueva — y conviene evitarlo, porque borra los datos.
+
 #### Windows y macOS con Docker Desktop
 
 Docker Desktop expone el socket automáticamente — no se necesita el prefijo `DOCKER_HOST`:
@@ -76,7 +102,7 @@ supabase status
 
 ### 4. Configurar Variables de Entorno
 
-Crea `.env.local` en la raíz del proyecto con los valores que muestra `supabase status`:
+Crea `.env.local` en la raíz del proyecto con los valores que muestra `supabase status -o env`:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
@@ -86,6 +112,14 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 > `.env.local` está en el `.gitignore` — nunca se commitea. Cada máquina lo crea manualmente.
+
+> **Cuidado con los nombres de las variables:** el código lee
+> `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY` — **no** `ANON_KEY` /
+> `SERVICE_ROLE_KEY`, que son los nombres que usa la documentación de Supabase. Si te
+> equivocás, el cliente se construye con `undefined` y el error en runtime no apunta a la
+> causa. Ver `lib/supabase/{client,server,admin,proxy}.ts`.
+>
+> Los valores `sb_publishable_…` / `sb_secret_…` de `supabase status -o env` sirven tal cual.
 
 ### 5. Iniciar el Servidor de Desarrollo
 
@@ -127,7 +161,7 @@ pnpm build         # Compila para producción
 pnpm lint          # ESLint + validación de contrato de fechas
 pnpm test          # Ejecuta tests
 
-# Base de datos local (Supabase CLI — prefija con DOCKER_HOST si usas Colima)
+# Base de datos local (Supabase CLI — exportá DOCKER_HOST si usás Colima o Podman)
 supabase start     # Inicia el stack local de Supabase
 supabase stop      # Detiene el stack local
 supabase db reset  # Resetea y re-aplica todas las migraciones desde cero
