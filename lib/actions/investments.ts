@@ -23,6 +23,7 @@ import { toArs, toUsd } from "@/components/activos/constants"
 import {
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
+  resolveDualInvestmentLockedValue,
   resolveMovementAmount,
   type MovementAmount,
 } from "@/lib/asset-valuation-utils"
@@ -401,27 +402,44 @@ function computeAssetCurrentValue(
 }
 
 /**
- * Conservative value of a pending dual investment's locked principal: the
- * source asset's current live price, CLAMPED by the contract's own strike
- * and direction so the estimate never exceeds what the strike conversion
- * would actually pay out (sell_high caps at the strike once price rises
- * past it; buy_low caps at the strike once price falls past it). No price
- * yet → falls back to the stored cost basis, same convention as
- * computeAssetCurrentValue.
+ * Conservative value of a pending dual investment's locked principal, so the
+ * estimate never exceeds what the strike conversion would actually pay out.
+ *
+ * Resolves the two live prices the valuation needs — the locked asset's own
+ * spot, and (buy_low only) the counterparty's, since a buy_low strike quotes
+ * the counterparty rather than the locked asset. The math itself lives in
+ * resolveDualInvestmentLockedValue; see there for why the directions are not
+ * symmetric.
  */
 function computeDualInvestmentLockedValue(
-  di: { direction: DualInvestmentDirection; principal_quantity: number; strike_price: number; principal_cost_basis_ars: number; principal_cost_basis_usd: number },
+  di: {
+    direction: DualInvestmentDirection
+    principal_quantity: number
+    strike_price: number
+    principal_cost_basis_ars: number
+    principal_cost_basis_usd: number
+    counter_coin_id: string | null
+    counter_ticker: string | null
+  },
   sourceAsset: { coin_id: string | null; ticker: string | null } | undefined,
   prices: CryptoPriceMaps,
 ): { value_ars: number; value_usd: number } {
-  const principal = Number(di.principal_quantity)
-  const unitPriceUsd = sourceAsset ? getCryptoUnitPriceUsd(sourceAsset, prices) : null
-  if (unitPriceUsd == null) {
-    return { value_ars: Number(di.principal_cost_basis_ars), value_usd: Number(di.principal_cost_basis_usd) }
-  }
-  const strike = Number(di.strike_price)
-  const clampedUnitPrice = di.direction === "sell_high" ? Math.min(unitPriceUsd, strike) : Math.max(unitPriceUsd, strike)
-  return { value_ars: 0, value_usd: clampedUnitPrice * principal }
+  return resolveDualInvestmentLockedValue(
+    {
+      direction: di.direction,
+      principalQuantity: Number(di.principal_quantity),
+      strikePrice: Number(di.strike_price),
+      principalCostBasisArs: Number(di.principal_cost_basis_ars),
+      principalCostBasisUsd: Number(di.principal_cost_basis_usd),
+    },
+    {
+      sourceUnitPriceUsd: sourceAsset ? getCryptoUnitPriceUsd(sourceAsset, prices) : null,
+      counterUnitPriceUsd: getCryptoUnitPriceUsd(
+        { coin_id: di.counter_coin_id, ticker: di.counter_ticker },
+        prices,
+      ),
+    },
+  )
 }
 
 function emptyBuckets() {

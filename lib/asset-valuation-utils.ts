@@ -1,4 +1,4 @@
-import type { AssetType, LiveUnitPrice } from "@/lib/types"
+import type { AssetType, DualInvestmentDirection, LiveUnitPrice } from "@/lib/types"
 
 /** Tipos que se miden por cantidad × precio unitario (vs. valor declarado). */
 export const QUANTITY_ASSET_TYPES: AssetType[] = ["crypto", "stock", "cedear", "fci", "bond"]
@@ -91,4 +91,74 @@ export function resolveMovementAmount(
   if (override) return override
   if (!livePrice) return null
   return { currency: livePrice.currency, amount: quantity * livePrice.price }
+}
+
+/** Precios en vivo necesarios para valuar el principal bloqueado de un contrato dual. */
+export interface DualInvestmentPrices {
+  /** Precio spot del activo bloqueado (source_asset), en USD. */
+  sourceUnitPriceUsd?: number | null
+  /**
+   * Precio spot de la contraparte (counter_coin_id/counter_ticker), en USD.
+   * Solo interviene en buy_low; en sell_high la contraparte es fiat.
+   */
+  counterUnitPriceUsd?: number | null
+}
+
+/** Contrato dual pendiente, reducido a lo que hace falta para valuarlo. */
+export interface DualInvestmentValuationInput {
+  direction: DualInvestmentDirection
+  principalQuantity: number
+  strikePrice: number
+  principalCostBasisArs: number
+  principalCostBasisUsd: number
+}
+
+/**
+ * Valor conservador del principal bloqueado en un contrato dual pendiente:
+ * nunca por encima de lo que la conversión al strike llegaría a pagar.
+ *
+ * Las dos direcciones NO son simétricas, y confundirlas fue el bug de la 0.26.2:
+ *
+ * - **sell_high** bloquea el activo base (ej. BTC) y el strike cotiza *ese mismo
+ *   activo*. El clamp se aplica directo sobre su precio: pasado el strike te
+ *   ejecutan y vendés ahí, así que el techo es el strike.
+ *
+ * - **buy_low** bloquea la moneda cotizante (ej. USDT) y el strike cotiza la
+ *   *contraparte* (el BTC que comprarías), no el activo bloqueado. Clampear el
+ *   precio del USDT contra un strike de 78.500 daba `max(1, 78.500) = 78.500`
+ *   por unidad de USDT: 10.689 USDT valuados en US$839.086.500. El principal
+ *   vale su propio spot, ajustado por el ratio de ejecución: si la contraparte
+ *   cae por debajo del strike te asignan a ese precio, y lo que recibís vale
+ *   `counterSpot / strike` de lo que bloqueaste. Por encima del strike no se
+ *   ejecuta y conservás el principal intacto, de ahí el `min(1, …)`.
+ *
+ * Sin precio de la contraparte —`counter_coin_id` es opcional en el formulario—
+ * el ratio no se puede calcular y el principal queda valuado a su propio spot,
+ * que es exactamente el caso no ejecutado. Sin precio del activo bloqueado se
+ * cae al costo, misma convención que computeAssetCurrentValue.
+ *
+ * Un strike no positivo es dato inválido: se ignora el clamp en vez de valuar
+ * la posición en cero.
+ */
+export function resolveDualInvestmentLockedValue(
+  di: DualInvestmentValuationInput,
+  prices: DualInvestmentPrices,
+): { value_ars: number; value_usd: number } {
+  const sourcePrice = positive(prices.sourceUnitPriceUsd)
+  if (sourcePrice == null) {
+    return { value_ars: di.principalCostBasisArs, value_usd: di.principalCostBasisUsd }
+  }
+
+  const principalValueUsd = sourcePrice * di.principalQuantity
+  const strike = positive(di.strikePrice)
+  if (strike == null) return { value_ars: 0, value_usd: principalValueUsd }
+
+  if (di.direction === "sell_high") {
+    return { value_ars: 0, value_usd: Math.min(sourcePrice, strike) * di.principalQuantity }
+  }
+
+  const counterPrice = positive(prices.counterUnitPriceUsd)
+  if (counterPrice == null) return { value_ars: 0, value_usd: principalValueUsd }
+
+  return { value_ars: 0, value_usd: principalValueUsd * Math.min(1, counterPrice / strike) }
 }

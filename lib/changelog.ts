@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.26.1";
+export const APP_VERSION = "0.26.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.26.2",
+    date: "2026-09-07",
+    title: "Cuentas Claras",
+    changes: [
+      {
+        type: "fixed",
+        title: "Las inversiones duales Buy Low mostraban valores disparatados",
+        description:
+          "Un contrato Buy Low bloquea la moneda estable (por ejemplo USDT) y su strike es el precio de la contraparte que comprarías, no el del activo bloqueado. La valuación los mezclaba y terminaba valuando cada USDT al precio del strike: 10.689 USDT contra un strike de 78.500 figuraban como US$839.086.500, con una P&L de varios millones por ciento. Ahora el principal bloqueado vale lo suyo y se ajusta por cuánto falta para que el contrato se ejecute. Los contratos Sell High nunca estuvieron afectados.",
+      },
+    ],
+  },
   {
     version: "0.26.1",
     date: "2026-09-07",
