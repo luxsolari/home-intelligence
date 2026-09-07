@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
+  resolveDualInvestmentLockedValue,
   resolveMovementAmount,
 } from "./asset-valuation-utils"
 import type { LiveUnitPrice } from "./types"
@@ -104,5 +105,109 @@ describe("resolveMovementAmount", () => {
       currency: "ARS",
       amount: 100,
     })
+  })
+})
+
+describe("resolveDualInvestmentLockedValue", () => {
+  // El contrato real que disparó el bug de la 0.26.2: 10.689 USDT bloqueados
+  // contra un strike de BTC en 78.500.
+  const buyLow = {
+    direction: "buy_low" as const,
+    principalQuantity: 10689,
+    strikePrice: 78500,
+    principalCostBasisArs: 0,
+    principalCostBasisUsd: 8882.17,
+  }
+
+  const sellHigh = {
+    direction: "sell_high" as const,
+    principalQuantity: 0.5,
+    strikePrice: 90000,
+    principalCostBasisArs: 0,
+    principalCostBasisUsd: 30000,
+  }
+
+  it("no multiplica el principal de un buy_low por el strike de la contraparte", () => {
+    const value = resolveDualInvestmentLockedValue(buyLow, {
+      sourceUnitPriceUsd: 1,
+      counterUnitPriceUsd: 85000,
+    })
+    // Regresión directa: el bug devolvía max(1, 78500) × 10689 = 839.086.500.
+    expect(value.value_usd).toBeCloseTo(10689, 2)
+    expect(value.value_usd).toBeLessThan(11000)
+  })
+
+  it("buy_low fuera del strike conserva el principal intacto", () => {
+    expect(
+      resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: 85000 })
+        .value_usd,
+    ).toBeCloseTo(10689, 2)
+  })
+
+  it("buy_low dentro del strike vale lo que vale la contraparte asignada", () => {
+    // Con BTC en 70.000 te asignan a 78.500: recibís 10689/78500 = 0,13617 BTC,
+    // que a precio de mercado valen 10689 × (70000/78500).
+    const value = resolveDualInvestmentLockedValue(buyLow, {
+      sourceUnitPriceUsd: 1,
+      counterUnitPriceUsd: 70000,
+    })
+    expect(value.value_usd).toBeCloseTo(10689 * (70000 / 78500), 6)
+    expect(value.value_usd).toBeCloseTo(9531.59, 2)
+  })
+
+  it("buy_low sin precio de contraparte cae al principal a su propio spot", () => {
+    expect(
+      resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: null })
+        .value_usd,
+    ).toBeCloseTo(10689, 2)
+  })
+
+  it("sell_high clampea contra el strike, que cotiza el activo bloqueado", () => {
+    expect(
+      resolveDualInvestmentLockedValue(sellHigh, { sourceUnitPriceUsd: 100000 }).value_usd,
+    ).toBeCloseTo(45000, 6)
+  })
+
+  it("sell_high por debajo del strike usa el spot", () => {
+    expect(
+      resolveDualInvestmentLockedValue(sellHigh, { sourceUnitPriceUsd: 80000 }).value_usd,
+    ).toBeCloseTo(40000, 6)
+  })
+
+  it("sell_high ignora el precio de la contraparte", () => {
+    expect(
+      resolveDualInvestmentLockedValue(sellHigh, {
+        sourceUnitPriceUsd: 80000,
+        counterUnitPriceUsd: 1,
+      }).value_usd,
+    ).toBeCloseTo(40000, 6)
+  })
+
+  it("sin precio del activo bloqueado cae al costo base", () => {
+    expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: null })).toEqual({
+      value_ars: 0,
+      value_usd: 8882.17,
+    })
+  })
+
+  it("trata un precio sincronizado en cero como sin precio", () => {
+    expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 0 })).toEqual({
+      value_ars: 0,
+      value_usd: 8882.17,
+    })
+  })
+
+  it("un strike no positivo no valua la posicion en cero", () => {
+    expect(
+      resolveDualInvestmentLockedValue({ ...sellHigh, strikePrice: 0 }, { sourceUnitPriceUsd: 80000 })
+        .value_usd,
+    ).toBeCloseTo(40000, 6)
+  })
+
+  it("el valor siempre queda en el balde USD", () => {
+    expect(
+      resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: 70000 })
+        .value_ars,
+    ).toBe(0)
   })
 })

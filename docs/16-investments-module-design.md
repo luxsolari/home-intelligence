@@ -847,12 +847,32 @@ into `value_ars/usd`, and the stored `principal_cost_basis_ars/usd` goes
 into `cost_ars/usd`, so `pnl()` and `hasDeployed` stay correct across the
 contract's whole lifecycle (including auto-compound chains, where the same
 principal stays perpetually locked). The value estimate is clamped by the
-contract's own `strike_price` and `direction` (`sell_high` →
-`min(live_price, strike)`, `buy_low` → `max(live_price, strike)`) so it
-never overstates net worth past what the contract could actually pay out —
-using the raw live price uncapped would look "conservative" (no assumed
-yield) right up until the price crosses the strike, at which point it
-would silently start overstating. Both buckets are also exposed separately
+contract's own `strike_price` and `direction` so it never overstates net
+worth past what the contract could actually pay out — using the raw live
+price uncapped would look "conservative" (no assumed yield) right up until
+the price crosses the strike, at which point it would silently start
+overstating. **The two directions are not symmetric**, and treating them as
+if they were was the 0.26.2 bug:
+
+- `sell_high` locks the base asset and the strike quotes *that same asset*,
+  so the clamp applies directly to its price: `min(live_price, strike)`.
+- `buy_low` locks the quote currency (USDT) while the strike quotes the
+  **counterparty** you would be assigned (BTC) — a different asset, in
+  different units. The locked principal is therefore worth its own spot,
+  scaled by the exercise ratio: `principal × source_spot × min(1,
+  counter_spot / strike)`. Below the strike you are assigned at the strike,
+  so what you receive is worth `counter_spot / strike` of what you locked;
+  above it the contract does not exercise and the principal survives intact.
+  The earlier `max(live_price, strike)` clamped a ~$1 USDT price against a
+  five-figure BTC strike and valued every locked USDT at the strike itself.
+
+`counter_coin_id`/`counter_ticker` are display-only for every other purpose,
+but the `buy_low` ratio reads their synced price; when no price is available
+(the counterparty field is optional on the form) the ratio is skipped and the
+principal is valued at its own spot — exactly the not-exercised case. The
+math is a pure function, `resolveDualInvestmentLockedValue` in
+`lib/asset-valuation-utils.ts`, unit-tested there rather than living inline
+in the `"use server"` module. Both buckets are also exposed separately
 as `locked_ars/usd`/`locked_cost_ars/usd` on the account summary — purely
 informational breakdowns, **never** re-summed into a total (the existing
 `cash_ars + value_ars` total already includes them via the fold). Because

@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-09-07
+
+### Fixed
+- **`buy_low` valuaba el principal bloqueado al precio del strike** — `computeDualInvestmentLockedValue` clampeaba el spot del activo bloqueado contra `strike_price` en ambas direcciones. Eso solo es dimensionalmente válido en `sell_high`, donde el strike cotiza el mismo activo que se bloquea. En `buy_low` se bloquea la moneda cotizante (USDT, spot ≈ US$1) y el strike cotiza la **contraparte** (BTC): `max(1, 78500)` daba 78.500 por unidad de USDT, y 10.689 USDT bloqueados figuraban como US$839.086.500 con una P&L de +9.446.765,8% sobre un costo base real de ~US$8.882. Ahora `buy_low` vale `principal × source_spot × min(1, counter_spot / strike)`, que es el principal intacto mientras el contrato no se ejecute y el valor de la contraparte asignada cuando sí. Sin precio de contraparte (`counter_coin_id` es opcional en el formulario) se omite el ratio y queda el principal a su propio spot. `sell_high` no estaba afectado.
+- **Un precio sincronizado en cero ya no valua un contrato dual en cero** — el guard pasa a ser "estrictamente positivo", alineándose con la política que `resolveAssetUnitPrice` adoptó en 0.25.0: un precio 0 cae al costo base en vez de borrar el contrato del total de la cartera. Un `strike_price` no positivo (dato inválido) ahora ignora el clamp en vez de valuar la posición en cero.
+
+### Changed
+- **`resolveDualInvestmentLockedValue` extraída a `lib/asset-valuation-utils.ts`** — la math vivía inline en `lib/actions/investments.ts`, que es `"use server"` y por lo tanto solo puede exportar funciones async, lo que la hacía imposible de testear directamente. Ahora es una función pura con cobertura en `lib/asset-valuation-utils.test.ts`, incluyendo el contrato real que disparó el bug como caso de regresión.
+
 ## [0.26.1] - 2026-09-07
 
 ### Fixed
