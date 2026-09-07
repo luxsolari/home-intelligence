@@ -290,7 +290,9 @@ SUPABASE_SECRET_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-> **Important — ES256 JWT keys required:** Newer Supabase CLI versions auto-generate an EC P-256 key (`GOTRUE_JWT_KEYS`) that makes GoTrue reject HS256 JWTs. Both `supabase status --output env` JWT values and the opaque `sb_publishable_`/`sb_secret_` keys will fail. Use `scripts/gen-local-jwt.mjs` to generate valid ES256-signed JWTs. See `docs/10-troubleshooting.md` → "Error: invalid JWT: signing method HS256 is invalid" for the full procedure.
+> **JWT keys — verified working as of CLI v2.116.0:** the local stack sets `GOTRUE_JWT_VALIDMETHODS=HS256,RS256,ES256`, so the values from `supabase status -o env` work as-is — both the HS256 JWTs and the opaque `sb_publishable_`/`sb_secret_` keys, at anon and service_role privilege levels. Use them directly.
+>
+> Only if a future CLI drops HS256 from `GOTRUE_JWT_VALIDMETHODS` will you see `invalid JWT: signing method HS256 is invalid` at signup. In that case run `node scripts/gen-local-jwt.mjs`, which mints ES256-signed tokens and prints them under the correct variable names. See `docs/10-troubleshooting.md` for the full procedure.
 
 **For production/preview** — managed via the Vercel–Supabase integration (auto-injected per environment):
 ```
@@ -310,6 +312,17 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset 
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
 DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
 ```
+
+**Linux with rootless Podman** — Podman's Docker-compatible socket works with the Supabase CLI:
+```bash
+systemctl --user enable --now podman.socket          # one-time, no sudo
+mkdir -p supabase/{snippets,functions,schemas}       # one-time: Podman won't auto-create bind-mount sources
+export DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"
+supabase start
+supabase status -o env
+```
+
+> Podman does not create a missing bind-mount source directory the way Docker does — it fails with `statfs ... no such file or directory` *after* applying every migration, then rolls back. The `mkdir -p` above is required, not optional. Those dirs are empty, so git ignores them.
 
 **Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
 ```bash

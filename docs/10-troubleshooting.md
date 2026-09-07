@@ -111,37 +111,120 @@ WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name='transactions';
 
 ### Error: "invalid JWT: signing method HS256 is invalid" al registrar el primer usuario
 
+> **Actualización (CLI v2.116.0):** esto ya **no** ocurre en las versiones actuales. El stack
+> local arranca con `GOTRUE_JWT_VALIDMETHODS=HS256,RS256,ES256`, así que tanto los JWTs HS256
+> como las claves opacas `sb_publishable_` / `sb_secret_` de `supabase status -o env` funcionan
+> directamente. Verificado contra REST y Auth en los dos niveles de privilegio (anon y
+> service_role). Usá esas claves y saltate esta sección.
+
 **Síntomas:**
 ```
 Signup error: invalid JWT: unable to parse or verify signature,
 token signature is invalid: signing method HS256 is invalid
 ```
 
-**Causa:** Las versiones recientes del Supabase CLI auto-generan un par de claves EC P-256 y configuran GoTrue con `GOTRUE_JWT_KEYS`. Una vez que JWKS está activo, GoTrue rechaza los JWTs HS256 del output estándar de `supabase status`. Tanto los JWTs HS256 como las claves opacas `sb_publishable_`/`sb_secret_` son inválidos para uso directo con `supabase-js`.
+**Causa:** una versión del CLI que quita `HS256` de `GOTRUE_JWT_VALIDMETHODS`. Con JWKS activo
+y HS256 fuera de la lista, GoTrue rechaza los JWTs del output estándar de `supabase status`.
 
-**Solución:** Generar JWTs firmados con ES256 usando la clave EC privada del contenedor GoTrue.
-
-```bash
-# 1. Obtener la clave EC actual del contenedor
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" \
-  docker exec supabase_auth_home-intelligence env | grep GOTRUE_JWT_KEYS
-```
-
-El output será algo como:
-```
-GOTRUE_JWT_KEYS=[{"kty":"EC","kid":"<kid>","alg":"ES256","d":"<private>","crv":"P-256","x":"<x>","y":"<y>",...}]
-```
+**Solución:** generar JWTs firmados con ES256 con la clave EC privada de GoTrue:
 
 ```bash
-# 2. Si los valores d/x/y/kid cambiaron, actualizarlos en scripts/gen-local-jwt.mjs
-
-# 3. Generar los JWTs
 node scripts/gen-local-jwt.mjs
-
-# 4. Pegar el output en .env.local y reiniciar el dev server
 ```
 
-> **Para AI agents:** Los valores del JWK en `scripts/gen-local-jwt.mjs` son específicos de cada instancia del stack. Si `supabase db reset` fue ejecutado y la clave cambió, el agente debe leer el JWK del contenedor con el comando del paso 1, actualizar el script, y regenerar los tokens.
+El script imprime las dos variables con los nombres correctos
+(`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`) listas para pegar en
+`.env.local`. Reiniciá el dev server después.
+
+> **Nombres de variables — el error más común:** el código lee
+> `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`, **no** `ANON_KEY` /
+> `SERVICE_ROLE_KEY` como en la documentación de Supabase. Si usás los nombres de Supabase, el
+> cliente se construye con `undefined` y falla de forma confusa en runtime.
+> Ver `lib/supabase/{client,server,admin,proxy}.ts`.
+
+**Si el script falla:** el JWK hardcodeado dejó de coincidir con el del contenedor. Leé el
+valor vivo y actualizá `scripts/gen-local-jwt.mjs`:
+
+```bash
+DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock" \
+  podman exec supabase_auth_home-intelligence env | grep GOTRUE_JWT_KEYS
+```
+
+> **Para AI agents:** el JWK del script coincidió byte a byte con el del contenedor en stacks
+> recreados desde cero, o sea que la clave es determinística y no cambia con `supabase db reset`.
+> No la actualices por reflejo: comprobá primero que realmente difiera.
+
+---
+
+### Error: "statfs /.../supabase/snippets: no such file or directory" (Podman)
+
+**Síntomas:** `supabase start` aplica las 94 migraciones, después falla y hace rollback:
+
+```
+Stopping containers...
+{"_tag":"Error","error":{"code":"LegacyContainerCreateError","message":
+"failed to create docker container: Error: statfs /.../supabase/snippets: no such file or directory"}}
+```
+
+**Causa:** Docker crea automáticamente el directorio de origen de un bind mount si no existe.
+Podman no: falla con `statfs`. El CLI monta varios directorios bajo `supabase/` que el repo no
+versiona (Git no trackea directorios vacíos).
+
+**Solución:** crearlos una vez antes de levantar el stack.
+
+```bash
+mkdir -p supabase/{snippets,functions,schemas}
+```
+
+Son directorios vacíos: Git los ignora, así que no ensucian el worktree.
+
+---
+
+### Error 500 en `/auth/v1/admin/users` — "converting NULL to string is unsupported"
+
+**Síntomas:** los endpoints admin de GoTrue devuelven 500. En los logs del contenedor `auth`:
+
+```
+unable to fetch records: sql: Scan error on column index 3, name "confirmation_token":
+converting NULL to string is unsupported
+```
+
+**Causa:** la migración `20230101000038_deleted_user_placeholder.sql` inserta el usuario de
+sistema ("Usuario Eliminado") directamente por SQL, dejando las columnas de token en `NULL`.
+GoTrue las mapea a strings no-nullables de Go, así que cualquier query que escanee esa fila
+explota. No es un problema de Podman ni del entorno local: la migración se aplica en todos lados.
+
+**Solución:** ya está arreglado por la migración `20260907000001_fix_auth_user_null_tokens.sql`,
+que coerciona esas columnas a `''`. Corre automáticamente después de la 038, así que un
+`supabase db reset` queda sano solo. Si tenés un stack que todavía no la aplicó:
+
+```bash
+supabase migration up
+```
+
+Si necesitás repararlo a mano (por ejemplo en un entorno donde no podés correr migraciones):
+
+```bash
+podman exec -i supabase_db_home-intelligence psql -U postgres -d postgres <<'SQL'
+update auth.users set
+  confirmation_token         = coalesce(confirmation_token, ''),
+  recovery_token             = coalesce(recovery_token, ''),
+  email_change               = coalesce(email_change, ''),
+  email_change_token_new     = coalesce(email_change_token_new, ''),
+  email_change_token_current = coalesce(email_change_token_current, ''),
+  phone_change               = coalesce(phone_change, ''),
+  phone_change_token         = coalesce(phone_change_token, ''),
+  reauthentication_token     = coalesce(reauthentication_token, '')
+where id = '00000000-0000-0000-0000-000000000001';
+SQL
+```
+
+> **Por qué una migración y no un `DEFAULT`:** `auth` es esquema gestionado por Supabase y sus
+> columnas las manejan las migraciones de GoTrue, así que alterarlas es frágil. La migración sólo
+> hace un `update` idempotente. `phone` y `email` quedan fuera a propósito: son nullable
+> legítimamente y `users_phone_key` es un índice único **no parcial**, así que poner `''` en varias
+> filas chocaría. Los índices de tokens sí son parciales (`where col !~ '^[0-9 ]*$'`), que excluye
+> `''`.
 
 ---
 

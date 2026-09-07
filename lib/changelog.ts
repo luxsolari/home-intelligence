@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.26.2";
+export const APP_VERSION = "0.26.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.26.3",
+    date: "2026-09-07",
+    title: "Cimientos",
+    changes: [
+      {
+        type: "fixed",
+        title: "El usuario de sistema ya no rompe la administración de usuarios",
+        description:
+          "El perfil interno \"Usuario Eliminado\" — el que queda como autor de los registros de alguien dado de baja — se creaba con varios campos internos vacíos que el servicio de autenticación no sabía interpretar, y cualquier pantalla que listara usuarios podía fallar por eso. Queda corregido en todos los entornos.",
+      },
+    ],
+  },
   {
     version: "0.26.2",
     date: "2026-09-07",

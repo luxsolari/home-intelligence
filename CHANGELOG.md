@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-09-07
+
+### Fixed
+- New migration `20260907000001_fix_auth_user_null_tokens.sql` coerces the token columns on `auth.users` to `''`. `20230101000038_deleted_user_placeholder.sql` inserts the system user without listing them, and four (`confirmation_token`, `recovery_token`, `email_change_token_new`, `email_change`) have no `DEFAULT`, so they landed as `NULL`. GoTrue scans them into non-nullable Go strings, returning HTTP 500 (`converting NULL to string is unsupported`) from admin endpoints such as `GET /auth/v1/admin/users`. Confirmed present in production, not just locally. `phone`/`email` are excluded deliberately — `users_phone_key` is a non-partial unique index, so coercing it would collide.
+- `scripts/gen-local-jwt.mjs` printed `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` — names no code reads. It now prints `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SECRET_KEY`, matching `lib/supabase/{client,server,admin,proxy}.ts`. Following the script's own instructions previously built the Supabase client with `undefined` keys and failed confusingly at runtime.
+
+### Changed
+- Corrected the ES256 JWT guidance in `CLAUDE.md` and `docs/10-troubleshooting.md`. As of Supabase CLI v2.116.0 the local stack sets `GOTRUE_JWT_VALIDMETHODS=HS256,RS256,ES256`, so `supabase status -o env` values work as-is; `gen-local-jwt.mjs` is now documented as a fallback rather than a required step. The hardcoded JWK also proved deterministic across `supabase db reset`, so the old "update d/x/y/kid after every reset" instruction was dropped.
+
+### Added
+- Linux / rootless-Podman setup path for the local Supabase stack in `docs/01-getting-started.md` and `CLAUDE.md`, including the `mkdir -p supabase/{snippets,functions,schemas}` step that Podman requires because it will not auto-create bind-mount source directories the way Docker does.
+- Troubleshooting entry for the Podman `statfs ... no such file or directory` failure, which surfaces only *after* all migrations apply and then rolls the stack back.
+- Troubleshooting entry for the GoTrue 500 on `/auth/v1/admin/users`, plus the SQL to repair a stack that predates the migration.
+- Backfilled the migration table in `docs/05-database-migrations.md`, which had drifted 14 entries behind `supabase/migrations/`. Table and directory now match exactly, verified in both directions.
+
 ## [0.26.2] - 2026-09-07
 
 ### Fixed
