@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.26.0";
+export const APP_VERSION = "0.26.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.26.1",
+    date: "2026-09-07",
+    title: "El Portero",
+    changes: [
+      {
+        type: "fixed",
+        title: "La administración de usuarios sale al login sin dejar errores",
+        description:
+          "Al abrir la administración de usuarios sin sesión iniciada, la pantalla ya redirigía al login, pero por dentro dejaba un error registrado en cada intento. Ahora la redirección es la única salida posible y no queda ruido en los registros del servidor.",
+      },
+    ],
+  },
   {
     version: "0.26.0",
     date: "2026-08-15",

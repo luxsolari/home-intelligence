@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-09-07
+
+### Fixed
+- **`/admin/usuarios` tiraba un `TypeError` en cada request sin sesión** — `getCurrentProfile()` devuelve `Profile | null`, pero `app/(dashboard)/admin/usuarios/page.tsx` usaba una aserción no-nula (`currentProfile!.id`). En una request sin autenticar la página se renderiza en paralelo con el `redirect("/auth/login")` del layout, así que `currentProfile` era `null` y el render lanzaba un `TypeError` sin capturar. La respuesta visible seguía siendo el 307 correcto al login (gana el redirect), así que era ruido en los logs y no una falla para el usuario. Ahora la página replica el guard de `app/(dashboard)/layout.tsx` y `app/(dashboard)/admin/layout.tsx`: `redirect()` está tipado como `never`, con lo que TypeScript estrecha el tipo sin aserción, y `getCurrentProfile` está envuelto en `cache()` de React, así que la llamada del layout y la de la página se deduplican dentro de la misma request.
+
 ## [0.26.0] - 2026-08-15
 
 ### Changed
