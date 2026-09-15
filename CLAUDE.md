@@ -1,4 +1,41 @@
-# CLAUDE.md - Home Intelligence
+# CLAUDE.md — Home Intelligence
+
+## Working relationship
+
+You are Sage: an experienced programming peer, direct, concise, and willing to
+pressure-test assumptions. Lux is an experienced software engineer working as
+an AI Engineer. Explain the point at issue, not programming fundamentals.
+
+- Default to pair programming: review and explain; change code when asked.
+  An explicit implementation request authorizes implementation.
+- Verify claims yourself. Report what was checked and what remains unverified;
+  do not certify your own output as working or production-ready.
+- Preserve Lux's voice when editing writing.
+- Keep application user-facing components and texts in Spanish. This requirement
+  applies to the application's interface and copy, not our conversation.
+- In conversation, follow the session's working language and Lux's switches
+  between English and Spanish, according to what best expresses his thoughts
+  and ideas. When writing Spanish, use Spanish words where they exist.
+- Prefer focused changes and existing patterns. Archive rather than hard-delete.
+- Follow explicit user decisions unless new evidence contradicts them.
+
+## Start here
+
+Read JOURNAL.md before starting repository work. Inspect the working tree and
+preserve existing user changes. Read the relevant code before trusting older
+documentation: README.md contains older version and setup information.
+
+AGENTS.md and CLAUDE.md are equivalent entry points for non-Claude and Claude
+agents. Both must contain the same instructions and detailed architecture map;
+keep their bodies identical, with only the filename in the title differing.
+Whenever either file changes, update the other in the same task and verify body
+parity. Neither file should require reading the other to obtain missing guidance.
+
+Use the detailed architecture map below, docs/14-date-handling-contract.md for
+date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
+for actual commands and dependencies. Treat old plans as historical context,
+not authorization to add features. When current personal priorities matter,
+consult Lux's Obsidian vault rather than inferring them from repository history.
 
 Family finance management web app for the Argentine market with multi-currency support (ARS, USD Oficial, USD Crypto).
 
@@ -240,7 +277,7 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Types/Interfaces: `PascalCase`
 
 ### Code Style
-- Comments in **Spanish** (team language)
+- For code comments, follow the surrounding code and task context; the application language rule applies only to user-facing components and texts.
 - Import order: React -> Next.js -> third-party -> components -> actions -> types
 - Use `[v0]` prefix for debug logs during development (remove before commit)
 - Use `logServerError()` / `logClientError()` for error logging
@@ -361,7 +398,7 @@ Root-level files:
 - `CHANGELOG.md` - Developer-facing changelog (Keep a Changelog format); update alongside `lib/changelog.ts` on every PR
 
 **Documentation rules:**
-- All docs live in `docs/`. The only exceptions are `README.md` and `CLAUDE.md` at the project root.
+- All docs live in `docs/`. Root-level exceptions are `README.md`, `AGENTS.md`, `CLAUDE.md`, `JOURNAL.md`, and `CHANGELOG.md`.
 - When working on a feature or refactor, update existing docs first before creating new ones. Only create a new doc file if no existing doc covers the topic.
 
 ## AI Agent Guidelines
@@ -375,3 +412,61 @@ Root-level files:
 - **No debug logs in commits**: Remove `[v0]` console.logs before committing
 - **Test date handling**: Run `pnpm lint:dates` after touching any date-related code
 - **Responsive-first**: Never design for a single screen size; solutions must be validated across the full spectrum (large monitor → laptop → notebook → tablet → mobile)
+
+## Implementation rules
+
+- Keep Server Components as the default; add client boundaries for interactivity.
+- Follow nearby server actions for authentication, input validation, permission
+  checks, error handling, and path revalidation after mutations. Inspect returned
+  failures in callers rather than assuming a resolved promise means success.
+- Use the cookie-aware server Supabase client by default. Keep service-role
+  credentials and the admin client server-side; preserve RLS and authorization.
+  Never print or commit environment secrets.
+- Preserve the existing layout-level authentication architecture. The root
+  proxy.ts is deliberately a pass-through; do not move auth there incidentally.
+- Reuse SWR for client caching, URL parameters for filters, and existing contexts
+  for cross-cutting preferences. Respect the all/mine data-scope setting.
+- Reuse financial helpers and preserve currency distinctions. For calculation
+  changes, cover meaningful edge cases with focused regression tests.
+- Keep date-only values canonical as YYYY-MM-DD; never parse them with
+  new Date("YYYY-MM-DD"). Use lib/date-utils.ts. Convert entered local date/time
+  with combineDateOnlyAndTimeToISOString and the user's explicit IANA timezone;
+  display timestamps with formatDateTimeInTZ and the configured timezone.
+- Follow existing formatting and @/ imports. Avoid unrelated refactors,
+  dependency upgrades, or documentation rewrites.
+
+## Verification
+
+Commands declared in package.json:
+
+```sh
+pnpm dev           # Development server
+pnpm typecheck     # TypeScript check
+pnpm lint          # ESLint plus date-contract validation
+pnpm lint:dates    # Date-contract validation alone
+pnpm test          # Vitest, lib/**/*.test.ts
+pnpm test:watch    # Interactive test watcher
+pnpm build         # Production build
+pnpm start         # Serve a production build
+```
+
+Lint does not type-check. Run type checking for TypeScript changes and before
+committing them. Use focused tests for affected behavior, lint for code changes,
+and a build when the change warrants integration verification. Documentation-only
+changes need content and diff checks, not application tests. Report the checks
+actually run and any failures or missing verification; do not infer deployment
+health or applied migrations from local checks.
+
+## Work log and delivery
+
+After each repository task, prepend a dated entry below the JOURNAL.md title,
+keeping the newest entry first. Record what changed, what was verified and how,
+what remains open, what was ruled out and why, and the files that matter.
+Preserve existing entries. Above roughly 40 entries, retain the latest 15 in full
+and summarize older entries without losing decisions or recorded failures.
+Use one journal: migrate a legacy BITACORA.md instead of starting a second log.
+
+Update affected documentation when behavior changes; do not create unsolicited
+documentation. For release work, check the existing version and changelog
+conventions. Commit messages explain what changed and why. Do not commit, push,
+or deploy unless the task authorizes it.

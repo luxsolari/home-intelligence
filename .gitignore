@@ -35,6 +35,3 @@ next-env.d.ts
 .claude/settings.local.json
 .claude/
 .env*.local
-
-# AI agent config artifacts (Codex equivalent of CLAUDE.md — not for version control)
-AGENTS.md
