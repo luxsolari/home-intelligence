@@ -12,7 +12,7 @@ function getResolvedTheme(): ResolvedTheme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light"
 }
 
-export function DashboardBackdrop() {
+export function SiteBackdrop() {
   const [theme, setTheme] = useState<ResolvedTheme | null>(null)
 
   useEffect(() => {
@@ -30,18 +30,17 @@ export function DashboardBackdrop() {
   if (!theme) return null
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 h-[clamp(18rem,42vw,32rem)] overflow-hidden"
-    >
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-background">
       <Image
         src={theme === "dark" ? darkBackdrop : lightBackdrop}
         alt=""
         fill
-        sizes="(max-width: 1023px) 100vw, calc(100vw - 16rem)"
-        className="object-cover object-[72%_top] opacity-45 dark:opacity-35"
+        priority
+        sizes="100vw"
+        className="object-cover object-[72%_top] opacity-30 dark:opacity-25"
       />
-      <div className="absolute inset-0 bg-linear-to-b from-background/10 via-background/55 to-background" />
+      <div className="absolute inset-0 bg-background/45 dark:bg-background/55" />
+      <div className="absolute inset-0 bg-linear-to-b from-background/5 via-background/35 to-background/75" />
     </div>
   )
 }

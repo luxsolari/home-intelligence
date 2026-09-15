@@ -15,7 +15,7 @@ export default async function SignUpPage({
   const initialRole = params.initial_role === "viewer" ? "viewer" : "member"
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md space-y-8 p-8">
         <div className="flex flex-col items-center space-y-2 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-income/10">

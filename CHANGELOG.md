@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.27.0] - 2026-09-15
 
 ### Added
-- Added a dashboard-only Lux Solari editorial backdrop with coordinated light and dark artwork, responsive right-biased cropping, and a semantic fade behind opaque financial cards.
+- Added a site-wide Lux Solari editorial backdrop with coordinated light and dark artwork, responsive right-biased cropping, and restrained overlays that preserve content contrast across authentication and application screens.
 - Added compressed 4K WebP delivery assets while retaining the PNG masters for future derivative work.
 
 ### Fixed

@@ -22,13 +22,13 @@ export const CHANGELOG: ChangelogVersion[] = [
     date: "2026-09-15",
     title: "Buenos Aires de Fondo",
     description:
-      "El panel principal suma una presencia editorial propia sin competir con los datos financieros.",
+      "El sitio suma una presencia editorial propia sin competir con los datos financieros.",
     changes: [
       {
         type: "new",
-        title: "Un fondo editorial acompaña el resumen financiero",
+        title: "Un fondo editorial acompaña toda la experiencia",
         description:
-          "El inicio incorpora una ilustración de Buenos Aires inspirada en el sistema visual de Lux Solari. La composición se adapta al modo claro u oscuro, conserva el centro despejado y se desvanece detrás de las tarjetas para mantener la información como protagonista.",
+          "La pantalla de ingreso y el resto del sitio incorporan una ilustración de Buenos Aires inspirada en el sistema visual de Lux Solari. La composición se adapta al modo claro u oscuro y permanece atenuada detrás de las superficies para mantener la información como protagonista.",
       },
     ],
   },

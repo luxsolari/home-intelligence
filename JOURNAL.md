@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Extend the editorial backdrop site-wide
+
+- Changed: moved the theme-aware artwork from the dashboard page into the root application layout so it appears behind the login screen and every route. Full-page route shells are now transparent while cards, the sidebar, and the sticky About header retain their semantic surfaces; the artwork remains muted beneath two background overlays and a vertical fade.
+- Verified: source inspection confirms a single fixed backdrop instance owns the light/dark image selection and the dashboard remains a Server Component. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: light/dark contrast and responsive cropping still need inspection on the updated PR preview.
+- Ruled out: duplicating the backdrop in authentication and dashboard layouts would create competing ownership and repeated client logic.
+- Files that matter: app/layout.tsx, components/layout/site-backdrop.tsx, app/(dashboard)/layout.tsx, app/(dashboard)/page.tsx, app/auth/, app/about/page.tsx, lib/changelog.ts, CHANGELOG.md, JOURNAL.md.
+
 ## 2026-09-15 — Prepare dashboard backdrop preview PR
 
 - Changed: finalized the dashboard backdrop feature for review on a preview deployment, including the `0.27.0` package version, in-app release note, developer changelog entry, and PR #116.

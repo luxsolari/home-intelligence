@@ -42,7 +42,7 @@ export default async function DashboardLayout({
       <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
         <div className="flex h-screen overflow-hidden">
           <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
-          <main className="app-privacy-scope flex-1 overflow-y-auto bg-background">
+          <main className="app-privacy-scope flex-1 overflow-y-auto">
             {children}
           </main>
           <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
