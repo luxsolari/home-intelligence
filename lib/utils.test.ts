@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { getAssetTypeBadgeStyle } from "./utils"
+import { getAssetTypeBadgeStyle, getTransactionTypeBadgeStyle } from "./utils"
+
+describe("getTransactionTypeBadgeStyle", () => {
+  it.each([
+    ["income", "border-income bg-income text-income-foreground"],
+    ["expense", "border-expense bg-expense text-expense-foreground"],
+    ["transfer", "border-transfer bg-transfer text-transfer-foreground"],
+  ])("keeps %s badges solid in both themes", (type, expected) => {
+    expect(getTransactionTypeBadgeStyle(type)).toBe(expected)
+    expect(expected).not.toContain("dark:bg-")
+  })
+})
 
 describe("getAssetTypeBadgeStyle", () => {
   it("returns blue classes for crypto", () => {

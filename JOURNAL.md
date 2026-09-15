@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Keep transaction-type badges solid in dark mode
+
+- Changed: removed the dark-theme tint overrides from ingreso, gasto, and transferencia badges so their filled treatment is consistent across themes. Paired each semantic fill with its existing semantic foreground token so the dark-theme cream ingreso badge retains ink text. Aligned the desktop page masthead's minimum height with the sidebar identity block so their bottom rules meet on one grid line.
+- Verified: traced the badge discrepancy to `getTransactionTypeBadgeStyle` and the rule offset to independently sized shell regions; added a focused regression test covering all three transaction types and the absence of dark background overrides. Type checking, lint/date guard, focused tests, and preview deployment remain to be run before publishing the checkpoint update.
+- Open: confirm the three fills in the dark transaction list and the masthead/sidebar rule alignment after the draft PR preview refreshes. Other status, account, asset, and subscription badge families remain part of the Phase 3 shared-primitives pass.
+- Ruled out: changing every badge helper from a transaction-table screenshot would cross the approved Phase 2 boundary and obscure the checkpoint feedback.
+- Files that matter: lib/utils.ts, lib/utils.test.ts, components/layout/header.tsx, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Close Checkpoint 1 and implement the responsive application shell
 
 - Changed: recorded Checkpoint 1 approval and began Phase 2 only after its final gate passed. Rebuilt the authenticated shell around the ledger-grid `HI` identity, grouped mono navigation, Swiss-red active state, quiet version/environment metadata, indexed route masthead, responsive utility grouping, and a mobile top bar with an accessible navigation drawer. Preserved the server layout's authentication, settings, timezone, data-scope, and refresh behavior.

@@ -136,11 +136,11 @@ export function getUserBadgeStyle(color?: string) {
 export function getTransactionTypeBadgeStyle(type: string) {
   switch (type) {
     case "income":
-      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+      return "border-income bg-income text-income-foreground"
     case "expense":
-      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+      return "border-expense bg-expense text-expense-foreground"
     case "transfer":
-      return "bg-transfer/90 text-white border-transfer/90 dark:bg-transfer/25 dark:text-transfer dark:border-transfer/45"
+      return "border-transfer bg-transfer text-transfer-foreground"
     default:
       return ""
   }

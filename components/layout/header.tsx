@@ -83,7 +83,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
   const notifications = data?.success ? data.data : []
 
   return (
-    <header className="shrink-0 border-b border-foreground bg-card px-4 py-4 dark:border-border/70 sm:px-6 lg:px-8">
+    <header className="shrink-0 border-b border-foreground bg-card px-4 py-4 dark:border-border/70 sm:px-6 lg:min-h-28 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="tri-label mb-1">{routeLabel.index} — {routeLabel.label}</p>
