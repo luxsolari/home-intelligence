@@ -1,290 +1,293 @@
-# Design System — Duotone Swiss
+# Home Intelligence — Tri-Swiss Design System
 
-Extracted from lolsage. Apply this spec to replicate the visual language on any stack.
+This is the product-specific visual contract and migration plan for Home Intelligence. It replaces the earlier Duotone Swiss notes. The source language is Lux Solari's Tri-Swiss house system, using its **Space** typography flavor.
 
----
+The redesign ships through one long-lived pull request and one Vercel preview. Implementation proceeds in coherent commits and visual checkpoints so the application changes as one system without losing reviewable intermediate states.
 
-## Philosophy
+## 1. Product direction
 
-**Duotone strict.** Two functional colors — ink and cream — and one accent. No success
-green. No info blue. No second accent. Win/loss, active/inactive, emphasis — all
-differentiated by typography weight, spacing, and contrast. Never by adding a color.
+Home Intelligence must speak one visual language across authentication, navigation, financial summaries, dense tables, forms, administration, and responsive layouts. The login identity introduced in `0.28.0` is the reference plate. Authenticated screens use the same grammar in a quieter, denser register.
 
-**Swiss-minimalist.** Borders are visible. Whitespace is generous. Labels are uppercase
-monospace with wide tracking. Everything either earns its presence or is removed.
+This is not a page-by-page polish pass. Shared tokens, typography, shell, and primitives change first; pages are then recomposed from those foundations.
 
----
+### Governing principles
 
-## Palette
+- Ink and warm cream dominate every surface.
+- Swiss Red handles actions, destructive states, focus, and selective structural emphasis.
+- Pastel Turquoise is a governed, non-semantic highlight.
+- Hierarchy comes primarily from typography, spacing, alignment, borders, and contrast.
+- Borders remain visible; shadows are not used.
+- Corners are square by default and only slightly rounded where function benefits.
+- Each page has one clear brand moment. Interior pages do not repeat the login's theatrical wordmark.
+- Decorative imagery remains grayscale or duotone and subordinate to financial information.
+- The system must survive large desktop, laptop, tablet, and mobile layouts.
+
+## 2. Palette and governance
+
+Use semantic tokens. Raw color utilities and hexadecimal colors do not belong in application markup.
 
 ### Light mode
 
-| Token | Hex | Role |
-|-------|-----|------|
-| `--background` | `#f5efe0` | Page background — warm cream |
-| `--foreground` | `#0a0a0a` | Body text, active controls |
-| `--card` | `#faf6ec` | Elevated surface — card, popover |
-| `--card-foreground` | `#0a0a0a` | Text on card surfaces |
-| `--primary` | `#8b2e2e` | Blood red — accent, destructive, ring |
-| `--primary-foreground` | `#f5efe0` | Text on primary |
-| `--secondary` | `#0a0a0a` | Secondary action background |
-| `--secondary-foreground` | `#f5efe0` | Text on secondary |
-| `--muted` | `#ebe5d5` | Subtle backgrounds (hover states, code blocks) |
-| `--muted-foreground` | `#4a4a48` | Subdued labels, metadata, placeholders |
-| `--border` | `#0a0a0a` | All borders — full ink for structural clarity |
-| `--input` | `#faf6ec` | Input field background |
-| `--ring` | `#8b2e2e` | Focus ring |
+| Token | Value | Role |
+|---|---:|---|
+| `--background` | `#f5efe0` | Warm cream page background |
+| `--foreground` | `#000000` | Ink text, controls, and structural borders |
+| `--card` | `#faf6ec` | Raised surface through color step only |
+| `--primary` | `#d3281b` | Swiss Red action, destructive state, focus, selective emphasis |
+| `--muted` | `#ebe5d5` | Quiet surface and hover step |
+| `--muted-foreground` | `#4a4838` | Secondary copy and metadata |
+| `--highlight` | `#56bfa3` | Non-semantic Pastel Turquoise flourish |
+| `--highlight-foreground` | `#000000` | Content on a turquoise fill |
 
 ### Dark mode
 
-| Token | Hex | Role |
-|-------|-----|------|
-| `--background` | `#0a0a0a` | Near-black |
-| `--foreground` | `#f5efe0` | Cream text |
-| `--card` | `#161616` | Slightly lifted surface |
-| `--card-foreground` | `#f5efe0` | — |
-| `--primary` | `#c04545` | Red lifted for dark contrast |
-| `--primary-foreground` | `#f5efe0` | — |
-| `--secondary` | `#f5efe0` | Inverted |
-| `--secondary-foreground` | `#0a0a0a` | — |
-| `--muted` | `#1f1f1f` | Subtle dark surface |
-| `--muted-foreground` | `#a8a8a0` | Warm grey — readable but recessed |
-| `--border` | `#f5efe0` | Full cream — maintains structural clarity |
-| `--input` | `#161616` | — |
-| `--ring` | `#c04545` | — |
+| Token | Value | Role |
+|---|---:|---|
+| `--background` | `#000000` | Near-black page background |
+| `--foreground` | `#f5efe0` | Cream text, controls, and borders |
+| `--card` | `#161616` | Raised surface through color step only |
+| `--primary` | `#e2503f` | Lifted Swiss Red |
+| `--muted` | `#1f1f1f` | Quiet surface and hover step |
+| `--muted-foreground` | `#a8a696` | Secondary copy and metadata |
+| `--highlight` | `#63cbae` | Lifted Pastel Turquoise |
+| `--highlight-foreground` | `#000000` | Constant ink on the light highlight |
 
-Dark mode is activated by the `.dark` class on `<html>`. In Tailwind 4:
+### Accent rules
 
-```css
-@custom-variant dark (&:is(.dark *));
-```
+Red may carry meaning. It is reserved for primary and destructive actions, focus and invalid states, selective structural rules/borders, one structural block capped near 25% of the viewport, and deliberate emphasis inside the page's brand moment. It is not a default divider or decoration.
 
-Toggle with JS:
-```js
-document.documentElement.classList.toggle("dark", isDark);
-```
+Turquoise carries no state meaning. Removing it must not change the user's understanding of income, expense, health, success, selection, or interactivity. It may support a genuine second chart series, identity flourish, decorative icon fill, underline, dot, low-opacity wash, secondary callout, or the governed accent transitions. It is not used for success, income, information, buttons at rest, tags, status pips, or selected controls.
 
-Persist to `localStorage` under a `theme` key.
+Red and turquoise do not touch on one component except in the governed tri-part stripe or sequential accent-hover pattern.
 
----
+### Financial meaning without dashboard colors
 
-## Typography
+| Meaning | Primary encoding |
+|---|---|
+| Income | `INGRESO` label, plus sign, aligned amount |
+| Expense | `GASTO` label, minus sign, aligned amount |
+| Transfer | Directional label and arrow |
+| Positive trend | Direction, plus sign, percentage, and weight |
+| Negative trend | Direction, minus sign, percentage; red only when attention is warranted |
+| Comparison | Position, labels, solid/dashed treatment, or ink/turquoise chart series |
+| Selected state | Ink contrast or Swiss Red, never turquoise alone |
 
-Two fonts, strictly separated by function.
+## 3. Typography
 
-| Font | Use | Source |
-|------|-----|--------|
-| **Space Grotesk** | Body copy, UI labels, prose | Google Fonts |
-| **Space Mono** | Headings, display, data values, tags, nav | Google Fonts |
+| Role | Typeface | Usage |
+|---|---|---|
+| Display | Space Mono through `font-display` | Page and section headings, brand moments |
+| Mono | Space Mono | Data values, tags, navigation, labels, metadata |
+| Sans | Space Grotesk | Body copy, forms, utility text, dense tables |
+| Serif | Zilla Slab | Long-form editorial prose and pull quotes only; never routine UI |
 
-```html
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-```
+- Financial figures use Space Mono with tabular numerals.
+- Dense table descriptions use Space Grotesk; numeric columns use tabular figures.
+- Navigation and metadata use uppercase mono labels, `text-xs`, and `tracking-[0.2em]`.
+- Mono italic is reserved for annotations and figure captions.
+- Interior pages use a compact brand moment such as `02 — TRANSACCIONES`; the login retains the large identity treatment.
 
-### Heading scale (Space Mono, weight 700)
+## 4. Geometry, spacing, and imagery
 
-| Tag | Size | Letter-spacing | Line-height |
-|-----|------|---------------|-------------|
-| h1 | 3rem | −0.02em | 1.1 |
-| h2 | 2.25rem | −0.02em | 1.15 |
-| h3 | 1.875rem | −0.01em | 1.2 |
-| h4 | 1.5rem | 0 | 1.3 |
-| h5 | 1.25rem | 0 | 1.3 |
-| h6 | 1.125rem | 0 | 1.3 |
+- Content is centered within a 1000–1200px work area where the task permits it. Data-heavy routes may exceed that deliberately.
+- Default gutters are `px-6`, reduced responsibly at mobile widths.
+- Structural borders are 1px `border-border`; major rules may use 2px.
+- `bg-card` over `bg-background` provides elevation. Shadows are prohibited.
+- Most containers are square. A 0.5rem radius is exceptional rather than automatic.
+- `rounded-full` is reserved for dot indicators.
+- Section headings pair an uppercase mono label with a full-width neutral rule. One or two rules per page may use red.
+- The Buenos Aires backdrop remains grayscale/duotone, visible through gutters and open regions, and muted behind work surfaces.
 
-### Body
+## 5. Component contract
 
-- **Font:** Space Grotesk, 1rem / 16px base
-- **Line-height:** 1.65 for paragraphs
-- **Features:** `kern`, `liga`, `calt` on; antialiased
+### Buttons and surfaces
 
-### Label pattern (used pervasively for nav, metadata, section headers)
+Buttons use uppercase mono labels, wide tracking, and explicit states. The supported roles are ghost, outlined, filled, destructive, and the governed accent transition. Disabled state uses `opacity-40`.
 
-```
-font-family: Space Mono
-font-size: 0.75rem (text-xs)
-font-weight: 400 or 700 (active state)
-text-transform: uppercase
-letter-spacing: 0.2em
-color: --muted-foreground (inactive) / --foreground (active)
-```
+Surfaces use named roles: default bordered surface, quiet background step, governed accent surface, interactive surface, and stat plate. None uses shadow.
 
----
+### Forms and feedback
 
-## Spacing & Layout
+Inputs, selects, checkboxes, switches, tabs, and date controls share consistent heights, square geometry, border strength, focus, invalid, disabled, and loading states. Dialogs use a muted overlay and bordered square surface. Alerts, toasts, errors, skeletons, and empty states use the same grammar. All visible and accessibility copy remains Spanish.
 
-- **Max content width:** 1000–1200px centered, `px-6` gutters
-- **Section headers:** uppercase mono label + full-width `<hr>` rule beside it (`flex items-baseline gap-3`)
-- **Radius:** restrained — `0.5rem` base, rarely used. Most borders are square.
-- **Border style:** 1px solid `--border` everywhere. No shadows. Elevation via background color shift (`--card` vs `--background`).
+### Tables and lists
 
----
+- Bold mono table headers with a 2px neutral bottom rule.
+- 1px row dividers and no zebra striping.
+- Right-aligned tabular numeric columns.
+- No accent-colored table borders or list markers.
+- Mobile layouts retain all critical values and actions through intentional scrolling or structured records.
 
-## Component Patterns
+### Icons
 
-### Buttons
+`geist-icons` is the target library. Icons are 16–20px, use `currentColor`, 1.5px strokes, square caps, and miter joins. They augment labels rather than replace them. Existing Lucide usage is mapped before replacement so meaning and accessible names are preserved.
 
-Three variants, all font-mono uppercase tracking-[0.2em] text-xs.
+### Charts
 
-**Ghost/nav button** (most common):
-```
-text-muted-foreground hover:text-foreground
-transition-colors, no border
-```
+- Simple charts use accessible hand-rolled SVG.
+- Observable Plot is reserved for axes, scales, interaction, or series complexity that earns a library.
+- Ink is primary; muted ink supplies context; red supplies selective emphasis; turquoise may carry one genuine secondary series.
+- Labels, line styles, markers, and text summaries supplement color.
+- Recharts is removed only after every current behavior has a verified replacement.
 
-**Outlined button**:
-```
-border border-foreground px-4 py-2
-hover: bg-foreground text-background
-```
+## 6. Application shell
 
-**Filled button** (primary action, rare):
-```
-border border-foreground bg-foreground px-4 py-2 text-background
-hover: bg-foreground/90
-```
+The sidebar uses the ledger-grid `HI` identity, grouped mono navigation, strong ink active states, and quiet environment/version metadata. User identity and session actions belong to the same composition.
 
-**Disabled state** — `opacity-40`, never color change.
+The header leads with route index, title, and optional description. Primary page action is separated from secondary utilities; theme, privacy, notifications, date context, and route controls are grouped by importance.
 
-### Tags / Pills
+| Width | Navigation behavior |
+|---|---|
+| Large desktop | Persistent rail and centered editorial work area |
+| Laptop/notebook | Narrower rail and reduced masthead spacing |
+| Tablet | Collapsible navigation panel |
+| Mobile | Compact top bar and deliberate navigation drawer |
 
-Small inline badges. All font-mono, `text-[0.65rem]`, `px-2 py-0.5`, `uppercase tracking-[0.12em]`.
+No protected route may depend on a fixed 256px sidebar or assume desktop width.
 
-- **Neutral:** plain text, `text-muted-foreground`
-- **Signal (latest / highlight):** `bg-foreground text-background`
-- **Outlined card pill:** `border border-dashed border-foreground/50 text-foreground/80` with a 4px dot prefix
-- **Saved pill:** `border border-foreground/30 text-foreground/50` with a 4px dot prefix
+## 7. Page families
 
-### Section divider
+- **Dashboard and balances:** editorial financial summary with clear sections for position, movement, composition, upcoming obligations, and notable transactions.
+- **Transactions and subscriptions:** operational density, compact actions, structured filters, explicit amount signs/labels, and mobile records retaining critical actions.
+- **Accounts and assets:** structured account plates with fixed identity, balance, currency, ownership, and state positions; totals separated from positions.
+- **Quotations and projections:** visible source/snapshot metadata, explicit assumptions, governed comparisons, and governed charts.
+- **Settings, profile, and administration:** indexed sections, household-global and personal settings distinguished, destructive actions isolated.
 
-```jsx
-<div className="mb-4 flex items-baseline gap-3">
-  <h5>Section title</h5>
-  <span className="h-px flex-1 bg-border" />
-</div>
-```
+## 8. Current-state inventory
 
-### Status pips (source indicators)
+Baseline measured on `main` after the `0.28.0` login release:
 
-```
-inline-flex items-center gap-1.5
-font-mono text-xs uppercase tracking-[0.15em]
-dot: h-1.5 w-1.5 rounded-full
-  connected: bg-foreground
-  warning: bg-primary
-  loading: bg-muted-foreground/30 animate-pulse
-  disconnected: bg-foreground/25
-```
+- 19 protected page routes.
+- 57 shared files under `components/ui`.
+- 108 application/component files importing Lucide.
+- 3 concrete Recharts consumers plus the shared Recharts wrapper.
+- 84 `font-serif` occurrences despite the current mapping to Space Mono.
+- 107 `rounded-md`, 68 `rounded-lg`, and 1 `rounded-xl` occurrences.
+- 44 shadow utility occurrences.
+- 69 raw red background/text utility occurrences.
+- 10 raw green/blue background/text utility occurrences.
 
-### Modal overlay
+These are migration indicators, not instructions for blind replacement. Each occurrence must be classified by role; financial meaning and component behavior take precedence over mechanical cleanup.
 
-```
-fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-6
-inner: w-full max-w-[560px] border border-foreground bg-background p-6 font-mono text-sm
-```
+### Known structural mismatches
 
-### Toggle controls (theme, language)
+- The login is a deliberate composition while the authenticated application largely remains stock component-library assembly.
+- The sidebar uses the retired single `H` instead of the ledger-grid `HI` mark.
+- The shell is desktop-first: fixed sidebar, dense fixed-height header, and no coherent small-screen navigation model.
+- Cards, inputs, and dialogs retain generic rounded or shadowed geometry.
+- Typography roles have collapsed together across headings, labels, and figures.
+- Finance colors and raw error colors compete with the house palette.
+- Pages commonly repeat `Header + padding + card grid` without editorial hierarchy.
 
-```jsx
-<div className="flex items-baseline gap-1.5 font-mono text-xs uppercase tracking-[0.2em]">
-  <button className={active ? "text-foreground" : "text-muted-foreground hover:text-foreground"}>
-    Option A
-  </button>
-  <span className="text-muted-foreground/40">·</span>
-  <button className={active ? "text-muted-foreground hover:text-foreground" : "text-foreground"}>
-    Option B
-  </button>
-</div>
-```
+## 9. Single-PR execution plan
 
----
+The redesign lives on one branch and one draft pull request. Each phase ends in a coherent commit and Vercel preview checkpoint. The PR remains draft until the route set has been reviewed.
 
-## SVG Charts
+### Phase 0 — Audit and contract
 
-All graphs are hand-rolled SVG. No chart library. Palette: foreground/muted/primary only.
+- Maintain this document as the visual source of truth.
+- Complete component, route, state, icon, chart, and responsive inventories.
+- Map every legacy visual role to its Tri-Swiss replacement.
 
-- **Timeline strip:** horizontal event bar, kills/deaths/assists as dots, objectives as tick marks
-- **Differential line:** gold/xp delta over time, zero-crossing fill (foreground above, primary below)
-- **CS curve:** solid + dashed lines (player vs opponent)
-- **Damage share bars:** horizontal stacked bars, player slice outlined with a ring
+**Checkpoint:** documentation and migration-map review.
 
-SVG sizing: fixed height, `width="100%"`, `viewBox` driven by data range. No responsive lib needed.
+### Phase 1 — Foundation
 
----
+- Install exact tokens and Space typography roles.
+- Add `font-display`, correct `font-serif`, and enable tabular figures.
+- Establish border, radius, focus, icon, backdrop, and accent rules.
+- Build a representative component sample in both themes.
 
-## Do Not
+**Checkpoint 1:** login and component sample in light and dark.
 
-- **No success green.** Win states use `font-bold text-foreground`, not a green tint.
-- **No second accent color.** If you feel the need for blue/yellow/green — use weight, size, or layout instead.
-- **No shadows.** Depth comes from border presence and background-color steps.
-- **No Recharts / chart.js / victory.** SVG only; chart libs have aesthetic opinions that fight the palette.
-- **No rounded-full on containers.** Pill shape is reserved for the dot indicators only.
-- **No emoji** in UI text unless the user explicitly requests it.
+### Phase 2 — Responsive shell
 
----
+- Redesign identity, sidebar, header, utilities, user controls, and mobile navigation as one composition.
+- Preserve the existing layout-level authentication architecture.
 
-## Tailwind 4 Setup
+**Checkpoint 2:** dashboard shell, one dense route, one form route, notebook width, and mobile navigation.
 
-```css
-@import "tailwindcss";
+### Phase 3 — Shared primitives
 
-@custom-variant dark (&:is(.dark *));
+- Align surfaces, controls, dialogs, feedback, tables, menus, tabs, and badges.
+- Preserve Radix behavior and accessibility while replacing visible shadcn defaults.
 
-:root {
-  --background: #f5efe0;
-  --foreground: #0a0a0a;
-  --card: #faf6ec;
-  --card-foreground: #0a0a0a;
-  --primary: #8b2e2e;
-  --primary-foreground: #f5efe0;
-  --secondary: #0a0a0a;
-  --secondary-foreground: #f5efe0;
-  --muted: #ebe5d5;
-  --muted-foreground: #4a4a48;
-  --border: #0a0a0a;
-  --input: #faf6ec;
-  --ring: #8b2e2e;
-  --radius: 0.5rem;
-}
+**Checkpoint 3:** transaction, account, and settings flows.
 
-.dark {
-  --background: #0a0a0a;
-  --foreground: #f5efe0;
-  --card: #161616;
-  --card-foreground: #f5efe0;
-  --primary: #c04545;
-  --primary-foreground: #f5efe0;
-  --secondary: #f5efe0;
-  --secondary-foreground: #0a0a0a;
-  --muted: #1f1f1f;
-  --muted-foreground: #a8a8a0;
-  --border: #f5efe0;
-  --input: #161616;
-  --ring: #c04545;
-}
+### Phase 4 — Page compositions
 
-@theme inline {
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
+- Recompose dashboard/balances, transactions/subscriptions, accounts/assets, quotations/projections, and settings/profile/admin.
+- Keep behavior unchanged unless visual migration exposes a usability defect that is explicitly recorded.
 
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+**Checkpoint 4:** route-by-route hierarchy, density, responsive, and legacy-style inspection.
 
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-}
-```
+### Phase 5 — Charts and finance semantics
 
-For other frameworks (non-Tailwind), the same tokens work as plain CSS custom properties consumed by utility classes or component styles directly.
+- State the question answered by each chart.
+- Replace simple Recharts views with accessible SVG; use Observable Plot only where warranted.
+- Replace color-dependent meaning with labels, signs, alignment, patterns, and summaries.
+
+**Checkpoint 5:** chart-heavy routes in both themes and at narrow widths.
+
+### Phase 6 — Consistency and accessibility
+
+- Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths.
+- Verify populated, empty, loading, error, disabled, and destructive states.
+
+**Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
+
+## 10. Commit and release strategy
+
+Planned sequence inside the one PR:
+
+1. `docs: define the Home Intelligence Tri-Swiss contract`
+2. `feat: establish Tri-Swiss tokens and typography`
+3. `feat: redesign the responsive application shell`
+4. `refactor: align shared UI primitives with Tri-Swiss`
+5. `feat: recompose dashboard and balance views`
+6. `feat: recompose transaction and subscription views`
+7. `feat: recompose account and investment views`
+8. `feat: recompose quotation and projection views`
+9. `feat: recompose settings profile and admin views`
+10. `refactor: align financial charts with Tri-Swiss`
+11. `fix: resolve responsive and accessibility inconsistencies`
+12. `chore: prepare the 0.29.0 redesign release`
+
+The `0.29.0` metadata is prepared before opening the draft PR so the preview reports the intended feature version. Visual feedback remains within the same release and PR.
+
+## 11. Verification gates
+
+During implementation:
+
+- `pnpm typecheck` after every TypeScript component batch.
+- Focused tests after behavior-bearing changes.
+- `pnpm lint` regularly; it includes the date guard but does not type-check.
+- `pnpm build` before major preview checkpoints.
+- Browser-console and responsive inspection.
+
+Before marking the PR ready:
+
+- `pnpm typecheck`
+- `pnpm lint`
+- `pnpm test`
+- `pnpm build`
+- authenticated browser pass over every protected route;
+- keyboard and visible-focus pass;
+- light, dark, and system-theme inspection;
+- desktop, laptop, tablet, and mobile inspection;
+- `APP_VERSION`, `package.json`, both changelogs, and `JOURNAL.md` synchronized for `0.29.0`.
+
+Passing automated checks does not constitute visual approval. The preview and Lux's route-by-route review are the acceptance gate.
+
+## 12. Prohibited drift
+
+- No success green or info blue.
+- No semantic turquoise.
+- No shadows or raw colors in markup.
+- No stock component-library appearance.
+- No rounded containers by habit.
+- No accent-colored table borders or list markers.
+- No color-only financial meaning.
+- No icon-only action without an accessible Spanish label.
+- No full-color decorative imagery.
+- No page-specific visual dialect outside this contract.

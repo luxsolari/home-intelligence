@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Establish the integral Tri-Swiss redesign plan
+
+- Changed: replaced the stale Duotone Swiss notes with the product-specific Tri-Swiss contract, current migration inventory, single-PR phases, preview checkpoints, release strategy, and verification gates. Created `codex/tri-swiss-site-redesign` from merged `main`.
+- Verified: reviewed all 19 protected routes, shared UI inventory, chart imports, icon usage, and representative style-pattern counts against Tri-Swiss; `git diff --check` passed and the documentation diff was inspected before commit.
+- Open: Phase 0 still needs the detailed legacy-role mapping. The draft PR and preview will be opened after the `0.29.0` metadata is prepared.
+- Ruled out: separate redesign PRs and a parallel legacy theme were rejected because both preserve visual collisions; one long-lived PR with coherent commits and preview checkpoints is the approved model.
+- Files that matter: docs/DESIGN_SYSTEM.md, JOURNAL.md.
+
 ## 2026-09-15 — Approve the login identity release merge
 
 - Changed: recorded the approved handoff of PR #117 for merge into `main`; no application behavior changed after preview approval.
