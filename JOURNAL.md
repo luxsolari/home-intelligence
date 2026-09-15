@@ -1,5 +1,21 @@
 # Journal
 
+## 2026-09-15 — Prepare the backdrop contrast preview PR
+
+- Changed: prepared the approved contrast adjustment as patch release `0.27.1`, including package, public in-app, and developer changelog metadata.
+- Verified: the source change and release metadata are internally aligned. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: the preview deployment and visual review remain pending.
+- Ruled out: the image assets, crop, route ownership, database, and dependencies do not change.
+- Files that matter: components/layout/site-backdrop.tsx, package.json, lib/changelog.ts, CHANGELOG.md, JOURNAL.md.
+
+## 2026-09-15 — Lift the site backdrop contrast
+
+- Changed: increased the backdrop image opacity by five percentage points in both themes and reduced the two semantic muting overlays by five points through the middle and lower frame. The composition, crop, and foreground surfaces are unchanged.
+- Verified: the screenshot shows the dark artwork was being compounded by image opacity plus two dark overlays. `pnpm typecheck` and `pnpm lint` (including the date-contract guard) passed.
+- Open: the revised balance still needs visual inspection in both themes and across application screens.
+- Ruled out: regenerating or recoloring the artwork is unnecessary; the source image retains sufficient detail and the loss occurs in presentation-layer opacity.
+- Files that matter: components/layout/site-backdrop.tsx, JOURNAL.md.
+
 ## 2026-09-15 — Approve the site-wide backdrop merge
 
 - Changed: recorded the approved handoff of PR #116 for merge into `main`; no application behavior changed after preview approval.

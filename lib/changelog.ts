@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.27.0";
+export const APP_VERSION = "0.27.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.27.1",
+    date: "2026-09-15",
+    title: "Un Poco Más de Luz",
+    description:
+      "El fondo editorial recupera presencia sin quitarle protagonismo al contenido.",
+    changes: [
+      {
+        type: "improved",
+        title: "La ilustración de fondo se distingue mejor",
+        description:
+          "Ajustamos la intensidad de la imagen y sus velos para revelar un poco más de detalle en los modos claro y oscuro, manteniendo la lectura de tarjetas y formularios.",
+      },
+    ],
+  },
   {
     version: "0.27.0",
     date: "2026-09-15",
