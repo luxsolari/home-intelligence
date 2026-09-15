@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Approve the login identity release merge
+
+- Changed: recorded the approved handoff of PR #117 for merge into `main`; no application behavior changed after preview approval.
+- Verified: the PR is mergeable at commit `c7c6a27`, targets `main`, and both Vercel checks passed before this log entry.
+- Open: the merge and Git-integrated production deployment remain to be confirmed. A separate site-wide visual review follows the merge.
+- Ruled out: a manual Vercel promotion is unnecessary because `main` owns the production deployment path.
+- Files that matter: JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Surface the version in login metadata
 
 - Changed: added the current `APP_VERSION` beside the access label in the login identity panel, separated by a short neutral rule. The value stays synchronized with release metadata instead of duplicating a literal version string.
