@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { APP_VERSION } from "@/lib/changelog"
 import { login } from "./actions"
 
 export default async function LoginPage() {
@@ -28,10 +29,12 @@ export default async function LoginPage() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between gap-4">
-            <p className="font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
-              01 — Acceso seguro
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex shrink-0 items-center gap-3 font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
+              <span>01 — Acceso seguro</span>
+              <span aria-hidden="true" className="h-px w-5 bg-border/40" />
+              <span>v{APP_VERSION}</span>
+            </div>
             <ThemeToggle compact />
           </div>
         </div>

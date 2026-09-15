@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Surface the version in login metadata
+
+- Changed: added the current `APP_VERSION` beside the access label in the login identity panel, separated by a short neutral rule. The value stays synchronized with release metadata instead of duplicating a literal version string.
+- Verified: source review confirms the label reads the canonical exported version. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: the metadata density needs visual inspection on PR #117 at narrow widths.
+- Ruled out: placing the version near the wordmark or form heading would give release metadata too much visual weight.
+- Files that matter: app/auth/login/page.tsx, lib/changelog.ts, CHANGELOG.md, JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Compact the login theme selector
 
 - Changed: replaced the login selector's icon-and-word presentation with compact L/D/S controls, constrained the shared selector container to intrinsic width, and aligned it subtly opposite the access metadata. The authenticated header retains its existing responsive icons and labels.
