@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-09-15
+
+### Added
+- Added a site-wide Lux Solari editorial backdrop with coordinated light and dark artwork, responsive right-biased cropping, and restrained overlays that preserve content contrast across authentication and application screens.
+- Added compressed 4K WebP delivery assets while retaining the PNG masters for future derivative work.
+
 ### Fixed
 - Restored `pnpm-workspace.yaml` with an `allowBuilds` entry for `esbuild`, `sharp` and `unrs-resolver`. Without it a clean `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` and pnpm writes an unusable placeholder stub in its place, which then has to be deleted before committing. pnpm 11+ reads this setting only from this file or the global config — the `pnpm` field in `package.json` is ignored and `.npmrc` is no longer read for pnpm settings — so there is no alternative committed location. The file carries a comment recording why it exists, since `de1651d` removed it for a Railpack build failure and Railway has not deployed since 2026-08-30.
 - `eslint.config.mjs` now ignores `.claude/**`. Agent worktrees there are independent checkouts carrying their own generated `.next/` output, which made `pnpm lint` fail repo-wide with hundreds of errors in build artifacts whenever a worktree existed. The directory is gitignored but ESLint still traversed it.

@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.26.3";
+export const APP_VERSION = "0.27.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.27.0",
+    date: "2026-09-15",
+    title: "Buenos Aires de Fondo",
+    description:
+      "El sitio suma una presencia editorial propia sin competir con los datos financieros.",
+    changes: [
+      {
+        type: "new",
+        title: "Un fondo editorial acompaña toda la experiencia",
+        description:
+          "La pantalla de ingreso y el resto del sitio incorporan una ilustración de Buenos Aires inspirada en el sistema visual de Lux Solari. La composición se adapta al modo claro u oscuro y permanece atenuada detrás de las superficies para mantener la información como protagonista.",
+      },
+    ],
+  },
   {
     version: "0.26.3",
     date: "2026-09-07",

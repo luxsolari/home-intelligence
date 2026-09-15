@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { Space_Grotesk, Space_Mono } from "next/font/google"
 import { VersionChecker } from "@/components/layout/version-checker"
+import { SiteBackdrop } from "@/components/layout/site-backdrop"
 import { APP_VERSION } from "@/lib/changelog"
 import { FAVICON_URLS } from "@/lib/favicon"
 import "./globals.css"
@@ -62,7 +63,8 @@ export default function RootLayout({
       </head>
       <body className={`${spaceGrotesk.variable} ${spaceMono.variable} font-mono antialiased`}>
         <ThemeProvider>
-          {children}
+          <SiteBackdrop />
+          <div className="relative z-10 min-h-screen">{children}</div>
           <Toaster />
           <SonnerToaster />
           <Analytics />
