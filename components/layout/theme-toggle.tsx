@@ -23,7 +23,13 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.add(resolved)
 }
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+export function ThemeToggle({
+  compact = false,
+  comfortable = false,
+}: {
+  compact?: boolean
+  comfortable?: boolean
+}) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === "undefined") return "system"
     try {
@@ -65,7 +71,9 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
           aria-pressed={theme === key}
           className={cn(
             "flex items-center rounded text-xs transition-colors",
-            compact ? "size-7 justify-center p-0 font-mono" : "gap-1.5 px-2 py-1",
+            compact
+              ? cn(comfortable ? "size-10" : "size-7", "justify-center p-0 font-mono")
+              : "gap-1.5 px-2 py-1",
             theme === key
               ? "bg-foreground text-background"
               : "text-muted-foreground hover:text-foreground",

@@ -25,7 +25,7 @@ interface NavigationItem {
 }
 
 const navigation: NavigationItem[] = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Resumen", href: "/", icon: LayoutDashboard },
   { name: "Transacciones", href: "/transacciones", icon: Receipt },
   { name: "Proyecciones", href: "/proyecciones", icon: CalendarClock },
   { name: "Balances", href: "/balances", icon: BarChart3 },

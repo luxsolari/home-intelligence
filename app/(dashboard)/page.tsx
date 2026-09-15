@@ -702,7 +702,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col">
       <AutoSyncOnLoad enabled />
-      <Header title="Dashboard" subtitle="Resumen de tus finanzas personales" />
+      <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
 
       <div className="space-y-6 p-6">
         {/* Veraz Alert */}

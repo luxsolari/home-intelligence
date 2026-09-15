@@ -53,7 +53,7 @@ export function SidebarUser({ name, role, avatarColor, avatarUrl }: SidebarUserP
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSignOut} className="text-expense">
               <LogOut className="mr-2 h-4 w-4" />
-              Cerrar sesion
+              Cerrar sesión
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

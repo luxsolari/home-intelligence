@@ -11,7 +11,7 @@ interface RoleBadgeProps {
 
 const ROLE_CONFIG: Record<UserRole, { label: string; colorClass: string; icon: React.ElementType }> = {
   admin: {
-    label: "Admin",
+    label: "Administrador",
     colorClass: "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45",
     icon: Shield,
   },

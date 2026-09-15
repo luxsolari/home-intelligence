@@ -1,5 +1,21 @@
 # Journal
 
+## 2026-09-15 — Resolve the final Phase 2 shell findings
+
+- Changed: made the notebook utility cluster compact so the masthead preserves its 112px grid at 1024px, increased mobile theme/menu targets to 40px while hiding redundant wordmark text on narrow phones, and finished Spanish shell copy with `Resumen`, `Administrador`, and `Cerrar sesión`.
+- Verified: `git diff --check`, `pnpm typecheck`, `pnpm lint` including the date-contract guard, all 178 tests, and `pnpm build` passed. The authenticated browser pass confirmed the desktop rail and masthead both remain 112px at 1024x768, with no body overflow; at 390x844 the four top-bar controls measure 40px, fit without overflow, and the drawer still locks/unlocks background scrolling, marks the current route, and fully closes. The narrow wordmark reduces to the existing `HI` mark by design.
+- Open: publish the commit and confirm the draft PR deployment. Phase 3 owns the shared account-dialog warning, English close label, stock geometry, and other primitive-level inconsistencies found during the form-route audit.
+- Ruled out: modifying dialog primitives in this commit would mix the Phase 3 contract into the responsive-shell checkpoint.
+- Files that matter: components/layout/header.tsx, components/layout/mobile-navigation.tsx, components/layout/theme-toggle.tsx, components/dashboard/privacy-toggle.tsx, components/layout/sidebar.tsx, components/layout/sidebar-user.tsx, components/ui/role-badge.tsx, app/(dashboard)/page.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
+## 2026-09-15 — Audit the complete Phase 2 responsive-shell checkpoint
+
+- Changed: performed an authenticated local browser review of the dashboard shell, dense transactions route, account/form route, and mobile navigation at 1440x900, 1366x768, 1024x768, 768x1024, and 390x844 in light and dark themes. No application code changed during the audit.
+- Verified: the desktop rail and 112px masthead align at 1440px and 1366px; tablet/mobile switch to the compact top bar without body overflow; dense tables retain intentional local horizontal scrolling; the drawer locks background scrolling, exposes Spanish accessible names, marks the active route, scrolls independently, and closes after navigation; the account route and form dialog fit mobile width and scroll vertically; unauthenticated protected routes redirect to login and the existing layout-level authentication remains intact.
+- Open: at 1024px the full desktop utility cluster wraps and grows the header to 157px, breaking the shell baseline; compact theme controls measure 28px and the menu trigger 36px on mobile, below a comfortable touch target; shell copy still includes `Dashboard`, `Admin`, and `Cerrar sesion`. The account dialog also reports a missing Radix description and exposes an English `Close` label, but those belong to the Phase 3 shared-dialog pass rather than Phase 2.
+- Ruled out: page-card geometry, account-dialog styling, filter composition, and table internals are visible in the checkpoint but remain Phase 3/4 work; treating them as shell defects would collapse the approved phase boundaries.
+- Files that matter: components/layout/sidebar.tsx, components/layout/mobile-navigation.tsx, components/layout/header.tsx, components/layout/sidebar-user.tsx, components/layout/theme-toggle.tsx, components/ui/role-badge.tsx, app/(dashboard)/layout.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Keep transaction-type badges solid in dark mode
 
 - Changed: removed the dark-theme tint overrides from ingreso, gasto, and transferencia badges so their filled treatment is consistent across themes. Paired each semantic fill with its existing semantic foreground token so the dark-theme cream ingreso badge retains ink text. Aligned the desktop page masthead's minimum height with the sidebar identity block so their bottom rules meet on one grid line.

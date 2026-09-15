@@ -101,7 +101,10 @@ export function Header({ title, subtitle, children }: HeaderProps) {
 
         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           <DashboardPrivacyToggle />
-          <div className="hidden lg:block">
+          <div className="hidden lg:block xl:hidden">
+            <ThemeToggle compact />
+          </div>
+          <div className="hidden xl:block">
             <ThemeToggle />
           </div>
           <div className="hidden items-center gap-3 text-sm text-muted-foreground xl:flex">

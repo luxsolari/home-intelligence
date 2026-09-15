@@ -27,16 +27,16 @@ export function MobileNavigation(props: MobileNavigationProps) {
     <div className="flex min-h-16 shrink-0 items-center justify-between border-b border-foreground bg-card px-4 dark:border-border/70 lg:hidden">
       <Link href="/" className="flex items-center gap-2.5">
         <HomeIntelligenceMark className="h-9 w-9" />
-        <span className="font-display text-sm font-bold uppercase leading-[0.9] tracking-[-0.03em]">
+        <span className="hidden font-display text-sm font-bold uppercase leading-[0.9] tracking-[-0.03em] sm:inline">
           Home <span className="text-primary">Intelligence</span>
         </span>
       </Link>
 
       <div className="flex items-center gap-2">
-        <ThemeToggle compact />
+        <ThemeToggle compact comfortable />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="Abrir navegación">
+            <Button variant="outline" size="icon-lg" aria-label="Abrir navegación">
               <Menu className="h-4 w-4" />
             </Button>
           </SheetTrigger>

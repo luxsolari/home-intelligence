@@ -204,7 +204,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 2 — Responsive shell
 
-**Status:** implemented on the redesign branch; Checkpoint 2 preview review is pending.
+**Status:** implementation and local responsive review complete; final Checkpoint 2 preview confirmation is pending.
 
 - Redesign identity, sidebar, header, utilities, user controls, and mobile navigation as one composition.
 - Preserve the existing layout-level authentication architecture.
