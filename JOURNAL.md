@@ -1,5 +1,53 @@
 # Journal
 
+## 2026-09-15 — Prepare dashboard backdrop preview PR
+
+- Changed: finalized the dashboard backdrop feature for review on a preview deployment, including the `0.27.0` package version, in-app release note, and developer changelog entry.
+- Verified: `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed on the feature branch. `git diff --check` also passed.
+- Open: authenticated visual inspection of the light and dark themes across responsive breakpoints remains for the preview environment. Preview availability still depends on the repository's Vercel Git integration and PR checks.
+- Ruled out: no database migration, dependency change, or production deployment is part of this feature.
+- Files that matter: app/(dashboard)/page.tsx, components/dashboard/dashboard-backdrop.tsx, public/images/, lib/changelog.ts, package.json, CHANGELOG.md, JOURNAL.md.
+
+## 2026-09-15 — Integrate themed dashboard backdrop
+
+- Changed: added a dashboard-only decorative backdrop behind the top content region. A small client component follows the existing root `.dark` class, renders only the active light/dark asset through `next/image`, uses a right-biased responsive crop, lowers opacity, and fades into the semantic page background. Added 4K WebP delivery derivatives while retaining the PNG masters.
+- Verified: `pnpm typecheck`, `pnpm lint` (including the date-contract guard), and `pnpm build` passed; the build required network access for the existing Google Fonts. Both WebPs are 3840×2160 and about 0.4 MB each, versus roughly 9 MB for each PNG master. The dashboard request compiled and redirected unauthenticated users as expected.
+- Open: authenticated visual verification across desktop/mobile and live theme switching was not possible because the local Supabase stack/session was unavailable, the browser controller was unavailable, and the repository's browser-verification CLI is not installed.
+- Ruled out: changing `images.unoptimized: true` globally would alter unrelated image behavior. The backdrop therefore imports compressed WebP assets directly; only one mode is mounted and downloaded at a time.
+- Files that matter: components/dashboard/dashboard-backdrop.tsx, app/(dashboard)/page.tsx, public/images/dashboard-financial-editorial-bg-lux-light.webp, public/images/dashboard-financial-editorial-bg-lux-dark.webp, public/images/dashboard-financial-editorial-bg-lux-light.png, public/images/dashboard-financial-editorial-bg-lux-dark.png, next.config.mjs, JOURNAL.md.
+
+## 2026-09-15 — Produce 4K Swiss backgrounds and review UI integration
+
+- Changed: regenerated both Lux Visual Systems backgrounds for higher fidelity, upscaled the returned renders to exact 3840×2160 PNGs, and removed the two non-Swiss blue/ochre project copies at the user's request.
+- Verified: visually inspected the 4K light/dark pair after resampling, confirmed exact dimensions and RGB format, checked that only the two Swiss assets remain under `public/images/`, and inspected the dashboard shell, page composition, theme initialization, header, and global color tokens for integration options.
+- Open: the built-in generator returned 1672×941 despite the 4K prompt, so the saved assets are Lanczos-upscaled remasters rather than native 4K generations. UI integration, responsive crops, card contrast, bandwidth impact, and optimized delivery formats remain unimplemented and untested.
+- Ruled out: a global shell background would affect every protected route and add visual noise; direct full-opacity placement behind dense dashboard cards would compromise hierarchy. The deleted project copies remain recoverable from Codex's generated-image store.
+- Files that matter: public/images/dashboard-financial-editorial-bg-lux-light.png, public/images/dashboard-financial-editorial-bg-lux-dark.png, app/(dashboard)/page.tsx, app/(dashboard)/layout.tsx, app/globals.css, components/theme-provider.tsx, JOURNAL.md.
+
+## 2026-09-15 — Remix dashboard backgrounds in Lux Visual Systems
+
+- Changed: created separate light and dark Lux Visual Systems remixes of the Argentine financial-editorial dashboard background. The pair preserves the Buenos Aires subject and quiet center while adopting the canonical cream/black fields, red-led accents, Swiss grid, registration marks, halftone, and analogue print texture.
+- Verified: visually inspected both renders and confirmed both saved PNGs are 1672×941 RGB. The modes share composition and hierarchy; the originals remain unchanged.
+- Open: neither pair is integrated into the dashboard, so contrast behind real cards and responsive crops remain untested.
+- Ruled out: generic palette inversion and unrelated anime/fantasy subjects were excluded; the master board supplied system grammar, while the mode-matched wide boards supplied tonal guidance only.
+- Files that matter: public/images/dashboard-financial-editorial-bg-lux-light.png, public/images/dashboard-financial-editorial-bg-lux-dark.png, public/images/dashboard-financial-editorial-bg.png, public/images/dashboard-financial-editorial-bg-dark.png, JOURNAL.md.
+
+## 2026-09-15 — Generate dark financial-editorial background
+
+- Changed: derived a dark-mode companion from the light dashboard background, preserving its composition and saving it as a separate project asset; no application component references either image yet.
+- Verified: inspected the rendered edit and confirmed the saved PNG is 1672×941 RGB. The quiet center, Buenos Aires skyline, plants, chart geometry, paper texture, and ochre accent remain present under a blue-charcoal nocturnal palette.
+- Open: contrast behind actual dashboard surfaces and responsive crops remains untested because the images have not been integrated into the interface.
+- Ruled out: regenerating a separate composition would weaken light/dark continuity; the light source asset was preserved unchanged.
+- Files that matter: public/images/dashboard-financial-editorial-bg.png, public/images/dashboard-financial-editorial-bg-dark.png, JOURNAL.md.
+
+## 2026-09-15 — Generate financial-editorial dashboard background
+
+- Changed: generated a restrained 16:9 Argentine financial-editorial background and saved it as a project asset; no application component references it yet.
+- Verified: inspected the generated composition and confirmed the saved PNG is 1672×941 RGB, with a quiet center, edge-weighted detail, no text, and no logos or currency imagery.
+- Open: visual behavior behind the actual dashboard cards and responsive crops remains untested because the asset has not been integrated into the interface.
+- Ruled out: UI integration was not inferred from the request to try image generation; the original generated artifact remains in Codex's generated-image store.
+- Files that matter: public/images/dashboard-financial-editorial-bg.png, JOURNAL.md.
+
 ## 2026-09-15 — Refresh project status
 
 - Changed: saved the repository-scoped Three Axes baseline (`mastery: low`, `consequence: low`, `intent: output`) and recorded this status review; no application code changed.

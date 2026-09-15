@@ -7,6 +7,7 @@ import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { VerazAlert } from "@/components/dashboard/veraz-alert"
 import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-widget"
 import { NetWorthCard } from "@/components/dashboard/net-worth-card"
+import { DashboardBackdrop } from "@/components/dashboard/dashboard-backdrop"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
 import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transactions"
@@ -704,44 +705,48 @@ export default async function DashboardPage() {
       <AutoSyncOnLoad enabled />
       <Header title="Dashboard" subtitle="Resumen de tus finanzas personales" />
 
-      <div className="space-y-6 p-6">
-        {/* Veraz Alert */}
-        <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+      <div className="relative isolate">
+        <DashboardBackdrop />
 
-        <NetWorthCard breakdown={netWorthBreakdown} />
+        <div className="relative z-10 space-y-6 p-6">
+          {/* Veraz Alert */}
+          <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
 
-        {/* KPI Cards */}
-        <KPICards
-          data={kpiData}
-          cumulativeBalance={cumulativeBalance}
-          prevMonthLabel={prevMonthLabel}
-          currentMonthNetARS={currentMonthNetARS}
-          prevMonthClosingARS={prevMonthClosingARS}
-        />
+          <NetWorthCard breakdown={netWorthBreakdown} />
 
-        {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column - reduced width to give quote panels more room */}
-          <div className="space-y-6 lg:col-span-6">
-            <RecentTransactions transactions={formattedTransactions} />
-            <TopTransactions
-              initialTransactions={formattedTopTransactions}
-              initialScope="month"
-            />
-            <BalanceSummary data={balanceData} />
-          </div>
+          {/* KPI Cards */}
+          <KPICards
+            data={kpiData}
+            cumulativeBalance={cumulativeBalance}
+            prevMonthLabel={prevMonthLabel}
+            currentMonthNetARS={currentMonthNetARS}
+            prevMonthClosingARS={prevMonthClosingARS}
+          />
 
-          {/* Right Column - wider for quote panel content density */}
-          <div className="space-y-6 lg:col-span-6">
-            <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
-            <CryptoPricesPanel
-              refreshInterval={refreshInterval}
-              mode="history"
-              initialPrices={latestCryptoPricesWithSparklines}
-              lastUpdated={latestCryptoUpdated}
-              trackedCoinIds={trackedCoinIds}
-            />
-            <AccountsSummaryWidget accounts={dashboardAccounts} />
+          {/* Main Content Grid */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left Column - reduced width to give quote panels more room */}
+            <div className="space-y-6 lg:col-span-6">
+              <RecentTransactions transactions={formattedTransactions} />
+              <TopTransactions
+                initialTransactions={formattedTopTransactions}
+                initialScope="month"
+              />
+              <BalanceSummary data={balanceData} />
+            </div>
+
+            {/* Right Column - wider for quote panel content density */}
+            <div className="space-y-6 lg:col-span-6">
+              <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
+              <CryptoPricesPanel
+                refreshInterval={refreshInterval}
+                mode="history"
+                initialPrices={latestCryptoPricesWithSparklines}
+                lastUpdated={latestCryptoUpdated}
+                trackedCoinIds={trackedCoinIds}
+              />
+              <AccountsSummaryWidget accounts={dashboardAccounts} />
+            </div>
           </div>
         </div>
       </div>
