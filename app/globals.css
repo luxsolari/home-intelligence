@@ -107,7 +107,7 @@
 @theme inline {
   --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --font-display: var(--font-zilla-slab), Georgia, serif;
+  --font-serif: var(--font-zilla-slab), Georgia, serif;
   --font-display: var(--font-space-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -167,6 +167,31 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  svg.lucide {
+    stroke-width: 1.5;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+}
+
+@layer components {
+  .tri-label {
+    @apply font-mono text-xs font-normal uppercase tracking-[0.2em] text-muted-foreground;
+  }
+
+  .tri-annotation {
+    @apply font-mono text-xs italic text-muted-foreground;
+  }
+
+  .tri-section-heading {
+    @apply flex items-baseline gap-3 font-mono text-xs font-bold uppercase tracking-[0.2em];
+  }
+
+  .tri-section-heading::after {
+    content: "";
+    @apply h-px flex-1 bg-border;
   }
 }
 

@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Audit and close the missing Checkpoint 1 foundation work
+
+- Changed: corrected the duplicate Tailwind font-role registration exposed by the audit, added the transitional Tri-Swiss stroke treatment for existing Lucide icons, introduced reusable label/annotation/section-heading patterns, and added a protected component sample at `/admin/sistema/tri-swiss` covering both themes, typography roles, colors, surfaces, controls, focus, feedback, a dialog, and dense tabular data.
+- Verified: the audit classified palette, font loading, backdrop, and dark-border hierarchy as present; it identified the component sample and icon treatment as missing and the typography registration as defective. Font-role and foundation-pattern searches now match the contract; `pnpm typecheck`, `pnpm lint` including the date-contract guard, and `pnpm build` passed, including generation of `/admin/sistema/tri-swiss`. The React checklist found no hook, behavior, or rendering-structure issue in the static sample.
+- Open: review the sample in light and dark modes, including keyboard focus and narrow widths; remove this unlinked review route before the final release unless it earns a permanent administrative role.
+- Ruled out: advancing to the shell with an incomplete foundation would make later visual defects ambiguous and violate the approved phase gates.
+- Files that matter: app/globals.css, app/(dashboard)/admin/sistema/tri-swiss/page.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Separate dark border contrast by information density
 
 - Changed: replaced the unsuccessful global-only border adjustment with density-aware dark treatments: faint repeated table rows, medium table headers/outlines, and medium card outlines while preserving explicit structural borders.
