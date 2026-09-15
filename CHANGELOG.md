@@ -12,10 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.27.1] - 2026-09-15
+## [0.28.0] - 2026-09-15
 
 ### Changed
 - Increased the site backdrop visibility in both themes by lifting image opacity and reducing the two semantic muting layers, without changing its crop or foreground surfaces.
+
+### Added
+- Added a responsive split login composition with a custom ledger-inspired `HI` mark, editorial brand panel, and preserved authentication form behavior.
 
 ## [0.27.0] - 2026-09-15
 

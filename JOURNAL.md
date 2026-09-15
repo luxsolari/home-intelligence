@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Build the editorial split login
+
+- Changed: replaced the centered generic login card and dollar badge with a responsive two-panel authentication composition. Added a custom ledger-grid `HI` SVG mark, a large two-line brand moment, Spanish supporting copy, and a quieter form panel; mobile stacks the identity above the unchanged authentication form.
+- Verified: source review confirms `login` remains the form action and onboarding-dependent signup links retain their behavior. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: the split proportions, logo legibility, backdrop balance, and mobile stacking need visual inspection on PR #117.
+- Ruled out: sign-up and error screens remain unchanged for this prototype; broadening the new shell before approving the login direction would turn an identity experiment into an auth-wide refactor.
+- Files that matter: app/auth/login/page.tsx, components/brand/home-intelligence-mark.tsx, package.json, lib/changelog.ts, CHANGELOG.md, JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Raise the backdrop presence after preview review
 
 - Changed: raised image opacity to 40% in light mode and 38% in dark mode, reduced the flat semantic veil to 30%/35%, and eased the lower gradient to 55%. Foreground surfaces and the artwork remain unchanged.
