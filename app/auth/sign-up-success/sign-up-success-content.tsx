@@ -73,7 +73,7 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
         </div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-2xl font-bold">Revisa tu email</h1>
+          <h1 className="font-display text-2xl font-bold">Revisa tu email</h1>
           <p className="text-sm text-muted-foreground">
             Te enviamos un link de confirmacion a{" "}
             <span className="font-medium text-foreground">{email || "tu email"}</span>. Hace click

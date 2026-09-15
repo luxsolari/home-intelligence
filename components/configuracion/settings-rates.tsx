@@ -296,7 +296,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-serif text-lg font-semibold">Cotizaciones y Criptomonedas</h3>
+        <h3 className="font-display text-lg font-semibold">Cotizaciones y Criptomonedas</h3>
         <p className="text-sm text-muted-foreground">Fuentes de datos, sincronizacion y activos trackeados</p>
       </div>
 

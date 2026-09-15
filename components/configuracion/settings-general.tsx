@@ -99,7 +99,7 @@ export function SettingsGeneral({ settings }: SettingsGeneralProps) {
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">General</h3>
+        <h3 className="font-display text-lg font-semibold">General</h3>
         <p className="text-sm text-muted-foreground">Preferencias generales de la aplicacion</p>
       </div>
 

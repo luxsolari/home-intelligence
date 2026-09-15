@@ -323,7 +323,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
         <>
           {/* Toggle de vista */}
           <div className="flex items-center justify-between">
-            <h3 className="font-serif text-lg font-semibold">
+            <h3 className="font-display text-lg font-semibold">
               Suscripciones ({activeSubscriptions.length + (overdueSubscriptions.length > 0 ? overdueSubscriptions.length : 0)})
             </h3>
             <div className="flex items-center gap-1 rounded-md border p-0.5">

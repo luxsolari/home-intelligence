@@ -64,7 +64,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
     <Card className="p-6">
       <div className="space-y-4">
         <div>
-          <h3 className="font-serif text-lg font-semibold">Historial de Cotizaciones</h3>
+          <h3 className="font-display text-lg font-semibold">Historial de Cotizaciones</h3>
           <p className="text-sm text-muted-foreground">Últimas actualizaciones de cotizaciones</p>
         </div>
 

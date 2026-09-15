@@ -60,13 +60,13 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="sticky left-0 z-10 bg-muted/50 px-6 py-4 text-left font-serif text-base font-semibold">
+                <th className="sticky left-0 z-10 bg-muted/50 px-6 py-4 text-left font-display text-base font-semibold">
                   Balance Anual
                 </th>
                 {sortedYears.map((yearData) => (
                   <th
                     key={yearData.year}
-                    className="min-w-[180px] px-6 py-4 text-center font-serif text-base font-semibold"
+                    className="min-w-[180px] px-6 py-4 text-center font-display text-base font-semibold"
                   >
                     Año {yearData.year}
                   </th>
@@ -79,7 +79,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               <tr className="border-b border-border bg-red-50 dark:bg-red-950/30">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-red-800 dark:text-red-200"
+                  className="px-6 py-3 font-display font-bold uppercase tracking-wide text-red-800 dark:text-red-200"
                 >
                   Gastos
                 </td>
@@ -113,7 +113,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               <tr className="border-b border-border bg-muted/30">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-foreground"
+                  className="px-6 py-3 font-display font-bold uppercase tracking-wide text-foreground"
                 >
                   Ingresos
                 </td>
@@ -147,7 +147,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
               <tr className="border-b border-border bg-muted/20">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-serif font-bold uppercase tracking-wide text-foreground"
+                  className="px-6 py-3 font-display font-bold uppercase tracking-wide text-foreground"
                 >
                   Transferencias
                 </td>
@@ -197,7 +197,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 <td colSpan={sortedYears.length + 1} className="h-4" />
               </tr>
               <tr className="border-y-2 border-border bg-muted/50 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/50 px-6 py-4 font-serif text-base">
+                <td className="sticky left-0 z-10 bg-muted/50 px-6 py-4 font-display text-base">
                   BALANCE ANUAL
                 </td>
                 {sortedYears.map((yearData) => {

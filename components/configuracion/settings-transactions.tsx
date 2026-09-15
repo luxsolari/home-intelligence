@@ -87,7 +87,7 @@ export function SettingsTransactions({ settings, avgsByWindow }: SettingsTransac
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Transacciones</h3>
+        <h3 className="font-display text-lg font-semibold">Transacciones</h3>
         <p className="text-sm text-muted-foreground">Configuración de transacciones y badges automáticos</p>
       </div>
 

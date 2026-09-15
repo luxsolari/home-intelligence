@@ -92,7 +92,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">Convertir efectivo</DialogTitle>
+          <DialogTitle className="font-display">Convertir efectivo</DialogTitle>
           <DialogDescription>Cambiar ARS↔USD dentro de la misma cartera.</DialogDescription>
         </DialogHeader>
 

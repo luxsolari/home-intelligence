@@ -71,7 +71,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-[90vw] md:max-w-[600px]" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg break-words">{transaction.description}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-display text-lg break-words">{transaction.description}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">

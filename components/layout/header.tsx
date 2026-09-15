@@ -63,7 +63,7 @@ export function Header({ title, subtitle, children }: HeaderProps) {
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-6">
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="font-serif text-xl font-bold tracking-tight">{title}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{title}</h1>
           {privacyEnabled && (
             <Badge className={cn("gap-1 text-[10px] uppercase tracking-wide", getMetricBadgeStyle())}>
               <ShieldAlert className="h-3 w-3" />

@@ -55,7 +55,7 @@ function KPICard({
             </div>
             <p
               className={cn(
-                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums]",
+                "privacy-sensitive whitespace-nowrap font-mono text-2xl font-bold tracking-tight tabular-nums",
                 resolvedValueVariant === "income" && "text-income",
                 resolvedValueVariant === "expense" && "text-expense",
               )}

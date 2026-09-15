@@ -130,7 +130,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="font-serif text-base font-bold">Top 5 Transacciones</CardTitle>
+          <CardTitle className="font-display text-base font-bold">Top 5 Transacciones</CardTitle>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center rounded-md border border-border p-0.5">

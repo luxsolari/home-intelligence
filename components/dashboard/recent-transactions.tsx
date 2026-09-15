@@ -94,7 +94,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Receipt className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="font-serif text-base font-bold">Últimas Transacciones</CardTitle>
+          <CardTitle className="font-display text-base font-bold">Últimas Transacciones</CardTitle>
         </div>
         <Button variant="ghost" size="sm" className="text-xs" asChild>
           <Link href="/transacciones">

@@ -52,7 +52,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg">{subscription.service_name}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-display text-lg">{subscription.service_name}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5">

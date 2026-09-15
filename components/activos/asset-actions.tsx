@@ -434,7 +434,7 @@ export function AssetActions({
       {/* Vender */}
       <Dialog open={sellOpen} onOpenChange={setSellOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Vender {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Vender {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleSell} className="space-y-4">
             {hasQuantity && (
               <div className="space-y-2">
@@ -473,7 +473,7 @@ export function AssetActions({
       {/* Swap */}
       <Dialog open={swapOpen} onOpenChange={setSwapOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Swap desde {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Swap desde {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleSwap} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a intercambiar (de {asset.quantity} {asset.ticker})</Label>
@@ -511,7 +511,7 @@ export function AssetActions({
       {/* Mover */}
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Mover {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Mover {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleMove} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a mover (de {asset.quantity})</Label>
@@ -540,7 +540,7 @@ export function AssetActions({
       {/* Revaluar */}
       <Dialog open={revalueOpen} onOpenChange={setRevalueOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Revaluar {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Revaluar {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleRevalue} className="space-y-4">
             {isStated ? (
               <div className="grid grid-cols-2 gap-3">
@@ -567,7 +567,7 @@ export function AssetActions({
       {/* Comprar más */}
       <Dialog open={buyMoreOpen} onOpenChange={setBuyMoreOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Comprar más {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Comprar más {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleBuyMore} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a comprar</Label>
@@ -617,7 +617,7 @@ export function AssetActions({
       {/* Gasto */}
       <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Gasto con {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Gasto con {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleExpense} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad gastada (de {asset.quantity}{asset.ticker ? ` ${asset.ticker}` : ""})</Label>
@@ -683,7 +683,7 @@ export function AssetActions({
       {/* Ingreso */}
       <Dialog open={incomeOpen} onOpenChange={setIncomeOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Ingreso en {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Ingreso en {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleIncome} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad recibida</Label>

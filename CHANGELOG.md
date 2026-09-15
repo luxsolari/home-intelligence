@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Began the integral Tri-Swiss redesign with the governed ink, cream, Swiss Red, and Pastel Turquoise palette; corrected Space Grotesk, Space Mono, Zilla Slab, and display typography roles; and documented the single-PR migration and preview checkpoints.
+- Softened repeated dark-mode borders to reduce glare in dense tables while preserving full-cream structural rules, and migrated legacy UI headings and financial figures away from the editorial serif role.
 
 ## [0.28.0] - 2026-09-15
 

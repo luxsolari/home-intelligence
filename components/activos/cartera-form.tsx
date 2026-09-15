@@ -104,7 +104,7 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">{cartera ? "Editar cartera" : "Nueva cartera de inversión"}</DialogTitle>
+          <DialogTitle className="font-display">{cartera ? "Editar cartera" : "Nueva cartera de inversión"}</DialogTitle>
           <DialogDescription>
             Plataforma o cuenta donde mantenés efectivo y posiciones (Binance, Nexo, IOL…).
           </DialogDescription>

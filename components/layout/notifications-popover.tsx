@@ -131,7 +131,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
       <PopoverContent align="end" className="w-80 p-0" sideOffset={8}>
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="font-serif text-sm font-semibold">Notificaciones</h3>
+          <h3 className="font-display text-sm font-semibold">Notificaciones</h3>
           {count > 0 && (
             <button
               type="button"

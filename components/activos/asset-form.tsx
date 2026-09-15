@@ -149,7 +149,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-serif">Nuevo activo</DialogTitle>
+          <DialogTitle className="font-display">Nuevo activo</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">

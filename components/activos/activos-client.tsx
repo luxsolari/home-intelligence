@@ -208,7 +208,7 @@ export function ActivosClient({
       {/* Carteras */}
       {overview.accounts.length > 0 ? (
         <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Carteras</h3>
+          <h3 className="mb-3 font-display text-lg font-semibold">Carteras</h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {overview.accounts.map((s) => (
               <AccountCard key={s.account.id} summary={s} rate={rate} />
@@ -227,7 +227,7 @@ export function ActivosClient({
       {/* Activos */}
       {overview.accounts.length > 0 && (
         <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Activos ({overview.asset_count})</h3>
+          <h3 className="mb-3 font-display text-lg font-semibold">Activos ({overview.asset_count})</h3>
           <AssetsList
             assets={overview.assets}
             accountNames={accountNames}
@@ -247,7 +247,7 @@ export function ActivosClient({
       {/* Inversiones duales activas */}
       {overview.dual_investments.length > 0 && (
         <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Inversiones duales activas ({overview.dual_investments.length})</h3>
+          <h3 className="mb-3 font-display text-lg font-semibold">Inversiones duales activas ({overview.dual_investments.length})</h3>
           <div className="space-y-6">
             {[...dualByAccountId.entries()].map(([accountId, items]) => (
               <div key={accountId}>

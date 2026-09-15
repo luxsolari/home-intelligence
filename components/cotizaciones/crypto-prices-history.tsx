@@ -48,7 +48,7 @@ export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
     return (
       <Card className="p-6">
         <div className="space-y-2">
-          <h3 className="font-serif text-lg font-semibold">Historial de Criptomonedas</h3>
+          <h3 className="font-display text-lg font-semibold">Historial de Criptomonedas</h3>
           <p className="text-sm text-muted-foreground">Todavia no hay actualizaciones guardadas.</p>
         </div>
       </Card>
@@ -100,7 +100,7 @@ export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
     <Card className="p-6">
       <div className="space-y-4">
         <div>
-          <h3 className="font-serif text-lg font-semibold">Historial de Criptomonedas</h3>
+          <h3 className="font-display text-lg font-semibold">Historial de Criptomonedas</h3>
           <p className="text-sm text-muted-foreground">Últimas actualizaciones de precios crypto</p>
         </div>
 

@@ -49,6 +49,7 @@ Use semantic tokens. Raw color utilities and hexadecimal colors do not belong in
 | `--primary` | `#e2503f` | Lifted Swiss Red |
 | `--muted` | `#1f1f1f` | Quiet surface and hover step |
 | `--muted-foreground` | `#a8a696` | Secondary copy and metadata |
+| `--border` | `#4f4b43` | Quiet repeated rules; structural borders use full `--foreground` |
 | `--highlight` | `#63cbae` | Lifted Pastel Turquoise |
 | `--highlight-foreground` | `#000000` | Constant ink on the light highlight |
 
@@ -91,7 +92,7 @@ Red and turquoise do not touch on one component except in the governed tri-part 
 
 - Content is centered within a 1000–1200px work area where the task permits it. Data-heavy routes may exceed that deliberately.
 - Default gutters are `px-6`, reduced responsibly at mobile widths.
-- Structural borders are 1px `border-border`; major rules may use 2px.
+- Routine borders are 1px `border-border`; dark mode softens this repeated rule to prevent table glare. Structural borders use `border-foreground`, and major rules may use 2px.
 - `bg-card` over `bg-background` provides elevation. Shadows are prohibited.
 - Most containers are square. A 0.5rem radius is exceptional rather than automatic.
 - `rounded-full` is reserved for dot indicators.

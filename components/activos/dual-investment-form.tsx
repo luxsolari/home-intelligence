@@ -125,7 +125,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-serif">Nueva inversión dual</DialogTitle>
+          <DialogTitle className="font-display">Nueva inversión dual</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">

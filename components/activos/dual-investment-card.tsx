@@ -143,7 +143,7 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Editar inversión dual</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Editar inversión dual</DialogTitle></DialogHeader>
           <form onSubmit={handleEdit} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2"><Label className="text-xs">Strike (USD)</Label><Input type="number" step="0.00000001" min="0" value={editStrike} onChange={(e) => setEditStrike(e.target.value)} /></div>
@@ -246,7 +246,7 @@ export function DualInvestmentClosedRow({ dualInvestment: di, isAdmin, canMutate
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">{sourceLabel(di)}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">{sourceLabel(di)}</DialogTitle></DialogHeader>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Dirección</span><span>{DIRECTION_LABELS[di.direction]}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Estado</span><span>{di.status === "cancelled" ? "Cancelada" : di.exercised ? "Ejecutada" : "No ejecutada"}</span></div>

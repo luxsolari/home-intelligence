@@ -259,7 +259,7 @@ export function CarteraDetailClient({
       <Card className="p-4">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
-          <h2 className="font-serif text-lg font-semibold">{account.name}</h2>
+          <h2 className="font-display text-lg font-semibold">{account.name}</h2>
           {!account.is_active && <Badge variant="outline" className="text-[9px]">cerrada</Badge>}
           {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
           <OwnerBadge creator={account.creator} />
@@ -297,7 +297,7 @@ export function CarteraDetailClient({
 
       {/* Posiciones abiertas */}
       <div>
-        <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
+        <h3 className="mb-3 font-display text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
         <AssetsList
           assets={detail.assets}
           accountNames={accountNames}
@@ -316,7 +316,7 @@ export function CarteraDetailClient({
       {/* Inversiones duales activas */}
       {detail.dual_investments.length > 0 && (
         <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Inversiones duales activas ({detail.dual_investments.length})</h3>
+          <h3 className="mb-3 font-display text-lg font-semibold">Inversiones duales activas ({detail.dual_investments.length})</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {detail.dual_investments.map((di) => (
               <DualInvestmentCard
@@ -366,7 +366,7 @@ export function CarteraDetailClient({
 
       {/* Historial */}
       <div>
-        <h3 className="mb-3 font-serif text-lg font-semibold">Historial</h3>
+        <h3 className="mb-3 font-display text-lg font-semibold">Historial</h3>
         {detail.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sin movimientos.</p>
         ) : (

@@ -316,7 +316,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
       <DialogContent className="sm:max-w-xl">
         <LoadingOverlay active={isLoading} label={isConfirmProjection ? "Confirmando…" : isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
-          <DialogTitle className="font-serif">
+          <DialogTitle className="font-display">
             {isConfirmProjection ? "Confirmar Proyección" : isEditing ? "Editar Transacción" : "Nueva Transacción"}
           </DialogTitle>
           <DialogDescription>

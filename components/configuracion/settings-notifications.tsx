@@ -104,7 +104,7 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Notificaciones</h3>
+        <h3 className="font-display text-lg font-semibold">Notificaciones</h3>
         <p className="text-sm text-muted-foreground">Configura que alertas recibir en la campana de notificaciones</p>
       </div>
 

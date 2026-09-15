@@ -75,7 +75,7 @@ export function MyRequests({ requests }: MyRequestsProps) {
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-3 font-serif text-base font-semibold">Solicitudes de edición</h2>
+        <h2 className="mb-3 font-display text-base font-semibold">Solicitudes de edición</h2>
         {edits.length === 0
           ? <EmptyState label="solicitudes de edición" />
           : <div>{edits.map((r) => <RequestRow key={r.id} request={r} />)}</div>
@@ -83,7 +83,7 @@ export function MyRequests({ requests }: MyRequestsProps) {
       </section>
 
       <section>
-        <h2 className="mb-3 font-serif text-base font-semibold">Solicitudes de eliminación</h2>
+        <h2 className="mb-3 font-display text-base font-semibold">Solicitudes de eliminación</h2>
         {deletions.length === 0
           ? <EmptyState label="solicitudes de eliminación" />
           : <div>{deletions.map((r) => <RequestRow key={r.id} request={r} />)}</div>

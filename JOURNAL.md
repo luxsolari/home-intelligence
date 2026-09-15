@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Refine the foundation from Checkpoint 1 feedback
+
+- Changed: softened the repeated dark-mode border token while retaining full-cream structural borders through `foreground`; migrated legacy UI headings from the newly-correct serif role to `font-display`; and assigned dashboard financial figures and countdown data explicitly to tabular Space Mono.
+- Verified: inspected the supplied dark dashboard and transaction screenshots and traced the glare to the full-cream global border token and the slab figures to legacy `font-serif` classes. `git diff --check`, `pnpm typecheck`, `pnpm lint` including the date-contract guard, and `pnpm build` passed; the React checklist found no behavior, hook, accessibility, or rendering changes beyond class roles.
+- Open: later component and page phases still need to remove raw colors, shadows, unnecessary radii, and transitional finance aliases. The revised border intensity and figure typography need preview confirmation after push.
+- Ruled out: reverting `font-serif` to Space Mono would hide role misuse again; weakening `foreground` globally would also damage text and intended structural borders.
+- Files that matter: app/globals.css, app and component heading sites, dashboard financial cards, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Prepare the Tri-Swiss preview branch
 
 - Changed: advanced the redesign branch to feature release `0.29.0` and added matching public and developer-facing release notes so the draft preview identifies the intended release consistently.

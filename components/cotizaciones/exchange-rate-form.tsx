@@ -227,7 +227,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
                 <Wifi className="h-4 w-4 text-income" />
               )}
               <div>
-                <h3 className="font-serif text-lg font-semibold">Cotizaciones en Vivo</h3>
+                <h3 className="font-display text-lg font-semibold">Cotizaciones en Vivo</h3>
                 <p className="text-sm text-muted-foreground">
                   Datos de dolarapi.com
                   {lastFetched && (
@@ -381,7 +381,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
         <Card className="p-6">
           <div className="space-y-6">
             <div>
-              <h3 className="font-serif text-lg font-semibold">Cotizaciones Guardadas</h3>
+              <h3 className="font-display text-lg font-semibold">Cotizaciones Guardadas</h3>
               <p className="text-sm text-muted-foreground">Ajusta manualmente o aplica valores en vivo y guarda</p>
             </div>
 

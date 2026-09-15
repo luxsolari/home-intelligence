@@ -176,7 +176,7 @@ export function CryptoPricesPanel({
               <Wifi className="h-4 w-4 text-income" />
             )}
             <div>
-              <h3 className="font-serif text-lg font-semibold">Criptomonedas en Vivo</h3>
+              <h3 className="font-display text-lg font-semibold">Criptomonedas en Vivo</h3>
               <p className="text-sm text-muted-foreground">
                 {showLiveMode ? "Datos de coingecko.com" : "Ultimo snapshot guardado en historial"}
                 {(showLiveMode ? lastFetched : lastUpdated) && (

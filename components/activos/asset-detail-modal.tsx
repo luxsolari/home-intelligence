@@ -31,7 +31,7 @@ export function AssetDetailModal({ asset, rate, open, onOpenChange }: AssetDetai
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg">{asset.name}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-display text-lg">{asset.name}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5">

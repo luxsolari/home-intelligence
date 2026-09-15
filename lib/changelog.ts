@@ -28,7 +28,7 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "improved",
         title: "Una base visual coherente",
         description:
-          "La paleta, la tipografía y la jerarquía visual comienzan su migración a una misma gramática Tri-Swiss, con tinta, crema, rojo suizo y un turquesa decorativo gobernado.",
+          "La paleta, la tipografía y la jerarquía visual comienzan su migración a una misma gramática Tri-Swiss, con tinta, crema, rojo suizo, un turquesa decorativo gobernado, bordes oscuros más descansados y cifras financieras en Space Mono.",
       },
     ],
   },

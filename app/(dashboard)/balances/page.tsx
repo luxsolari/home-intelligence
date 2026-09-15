@@ -58,7 +58,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                     return (
                       <Card key={yearData.year} className="p-6">
                         <div className="space-y-2">
-                          <p className="font-serif text-lg font-semibold">{yearData.year}</p>
+                          <p className="font-display text-lg font-semibold">{yearData.year}</p>
                           <div className="space-y-1">
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">Ingresos</span>

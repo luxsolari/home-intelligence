@@ -80,7 +80,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
           <div className="flex items-center gap-3">
             <Wifi className="h-4 w-4 text-income" />
             <div>
-              <h3 className="font-serif text-lg font-semibold">Dolar en Vivo</h3>
+              <h3 className="font-display text-lg font-semibold">Dolar en Vivo</h3>
               <p className="text-sm text-muted-foreground">
                 Ultimo snapshot guardado en historial
                 {lastUpdated && (

@@ -57,9 +57,9 @@ export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
       <div className="flex h-16 items-center justify-between border-b border-border px-6">
         <Link href="/" className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded bg-primary">
-            <span className="font-serif text-sm font-bold text-primary-foreground">H</span>
+            <span className="font-display text-sm font-bold text-primary-foreground">H</span>
           </div>
-          <span className="font-serif text-lg font-bold tracking-tight">Home Intelligence</span>
+          <span className="font-display text-lg font-bold tracking-tight">Home Intelligence</span>
         </Link>
         <span className="border border-dashed border-foreground/50 px-2 py-0.5 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-foreground/80">
           {env === "production" ? "Live" : env === "preview" ? "Preview" : "Dev"}

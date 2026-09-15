@@ -72,7 +72,7 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Veraz</h3>
+        <h3 className="font-display text-lg font-semibold">Veraz</h3>
         <p className="text-sm text-muted-foreground">Configuracion del recordatorio de chequeo gratuito de Veraz</p>
       </div>
 

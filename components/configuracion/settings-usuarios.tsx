@@ -29,7 +29,7 @@ export function SettingsUsuarios({ profiles, currentUserId }: SettingsUsuariosPr
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-serif text-lg font-semibold">Directorio</h3>
+        <h3 className="font-display text-lg font-semibold">Directorio</h3>
         <p className="text-sm text-muted-foreground">Miembros del hogar y sus roles</p>
       </div>
 

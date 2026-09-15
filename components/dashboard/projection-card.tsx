@@ -171,7 +171,7 @@ export function ProjectionCard({
                 <div className="flex items-baseline justify-between gap-2">
                   <span
                     className={cn(
-                      "privacy-sensitive font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums] whitespace-nowrap",
+                      "privacy-sensitive whitespace-nowrap font-mono text-2xl font-bold tracking-tight tabular-nums",
                       projectedSplit.savingsPercent < 0 ? "text-expense" : "text-income",
                     )}
                   >

@@ -124,7 +124,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Proyecciones</h3>
+        <h3 className="font-display text-lg font-semibold">Proyecciones</h3>
         <p className="text-sm text-muted-foreground">
           Configuración global del hogar para Ahorro estimado y Gasto estimado en el dashboard.
         </p>

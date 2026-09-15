@@ -14,7 +14,7 @@ export default function AuthErrorPage() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-2xl font-bold">Error de autenticacion</h1>
+          <h1 className="font-display text-2xl font-bold">Error de autenticacion</h1>
           <p className="text-sm text-muted-foreground">
             Hubo un problema al intentar ingresar. Verifica tus credenciales e intenta nuevamente.
           </p>

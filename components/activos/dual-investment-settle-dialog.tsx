@@ -118,7 +118,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-serif">Liquidar inversión dual</DialogTitle>
+          <DialogTitle className="font-display">Liquidar inversión dual</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">

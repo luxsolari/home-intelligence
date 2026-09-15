@@ -334,7 +334,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-serif text-lg font-semibold">Categorias</h3>
+        <h3 className="font-display text-lg font-semibold">Categorias</h3>
         <p className="text-sm text-muted-foreground">Administra las categorias de transacciones</p>
       </div>
 

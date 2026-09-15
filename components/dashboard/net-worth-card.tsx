@@ -47,7 +47,7 @@ export function NetWorthCard({ breakdown }: NetWorthCardProps) {
                 </TooltipContent>
               </Tooltip>
             </div>
-            <p className="privacy-sensitive font-serif text-3xl font-bold tracking-tight">{formatUsd(breakdown.totalUsd)}</p>
+            <p className="privacy-sensitive font-mono text-3xl font-bold tracking-tight tabular-nums">{formatUsd(breakdown.totalUsd)}</p>
             <p className="text-xs text-muted-foreground">cuentas + reservas + tarjetas + inversiones</p>
           </div>
 

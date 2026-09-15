@@ -72,7 +72,9 @@
   --accent-foreground: #f5efe0;
   --destructive: #e2503f;
   --destructive-foreground: #f5efe0;
-  --border: #f5efe0;
+  /* Repeated table and card rules use a quieter warm grey in dark mode.
+     Full-cream structural rules remain available through foreground. */
+  --border: #4f4b43;
   --input: #161616;
   --ring: #e2503f;
   --highlight: #63cbae;
@@ -105,7 +107,7 @@
 @theme inline {
   --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --font-serif: var(--font-zilla-slab), Georgia, serif;
+  --font-display: var(--font-zilla-slab), Georgia, serif;
   --font-display: var(--font-space-mono), ui-monospace, monospace;
 
   --color-background: var(--background);

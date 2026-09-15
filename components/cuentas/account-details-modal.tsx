@@ -32,7 +32,7 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg flex items-center gap-2">
+          <DialogTitle className="privacy-sensitive font-display text-lg flex items-center gap-2">
             <span
               className="inline-block h-3 w-3 rounded-full shrink-0"
               style={{ backgroundColor: account.color }}
