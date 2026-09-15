@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-09-15
+
+### Changed
+- Began the integral Tri-Swiss redesign with the governed ink, cream, Swiss Red, and Pastel Turquoise palette; corrected Space Grotesk, Space Mono, Zilla Slab, and display typography roles; and documented the single-PR migration and preview checkpoints.
+
 ## [0.28.0] - 2026-09-15
 
 ### Changed

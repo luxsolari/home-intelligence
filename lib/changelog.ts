@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.28.0";
+export const APP_VERSION = "0.29.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.29.0",
+    date: "2026-09-15",
+    title: "Una Sola Voz Visual",
+    description:
+      "Home Intelligence adopta Tri-Swiss como sistema visual integral en toda la experiencia.",
+    changes: [
+      {
+        type: "improved",
+        title: "Una base visual coherente",
+        description:
+          "La paleta, la tipografía y la jerarquía visual comienzan su migración a una misma gramática Tri-Swiss, con tinta, crema, rojo suizo y un turquesa decorativo gobernado.",
+      },
+    ],
+  },
   {
     version: "0.28.0",
     date: "2026-09-15",

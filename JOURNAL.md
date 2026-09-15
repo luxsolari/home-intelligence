@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Prepare the Tri-Swiss preview branch
+
+- Changed: advanced the redesign branch to feature release `0.29.0` and added matching public and developer-facing release notes so the draft preview identifies the intended release consistently.
+- Verified: version values and changelog placement were inspected; `pnpm typecheck`, `pnpm lint` including the date-contract guard, and `git diff --check` passed. The foundation also passed a production build before this metadata-only change.
+- Open: push the branch, create the draft PR, and confirm its Vercel preview checks. The release notes describe the current foundation and will be expanded as later redesign phases land.
+- Ruled out: leaving the preview at `0.28.0` would make iterative feedback ambiguous and violate the repository's pre-PR release convention.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md, JOURNAL.md.
+
 ## 2026-09-15 — Establish the Tri-Swiss token and typography foundation
 
 - Changed: aligned light and dark palette tokens with Tri-Swiss, introduced the governed turquoise highlight, mapped legacy finance aliases into the restricted palette for the migration period, added the display-font role, loaded Zilla Slab for true editorial serif use, and changed the default body role from mono to sans.
