@@ -37,10 +37,10 @@ export function SiteBackdrop() {
         fill
         priority
         sizes="100vw"
-        className="object-cover object-[72%_top] opacity-35 dark:opacity-30"
+        className="object-cover object-[72%_top] opacity-40 dark:opacity-[0.38]"
       />
-      <div className="absolute inset-0 bg-background/40 dark:bg-background/50" />
-      <div className="absolute inset-0 bg-linear-to-b from-background/5 via-background/30 to-background/70" />
+      <div className="absolute inset-0 bg-background/30 dark:bg-background/35" />
+      <div className="absolute inset-0 bg-linear-to-b from-background/5 via-background/20 to-background/55" />
     </div>
   )
 }

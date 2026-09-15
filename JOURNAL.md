@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Raise the backdrop presence after preview review
+
+- Changed: raised image opacity to 40% in light mode and 38% in dark mode, reduced the flat semantic veil to 30%/35%, and eased the lower gradient to 55%. Foreground surfaces and the artwork remain unchanged.
+- Verified: the second preview screenshot confirms the first adjustment remained visually muted because all three opacity layers still compounded. `pnpm typecheck` and `pnpm lint` (including the date-contract guard) passed.
+- Open: the new balance needs another visual pass on PR #117, particularly behind dense authenticated screens.
+- Ruled out: another five-point-only adjustment would repeat the ineffective approach; this revision makes the image materially clearer while retaining semantic overlays.
+- Files that matter: components/layout/site-backdrop.tsx, JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Prepare the backdrop contrast preview PR
 
 - Changed: prepared the approved contrast adjustment as patch release `0.27.1`, including package, public in-app, and developer changelog metadata.
