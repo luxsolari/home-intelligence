@@ -31,7 +31,7 @@ export function DashboardPrivacyToggle() {
       className="gap-2"
     >
       {enabled ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      <span>Privacidad</span>
+      <span className="hidden sm:inline">Privacidad</span>
     </Button>
   )
 }

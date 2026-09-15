@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Close Checkpoint 1 and implement the responsive application shell
+
+- Changed: recorded Checkpoint 1 approval and began Phase 2 only after its final gate passed. Rebuilt the authenticated shell around the ledger-grid `HI` identity, grouped mono navigation, Swiss-red active state, quiet version/environment metadata, indexed route masthead, responsive utility grouping, and a mobile top bar with an accessible navigation drawer. Preserved the server layout's authentication, settings, timezone, data-scope, and refresh behavior.
+- Verified: the branch and draft PR head matched before Phase 2; Vercel checks for the approved foundation were green; all 175 tests passed. After the shell changes, `git diff --check`, `pnpm typecheck`, `pnpm lint` including the date-contract guard, all 175 tests, and `pnpm build` passed. The first sandboxed build could not fetch Google Fonts; the network-enabled rerun compiled all routes, ruling out an application build failure.
+- Open: commit and push the Phase 2 checkpoint, then inspect the dashboard, transactions, and one form route in both themes at large desktop, notebook, tablet, and mobile widths. Drawer navigation, keyboard focus, header wrapping, and dense-route horizontal behavior require preview confirmation; page interiors remain intentionally unchanged until later phases.
+- Ruled out: changing page composition or shared primitive styling in this phase would blur the shell checkpoint. The mobile drawer reuses the same navigation tree instead of creating a second route model.
+- Files that matter: app/(dashboard)/layout.tsx, components/layout/sidebar.tsx, components/layout/mobile-navigation.tsx, components/layout/header.tsx, components/layout/sidebar-user.tsx, components/layout/data-scope-toggle.tsx, components/layout/orphaned-scope-toggle.tsx, components/dashboard/privacy-toggle.tsx, components/ui/sheet.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Audit and close the missing Checkpoint 1 foundation work
 
 - Changed: corrected the duplicate Tailwind font-role registration exposed by the audit, added the transitional Tri-Swiss stroke treatment for existing Lucide icons, introduced reusable label/annotation/section-heading patterns, and added a protected component sample at `/admin/sistema/tri-swiss` covering both themes, typography roles, colors, surfaces, controls, focus, feedback, a dialog, and dense tabular data.

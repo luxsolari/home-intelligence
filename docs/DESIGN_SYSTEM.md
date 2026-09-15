@@ -173,8 +173,7 @@ These are migration indicators, not instructions for blind replacement. Each occ
 ### Known structural mismatches
 
 - The login is a deliberate composition while the authenticated application largely remains stock component-library assembly.
-- The sidebar uses the retired single `H` instead of the ledger-grid `HI` mark.
-- The shell is desktop-first: fixed sidebar, dense fixed-height header, and no coherent small-screen navigation model.
+- The responsive shell migration is implemented on the redesign branch and awaits Checkpoint 2 preview approval.
 - Cards, inputs, and dialogs retain generic rounded or shadowed geometry.
 - Typography roles have collapsed together across headings, labels, and figures.
 - Finance colors and raw error colors compete with the house palette.
@@ -194,6 +193,8 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 1 — Foundation
 
+**Status:** approved at Checkpoint 1 on 2026-09-15 after token, typography, dark-border, icon, focus, and component-sample review.
+
 - Install exact tokens and Space typography roles.
 - Add `font-display`, correct `font-serif`, and enable tabular figures.
 - Establish border, radius, focus, icon, backdrop, and accent rules.
@@ -202,6 +203,8 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 **Checkpoint 1:** login and component sample in light and dark.
 
 ### Phase 2 — Responsive shell
+
+**Status:** implemented on the redesign branch; Checkpoint 2 preview review is pending.
 
 - Redesign identity, sidebar, header, utilities, user controls, and mobile navigation as one composition.
 - Preserve the existing layout-level authentication architecture.

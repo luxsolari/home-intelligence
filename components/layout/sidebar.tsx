@@ -1,31 +1,30 @@
 "use client"
 
+import type { ComponentType } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import {
+  BarChart3, CalendarClock, CreditCard, DollarSign, Inbox, Info,
+  LayoutDashboard, LineChart, Receipt, Settings, Shield, Wallet,
+} from "lucide-react"
+
+import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
+import type { Profile } from "@/lib/actions/profiles"
+import { APP_VERSION } from "@/lib/changelog"
+import type { AppEnvironment } from "@/lib/env"
+import type { DataScope } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { SidebarUser } from "./sidebar-user"
 import { DataScopeToggle } from "./data-scope-toggle"
 import { OrphanedScopeToggle } from "./orphaned-scope-toggle"
-import type { Profile } from "@/lib/actions/profiles"
-import type { DataScope } from "@/lib/types"
-import {
-  LayoutDashboard,
-  Receipt,
-  CalendarClock,
-  BarChart3,
-  CreditCard,
-  DollarSign,
-  Wallet,
-  LineChart,
-  Settings,
-  Shield,
-  Info,
-  Inbox,
-} from "lucide-react"
-import { APP_VERSION, CHANGELOG } from "@/lib/changelog"
-import type { AppEnvironment } from "@/lib/env"
+import { SidebarUser } from "./sidebar-user"
 
-const navigation = [
+interface NavigationItem {
+  name: string
+  href: string
+  icon: ComponentType<{ className?: string }>
+}
+
+const navigation: NavigationItem[] = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Transacciones", href: "/transacciones", icon: Receipt },
   { name: "Proyecciones", href: "/proyecciones", icon: CalendarClock },
@@ -36,11 +35,6 @@ const navigation = [
   { name: "Activos", href: "/activos", icon: LineChart },
 ]
 
-const secondaryNavigation = [
-  { name: "Configuración", href: "/configuracion", icon: Settings },
-  { name: `Acerca de · v${APP_VERSION} · ${CHANGELOG[0].title}`, href: "/about", icon: Info },
-]
-
 interface SidebarProps {
   profile: Profile
   scope: DataScope
@@ -48,126 +42,128 @@ interface SidebarProps {
   showOrphaned: boolean
 }
 
-export function Sidebar({ profile, scope, env, showOrphaned }: SidebarProps) {
+interface SidebarNavigationProps extends SidebarProps {
+  onNavigate?: () => void
+}
+
+function isRouteActive(pathname: string, href: string) {
+  return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`))
+}
+
+function NavigationLink({ item, pathname, onNavigate, active: activeOverride }: {
+  item: NavigationItem
+  pathname: string
+  onNavigate?: () => void
+  active?: boolean
+}) {
+  const active = activeOverride ?? isRouteActive(pathname, item.href)
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group relative flex min-h-10 items-center gap-3 border-l-2 px-4 py-2 text-sm transition-colors",
+        active
+          ? "border-primary bg-muted font-semibold text-foreground"
+          : "border-transparent text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground",
+      )}
+    >
+      <item.icon className="h-4 w-4 shrink-0" />
+      <span>{item.name}</span>
+    </Link>
+  )
+}
+
+function EnvironmentBadge({ env }: { env: AppEnvironment }) {
+  const label = env === "production" ? "Producción" : env === "preview" ? "Previa" : "Local"
+
+  return (
+    <span className="border border-dashed border-foreground/40 px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-muted-foreground">
+      {label}
+    </span>
+  )
+}
+
+export function SidebarNavigation({ profile, scope, env, showOrphaned, onNavigate }: SidebarNavigationProps) {
   const pathname = usePathname()
 
   return (
-    <aside className="flex h-screen w-64 flex-col border-r border-border bg-card">
-      {/* Logo */}
-      <div className="flex h-16 items-center justify-between border-b border-border px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-primary">
-            <span className="font-display text-sm font-bold text-primary-foreground">H</span>
-          </div>
-          <span className="font-display text-lg font-bold tracking-tight">Home Intelligence</span>
-        </Link>
-        <span className="border border-dashed border-foreground/50 px-2 py-0.5 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-foreground/80">
-          {env === "production" ? "Live" : env === "preview" ? "Preview" : "Dev"}
-        </span>
-      </div>
-
-      {/* Scrollable Navigation Area */}
-      <div className="flex-1 flex-col overflow-y-auto overflow-x-hidden">
-        {/* Main Navigation */}
-        <nav className="space-y-1 px-3 py-3">
-        <div className="mb-2 px-3 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Principal</div>
-        {navigation.map((item) => {
-          const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`))
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                isActive
-                  ? "font-bold text-foreground"
-                  : "font-medium text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <item.icon className="h-4 w-4" />
-              {item.name}
-            </Link>
-          )
-        })}
-      </nav>
-
-      {/* Data scope toggle */}
-      <div className="border-t border-border">
-        <DataScopeToggle initialScope={scope} />
-        {/* Orphaned records sub-toggle — admin only, only relevant in "mine" scope */}
-        {profile.role === "admin" && scope === "mine" && (
-          <div className="px-3 pb-3">
-            <OrphanedScopeToggle initialShow={showOrphaned} />
-          </div>
-        )}
-      </div>
-
-      {/* Mis Solicitudes — visible to member and admin, not viewer */}
-      {profile.role !== "viewer" && (
-        <div className="border-t border-border px-3 py-3">
-          <Link
-            href="/solicitudes"
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-              pathname === "/solicitudes"
-                ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Inbox className="h-4 w-4" />
-            Mis Solicitudes
+    <div className="flex h-full min-h-0 flex-col bg-card">
+      <div className={cn("border-b border-foreground px-5 py-5 dark:border-border/70", onNavigate && "pr-12")}>
+        <div className="flex items-start justify-between gap-3">
+          <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-3">
+            <HomeIntelligenceMark className="h-11 w-11 shrink-0" />
+            <span className="min-w-0 font-display text-[1.05rem] font-bold uppercase leading-[0.9] tracking-[-0.04em]">
+              Home<br />
+              <span className="text-primary">Intelligence</span>
+            </span>
           </Link>
+          <EnvironmentBadge env={env} />
         </div>
-      )}
+        <div className="mt-5 flex items-center gap-2" aria-hidden="true">
+          <span className="h-px flex-1 bg-foreground/25" />
+          <span className="h-1.5 w-8 bg-primary" />
+          <span className="h-1.5 w-1.5 bg-highlight" />
+        </div>
+      </div>
 
-      {/* Admin Navigation */}
-      {profile.role === "admin" && (
-        <div className="border-t border-border px-3 py-3">
-          <Link
-            href="/admin/solicitudes"
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-              pathname.startsWith("/admin")
-                ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground hover:text-foreground",
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <nav className="py-4" aria-label="Navegación principal">
+          <p className="tri-label mb-2 px-5">01 — Principal</p>
+          <div className="space-y-0.5 px-2">
+            {navigation.map((item) => (
+              <NavigationLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </nav>
+
+        <div className="border-t border-border dark:border-border/55">
+          <DataScopeToggle initialScope={scope} />
+          {profile.role === "admin" && scope === "mine" && (
+            <div className="px-3 pb-3">
+              <OrphanedScopeToggle initialShow={showOrphaned} />
+            </div>
+          )}
+        </div>
+
+        <nav className="border-t border-border py-4 dark:border-border/55" aria-label="Cuenta y administración">
+          <p className="tri-label mb-2 px-5">02 — Gestión</p>
+          <div className="space-y-0.5 px-2">
+            {profile.role !== "viewer" && (
+              <NavigationLink item={{ name: "Mis solicitudes", href: "/solicitudes", icon: Inbox }} pathname={pathname} onNavigate={onNavigate} />
             )}
-          >
-            <Shield className="h-4 w-4" />
-            Administración
-          </Link>
+            {profile.role === "admin" && (
+              <NavigationLink
+                item={{ name: "Administración", href: "/admin/solicitudes", icon: Shield }}
+                pathname={pathname}
+                onNavigate={onNavigate}
+                active={pathname.startsWith("/admin")}
+              />
+            )}
+            <NavigationLink item={{ name: "Configuración", href: "/configuracion", icon: Settings }} pathname={pathname} onNavigate={onNavigate} />
+            <NavigationLink item={{ name: "Acerca de", href: "/about", icon: Info }} pathname={pathname} onNavigate={onNavigate} />
+          </div>
+        </nav>
+      </div>
+
+      <div className="border-t border-border px-5 py-3 dark:border-border/55">
+        <div className="flex items-center justify-between gap-3 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted-foreground">
+          <span>Home Intelligence</span>
+          <span>v{APP_VERSION}</span>
         </div>
-      )}
-
-      {/* Secondary Navigation */}
-      <div className="border-t border-border px-3 py-3">
-        {secondaryNavigation.map((item) => {
-          const isActive = pathname === item.href
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                isActive
-                  ? "font-bold text-foreground"
-                  : "font-medium text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <item.icon className="h-4 w-4" />
-              {item.name}
-            </Link>
-          )
-        })}
-      </div>
       </div>
 
-      {/* User Footer */}
-      <SidebarUser
-        name={profile.full_name}
-        role={profile.role}
-        avatarColor={profile.avatar_color}
-        avatarUrl={profile.avatar_url}
-      />
+      <SidebarUser name={profile.full_name} role={profile.role} avatarColor={profile.avatar_color} avatarUrl={profile.avatar_url} />
+    </div>
+  )
+}
+
+export function Sidebar(props: SidebarProps) {
+  return (
+    <aside className="hidden h-screen w-64 shrink-0 border-r border-foreground bg-card dark:border-border/70 lg:block xl:w-72">
+      <SidebarNavigation {...props} />
     </aside>
   )
 }

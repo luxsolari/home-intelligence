@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
 import { CalendarDays, ShieldAlert } from "lucide-react"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { DashboardPrivacyToggle } from "@/components/dashboard/privacy-toggle"
@@ -11,6 +12,26 @@ import type { AppNotification } from "@/lib/actions/notifications"
 import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
+
+const ROUTE_LABELS = [
+  { prefix: "/admin", index: "A", label: "Administración" },
+  { prefix: "/transacciones", index: "02", label: "Movimientos" },
+  { prefix: "/proyecciones", index: "03", label: "Planificación" },
+  { prefix: "/balance", index: "04", label: "Balances" },
+  { prefix: "/balances", index: "04", label: "Balances" },
+  { prefix: "/suscripciones", index: "05", label: "Servicios" },
+  { prefix: "/cotizaciones", index: "06", label: "Mercado" },
+  { prefix: "/cuentas", index: "07", label: "Cuentas" },
+  { prefix: "/activos", index: "08", label: "Activos" },
+  { prefix: "/solicitudes", index: "09", label: "Solicitudes" },
+  { prefix: "/configuracion", index: "10", label: "Preferencias" },
+  { prefix: "/perfil", index: "11", label: "Perfil" },
+] as const
+
+function getRouteLabel(pathname: string) {
+  if (pathname === "/") return { index: "01", label: "Resumen" }
+  return ROUTE_LABELS.find(({ prefix }) => pathname.startsWith(prefix)) ?? { index: "—", label: "Home Intelligence" }
+}
 
 interface HeaderProps {
   title: string
@@ -27,6 +48,8 @@ function getWeekNumber(date: Date): number {
 }
 
 export function Header({ title, subtitle, children }: HeaderProps) {
+  const pathname = usePathname()
+  const routeLabel = getRouteLabel(pathname)
   const [privacyEnabled, setPrivacyEnabled] = useState(false)
   const today = new Date()
   const formattedDate = formatDateCompactAR(today)
@@ -60,31 +83,40 @@ export function Header({ title, subtitle, children }: HeaderProps) {
   const notifications = data?.success ? data.data : []
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-6">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="font-display text-xl font-bold tracking-tight">{title}</h1>
-          {privacyEnabled && (
-            <Badge className={cn("gap-1 text-[10px] uppercase tracking-wide", getMetricBadgeStyle())}>
-              <ShieldAlert className="h-3 w-3" />
-              Modo privado
-            </Badge>
-          )}
+    <header className="shrink-0 border-b border-foreground bg-card px-4 py-4 dark:border-border/70 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="tri-label mb-1">{routeLabel.index} — {routeLabel.label}</p>
+          <div className="flex items-center gap-2">
+            <h1 className="truncate font-display text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
+            {privacyEnabled && (
+              <Badge className={cn("gap-1 text-[10px] uppercase tracking-wide", getMetricBadgeStyle())}>
+                <ShieldAlert className="h-3 w-3" />
+                Modo privado
+              </Badge>
+            )}
+          </div>
+          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-      </div>
 
-      <div className="flex items-center gap-4">
-        <DashboardPrivacyToggle />
-        <ThemeToggle />
-        {children}
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <CalendarDays className="h-4 w-4" />
-          <span>{formattedDate}</span>
-          <Badge className={cn("text-[10px] font-medium", getMetricBadgeStyle())}>Semana {weekNumber}</Badge>
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <DashboardPrivacyToggle />
+          <div className="hidden lg:block">
+            <ThemeToggle />
+          </div>
+          <div className="hidden items-center gap-3 text-sm text-muted-foreground xl:flex">
+            <CalendarDays className="h-4 w-4" />
+            <span>{formattedDate}</span>
+            <Badge className={cn("text-[10px] font-medium", getMetricBadgeStyle())}>Semana {weekNumber}</Badge>
+          </div>
+          <NotificationsPopover initialNotifications={notifications} />
         </div>
-        <NotificationsPopover initialNotifications={notifications} />
       </div>
+      {children && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 dark:border-border/55">
+          {children}
+        </div>
+      )}
     </header>
   )
 }
