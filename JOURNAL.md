@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Refresh project status
+
+- Changed: saved the repository-scoped Three Axes baseline (`mastery: low`, `consequence: low`, `intent: output`) and recorded this status review; no application code changed.
+- Verified: inspected the working tree and recent history, package/in-app version, developer changelog, current journal, and tracked technical debt. Local `main` matches `origin/main` at `62b7ac6`; version remains `0.26.3`.
+- Open: production deployment health and pending migration state were not checked. Application tests and the production build were not run because this change only adds agent configuration and its work log.
+- Ruled out: no active feature implementation is indicated by the repository record; the project remains in maintenance mode. TD-001 (soft-delete profiles) is deliberately deferred until its documented trigger conditions apply.
+- Files that matter: .three-axes.json, JOURNAL.md, package.json, CHANGELOG.md, docs/TECHNICAL_DEBT.md.
+
 ## 2026-09-15 — Prepare instruction changes for publication
 
 - Changed: grouped the synchronized agent instructions, companion-file tracking fix, and work log for the authorized commit and push to main.
