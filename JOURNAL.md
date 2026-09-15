@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Lower repeated dark-rule contrast after preview review
+
+- Changed: reduced the dark `border` token from medium warm grey to charcoal so repeated full-width table rows no longer accumulate into a bright ruled field; explicit `border-foreground` structural outlines remain full cream.
+- Verified: source inspection confirms the transaction header and rows inherit the global border token through the shared table primitive; there is no foreground-color override causing the glare. `git diff --check`, `pnpm lint` including the date-contract guard, and `pnpm build` passed.
+- Open: confirm the transaction list at the same dark-theme viewport after the refreshed preview deploys, and ensure card/input boundaries remain sufficiently visible.
+- Ruled out: a transaction-only opacity patch would conceal the system-level problem and leave the same excessive repetition in other tables.
+- Files that matter: app/globals.css, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Refine the foundation from Checkpoint 1 feedback
 
 - Changed: softened the repeated dark-mode border token while retaining full-cream structural borders through `foreground`; migrated legacy UI headings from the newly-correct serif role to `font-display`; and assigned dashboard financial figures and countdown data explicitly to tabular Space Mono.

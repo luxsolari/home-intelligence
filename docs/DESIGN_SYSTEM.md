@@ -49,7 +49,7 @@ Use semantic tokens. Raw color utilities and hexadecimal colors do not belong in
 | `--primary` | `#e2503f` | Lifted Swiss Red |
 | `--muted` | `#1f1f1f` | Quiet surface and hover step |
 | `--muted-foreground` | `#a8a696` | Secondary copy and metadata |
-| `--border` | `#4f4b43` | Quiet repeated rules; structural borders use full `--foreground` |
+| `--border` | `#34322e` | Low-contrast repeated rules; structural borders use full `--foreground` |
 | `--highlight` | `#63cbae` | Lifted Pastel Turquoise |
 | `--highlight-foreground` | `#000000` | Constant ink on the light highlight |
 

@@ -74,7 +74,7 @@
   --destructive-foreground: #f5efe0;
   /* Repeated table and card rules use a quieter warm grey in dark mode.
      Full-cream structural rules remain available through foreground. */
-  --border: #4f4b43;
+  --border: #34322e;
   --input: #161616;
   --ring: #e2503f;
   --highlight: #63cbae;
