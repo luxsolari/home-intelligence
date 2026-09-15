@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -27,9 +28,12 @@ export default async function LoginPage() {
             </p>
           </div>
 
-          <p className="font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
-            01 — Acceso seguro
-          </p>
+          <div className="space-y-3">
+            <p className="font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
+              01 — Acceso seguro
+            </p>
+            <ThemeToggle showLabels />
+          </div>
         </div>
 
         <div className="flex flex-col justify-center bg-card p-7 sm:p-10 lg:p-12">

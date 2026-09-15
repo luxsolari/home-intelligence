@@ -34,7 +34,7 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "new",
         title: "Una portada para iniciar sesión",
         description:
-          "El acceso ahora reúne una marca propia inspirada en una grilla contable, un título editorial y el formulario en una composición adaptable. En pantallas grandes se ordenan lado a lado; en pantallas pequeñas, uno sobre otro.",
+          "El acceso ahora reúne una marca propia inspirada en una grilla contable, un título editorial, el selector de tema claro, oscuro o del sistema y el formulario en una composición adaptable. En pantallas grandes se ordenan lado a lado; en pantallas pequeñas, uno sobre otro.",
       },
     ],
   },

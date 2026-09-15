@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Add theme selection to the login identity panel
+
+- Changed: reused the existing Claro/Oscuro/Sistema selector beneath the login identity metadata, with labels forced visible in this context. Added `aria-label` and `aria-pressed` semantics to all theme buttons while preserving the compact header rendering.
+- Verified: source review confirms the login and authenticated header share the same persistence and system-theme implementation. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: control width and visual balance need inspection in the PR #117 desktop and mobile previews.
+- Ruled out: a login-specific theme state implementation would duplicate localStorage, media-query, and root-class behavior.
+- Files that matter: app/auth/login/page.tsx, components/layout/theme-toggle.tsx, lib/changelog.ts, CHANGELOG.md, JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Build the editorial split login
 
 - Changed: replaced the centered generic login card and dollar badge with a responsive two-panel authentication composition. Added a custom ledger-grid `HI` SVG mark, a large two-line brand moment, Spanish supporting copy, and a quieter form panel; mobile stacks the identity above the unchanged authentication form.

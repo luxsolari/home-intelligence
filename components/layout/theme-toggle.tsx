@@ -23,7 +23,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.add(resolved)
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ showLabels = false }: { showLabels?: boolean }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === "undefined") return "system"
     try {
@@ -61,6 +61,8 @@ export function ThemeToggle() {
           type="button"
           onClick={() => select(key)}
           title={label}
+          aria-label={`Tema ${label.toLowerCase()}`}
+          aria-pressed={theme === key}
           className={cn(
             "flex items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors",
             theme === key
@@ -69,7 +71,7 @@ export function ThemeToggle() {
           )}
         >
           <Icon className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{label}</span>
+          <span className={showLabels ? "inline" : "hidden sm:inline"}>{label}</span>
         </button>
       ))}
     </div>
