@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.27.0";
+export const APP_VERSION = "0.28.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.28.0",
+    date: "2026-09-15",
+    title: "Una Entrada Propia",
+    description:
+      "La pantalla de ingreso presenta la identidad de Home Intelligence con más claridad.",
+    changes: [
+      {
+        type: "improved",
+        title: "La ilustración de fondo se distingue mejor",
+        description:
+          "Ajustamos la intensidad de la imagen y sus velos para revelar un poco más de detalle en los modos claro y oscuro, manteniendo la lectura de tarjetas y formularios.",
+      },
+      {
+        type: "new",
+        title: "Una portada para iniciar sesión",
+        description:
+          "El acceso ahora reúne una marca propia inspirada en una grilla contable, un título editorial, la versión actual, un selector compacto L/D/S para el tema claro, oscuro o del sistema y el formulario en una composición adaptable. En pantallas grandes se ordenan lado a lado; en pantallas pequeñas, uno sobre otro.",
+      },
+    ],
+  },
   {
     version: "0.27.0",
     date: "2026-09-15",
