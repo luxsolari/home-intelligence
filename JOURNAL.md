@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Approve the site-wide backdrop merge
+
+- Changed: recorded the approved handoff of PR #116 for merge into `main`; no application behavior changed after preview approval.
+- Verified: the PR is open at commit `9462f27`, targets `main`, and both Vercel checks passed before this log entry.
+- Open: the merge and the production deployment triggered by `main` remain to be confirmed.
+- Ruled out: a separate manual Vercel deployment is unnecessary because this repository uses Git-integrated deployments.
+- Files that matter: JOURNAL.md, PR #116.
+
 ## 2026-09-15 — Extend the editorial backdrop site-wide
 
 - Changed: moved the theme-aware artwork from the dashboard page into the root application layout so it appears behind the login screen and every route. Full-page route shells are now transparent while cards, the sidebar, and the sticky About header retain their semantic surfaces; the artwork remains muted beneath two background overlays and a vertical fade.
