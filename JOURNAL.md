@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Establish the Tri-Swiss token and typography foundation
+
+- Changed: aligned light and dark palette tokens with Tri-Swiss, introduced the governed turquoise highlight, mapped legacy finance aliases into the restricted palette for the migration period, added the display-font role, loaded Zilla Slab for true editorial serif use, and changed the default body role from mono to sans.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, and `pnpm build` passed. The first sandboxed build attempt could not reach Google Fonts; the same build passed with network access, ruling out an application build failure.
+- Open: existing components still misuse `font-serif`, raw colors, radii, and shadows; the transitional finance aliases remain until those components encode meaning without color. Visual inspection belongs to Checkpoint 1 after the component sample exists.
+- Ruled out: removing the legacy finance tokens immediately would leave existing screens with unresolved styling during the staged migration inside this branch.
+- Files that matter: app/globals.css, app/layout.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md.
+
 ## 2026-09-15 — Establish the integral Tri-Swiss redesign plan
 
 - Changed: replaced the stale Duotone Swiss notes with the product-specific Tri-Swiss contract, current migration inventory, single-PR phases, preview checkpoints, release strategy, and verification gates. Created `codex/tri-swiss-site-redesign` from merged `main`.
