@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Compact the login theme selector
+
+- Changed: replaced the login selector's icon-and-word presentation with compact L/D/S controls, constrained the shared selector container to intrinsic width, and aligned it subtly opposite the access metadata. The authenticated header retains its existing responsive icons and labels.
+- Verified: source review confirms the compact variant changes presentation only; the full Spanish names remain available through each button's title and accessible label. `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed.
+- Open: the revised control density and touch targets need visual inspection on PR #117.
+- Ruled out: shrinking the whole shared selector would degrade the authenticated header; the compact treatment is explicitly opt-in from the login page.
+- Files that matter: app/auth/login/page.tsx, components/layout/theme-toggle.tsx, lib/changelog.ts, CHANGELOG.md, JOURNAL.md, PR #117.
+
 ## 2026-09-15 — Add theme selection to the login identity panel
 
 - Changed: reused the existing Claro/Oscuro/Sistema selector beneath the login identity metadata, with labels forced visible in this context. Added `aria-label` and `aria-pressed` semantics to all theme buttons while preserving the compact header rendering.

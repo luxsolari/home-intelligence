@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils"
 
 type Theme = "light" | "dark" | "system"
 
-const OPTIONS: { key: Theme; icon: React.ElementType; label: string }[] = [
-  { key: "light", icon: Sun, label: "Claro" },
-  { key: "dark", icon: Moon, label: "Oscuro" },
-  { key: "system", icon: Monitor, label: "Sistema" },
+const OPTIONS: { key: Theme; icon: React.ElementType; label: string; shortLabel: string }[] = [
+  { key: "light", icon: Sun, label: "Claro", shortLabel: "L" },
+  { key: "dark", icon: Moon, label: "Oscuro", shortLabel: "D" },
+  { key: "system", icon: Monitor, label: "Sistema", shortLabel: "S" },
 ]
 
 function getSystemTheme(): "light" | "dark" {
@@ -23,7 +23,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.add(resolved)
 }
 
-export function ThemeToggle({ showLabels = false }: { showLabels?: boolean }) {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === "undefined") return "system"
     try {
@@ -54,8 +54,8 @@ export function ThemeToggle({ showLabels = false }: { showLabels?: boolean }) {
   }
 
   return (
-    <div className="flex items-center rounded-md border border-border bg-background p-0.5 gap-0.5">
-      {OPTIONS.map(({ key, icon: Icon, label }) => (
+    <div className="flex w-fit items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+      {OPTIONS.map(({ key, icon: Icon, label, shortLabel }) => (
         <button
           key={key}
           type="button"
@@ -64,14 +64,21 @@ export function ThemeToggle({ showLabels = false }: { showLabels?: boolean }) {
           aria-label={`Tema ${label.toLowerCase()}`}
           aria-pressed={theme === key}
           className={cn(
-            "flex items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors",
+            "flex items-center rounded text-xs transition-colors",
+            compact ? "size-7 justify-center p-0 font-mono" : "gap-1.5 px-2 py-1",
             theme === key
               ? "bg-foreground text-background"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <Icon className="h-3.5 w-3.5" />
-          <span className={showLabels ? "inline" : "hidden sm:inline"}>{label}</span>
+          {compact ? (
+            <span>{shortLabel}</span>
+          ) : (
+            <>
+              <Icon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{label}</span>
+            </>
+          )}
         </button>
       ))}
     </div>

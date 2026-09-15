@@ -28,11 +28,11 @@ export default async function LoginPage() {
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
             <p className="font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
               01 — Acceso seguro
             </p>
-            <ThemeToggle showLabels />
+            <ThemeToggle compact />
           </div>
         </div>
 
