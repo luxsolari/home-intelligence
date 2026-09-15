@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Separate dark border contrast by information density
+
+- Changed: replaced the unsuccessful global-only border adjustment with density-aware dark treatments: faint repeated table rows, medium table headers/outlines, and medium card outlines while preserving explicit structural borders.
+- Verified: the supplied dashboard and transaction screenshots show glare across both repeated row rules and large card perimeters; source inspection confirms both came from undifferentiated shared primitives. `git diff --check`, `pnpm typecheck`, `pnpm lint` including the date-contract guard, and `pnpm build` passed; the React checklist found no behavior or rendering-structure changes.
+- Open: confirm row separation, card boundaries, and table outline hierarchy after the refreshed dark preview deploys.
+- Ruled out: a third global token reduction repeats the same failed approach and cannot express the necessary hierarchy between dense rows and structural outlines.
+- Files that matter: components/ui/table.tsx, components/ui/card.tsx, components/transactions/transactions-table.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Lower repeated dark-rule contrast after preview review
 
 - Changed: reduced the dark `border` token from medium warm grey to charcoal so repeated full-width table rows no longer accumulate into a bright ruled field; explicit `border-foreground` structural outlines remain full cream.

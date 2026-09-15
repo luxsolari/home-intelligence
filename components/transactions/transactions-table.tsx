@@ -155,7 +155,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           </Button>
         </div>
       )}
-      <div className="rounded-md border">
+      <div className="rounded-md border dark:border-border/50">
         <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow>
