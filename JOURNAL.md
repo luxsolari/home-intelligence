@@ -2,9 +2,9 @@
 
 ## 2026-09-15 — Prepare dashboard backdrop preview PR
 
-- Changed: finalized the dashboard backdrop feature for review on a preview deployment, including the `0.27.0` package version, in-app release note, and developer changelog entry.
-- Verified: `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed on the feature branch. `git diff --check` also passed.
-- Open: authenticated visual inspection of the light and dark themes across responsive breakpoints remains for the preview environment. Preview availability still depends on the repository's Vercel Git integration and PR checks.
+- Changed: finalized the dashboard backdrop feature for review on a preview deployment, including the `0.27.0` package version, in-app release note, developer changelog entry, and PR #116.
+- Verified: `pnpm typecheck`, `pnpm lint` (including the date-contract guard), `pnpm test` (19 files, 175 tests), and `pnpm build` passed on the feature branch. `git diff --check` passed, and Vercel reported the PR preview deployment ready.
+- Open: authenticated visual inspection of the light and dark themes across responsive breakpoints remains for the preview environment.
 - Ruled out: no database migration, dependency change, or production deployment is part of this feature.
 - Files that matter: app/(dashboard)/page.tsx, components/dashboard/dashboard-backdrop.tsx, public/images/, lib/changelog.ts, package.json, CHANGELOG.md, JOURNAL.md.
 
