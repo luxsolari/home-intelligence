@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react"
 import Link from "next/link"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
@@ -39,6 +39,9 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
             />
             {account.name}
           </DialogTitle>
+          <DialogDescription>
+            Resumen de saldo, configuración y actividad de la cuenta.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">

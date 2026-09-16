@@ -173,8 +173,8 @@ These are migration indicators, not instructions for blind replacement. Each occ
 ### Known structural mismatches
 
 - The login is a deliberate composition while the authenticated application largely remains stock component-library assembly.
-- The responsive shell migration is implemented on the redesign branch and awaits Checkpoint 2 preview approval.
-- Cards, inputs, and dialogs retain generic rounded or shadowed geometry.
+- The responsive shell migration completed Checkpoint 2 on 2026-09-15 after preview and authenticated responsive review.
+- Chart tooltips and page-local legacy surfaces still retain generic rounded or shadowed geometry; shared controls and overlays are aligned in Phase 3.
 - Typography roles have collapsed together across headings, labels, and figures.
 - Finance colors and raw error colors compete with the house palette.
 - Pages commonly repeat `Header + padding + card grid` without editorial hierarchy.
@@ -204,7 +204,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 2 — Responsive shell
 
-**Status:** implementation and local responsive review complete; final Checkpoint 2 preview confirmation is pending.
+**Status:** approved at Checkpoint 2 on 2026-09-15 after preview, authenticated route, and responsive review.
 
 - Redesign identity, sidebar, header, utilities, user controls, and mobile navigation as one composition.
 - Preserve the existing layout-level authentication architecture.
@@ -213,8 +213,12 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 3 — Shared primitives
 
+**Status:** implementation and authenticated local review complete; Checkpoint 3 preview confirmation is pending.
+
 - Align surfaces, controls, dialogs, feedback, tables, menus, tabs, and badges.
 - Preserve Radix behavior and accessibility while replacing visible shadcn defaults.
+- Keep functional circles for switches, radios, sliders, avatars, and indicators; square structural surfaces and controls by default.
+- Defer chart-tooltip geometry to Phase 5 so chart semantics and presentation migrate together.
 
 **Checkpoint 3:** transaction, account, and settings flows.
 

@@ -122,12 +122,12 @@ export function SettingsVeraz({ settings }: SettingsVerazProps) {
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button className="w-full sm:w-auto" type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
           {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
         </Button>
-        <Button onClick={handleSave} disabled={saving || resetDone}>
+        <Button className="w-full sm:w-auto" onClick={handleSave} disabled={saving || resetDone}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {saved ? "Guardado" : "Guardar cambios"}
         </Button>

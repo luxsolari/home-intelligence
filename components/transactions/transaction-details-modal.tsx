@@ -1,7 +1,7 @@
 "use client"
 
 import type { CSSProperties } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
@@ -72,6 +72,9 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
       <DialogContent className="app-privacy-scope max-w-[90vw] md:max-w-[600px]" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
           <DialogTitle className="privacy-sensitive font-display text-lg break-words">{transaction.description}</DialogTitle>
+          <DialogDescription>
+            Detalle financiero, fechas y registro de la transacción.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">

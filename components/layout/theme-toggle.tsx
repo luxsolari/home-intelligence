@@ -1,10 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { Monitor, Moon, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Theme = "light" | "dark" | "system"
+
+const THEME_CHANGE_EVENT = "home-intelligence-theme-change"
 
 const OPTIONS: { key: Theme; icon: React.ElementType; label: string; shortLabel: string }[] = [
   { key: "light", icon: Sun, label: "Claro", shortLabel: "L" },
@@ -23,6 +25,30 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.add(resolved)
 }
 
+function subscribeToTheme(callback: () => void) {
+  window.addEventListener("storage", callback)
+  window.addEventListener(THEME_CHANGE_EVENT, callback)
+  return () => {
+    window.removeEventListener("storage", callback)
+    window.removeEventListener(THEME_CHANGE_EVENT, callback)
+  }
+}
+
+function getStoredTheme(): Theme {
+  try {
+    const stored = localStorage.getItem("theme")
+    return stored === "light" || stored === "dark" || stored === "system"
+      ? stored
+      : "system"
+  } catch {
+    return "system"
+  }
+}
+
+function getServerTheme(): Theme {
+  return "system"
+}
+
 export function ThemeToggle({
   compact = false,
   comfortable = false,
@@ -30,14 +56,11 @@ export function ThemeToggle({
   compact?: boolean
   comfortable?: boolean
 }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "system"
-    try {
-      return (localStorage.getItem("theme") as Theme) || "system"
-    } catch {
-      return "system"
-    }
-  })
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    getStoredTheme,
+    getServerTheme,
+  )
 
   useEffect(() => {
     applyTheme(theme)
@@ -54,13 +77,13 @@ export function ThemeToggle({
   }, [])
 
   function select(next: Theme) {
-    setThemeState(next)
     try { localStorage.setItem("theme", next) } catch {}
     applyTheme(next)
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
   }
 
   return (
-    <div className="flex w-fit items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+    <div className="flex w-fit items-center border border-border bg-background p-0.5">
       {OPTIONS.map(({ key, icon: Icon, label, shortLabel }) => (
         <button
           key={key}
@@ -70,7 +93,7 @@ export function ThemeToggle({
           aria-label={`Tema ${label.toLowerCase()}`}
           aria-pressed={theme === key}
           className={cn(
-            "flex items-center rounded text-xs transition-colors",
+            "flex items-center text-xs transition-colors",
             compact
               ? cn(comfortable ? "size-10" : "size-7", "justify-center p-0 font-mono")
               : "gap-1.5 px-2 py-1",

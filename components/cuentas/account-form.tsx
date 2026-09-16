@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -115,6 +115,11 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{account ? "Editar Cuenta" : "Nueva Cuenta"}</DialogTitle>
+          <DialogDescription>
+            {account
+              ? "Actualiza la identidad y el comportamiento financiero de la cuenta."
+              : "Registra una cuenta y define cómo participa en los balances del hogar."}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">

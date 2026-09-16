@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-15 — Implement and audit the Phase 3 shared-primitives checkpoint
+
+- Changed: migrated shared inputs, selects, overlays, dialogs, menus, tabs, feedback, date controls, toggles, grouped controls, and auxiliary navigation primitives to the square, shadowless Tri-Swiss grammar. Added Spanish close/default command copy and accessible descriptions to the transaction and account dialogs. Reworked the settings tab treatment, corrected its mobile stacking and action overflow, and moved the theme selector to a hydration-stable external-store subscription. Removed remaining non-chart shadows from the shared UI layer; functional circles remain for switches, radios, sliders, avatars, and indicators.
+- Verified: `git diff --check`, `pnpm typecheck`, `pnpm lint` including the date-contract guard, all 178 tests, and the network-enabled production build passed. Authenticated local browser checks covered transactions, open select menus, transaction and account dialogs, settings tabs and controls, light/dark themes, 1440×900 desktop, and 390×844 mobile. The refreshed browser session reported no console warnings or errors; the account dialog exposes its description and Spanish `Cerrar` label, and mobile settings content/actions remain within the viewport.
+- Open: review transactions, accounts, and settings on the refreshed PR preview in both themes before approving Phase 3. Chart tooltip geometry remains intentionally deferred to Phase 5. Page-local rounded surfaces remain Phase 4 composition work rather than shared-primitive work.
+- Ruled out: flattening functional round controls would weaken their affordances; migrating chart tooltip presentation without its chart semantics would cross the approved phase boundary. The first sandboxed build failed only because Google Fonts were unreachable; the network-enabled rerun compiled all routes.
+- Files that matter: components/ui/, components/layout/theme-toggle.tsx, components/financial/multi-currency-amounts.tsx, components/cuentas/account-form.tsx, components/cuentas/account-details-modal.tsx, components/transactions/transaction-details-modal.tsx, app/(dashboard)/configuracion/settings-client.tsx, components/configuracion/settings-veraz.tsx, components/configuracion/settings-notifications.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Resolve the final Phase 2 shell findings
 
 - Changed: made the notebook utility cluster compact so the masthead preserves its 112px grid at 1024px, increased mobile theme/menu targets to 40px while hiding redundant wordmark text on narrow phones, and finished Spanish shell copy with `Resumen`, `Administrador`, and `Cerrar sesión`.
