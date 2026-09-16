@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { createSubscription, updateSubscription, addSubscriptionCategory, deleteSubscriptionCategory } from "@/lib/actions/subscriptions"
 import { normalizeDateOnly } from "@/lib/date-utils"
@@ -172,6 +172,11 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
         <LoadingOverlay active={loading} label={subscription ? "Guardando…" : "Creando…"} />
         <DialogHeader>
           <DialogTitle>{subscription ? "Editar Suscripción" : "Nueva Suscripción"}</DialogTitle>
+          <DialogDescription>
+            {subscription
+              ? "Actualizá los datos, el costo y la renovación de la suscripción."
+              : "Registrá el servicio, su costo y la próxima fecha de renovación."}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -244,7 +249,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
                                 type="button"
                                 onClick={(e) => handleDeleteCategory(cat, e)}
                                 disabled={deletingCategoryId === cat.id}
-                                className="ml-2 p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                                className="ml-2 p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                               >
                                 {deletingCategoryId === cat.id
                                   ? <Loader2 className="h-3 w-3 animate-spin" />

@@ -39,7 +39,7 @@ export function RoleBadge({ role, size = "sm", showIcon = false, className }: Ro
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded border font-medium",
+        "inline-flex items-center gap-1 border font-medium",
         config.colorClass,
         sizeClasses[size],
         className,

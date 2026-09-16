@@ -1,6 +1,6 @@
 "use client"
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
@@ -32,6 +32,7 @@ export function AssetDetailModal({ asset, rate, open, onOpenChange }: AssetDetai
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
           <DialogTitle className="privacy-sensitive font-display text-lg">{asset.name}</DialogTitle>
+          <DialogDescription>Detalle de posición, valuación, costo base y rendimiento del activo.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">

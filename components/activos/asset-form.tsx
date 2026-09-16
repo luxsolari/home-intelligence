@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -150,6 +151,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nuevo activo</DialogTitle>
+          <DialogDescription>Registrá la posición, su costo base y la valuación inicial.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -187,7 +189,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
           </div>
 
           {type === "crypto" && (
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="space-y-2 border p-3">
               <Label className="text-xs">Buscar cripto</Label>
               <div className="flex gap-2">
                 <Input
@@ -201,7 +203,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
                 </Button>
               </div>
               {results.length > 0 && (
-                <div className="max-h-40 overflow-y-auto rounded-md border">
+                <div className="max-h-40 overflow-y-auto border">
                   {results.map((c) => (
                     <button key={c.id} type="button" onClick={() => pickCoin(c)}
                       className="flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted">

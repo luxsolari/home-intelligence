@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { settleDualInvestment } from "@/lib/actions/investments"
@@ -119,10 +119,11 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Liquidar inversión dual</DialogTitle>
+          <DialogDescription>Registrá el resultado y, si corresponde, configurá el próximo ciclo.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center justify-between rounded-lg border p-3">
+          <div className="flex items-center justify-between border p-3">
             <div>
               <Label className="text-sm">¿Se ejecutó (exercised)?</Label>
               <p className="text-[11px] text-muted-foreground">Activá esto si el precio cruzó el strike y se convirtió a la contraparte.</p>
@@ -159,7 +160,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
               </Select>
             </div>
           ) : (
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="space-y-2 border p-3">
               <Label className="text-xs">Buscar cripto</Label>
               <div className="flex gap-2">
                 <Input
@@ -173,7 +174,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
                 </Button>
               </div>
               {newResults.length > 0 && (
-                <div className="max-h-36 overflow-y-auto rounded-md border">
+                <div className="max-h-36 overflow-y-auto border">
                   {newResults.map((c) => (
                     <button key={c.id} type="button"
                       onClick={() => { setNewCoin(c); if (!newAssetName.trim()) setNewAssetName(`${c.symbol} en spot`); setNewResults([]); setNewQuery("") }}
@@ -197,7 +198,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
             <Textarea id="settle-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
           </div>
 
-          <div className="space-y-3 rounded-lg border p-3">
+          <div className="space-y-3 border p-3">
             <div className="flex items-center justify-between">
               <div>
                 <Label className="text-sm">¿Se reinvirtió automáticamente (auto-compound)?</Label>
