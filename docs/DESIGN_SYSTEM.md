@@ -127,12 +127,14 @@ Inputs, selects, checkboxes, switches, tabs, and date controls share consistent 
 
 ### Icons
 
-`geist-icons` is the target library. Icons are 16–20px, use `currentColor`, 1.5px strokes, square caps, and miter joins. They augment labels rather than replace them. Existing Lucide usage is mapped before replacement so meaning and accessible names are preserved.
+Lucide is the icon library. Icons are 16–20px, use `currentColor`, 1.5px strokes, square caps, and miter joins, applied to every Lucide glyph by the `svg.lucide` rule in `app/globals.css`. They augment labels rather than replace them.
+
+An earlier draft named `geist-icons` as the target. That was dropped: 90 files import Lucide, the stroke rule already produces the geometry the contract asks for, and the swap would have been a very large mechanical diff for no visible change. Naming Lucide here retires the migration rather than carrying it as permanent debt.
 
 ### Charts
 
-- Simple charts use accessible hand-rolled SVG.
-- Observable Plot is reserved for axes, scales, interaction, or series complexity that earns a library.
+- Simple charts use accessible hand-rolled SVG. The sparkline is one: a bare polyline with no axes, interaction or legend, drawn in `components/ui/sparkline-chart.tsx` over the geometry in `lib/sparkline-geometry.ts`. Its segments are straight on purpose, because smoothing would invent values between two real measurements, and it carries `role="img"` with a text summary of the series — something the library output never exposed.
+- Observable Plot is reserved for axes, scales, interaction, or series complexity that earns a library. The valuation and subscription-projection charts earn it: both have axes, tooltips and range or reference controls, and both stay on Recharts.
 - Ink is primary; muted ink supplies context; red supplies selective emphasis; turquoise may carry one genuine secondary series. The subscription projection is that series: its monthly floor is ink and the occasional non-monthly renewal stacked above it is turquoise, which is the one place in the application where the governed highlight earns a semantic-adjacent role.
 - Labels, line styles, markers, and text summaries supplement color.
 - Recharts is removed only after every current behavior has a verified replacement.
@@ -239,7 +241,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 5 — Charts and finance semantics
 
-**Status:** the colour inventory below is resolved — the taxonomy families lost their hues, the severity families moved onto the shared scale, and the chart tooltip geometry held back from Phase 3 is migrated. The accessible-SVG replacement for Recharts remains.
+**Status:** complete, pending Checkpoint 5. The colour inventory below is resolved, the chart tooltip geometry held back from Phase 3 is migrated, and the sparkline is now hand-rolled accessible SVG. Recharts stays for the two charts that earn it.
 
 - State the question answered by each chart.
 - Replace simple Recharts views with accessible SVG; use Observable Plot only where warranted.
@@ -277,7 +279,6 @@ Colour that is data rather than design, and is expected to survive:
 - Verify populated, empty, loading, error, disabled, and destructive states.
 - Migrate the unauthenticated surfaces. `/about` and `/auth/sign-up-success` still carry stock rounding; they sit outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
 - Remove `/admin/sistema/tri-swiss` unless it has earned a permanent administrative role by then. It was built as the Checkpoint 1 component sample and is still unlinked.
-- Decide whether the `geist-icons` migration belongs to this redesign at all. The contract names it as the icon target, but 90 files import `lucide-react` and the transitional stroke treatment in `app/globals.css` already satisfies the visual rule, so the swap is a large mechanical diff with little visible return inside this PR.
 
 **Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
 
