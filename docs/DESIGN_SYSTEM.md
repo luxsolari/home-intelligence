@@ -121,6 +121,7 @@ Inputs, selects, checkboxes, switches, tabs, and date controls share consistent 
 - Mobile layouts retain all critical values and actions through intentional scrolling or structured records.
 - A dense table's column breakpoints follow its own container, not the viewport. The sidebar takes close to 300px, so a viewport-keyed breakpoint reveals secondary columns at precisely the width where they no longer fit. Mark the table wrapper `@container` and use `@`-prefixed variants.
 - Order the columns so the ones that survive a narrow container come first: date, description, type, and amount are what a row has to say. Category and author are context and drop out early. The type label never drops, because it carries the income/expense distinction that colour alone must not.
+- Below `@2xl` the transaction row stops being a row and becomes a structured record: the table, its body and each row drop the column model, and the cells are placed on a small grid — time and description on the first line, type, category and the amount on the second. This is the contract's structured-record option rather than its scrolling one, because six columns cannot fit a phone and column tuning alone leaves the amount off screen. Give the flexible track `minmax(0,1fr)` and the shrinking cells `min-w-0`, or their min-content floor pushes the amount back out of view.
 
 ### Icons
 

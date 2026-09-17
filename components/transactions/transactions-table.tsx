@@ -177,8 +177,11 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           se lleva casi 300px, así que las columnas secundarias deben aparecer
           según el espacio real y no según el viewport. */}
       <div className="@container border dark:border-border/50">
-        <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
-          <TableHeader>
+        {/* Abajo de @2xl las filas son fichas en grilla, así que la tabla y su
+              cuerpo dejan el modelo de columnas para que cada ficha ocupe el
+              ancho real del contenedor. */}
+          <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5 @max-2xl:block">
+          <TableHeader className="@max-2xl:hidden">
             <TableRow>
               <TableHead className="w-8 text-center">
                 <Checkbox
@@ -199,18 +202,18 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
               <TableHead className="w-10"></TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="@max-2xl:block">
             {transactions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="h-24 text-center text-muted-foreground @max-2xl:block">
                   No hay transacciones registradas
                 </TableCell>
               </TableRow>
             ) : (
               dayGroups.map((group) => (
                 <Fragment key={group.date}>
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={11} className="border-t-2 border-border px-2 pb-1 pt-3">
+                  <TableRow className="hover:bg-transparent @max-2xl:block">
+                    <TableCell colSpan={11} className="border-t-2 border-border px-2 pb-1 pt-3 @max-2xl:block">
                       {/* La tabla desplaza en horizontal; el resumen queda fijo
                           a la izquierda para no perderse fuera de la vista. */}
                       <div className="sticky left-2 inline-flex flex-col items-start gap-x-4 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
@@ -240,10 +243,18 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   {group.rows.map((transaction) => (
                 <TableRow
                   key={transaction.id}
-                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60")}
+                  className={cn(
+                    "cursor-pointer hover:bg-muted/50",
+                    // Seis columnas no entran en un teléfono y el importe queda
+                    // fuera de pantalla, así que abajo de @2xl la fila se
+                    // reordena como ficha: hora y descripción arriba con el
+                    // importe a la derecha, tipo y categoría debajo.
+                    "@max-2xl:grid @max-2xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:px-2 @max-2xl:py-2.5",
+                    transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60",
+                  )}
                   onClick={() => setSelectedTransaction(transaction)}
                 >
-                  <TableCell className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="px-2 text-center @max-2xl:hidden" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
                       checked={selectedIds.has(transaction.id)} 
                       onCheckedChange={() => toggleOne(transaction.id)}
@@ -251,10 +262,10 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">
+                  <TableCell className="font-mono text-xs tabular-nums @max-2xl:col-start-1 @max-2xl:row-start-1">
                     {formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false })}
                   </TableCell>
-                  <TableCell className="privacy-sensitive font-medium text-sm max-w-[150px] @2xl:max-w-[300px] truncate">
+                  <TableCell className="privacy-sensitive truncate text-sm font-medium max-w-[300px] @max-2xl:col-start-2 @max-2xl:col-span-2 @max-2xl:row-start-1 @max-2xl:min-w-0 @max-2xl:max-w-none">
                     {transaction.description}
                     {transaction.is_projected && (
                       <span className="ml-1.5 inline-flex items-center gap-1 border border-foreground/40 bg-muted px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-foreground">
@@ -284,16 +295,16 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden @2xl:table-cell">
+                  <TableCell className="@2xl:table-cell @max-2xl:col-start-2 @max-2xl:row-start-2 @max-2xl:block @max-2xl:min-w-0">
                     {transaction.category ? (
-                      <Badge variant="outline" className="font-normal text-xs max-w-[220px] justify-start">
+                      <Badge variant="outline" className="font-normal text-xs max-w-[220px] @max-2xl:max-w-full justify-start">
                         <span className="truncate">{transaction.category.name}</span>
                       </Badge>
                     ) : (
                       <span className="text-muted-foreground">-</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="@max-2xl:col-start-1 @max-2xl:row-start-2">
                     <Badge variant="outline" className={cn("text-xs max-w-[150px]", getTransactionTypeBadgeStyle(transaction.transaction_type))}>
                       {getTypeLabel(transaction.transaction_type)}
                     </Badge>
@@ -301,6 +312,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   <TableCell
                     className={cn(
                       "privacy-sensitive text-right font-mono text-xs tabular-nums",
+                      "@max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:text-sm @max-2xl:font-bold",
                       transaction.transaction_type === "income" && "text-income",
                       transaction.transaction_type === "expense" && "text-expense",
                       transaction.transaction_type === "transfer" && "text-transfer",
@@ -337,7 +349,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                     )}
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="@max-2xl:hidden">
                     {!transaction.is_account_opening_balance && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
