@@ -57,7 +57,7 @@ export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow
   return (
     <div className="space-y-6">
       {/* Tabs */}
-      <div className="flex gap-1 border-b">
+      <div className="flex gap-1 overflow-x-auto border-b">
         {TABS.map((tab) => {
           const Icon = tab.icon
           const isActive = active === tab.key
@@ -66,7 +66,7 @@ export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow
               key={tab.key}
               type="button"
               onClick={() => setActive(tab.key)}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors ${
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors ${
                 isActive
                   ? "border-foreground font-medium text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -88,7 +88,7 @@ export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow
               Define cada cuánto tiempo se actualiza la información en pantalla para todos los usuarios conectados.
               La actualización se pausa automáticamente cuando la pestaña está en segundo plano.
             </p>
-            <div className="rounded-lg border p-4">
+            <div className="border p-4">
               <div className="flex items-center justify-between">
                 <Label className="text-sm">Intervalo de actualización</Label>
                 <div className="flex items-center gap-2">

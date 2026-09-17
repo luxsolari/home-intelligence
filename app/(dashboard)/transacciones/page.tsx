@@ -53,17 +53,21 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
     <div className="flex flex-col">
       <Header title="Transacciones" subtitle="Gestión de gastos, ingresos y transferencias" />
 
-      <div className="space-y-6 p-6">
-        {/* Actions Bar */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <Suspense fallback={<div className="h-9 flex-1 animate-pulse rounded bg-muted" />}>
-            <TransactionsFilters categories={categories} profiles={profiles} accounts={accounts} showProjected={showProjected} />
-          </Suspense>
-          <TransactionFormButton categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
-        </div>
+      <div className="w-full space-y-8 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="transacciones-filtros" className="space-y-4">
+          <h2 id="transacciones-filtros" className="tri-section-heading">01 — Consulta</h2>
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <Suspense fallback={<div className="h-9 flex-1 animate-pulse bg-muted" />}>
+              <TransactionsFilters categories={categories} profiles={profiles} accounts={accounts} showProjected={showProjected} />
+            </Suspense>
+            <TransactionFormButton categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+          </div>
+        </section>
 
-        {/* Transactions Table */}
-        <TransactionsTable transactions={transactions} categories={categories} accounts={accounts} largeAmountThreshold={largeAmountThreshold} exchangeRates={exchangeRates} />
+        <section aria-labelledby="transacciones-registro" className="space-y-4">
+          <h2 id="transacciones-registro" className="tri-section-heading">02 — Registro</h2>
+          <TransactionsTable transactions={transactions} categories={categories} accounts={accounts} largeAmountThreshold={largeAmountThreshold} exchangeRates={exchangeRates} />
+        </section>
       </div>
     </div>
   )

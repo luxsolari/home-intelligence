@@ -37,29 +37,29 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
     <div className="flex flex-col">
       <Header title="Proyecciones" subtitle="Planificá tus transacciones futuras" />
 
-      <div className="space-y-6 p-6">
-        <Suspense fallback={null}>
-          <ProjectedMonthSelector
-            month={month}
-            year={year}
-            unconfirmedCount={transactions.length}
-          />
-        </Suspense>
+      <div className="mx-auto w-full max-w-[1500px] space-y-10 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="proyecciones-periodo" className="space-y-5">
+          <h2 id="proyecciones-periodo" className="tri-section-heading">01 — Período y escenario</h2>
+          <Suspense fallback={null}>
+            <ProjectedMonthSelector month={month} year={year} unconfirmedCount={transactions.length} />
+          </Suspense>
+          <ProjectedKpiCards transactions={transactions} accounts={accounts} />
+        </section>
 
-        <ProjectedKpiCards transactions={transactions} accounts={accounts} />
-
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
-          </p>
-          <ProjectedTransactionFormButton
-            categories={categories}
-            accounts={accounts}
-            exchangeRates={exchangeRates}
-          />
-        </div>
-
-        <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+        <section aria-labelledby="proyecciones-registro" className="space-y-5">
+          <h2 id="proyecciones-registro" className="tri-section-heading">02 — Operaciones previstas</h2>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
+              {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
+            </p>
+            <ProjectedTransactionFormButton
+              categories={categories}
+              accounts={accounts}
+              exchangeRates={exchangeRates}
+            />
+          </div>
+          <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+        </section>
       </div>
     </div>
   )

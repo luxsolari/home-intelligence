@@ -334,7 +334,7 @@ export function CarteraDetailClient({
 
       {/* Posiciones cerradas */}
       {detail.closed_assets.length > 0 && (
-        <details className="rounded-lg border p-4">
+        <details className="border p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Posiciones cerradas ({detail.closed_assets.length})</summary>
           <div className="mt-3 space-y-1 text-sm">
             {detail.closed_assets.map((a) => (
@@ -349,7 +349,7 @@ export function CarteraDetailClient({
 
       {/* Inversiones duales liquidadas */}
       {detail.dual_investments_closed.length > 0 && (
-        <details className="rounded-lg border p-4">
+        <details className="border p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Inversiones duales liquidadas ({detail.dual_investments_closed.length})</summary>
           <div className="mt-3 divide-y">
             {detail.dual_investments_closed.map((di) => (
@@ -370,7 +370,7 @@ export function CarteraDetailClient({
         {detail.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sin movimientos.</p>
         ) : (
-          <div className="rounded-lg border divide-y">
+          <div className="divide-y border">
             {detail.history.map((h) => {
               const amount = h.amount_usd !== 0 ? fmtUsd(h.amount_usd) : fmtArs(h.amount_ars)
               const positive = (h.amount_usd || h.amount_ars) >= 0

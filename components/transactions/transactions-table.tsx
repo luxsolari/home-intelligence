@@ -148,14 +148,14 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   return (
     <>
       {selectedIds.size > 0 && (
-        <div className="bg-muted p-3 mb-4 rounded-md flex items-center justify-between border animate-in slide-in-from-top-2">
+        <div className="mb-4 flex items-center justify-between border bg-muted p-3 animate-in slide-in-from-top-2">
           <span className="text-sm font-medium">{selectedIds.size} transacciones seleccionadas</span>
           <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteDialog(true)}>
             <Trash2 className="mr-2 h-4 w-4" /> Eliminar selección
           </Button>
         </div>
       )}
-      <div className="rounded-md border dark:border-border/50">
+      <div className="border dark:border-border/50">
         <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow>
@@ -189,7 +189,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
               transactions.map((transaction) => (
                 <TableRow
                   key={transaction.id}
-                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "opacity-60 border-l-[3px] border-l-violet-500")}
+                  className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60")}
                   onClick={() => setSelectedTransaction(transaction)}
                 >
                   <TableCell className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
@@ -206,13 +206,13 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   <TableCell className="privacy-sensitive font-medium text-sm max-w-[300px] truncate">
                     {transaction.description}
                     {transaction.is_projected && (
-                      <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[0.6rem] font-bold text-violet-500">
+                      <span className="ml-1.5 inline-flex items-center gap-1 border border-foreground/40 bg-muted px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-foreground">
                         ● Proy.
                       </span>
                     )}
                     {transaction.is_account_opening_balance && (
                       <span className="ml-1.5 inline-flex items-center gap-1">
-                        <span className="inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[0.6rem] font-bold text-destructive">
+                        <span className="inline-flex items-center border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-destructive">
                           Auto-generada
                         </span>
                         <Tooltip>

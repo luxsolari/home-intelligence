@@ -29,11 +29,11 @@ export default async function ActivosPage() {
     return (
       <div className="flex flex-col">
         <Header title="Activos" subtitle="Carteras de inversión y patrimonio" />
-        <div className="p-6">
-          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+        <div className="p-4 sm:p-6 lg:p-8">
+          <Card className="border-destructive bg-card p-6">
             <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              <p className="text-red-900 dark:text-red-100">{overviewResult.error || "Error al cargar inversiones"}</p>
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              <p className="text-foreground">{overviewResult.error || "Error al cargar inversiones"}</p>
             </div>
           </Card>
         </div>
@@ -52,7 +52,7 @@ export default async function ActivosPage() {
         )}
       </Header>
 
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
         <ActivosClient
           overview={overviewResult.data}
           accounts={accounts}

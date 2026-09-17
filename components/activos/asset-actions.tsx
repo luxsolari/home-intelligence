@@ -479,7 +479,7 @@ export function AssetActions({
               <Label className="text-xs">Cantidad a intercambiar (de {asset.quantity} {asset.ticker})</Label>
               <Input type="number" step="0.00000001" min="0" value={swapQtyFrom} onChange={(e) => setSwapQtyFrom(e.target.value)} required />
             </div>
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="space-y-2 border p-3">
               <Label className="text-xs">Cripto destino</Label>
               <div className="flex gap-2">
                 <Input value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }} placeholder="bitcoin, eth…" />
@@ -488,7 +488,7 @@ export function AssetActions({
                 </Button>
               </div>
               {swapResults.length > 0 && (
-                <div className="max-h-36 overflow-y-auto rounded-md border">
+                <div className="max-h-36 overflow-y-auto border">
                   {swapResults.map((c) => (
                     <button key={c.id} type="button" onClick={() => { setSwapCoin(c); setSwapToName(`${c.symbol} en spot`); setSwapResults([]); setSwapQuery("") }}
                       className="flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted">

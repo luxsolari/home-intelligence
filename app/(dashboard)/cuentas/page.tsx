@@ -18,11 +18,11 @@ export default async function CuentasPage() {
     return (
       <div className="flex flex-col">
         <Header title="Cuentas" subtitle="Gestioná tus cuentas financieras" />
-        <div className="p-6">
-          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+        <div className="p-4 sm:p-6 lg:p-8">
+          <Card className="border-destructive bg-card p-6">
             <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              <p className="text-red-900 dark:text-red-100">{result.error || "Error al cargar las cuentas"}</p>
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              <p className="text-foreground">{result.error || "Error al cargar las cuentas"}</p>
             </div>
           </Card>
         </div>
@@ -61,9 +61,10 @@ export default async function CuentasPage() {
         {!isViewer && <AccountForm exchangeRates={exchangeRates} />}
       </Header>
 
-      <div className="space-y-6 p-6">
-        {/* Resumen */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mx-auto w-full max-w-[1500px] space-y-10 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="cuentas-posicion" className="space-y-5">
+          <h2 id="cuentas-posicion" className="tri-section-heading">01 — Posición líquida</h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Total ARS</p>
@@ -100,15 +101,19 @@ export default async function CuentasPage() {
               </p>
             </div>
           </Card>
-        </div>
+          </div>
+        </section>
 
-        <AccountsList
-          accounts={accounts.filter((a) => a.type !== "investment")}
-          isAdmin={isAdmin}
-          isViewer={isViewer}
-          balances={balances}
-          exchangeRates={exchangeRates}
-        />
+        <section aria-labelledby="cuentas-directorio" className="space-y-5">
+          <h2 id="cuentas-directorio" className="tri-section-heading">02 — Directorio de cuentas</h2>
+          <AccountsList
+            accounts={accounts.filter((a) => a.type !== "investment")}
+            isAdmin={isAdmin}
+            isViewer={isViewer}
+            balances={balances}
+            exchangeRates={exchangeRates}
+          />
+        </section>
       </div>
     </div>
   )

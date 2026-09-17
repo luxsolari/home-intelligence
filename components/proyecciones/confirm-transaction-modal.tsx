@@ -35,7 +35,7 @@ export function ConfirmTransactionModal({ transaction, categories, accounts = []
       <Button
         size="sm"
         variant="outline"
-        className="border-green-500/40 bg-green-500/10 text-green-600 hover:bg-green-500/20 dark:text-green-400"
+        className="border-foreground/40 bg-muted text-foreground hover:bg-muted/80"
         onClick={() => setOpen(true)}
       >
         <CheckCircle className="mr-1.5 h-3.5 w-3.5" />

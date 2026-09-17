@@ -50,9 +50,9 @@ export default async function CotizacionesPage() {
 
   return (
     <div className="flex flex-col">
-      <Header title="Cotizaciones" subtitle="Dolar, criptomonedas y tipos de cambio en vivo" />
+      <Header title="Cotizaciones" subtitle="Dólar, criptomonedas y tipos de cambio en vivo" />
 
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">
         {hasNoRates && (
           <Card className="border-border bg-muted/30">
             <div className="flex items-center gap-3 p-4">
@@ -60,20 +60,29 @@ export default async function CotizacionesPage() {
               <div>
                 <p className="text-sm font-medium text-foreground">Sin cotizaciones registradas</p>
                 <p className="text-sm text-muted-foreground">
-                  Usa el boton &quot;Sincronizar y guardar&quot; para obtener las cotizaciones actuales automaticamente desde dolarapi.com.
+                  Usá el botón &quot;Sincronizar y guardar&quot; para obtener las cotizaciones actuales automáticamente desde dolarapi.com.
                 </p>
               </div>
             </div>
           </Card>
         )}
 
+        <section aria-labelledby="cotizaciones-dolar" className="space-y-5">
+          <h2 id="cotizaciones-dolar" className="tri-section-heading">01 — Tipos de cambio</h2>
           <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
+        </section>
 
-        <CryptoPricesPanel refreshInterval={refreshInterval} trackedCoinIds={trackedCoinIds} />
+        <section aria-labelledby="cotizaciones-cripto" className="space-y-5">
+          <h2 id="cotizaciones-cripto" className="tri-section-heading">02 — Criptomonedas</h2>
+          <CryptoPricesPanel refreshInterval={refreshInterval} trackedCoinIds={trackedCoinIds} />
+        </section>
 
-        {history.length > 0 && <ExchangeRateHistory history={history} />}
+        <section aria-labelledby="cotizaciones-historial" className="space-y-5">
+          <h2 id="cotizaciones-historial" className="tri-section-heading">03 — Historial</h2>
+          {history.length > 0 && <ExchangeRateHistory history={history} />}
 
-        <CryptoPricesHistory history={cryptoHistoryResult.success ? cryptoHistoryResult.data : []} />
+          <CryptoPricesHistory history={cryptoHistoryResult.success ? cryptoHistoryResult.data : []} />
+        </section>
       </div>
     </div>
   )

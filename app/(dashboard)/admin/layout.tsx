@@ -14,10 +14,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="flex flex-col">
       <Header title="Administración" subtitle="Panel de control para administradores" />
-      <div className="p-6">
+      <div className="mx-auto w-full max-w-[1500px] p-6 lg:p-8">
         <div className="flex flex-col gap-6 md:flex-row">
           <AdminNav />
-          <Card className="flex-1 p-6">
+          <Card className="min-w-0 flex-1 p-4 sm:p-6">
             {children}
           </Card>
         </div>

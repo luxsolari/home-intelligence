@@ -30,18 +30,19 @@ export default async function BalancesPage({ searchParams }: PageProps) {
       <div className="flex flex-col">
         <Header title="Balances" subtitle="Comparativa de gastos e ingresos" />
 
-        <div className="space-y-6 p-6">
+        <div className="mx-auto w-full max-w-[1500px] space-y-8 p-4 sm:p-6 lg:p-8">
           <BalanceTabs activeTab="anual" year={selectedYear} />
 
           {!result.success || !result.data ? (
-            <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+            <Card className="border-destructive bg-card p-6">
               <div className="flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-                <p className="text-red-900 dark:text-red-100">Error al cargar los datos: {result.error}</p>
+                <AlertCircle className="h-5 w-5 text-destructive" />
+                <p className="text-foreground">Error al cargar los datos: {result.error}</p>
               </div>
             </Card>
           ) : (
             <>
+              <h2 className="tri-section-heading">01 — Comparativa anual</h2>
               <div className="grid gap-4 md:grid-cols-3">
                 {result.data.years
                   .sort((a, b) => b.year - a.year)
@@ -56,9 +57,9 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                         : 0
 
                     return (
-                      <Card key={yearData.year} className="p-6">
+                      <Card key={yearData.year} className={`p-6 ${yearData.year === currentYear ? "border-primary" : ""}`}>
                         <div className="space-y-2">
-                          <p className="font-display text-lg font-semibold">{yearData.year}</p>
+                          <p className="font-display text-xl font-bold">{yearData.year}</p>
                           <div className="space-y-1">
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">Ingresos</span>
@@ -74,7 +75,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                             </div>
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">Gastos</span>
-                              <span className="privacy-sensitive font-mono text-red-600 dark:text-red-400">
+                              <span className="privacy-sensitive font-mono text-expense">
                                 {new Intl.NumberFormat("es-AR", {
                                   style: "currency",
                                   currency: "ARS",
@@ -110,6 +111,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                     )
                   })}
               </div>
+              <h2 className="tri-section-heading">02 — Desglose por categoría</h2>
               <AnnualBalanceTable years={result.data.years} categories={result.data.categories} />
             </>
           )}
@@ -129,25 +131,25 @@ export default async function BalancesPage({ searchParams }: PageProps) {
     <div className="flex flex-col">
       <Header title="Balances" subtitle="Vista detallada de gastos e ingresos por mes" />
 
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1500px] space-y-8 p-4 sm:p-6 lg:p-8">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <BalanceTabs activeTab="mensual" year={selectedYear} />
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-muted-foreground">Año:</span>
+            <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">Año</span>
             <YearSelector selectedYear={selectedYear} />
           </div>
         </div>
 
         {!result.success || !result.data ? (
-          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
-            <div className="flex items-center justify-between">
+          <Card className="border-destructive bg-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-                <p className="text-red-900 dark:text-red-100">{result.error || "Error de conexión"}</p>
+                <AlertCircle className="h-5 w-5 text-destructive" />
+                <p className="text-foreground">{result.error || "Error de conexión"}</p>
               </div>
               <Link
                 href={`/balances?tab=mensual&year=${selectedYear}`}
-                className="inline-flex items-center gap-2 rounded-md bg-red-100 px-3 py-1.5 text-sm font-medium text-red-800 transition-colors hover:bg-red-200 dark:bg-red-900 dark:text-red-200 dark:hover:bg-red-800"
+                className="inline-flex items-center gap-2 border border-destructive px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
               >
                 <RefreshCw className="h-4 w-4" />
                 Reintentar
@@ -162,6 +164,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                 : { ars: 0, usd_oficial: 0, usd_crypto: 0 }
               return (
                 <>
+                  <h2 className="tri-section-heading">01 — Evolución mensual</h2>
                   <MonthlyBalanceTable
                     months={result.data!.months}
                     categories={result.data!.categories}
@@ -169,11 +172,14 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                     carryInBalance={carryIn}
                   />
                   {accountBreakdown.success && accountBreakdown.accounts.length > 0 && (
-                    <AccountMonthlyBreakdown
-                      year={selectedYear}
-                      accounts={accountBreakdown.accounts}
-                      monthlyNets={accountBreakdown.monthlyNets}
-                    />
+                    <section className="space-y-5" aria-labelledby="balance-cuentas">
+                      <h2 id="balance-cuentas" className="tri-section-heading">02 — Cuentas</h2>
+                      <AccountMonthlyBreakdown
+                        year={selectedYear}
+                        accounts={accountBreakdown.accounts}
+                        monthlyNets={accountBreakdown.monthlyNets}
+                      />
+                    </section>
                   )}
                 </>
               )

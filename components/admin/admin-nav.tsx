@@ -19,7 +19,7 @@ export function AdminNav() {
     <>
       {/* Desktop: vertical sticky nav */}
       <nav className="hidden w-48 shrink-0 md:block">
-        <div className="sticky top-6 space-y-1">
+        <div className="sticky top-6 border-l border-border">
           {ADMIN_TABS.map((tab) => {
             const Icon = tab.icon
             const isActive = pathname.startsWith(tab.href)
@@ -28,10 +28,10 @@ export function AdminNav() {
                 key={tab.key}
                 href={tab.href}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                  "-ml-px flex w-full items-center gap-3 border-l-2 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors",
                   isActive
-                    ? "bg-foreground/5 font-medium text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "border-primary bg-muted font-semibold text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Icon className="h-4 w-4" />
@@ -53,7 +53,7 @@ export function AdminNav() {
                 key={tab.key}
                 href={tab.href}
                 className={cn(
-                  "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors",
+                  "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors",
                   isActive
                     ? "border-foreground font-medium text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground",

@@ -229,7 +229,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
 
   if (visibleAccounts.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
+      <div className="border border-dashed p-10 text-center text-muted-foreground">
         <p className="text-sm">No hay cuentas registradas.</p>
         <p className="mt-1 text-xs">Creá tu primera cuenta con el botón de arriba.</p>
       </div>
@@ -241,7 +241,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
       <div className="space-y-6">
         {Object.entries(grouped).map(([type, typeAccounts]) => (
           <div key={type}>
-            <h3 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 className="tri-section-heading mb-4">
               {ACCOUNT_TYPE_SECTION_LABELS[type]}
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

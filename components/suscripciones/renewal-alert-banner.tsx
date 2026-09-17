@@ -74,9 +74,9 @@ export function RenewalAlertBanner({ subscriptions, alertDays }: RenewalAlertBan
 
   return (
     <div
-      className={`relative flex flex-col gap-2 md:flex-row md:items-center rounded-lg border p-4 ${
+      className={`relative flex flex-col gap-2 border p-4 md:flex-row md:items-center ${
         hasOverdue
-          ? "border-l-4 border-l-red-500 bg-red-50 dark:bg-red-950/20"
+          ? "border-l-4 border-l-destructive bg-destructive/10"
           : "border-l-4 border-l-primary/60 bg-primary/5"
       }`}
     >

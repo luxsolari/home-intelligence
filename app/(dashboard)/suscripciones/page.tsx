@@ -24,11 +24,11 @@ export default async function SuscripcionesPage() {
     return (
       <div className="flex flex-col">
         <Header title="Suscripciones" subtitle="Gestiona tus servicios y suscripciones" />
-        <div className="p-6">
-          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+        <div className="p-4 sm:p-6 lg:p-8">
+          <Card className="border-destructive bg-card p-6">
             <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              <p className="text-red-900 dark:text-red-100">Error al cargar las suscripciones</p>
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              <p className="text-foreground">Error al cargar las suscripciones</p>
             </div>
           </Card>
         </div>
@@ -88,9 +88,10 @@ export default async function SuscripcionesPage() {
         <SubscriptionForm categories={categories} isAdmin={isAdmin} />
       </Header>
 
-      <div className="flex-1 space-y-6 p-6">
-        {/* Summary Cards */}
-        <div className="grid gap-4 md:grid-cols-3">
+      <div className="mx-auto w-full max-w-[1500px] flex-1 space-y-10 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="suscripciones-compromiso" className="space-y-5">
+          <h2 id="suscripciones-compromiso" className="tri-section-heading">01 — Compromiso mensual</h2>
+          <div className="grid gap-4 md:grid-cols-3">
           <MonthlyCommitmentCard monthlyOnlyCost={monthlyOnlyCost} annualsDueThisMonthCost={annualsDueThisMonthCost} />
           <Card className="p-4">
             <div className="space-y-1">
@@ -108,21 +109,27 @@ export default async function SuscripcionesPage() {
               </p>
             </div>
           </Card>
-        </div>
+          </div>
+        </section>
 
-        {/* Proyección de costos */}
-        <SubscriptionProjectionChart
-          data={projectionData}
-          baseMonthlyCost={monthlyOnlyCost}
-          unprojectedCount={unprojectedCount}
-        />
+        <section aria-labelledby="suscripciones-proyeccion" className="space-y-5">
+          <h2 id="suscripciones-proyeccion" className="tri-section-heading">02 — Próximos vencimientos</h2>
+          <SubscriptionProjectionChart
+            data={projectionData}
+            baseMonthlyCost={monthlyOnlyCost}
+            unprojectedCount={unprojectedCount}
+          />
+        </section>
 
-        <SubscriptionsList
-          subscriptions={subscriptions}
-          categories={categories}
-          isAdmin={isAdmin}
-          alertDays={alertDays}
-        />
+        <section aria-labelledby="suscripciones-servicios" className="space-y-5">
+          <h2 id="suscripciones-servicios" className="tri-section-heading">03 — Servicios</h2>
+          <SubscriptionsList
+            subscriptions={subscriptions}
+            categories={categories}
+            isAdmin={isAdmin}
+            alertDays={alertDays}
+          />
+        </section>
       </div>
     </div>
   )

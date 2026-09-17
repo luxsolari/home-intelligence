@@ -97,7 +97,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
 
               {/* Desglose: cierre mes previo -> delta mes en curso */}
               {showBreakdown && (
-                <div className="mt-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 space-y-1.5">
+                <div className="mt-1.5 space-y-1.5 border border-border bg-muted/40 px-2 py-1.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate text-[10px] text-muted-foreground">Cierre {prevMonthLabel}</span>
                     <span className="privacy-sensitive font-mono text-xs font-semibold shrink-0 text-foreground">
@@ -126,7 +126,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, currentMont
             </div>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-muted text-muted-foreground">
             <Landmark className="h-5 w-5" />
           </div>
         </div>

@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-17 — Begin Phase 4 page composition on the draft PR
+
+- Changed: established numbered editorial sections and consistent content widths across the dashboard, balances, transactions, subscriptions, accounts, assets, quotations, projections, and profile; brought the settings and admin layouts into the same grid; removed page-local rounded or stock control treatments encountered in those routes. Updated the migration plan to mark Phase 3 closed and Phase 4 in progress. Data operations and navigation behavior were not changed.
+- Verified: `pnpm typecheck`, `pnpm lint` (including the date guard), all 178 tests, `git diff --check`, and a network-enabled `pnpm build` passed. Authenticated local browser review covered nine route families in dark mode at desktop and 390 px mobile, plus the light dashboard; the checked pages rendered without a page-level horizontal overflow or an application error. Browser diagnostics included an old invalid-refresh-token error before the fresh local sign-in and the previously recorded partial auto-sync warning.
+- Open: this is a Phase 4 implementation checkpoint, not Checkpoint 4 approval. Populated-data density, account/asset detail states, admin routes, and tablet/notebook widths still need review; the preview environment is the next user-facing check. Phase 5 retains chart presentation and finance semantics.
+- Ruled out: changing chart color and tooltip semantics during the page-composition pass, or changing financial data behavior to populate the local review account; both would cross the approved phase boundary. The first sandboxed build failed solely because it could not reach Google Fonts; the network-enabled rerun compiled all routes.
+- Files that matter: app/(dashboard)/, components/dashboard/, components/transactions/, components/suscripciones/, components/cuentas/, components/activos/, components/balance/, components/proyecciones/, components/admin/, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-15 — Close the remaining Phase 3 shared-primitives gaps
 
 - Changed: added accessible Spanish descriptions to every remaining live dialog across subscriptions, profile, and assets; squared `RoleBadge`, dialog-local structural panels, carousel controls, and the dormant shared menu/navigation/empty/field/item primitives; and replaced the subscription trial badge's raw red utilities with semantic destructive tokens. Functional circles remain limited to switches, radios, sliders, avatars, progress/scroll indicators, and the drawer handle. Card rounding remains the approved slight exception, and chart tooltip geometry remains deferred to Phase 5.

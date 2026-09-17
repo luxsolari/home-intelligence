@@ -77,7 +77,7 @@ function KPICard({
           </div>
           <div
             className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+              "flex h-10 w-10 shrink-0 items-center justify-center",
               variant === "income" && "bg-income/10 text-income",
               variant === "expense" && "bg-expense/10 text-expense",
               variant === "default" && "bg-muted text-muted-foreground",

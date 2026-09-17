@@ -326,7 +326,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
             <h3 className="font-display text-lg font-semibold">
               Suscripciones ({activeSubscriptions.length + (overdueSubscriptions.length > 0 ? overdueSubscriptions.length : 0)})
             </h3>
-            <div className="flex items-center gap-1 rounded-md border p-0.5">
+            <div className="flex items-center gap-1 border p-0.5">
               <Button
                 variant={viewMode === "compact" ? "secondary" : "ghost"}
                 size="icon"

@@ -213,7 +213,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 3 — Shared primitives
 
-**Status:** implementation and authenticated local review complete; Checkpoint 3 preview confirmation is pending.
+**Status:** implementation, local review, and the shared-primitives closeout are complete. Lux directed work to proceed to Phase 4 after the Checkpoint 3 preview review.
 
 - Align surfaces, controls, dialogs, feedback, tables, menus, tabs, and badges.
 - Preserve Radix behavior and accessibility while replacing visible shadcn defaults.
@@ -223,6 +223,8 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 **Checkpoint 3:** transaction, account, and settings flows.
 
 ### Phase 4 — Page compositions
+
+**Status:** in progress on the same draft PR. The first route-family pass establishes indexed section hierarchy and removes page-local stock geometry; responsive and populated-state review remains before Checkpoint 4 approval.
 
 - Recompose dashboard/balances, transactions/subscriptions, accounts/assets, quotations/projections, and settings/profile/admin.
 - Keep behavior unchanged unless visual migration exposes a usability defect that is explicitly recorded.

@@ -133,7 +133,7 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
             </div>
           </div>
 
-          <div className="rounded-lg border p-3 space-y-3">
+          <div className="space-y-3 border p-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Efectivo inicial en la cartera</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

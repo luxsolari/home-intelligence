@@ -57,7 +57,8 @@ export default async function CuentaDetailPage({ params }: PageProps) {
         </Button>
       </Header>
 
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1500px] space-y-8 p-4 sm:p-6 lg:p-8">
+        <h2 className="tri-section-heading">01 — Estado de la cuenta</h2>
         {/* Resumen de la cuenta */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-4">
@@ -100,7 +101,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
           </Card>
         </div>
 
-        {/* Listado de movimientos */}
+        <h2 className="tri-section-heading">02 — Movimientos</h2>
         <Card>
           <div className="p-4 border-b">
             <h2 className="font-medium text-sm">

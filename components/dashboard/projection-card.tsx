@@ -84,7 +84,7 @@ function SplitBar({
   return (
     <div
       className={cn(
-        "privacy-sensitive flex w-full overflow-hidden rounded-sm bg-muted",
+        "privacy-sensitive flex w-full overflow-hidden bg-muted",
         height === "thick" ? "h-2" : "h-1",
       )}
       role="presentation"
@@ -224,7 +224,7 @@ export function ProjectionCard({
               {chips.map((chip) => (
                 <span
                   key={chip.key}
-                  className="rounded border border-border px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground"
+                  className="border border-border px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground"
                 >
                   {chip.label}
                 </span>
@@ -232,7 +232,7 @@ export function ProjectionCard({
             </div>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-muted text-muted-foreground">
             <TrendingDown className="h-5 w-5" />
           </div>
         </div>

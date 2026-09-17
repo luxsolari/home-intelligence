@@ -204,7 +204,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
                 name="color"
                 type="color"
                 defaultValue={account?.color ?? "#6B7280"}
-                className="h-10 w-16 cursor-pointer rounded-md border p-1"
+                className="h-10 w-16 cursor-pointer border p-1"
               />
               <span className="text-sm text-muted-foreground">Color para identificar la cuenta</span>
             </div>
@@ -220,7 +220,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-4 border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="impacts_balance">Impacta en el balance</Label>
               <p className="text-xs text-muted-foreground">
@@ -234,7 +234,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-4 border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="is_active">Cuenta activa</Label>
               <p className="text-xs text-muted-foreground">
@@ -249,7 +249,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
           </div>
 
           {selectedType === "credit_card" && (
-            <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
+            <p className="bg-muted/50 p-3 text-xs text-muted-foreground">
               En tarjetas, un saldo negativo representa deuda y uno positivo representa crédito a favor.
             </p>
           )}

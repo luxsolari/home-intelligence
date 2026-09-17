@@ -171,7 +171,7 @@ export function ActivosClient({
         )}
       </div>
 
-      {/* Resumen */}
+      <h2 className="tri-section-heading">01 — Posición de inversión</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm text-muted-foreground">Total inversiones</p>
@@ -203,12 +203,13 @@ export function ActivosClient({
         )}
       </div>
 
+      <h2 className="tri-section-heading">02 — Evolución</h2>
       <ValuationChart title="Patrimonio en inversiones" data={valuationHistory} />
 
       {/* Carteras */}
       {overview.accounts.length > 0 ? (
         <div>
-          <h3 className="mb-3 font-display text-lg font-semibold">Carteras</h3>
+          <h2 className="tri-section-heading mb-4">03 — Carteras</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {overview.accounts.map((s) => (
               <AccountCard key={s.account.id} summary={s} rate={rate} />
@@ -227,7 +228,7 @@ export function ActivosClient({
       {/* Activos */}
       {overview.accounts.length > 0 && (
         <div>
-          <h3 className="mb-3 font-display text-lg font-semibold">Activos ({overview.asset_count})</h3>
+          <h2 className="tri-section-heading mb-4">04 — Activos ({overview.asset_count})</h2>
           <AssetsList
             assets={overview.assets}
             accountNames={accountNames}

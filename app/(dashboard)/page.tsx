@@ -704,35 +704,37 @@ export default async function DashboardPage() {
       <AutoSyncOnLoad enabled />
       <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
 
-      <div className="space-y-6 p-6">
-        {/* Veraz Alert */}
-        <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+      <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="resumen-posicion" className="space-y-5">
+          <h2 id="resumen-posicion" className="tri-section-heading">01 — Posición y resultado</h2>
+          <NetWorthCard breakdown={netWorthBreakdown} />
+          <KPICards
+            data={kpiData}
+            cumulativeBalance={cumulativeBalance}
+            prevMonthLabel={prevMonthLabel}
+            currentMonthNetARS={currentMonthNetARS}
+            prevMonthClosingARS={prevMonthClosingARS}
+          />
+        </section>
 
-        <NetWorthCard breakdown={netWorthBreakdown} />
-
-        {/* KPI Cards */}
-        <KPICards
-          data={kpiData}
-          cumulativeBalance={cumulativeBalance}
-          prevMonthLabel={prevMonthLabel}
-          currentMonthNetARS={currentMonthNetARS}
-          prevMonthClosingARS={prevMonthClosingARS}
-        />
-
-        {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column - reduced width to give quote panels more room */}
-          <div className="space-y-6 lg:col-span-6">
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <section aria-labelledby="resumen-movimiento" className="min-w-0 space-y-5">
+            <h2 id="resumen-movimiento" className="tri-section-heading">02 — Movimiento</h2>
             <RecentTransactions transactions={formattedTransactions} />
-            <TopTransactions
-              initialTransactions={formattedTopTransactions}
-              initialScope="month"
-            />
+            <TopTransactions initialTransactions={formattedTopTransactions} initialScope="month" />
             <BalanceSummary data={balanceData} />
-          </div>
+          </section>
 
-          {/* Right Column - wider for quote panel content density */}
-          <div className="space-y-6 lg:col-span-6">
+          <section aria-labelledby="resumen-cuentas" className="min-w-0 space-y-5">
+            <h2 id="resumen-cuentas" className="tri-section-heading">03 — Cuentas y próximos hitos</h2>
+            <AccountsSummaryWidget accounts={dashboardAccounts} />
+            <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+          </section>
+        </div>
+
+        <section aria-labelledby="resumen-cotizaciones" className="space-y-5">
+          <h2 id="resumen-cotizaciones" className="tri-section-heading">04 — Cotizaciones</h2>
+          <div className="grid items-start gap-6 xl:grid-cols-2">
             <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
             <CryptoPricesPanel
               refreshInterval={refreshInterval}
@@ -741,9 +743,8 @@ export default async function DashboardPage() {
               lastUpdated={latestCryptoUpdated}
               trackedCoinIds={trackedCoinIds}
             />
-            <AccountsSummaryWidget accounts={dashboardAccounts} />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

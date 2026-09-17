@@ -18,8 +18,8 @@ export default async function ConfiguracionPage() {
 
   return (
     <div className="flex flex-col">
-      <Header title="Configuracion" subtitle="Preferencias y ajustes de la aplicacion" />
-      <div className="p-6">
+      <Header title="Configuración" subtitle="Preferencias y ajustes de la aplicación" />
+      <div className="mx-auto w-full max-w-[1400px] p-6 lg:p-8">
         <SettingsClient
           settings={settings}
           categories={categories}
