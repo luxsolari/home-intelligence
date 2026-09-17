@@ -24,7 +24,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { AccountForm, ACCOUNT_TYPE_LABELS } from "./account-form"
+import { AccountForm } from "./account-form"
+import { getAccountTypeLabel } from "@/lib/account-labels"
 import { AccountDetailsModal } from "./account-details-modal"
 import { deleteAccount } from "@/lib/actions/accounts"
 import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
@@ -118,7 +119,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
               <p className="privacy-sensitive truncate font-medium text-sm">{account.name}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 <Badge className={cn("text-[10px]", getAccountTypeBadgeStyle(account.type))}>
-                  {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                  {getAccountTypeLabel(account.type)}
                 </Badge>
                 {account.creator && (
                   <Badge

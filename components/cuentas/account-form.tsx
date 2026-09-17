@@ -19,15 +19,7 @@ import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
 import type { CurrencyAmounts } from "@/lib/multi-currency-utils"
 import type { ExchangeRate } from "@/lib/types"
-
-export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
-  cash:           "Efectivo",
-  bank:           "Cuenta Bancaria",
-  digital_wallet: "Billetera Digital",
-  credit_card:    "Tarjeta de Crédito",
-  savings:        "Reserva",
-  legacy:         "Legado",
-}
+import { ACCOUNT_TYPE_LABELS } from "@/lib/account-labels"
 
 interface AccountFormProps {
   account?: Account

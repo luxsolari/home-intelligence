@@ -9,7 +9,7 @@ import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/ac
 import { getSetting } from "@/lib/actions/settings"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
-import { ACCOUNT_TYPE_LABELS } from "@/components/cuentas/account-form"
+import { getAccountTypeLabel } from "@/lib/account-labels"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -47,7 +47,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
     <div className="flex flex-col">
       <Header
         title={account.name}
-        subtitle={ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+        subtitle={getAccountTypeLabel(account.type)}
       >
         <Button variant="outline" size="sm" asChild>
           <Link href="/cuentas">
@@ -81,7 +81,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tipo</p>
               <Badge className={cn("text-sm", getAccountTypeBadgeStyle(account.type))}>
-                {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                {getAccountTypeLabel(account.type)}
               </Badge>
             </div>
           </Card>
