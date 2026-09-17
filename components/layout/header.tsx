@@ -13,23 +13,27 @@ import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
+// La volanta nombra el dominio del que trata la página; el título nombra lo que
+// la página muestra. Repetir el título en la volanta desperdicia la línea, así
+// que ninguna etiqueta de acá debería coincidir con el `title` de su ruta ni con
+// el encabezado de su primera sección, que suele llevar el mismo índice.
 const ROUTE_LABELS = [
-  { prefix: "/admin", index: "A", label: "Administración" },
+  { prefix: "/admin", index: "A", label: "Control" },
   { prefix: "/transacciones", index: "02", label: "Movimientos" },
   { prefix: "/proyecciones", index: "03", label: "Planificación" },
-  { prefix: "/balance", index: "04", label: "Balances" },
-  { prefix: "/balances", index: "04", label: "Balances" },
+  { prefix: "/balance", index: "04", label: "Resultados" },
+  { prefix: "/balances", index: "04", label: "Resultados" },
   { prefix: "/suscripciones", index: "05", label: "Servicios" },
   { prefix: "/cotizaciones", index: "06", label: "Mercado" },
-  { prefix: "/cuentas", index: "07", label: "Cuentas" },
-  { prefix: "/activos", index: "08", label: "Activos" },
-  { prefix: "/solicitudes", index: "09", label: "Solicitudes" },
+  { prefix: "/cuentas", index: "07", label: "Liquidez" },
+  { prefix: "/activos", index: "08", label: "Inversiones" },
+  { prefix: "/solicitudes", index: "09", label: "Aprobaciones" },
   { prefix: "/configuracion", index: "10", label: "Preferencias" },
-  { prefix: "/perfil", index: "11", label: "Perfil" },
+  { prefix: "/perfil", index: "11", label: "Personal" },
 ] as const
 
 function getRouteLabel(pathname: string) {
-  if (pathname === "/") return { index: "01", label: "Resumen" }
+  if (pathname === "/") return { index: "01", label: "Panorama" }
   return ROUTE_LABELS.find(({ prefix }) => pathname.startsWith(prefix)) ?? { index: "—", label: "Home Intelligence" }
 }
 
