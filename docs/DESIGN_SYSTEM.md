@@ -275,12 +275,12 @@ Colour that is data rather than design, and is expected to survive:
 
 ### Phase 6 — Consistency and accessibility
 
-**Status:** the sweep is clean and the unauthenticated surfaces are migrated. Only the component sample's fate is open.
+**Status:** complete, pending Checkpoint 6. The sweep is clean, the unauthenticated surfaces are migrated, and the component sample is now linked.
 
 - Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths. Every one of those now reports zero across `app` and `components`, the sample route aside.
 - Verify populated, empty, loading, error, disabled, and destructive states.
 - Migrate the unauthenticated surfaces — done. `/about` and `/auth/sign-up-success` sat outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
-- Decide `/admin/sistema/tri-swiss`. It was built as the Checkpoint 1 component sample and is still unlinked, so it ships without being reachable. Either link it from the administration area, where a live sample of tokens, type roles and control states earns its place, or remove it.
+- `/admin/sistema/tri-swiss` is kept and linked as **Diseño** in the administration navigation, rather than removed. A live sample of tokens, type roles and control states rendered on the real stack is worth more when adding or reviewing a component than the same thing in a screenshot, and linking it turns an unreachable route into something that earns its place. Its copy no longer frames it as pre-redesign scaffolding. Note that `/admin/sistema` is a prefix of its path, so the navigation resolves the active entry by longest match rather than by `startsWith`.
 
 Scanning for an unnamed icon button needs a real parse of the JSX tag, not a regular expression: an arrow function in an attribute contains `>`, which truncates a naive match before it reaches the `aria-label` and reports a false positive.
 

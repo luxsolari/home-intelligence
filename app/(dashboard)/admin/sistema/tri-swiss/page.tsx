@@ -19,14 +19,16 @@ const sampleRows = [
 
 export default function TriSwissSamplePage() {
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-12 px-4 py-8 sm:px-6 lg:py-12">
-      <header className="border border-foreground bg-card p-6 sm:p-8">
-        <p className="tri-label">Punto de control 01 · Base visual</p>
+    // Vive dentro del layout de administración, que ya aporta encabezado de
+    // página y superficie, así que acá no se repite ninguno de los dos.
+    <div className="space-y-10">
+      <header className="border border-foreground bg-card p-6">
+        <p className="tri-label">Referencia · Sistema visual</p>
         <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">Tri-Swiss.</h1>
-            <p className="mt-3 max-w-2xl text-base font-light text-muted-foreground sm:text-lg">
-              Muestra protegida para revisar color, tipografía, contraste y estados antes de rediseñar la estructura del sitio.
+            <h2 className="font-display text-3xl font-bold tracking-tight">Tri-Swiss.</h2>
+            <p className="mt-3 max-w-2xl text-base font-light text-muted-foreground">
+              Muestra viva del sistema: color, tipografía, contraste y estados de los componentes compartidos, sobre la aplicación real. Sirve de referencia al agregar o revisar un componente.
             </p>
           </div>
           <div className="grid grid-cols-3 border border-border">
@@ -167,6 +169,6 @@ export default function TriSwissSamplePage() {
           <Check className="ml-auto size-4 text-foreground" />
         </div>
       </section>
-    </main>
+    </div>
   )
 }

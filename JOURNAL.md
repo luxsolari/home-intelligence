@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-17 — Link the component sample instead of removing it
+
+- Changed: `/admin/sistema/tri-swiss` is now reachable as **Diseño** in the administration navigation, which is what the contract asked for before it could stay. The page dropped its own `main` wrapper and page-level heading, because the administration layout already supplies both, and its copy no longer describes itself as a muestra to review before redesigning — it is a living reference for adding or reviewing a component. The navigation now resolves its active entry by longest match: `/admin/sistema` is a prefix of the sample's path, so a plain `startsWith` lit both entries at once.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 223 tests, `git diff --check` and a full `pnpm build` passed. In the browser the sample sits inside the administration shell without a duplicated header, and the navigation marks only Diseño on the sample and only Sistema on `/admin/sistema`. Checked at desktop dark and at 375 px light.
+- Open: Checkpoint 6 is Lux's preview review across themes and widths, which closes the redesign. Nothing else in Phase 6 remains.
+- Ruled out: removing the sample, which was the contract's default. It renders every token, type role and control state on the real stack, which is worth more than a screenshot when a component changes; the reason to remove it was that nothing linked to it, and linking it answers that directly.
+- Files that matter: components/admin/admin-nav.tsx, app/(dashboard)/admin/sistema/tri-swiss/page.tsx, docs/DESIGN_SYSTEM.md, JOURNAL.md, PR #118.
+
 ## 2026-09-17 — Run the Phase 6 sweep and migrate the unauthenticated surfaces
 
 - Changed: swept every rule the phase lists. Shadows, stock radii, raw colour classes, `font-serif` misuse and English interface copy all report zero across `app` and `components`, the deliberate component sample aside. Migrated the two unauthenticated surfaces no earlier phase owned: `/auth/sign-up-success` lost its circular medallion and rounded panels, and `/about` lost the rounded mark. Gave the destructive delete in user management an accessible name that says who it deletes, and added `aria-pressed` to the two subscription view toggles so their state is exposed rather than only coloured. Confirmed the governed turquoise is still non-semantic: one decorative rule inside `aria-hidden`, and the subscription chart's secondary series.
