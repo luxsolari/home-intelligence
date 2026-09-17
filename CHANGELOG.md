@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.29.0] - 2026-09-15
 
 ### Added
+- Grouped the transactions list by day, with each day heading carrying its end-of-day balance for the accounts in scope, per currency and without conversion. The figure is a real account balance accumulated from every transaction up to that date, so a category, type, or search filter narrows the visible rows without altering it.
 - Added free-text search to the transactions route. The `q` URL parameter is resolved server-side and matches on description, notes, debt name, and — by resolving names to ids first — category, account, and person; multiple terms are ANDed together while each term may match any field.
 
 ### Changed

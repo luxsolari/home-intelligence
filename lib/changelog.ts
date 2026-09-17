@@ -26,6 +26,12 @@ export const CHANGELOG: ChangelogVersion[] = [
     changes: [
       {
         type: "new",
+        title: "Saldo del día en el listado",
+        description:
+          "El listado de transacciones se agrupa por día y cada día encabeza con su saldo de cierre. El saldo corresponde a las cuentas que estén filtradas en la vista, con cada moneda por separado, y es el saldo real de la cuenta: no cambia aunque se filtre por categoría o tipo.",
+      },
+      {
+        type: "new",
         title: "Búsqueda de transacciones",
         description:
           "La pantalla de transacciones suma una búsqueda libre que encuentra registros por descripción, notas, categoría, cuenta o persona, y combina varios términos a la vez. Los filtros de detalle pasan a un panel desplegable y el recorte activo queda resumido con etiquetas que se pueden quitar de a una.",

@@ -6,7 +6,7 @@ import { TransactionFormButton } from "@/components/transactions/transaction-for
 import { getTransactions, getLargeAmountThreshold } from "@/lib/actions/transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAllProfiles } from "@/lib/actions/profiles"
-import { getAccounts } from "@/lib/actions/accounts"
+import { getAccounts, getDayEndBalances } from "@/lib/actions/accounts"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { normalizeSearchParam } from "@/lib/transaction-search"
 import type { TransactionType } from "@/lib/types"
@@ -52,6 +52,11 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
 
+  // El saldo de cierre depende de qué fechas quedaron a la vista, así que se
+  // resuelve después de la consulta de transacciones.
+  const visibleDates = [...new Set(transactions.map((transaction) => transaction.transaction_date))]
+  const dayBalances = await getDayEndBalances({ dates: visibleDates, accountId })
+
   return (
     <div className="flex flex-col">
       <Header title="Transacciones" subtitle="Gestión de gastos, ingresos y transferencias" />
@@ -75,7 +80,16 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
 
         <section aria-labelledby="transacciones-registro" className="space-y-4">
           <h2 id="transacciones-registro" className="tri-section-heading">02 — Registro</h2>
-          <TransactionsTable transactions={transactions} categories={categories} accounts={accounts} largeAmountThreshold={largeAmountThreshold} exchangeRates={exchangeRates} />
+          <TransactionsTable
+            transactions={transactions}
+            categories={categories}
+            accounts={accounts}
+            largeAmountThreshold={largeAmountThreshold}
+            exchangeRates={exchangeRates}
+            dayBalances={dayBalances.balances}
+            hasArs={dayBalances.hasArs}
+            hasUsd={dayBalances.hasUsd}
+          />
         </section>
       </div>
     </div>

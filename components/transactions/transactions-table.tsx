@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import type { CSSProperties } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Info, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
-import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { formatDateOnlyCompactAR, formatDateTimeInTZ } from "@/lib/date-utils"
+import type { DayEndBalance } from "@/lib/account-balance-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
 import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
@@ -45,11 +46,28 @@ interface TransactionsTableProps {
   accounts?: Account[]
   largeAmountThreshold?: number
   exchangeRates?: ExchangeRate[]
+  /** Saldo de cierre por fecha para las cuentas en vista. */
+  dayBalances?: Record<string, DayEndBalance>
+  hasArs?: boolean
+  hasUsd?: boolean
 }
 
-export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates }: TransactionsTableProps) {
+/** Agrupa la lista, ya ordenada por fecha, en tramos de un día. */
+function groupByDay(transactions: TransactionWithCategory[]) {
+  const groups: Array<{ date: string; rows: TransactionWithCategory[] }> = []
+  for (const transaction of transactions) {
+    const date = transaction.transaction_date
+    const last = groups[groups.length - 1]
+    if (last && last.date === date) last.rows.push(transaction)
+    else groups.push({ date, rows: [transaction] })
+  }
+  return groups
+}
+
+export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false }: TransactionsTableProps) {
   const router = useRouter()
   const { toast } = useToast()
+  const dayGroups = useMemo(() => groupByDay(transactions), [transactions])
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
@@ -186,7 +204,37 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                 </TableCell>
               </TableRow>
             ) : (
-              transactions.map((transaction) => (
+              dayGroups.map((group) => (
+                <Fragment key={group.date}>
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={11} className="border-y border-border bg-muted/40 px-2 py-1.5">
+                      {/* La tabla desplaza en horizontal; el resumen queda fijo
+                          a la izquierda para no perderse fuera de la vista. */}
+                      <div className="sticky left-2 inline-flex flex-col items-start gap-x-4 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
+                        <span className="font-mono text-xs font-bold uppercase tracking-[0.14em]">
+                          {formatDateOnlyCompactAR(group.date)}
+                        </span>
+                        {dayBalances?.[group.date] && (
+                          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                              Saldo del día
+                            </span>
+                            {hasArs && (
+                              <span className="privacy-sensitive font-mono text-xs tabular-nums">
+                                {formatCurrency(dayBalances[group.date].ars, "ARS")}
+                              </span>
+                            )}
+                            {hasUsd && (
+                              <span className="privacy-sensitive font-mono text-xs tabular-nums">
+                                {formatCurrency(dayBalances[group.date].usd, "USD")}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                  {group.rows.map((transaction) => (
                 <TableRow
                   key={transaction.id}
                   className={cn("cursor-pointer hover:bg-muted/50", transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60")}
@@ -313,6 +361,8 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                     )}
                   </TableCell>
                 </TableRow>
+                  ))}
+                </Fragment>
               ))
             )}
           </TableBody>
