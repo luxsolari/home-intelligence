@@ -65,7 +65,7 @@ Use `lib/date-utils.ts` for date handling:
 - `normalizeTimeHHmm(value)`
 - `naiveLocalTimeToUTCISO(dateOnly, timeHHmm, ianaTimezone)` — converts naive local time to correct UTC ISO string
 - `combineDateOnlyAndTimeToISOString(date, time, ianaTimezone?)` — uses TZ-aware conversion when timezone provided
-- `formatDateTimeInTZ(input, ianaTimezone, options?)` — TZ-deterministic display formatter
+- `formatDateTimeInTZ(input, ianaTimezone, options?)` — TZ-deterministic display formatter. Given a `YYYY-MM-DD` string it returns the date alone: a date-only value denotes no instant, so it has no hour to show in any zone, and reading it as UTC midnight would move it to the previous day in Buenos Aires. Prefer passing the DateTime field and letting the DateOnly be the fallback, as the transaction list does.
 - `parseFlexibleDateTime(value)`
 - `daysUntilDateTime(value, now?)`
 - `parseDateOnly(value)`

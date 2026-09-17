@@ -7,7 +7,7 @@ import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadg
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
-import { normalizeDateOnly, parseDateOnlyToLocalDate } from "@/lib/date-utils"
+import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
@@ -34,10 +34,10 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
   const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
   const transactionDateTime = transaction.transaction_occurred_at || normalizedTransactionDate
-  const transactionDateTimeParsed = new Date(transactionDateTime)
-  const transactionLocalDate = Number.isNaN(transactionDateTimeParsed.getTime())
-    ? parseDateOnlyToLocalDate(normalizedTransactionDate)
-    : transactionDateTimeParsed
+  // `new Date("YYYY-MM-DD")` daría medianoche UTC y nunca sería NaN, así que el
+  // respaldo anterior jamás corría; parseFlexibleDateTime ancla el date-only al
+  // mediodía local y deja el ISO intacto.
+  const transactionLocalDate = parseFlexibleDateTime(transactionDateTime)
   const createdAtDate = new Date(transaction.created_at)
   const isEarlyRegistration =
     !!transactionLocalDate &&
