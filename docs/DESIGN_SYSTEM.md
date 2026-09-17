@@ -96,7 +96,8 @@ Red and turquoise do not touch on one component except in the governed tri-part 
 - `bg-card` over `bg-background` provides elevation. Shadows are prohibited.
 - Most containers are square. A 0.5rem radius is exceptional rather than automatic.
 - `rounded-full` is reserved for dot indicators.
-- Section headings pair an uppercase mono label with a full-width neutral rule. One or two rules per page may use red.
+- Section headings pair an uppercase mono label with a full-width neutral rule (`tri-section-heading`). One or two rules per page may use red.
+- A subsection inside a surface that already carries its own border uses the same mono label without the rule (`tri-subheading`); field and group labels use `tri-label`.
 - The Buenos Aires backdrop remains grayscale/duotone, visible through gutters and open regions, and muted behind work surfaces.
 
 ## 5. Component contract
@@ -149,7 +150,7 @@ No protected route may depend on a fixed 256px sidebar or assume desktop width.
 ## 7. Page families
 
 - **Dashboard and balances:** editorial financial summary with clear sections for position, movement, composition, upcoming obligations, and notable transactions.
-- **Transactions and subscriptions:** operational density, compact actions, structured filters, explicit amount signs/labels, and mobile records retaining critical actions.
+- **Transactions and subscriptions:** operational density, compact actions, structured filters, explicit amount signs/labels, and mobile records retaining critical actions. The transaction query is tiered: free-text search and period lead, the detail filters sit in a labelled disclosure panel that reports how many are applied, and a summary line states the record count with one removable chip per active filter.
 - **Accounts and assets:** structured account plates with fixed identity, balance, currency, ownership, and state positions; totals separated from positions.
 - **Quotations and projections:** visible source/snapshot metadata, explicit assumptions, governed comparisons, and governed charts.
 - **Settings, profile, and administration:** indexed sections, household-global and personal settings distinguished, destructive actions isolated.
@@ -174,7 +175,7 @@ These are migration indicators, not instructions for blind replacement. Each occ
 
 - The login is a deliberate composition while the authenticated application largely remains stock component-library assembly.
 - The responsive shell migration completed Checkpoint 2 on 2026-09-15 after preview and authenticated responsive review.
-- Chart tooltips and page-local legacy surfaces still retain generic rounded or shadowed geometry; shared controls and overlays are aligned in Phase 3.
+- Chart tooltips still retain generic rounded and shadowed geometry, deferred to Phase 5 with their chart semantics. Protected-route surfaces are squared; the remaining stock geometry sits in the public `/about` and `/auth/sign-up-success` routes and in the shell notifications popover, none of which belong to a Phase 4 route family.
 - Typography roles have collapsed together across headings, labels, and figures.
 - Finance colors and raw error colors compete with the house palette.
 - Pages commonly repeat `Header + padding + card grid` without editorial hierarchy.
@@ -224,7 +225,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 4 — Page compositions
 
-**Status:** in progress on the same draft PR. The first route-family pass establishes indexed section hierarchy and removes page-local stock geometry; responsive and populated-state review remains before Checkpoint 4 approval.
+**Status:** in progress on the same draft PR. The first route-family pass established indexed section hierarchy and removed page-local stock geometry from the page shells. A second pass squared the settings, administration, and quotation component interiors those shells render, and corrected four usability defects the authenticated review exposed: a viewport-height empty state stranded under an indexed heading, a self-clipping system select, and three `/cotizaciones` action clusters that overflowed the mobile viewport outside any scroll container. Populated-data density and the tablet/notebook band remain before Checkpoint 4 approval.
 
 - Recompose dashboard/balances, transactions/subscriptions, accounts/assets, quotations/projections, and settings/profile/admin.
 - Keep behavior unchanged unless visual migration exposes a usability defect that is explicitly recorded.
