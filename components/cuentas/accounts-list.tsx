@@ -154,7 +154,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
             {!isViewer && !isLegacy && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Acciones de la cuenta">
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

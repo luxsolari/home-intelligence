@@ -107,7 +107,7 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
         {canMutate && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0"><MoreHorizontal className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Acciones de la inversión dual"><MoreHorizontal className="h-4 w-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setSettleOpen(true)}><CheckCircle2 className="mr-2 h-4 w-4" /> Liquidar</DropdownMenuItem>

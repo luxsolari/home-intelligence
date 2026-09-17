@@ -382,7 +382,7 @@ export function AssetActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Acciones del activo"><MoreHorizontal className="h-4 w-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
           {canMutate && (
@@ -483,7 +483,7 @@ export function AssetActions({
               <Label className="text-xs">Cripto destino</Label>
               <div className="flex gap-2">
                 <Input value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }} placeholder="bitcoin, eth…" />
-                <Button type="button" variant="outline" size="icon" onClick={searchCoin} disabled={searching}>
+                <Button type="button" variant="outline" size="icon" aria-label="Buscar moneda" onClick={searchCoin} disabled={searching}>
                   {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>

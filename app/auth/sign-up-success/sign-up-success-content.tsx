@@ -67,7 +67,7 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md space-y-6 p-8 text-center">
         <div className="flex justify-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-income/10">
+          <div className="flex h-16 w-16 items-center justify-center border border-border bg-income/10">
             <CheckCircle2 className="h-8 w-8 text-income" />
           </div>
         </div>
@@ -83,7 +83,7 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
 
         {/* Aviso de entorno local — solo visible en desarrollo */}
         {isLocalDev && (
-          <div className="flex items-start gap-3 rounded-md border border-border bg-muted/30 p-3 text-left">
+          <div className="flex items-start gap-3 border border-border bg-muted/30 p-3 text-left">
             <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="space-y-1">
               <p className="text-xs font-medium text-foreground">
@@ -107,7 +107,7 @@ export function SignUpSuccessContent({ email, isLocalDev }: SignUpSuccessContent
 
         {message && (
           <div
-            className={`rounded-md p-3 text-sm ${message.startsWith("✓") ? "bg-income/10 text-income" : "bg-destructive/10 text-destructive"}`}
+            className={`border p-3 text-sm ${message.startsWith("✓") ? "bg-income/10 text-income" : "bg-destructive/10 text-destructive"}`}
           >
             {message}
           </div>

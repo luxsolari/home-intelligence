@@ -169,7 +169,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }}
                   placeholder="usdt, bitcoin…"
                 />
-                <Button type="button" variant="outline" size="icon" onClick={searchCoin} disabled={searching}>
+                <Button type="button" variant="outline" size="icon" aria-label="Buscar moneda" onClick={searchCoin} disabled={searching}>
                   {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>

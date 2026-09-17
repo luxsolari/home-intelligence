@@ -198,7 +198,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                     <button
                       type="button"
                       onClick={() => handleDismiss(notification)}
-                      className="mt-0.5 flex-shrink-0 rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                      className="mt-0.5 flex-shrink-0 p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span className="sr-only">Descartar</span>

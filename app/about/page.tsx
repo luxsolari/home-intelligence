@@ -133,7 +133,7 @@ export default function AboutPage() {
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
+            <div className="flex h-7 w-7 items-center justify-center bg-primary">
               <span className="font-display text-xs font-bold text-primary-foreground">H</span>
             </div>
             <span className="font-display font-bold">{APP_NAME}</span>

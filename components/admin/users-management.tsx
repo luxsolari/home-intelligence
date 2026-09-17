@@ -207,6 +207,7 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Eliminar a ${profile.full_name}`}
                       onClick={() => {
                         setUserToDelete(profile)
                         setDeleteDialogOpen(true)

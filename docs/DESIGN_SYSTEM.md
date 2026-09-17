@@ -275,10 +275,14 @@ Colour that is data rather than design, and is expected to survive:
 
 ### Phase 6 — Consistency and accessibility
 
-- Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths.
+**Status:** the sweep is clean and the unauthenticated surfaces are migrated. Only the component sample's fate is open.
+
+- Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths. Every one of those now reports zero across `app` and `components`, the sample route aside.
 - Verify populated, empty, loading, error, disabled, and destructive states.
-- Migrate the unauthenticated surfaces. `/about` and `/auth/sign-up-success` still carry stock rounding; they sit outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
-- Remove `/admin/sistema/tri-swiss` unless it has earned a permanent administrative role by then. It was built as the Checkpoint 1 component sample and is still unlinked.
+- Migrate the unauthenticated surfaces — done. `/about` and `/auth/sign-up-success` sat outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
+- Decide `/admin/sistema/tri-swiss`. It was built as the Checkpoint 1 component sample and is still unlinked, so it ships without being reachable. Either link it from the administration area, where a live sample of tokens, type roles and control states earns its place, or remove it.
+
+Scanning for an unnamed icon button needs a real parse of the JSX tag, not a regular expression: an arrow function in an attribute contains `>`, which truncates a naive match before it reaches the `aria-label` and reports a false positive.
 
 **Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
 

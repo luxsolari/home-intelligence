@@ -330,6 +330,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
               <Button
                 variant={viewMode === "compact" ? "secondary" : "ghost"}
                 size="icon"
+                aria-pressed={viewMode === "compact"}
                 className="h-7 w-7"
                 onClick={() => handleViewMode("compact")}
                 aria-label="Vista compacta"
@@ -339,6 +340,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
               <Button
                 variant={viewMode === "card" ? "secondary" : "ghost"}
                 size="icon"
+                aria-pressed={viewMode === "card"}
                 className="h-7 w-7"
                 onClick={() => handleViewMode("card")}
                 aria-label="Vista tarjetas"
