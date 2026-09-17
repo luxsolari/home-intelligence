@@ -286,6 +286,19 @@ Scanning for an unnamed icon button needs a real parse of the JSX tag, not a reg
 
 **Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
 
+### Phase 7 — Dashboard composition
+
+Opened after Checkpoint 6 on a review of the dashboard against real data, which the earlier phases never had.
+
+**Status:** planned.
+
+- Rework the three cards under the net-worth plate so each answers one question and the figures carry weight proportional to how much they are used.
+- `Saldo actual` promotes the previous month's close and the USD figures, which sit at ten pixels today, and drops its `Mes actual` line. That line recomputes the same expression as `Balance del mes` — `income − expense − transfer_deducting`, read from the same `currentMonthTotals` — so the month net is printed twice on one screen, once as a hero and once as an aside. The previous month's close, by contrast, appears nowhere else and is the number that loses most from its current size.
+- Make the projection chips real controls rather than a read-out of the configuration. Toggling one recomputes the card, and the choice is **per user**: `getSetting` already resolves a personal override before the household value, so the administration tab keeps setting the household default while each member can depart from it. The dashboard currently calls `getGlobalSetting` for these keys, which is what bypasses that. `lib/projections.ts` is pure, so the recomputation needs no round-trip.
+- Turn section 03 into a real feed of what is coming. Today it shows the Veraz reminder alone; it should carry subscription renewals, programmed transactions, dual-investment settlements and the Veraz check together, ordered by date. The accounts list stays above it.
+
+**Checkpoint 7:** the dashboard against real data, in both themes and across widths.
+
 ## 10. Commit and release strategy
 
 Planned sequence inside the one PR:

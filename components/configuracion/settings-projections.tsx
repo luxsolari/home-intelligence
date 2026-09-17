@@ -126,7 +126,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
       <div>
         <h3 className="font-display text-lg font-semibold">Proyecciones</h3>
         <p className="text-sm text-muted-foreground">
-          Configuración global del hogar para Ahorro estimado y Gasto estimado en el dashboard.
+          Valores predeterminados del hogar para Ahorro estimado y Gasto estimado en el resumen.
         </p>
       </div>
 
@@ -137,7 +137,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
           <li>Las transferencias a reservas <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
           <li>Cuando “Incluir gastos programados” está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado — nunca se suman al valor estadístico, para no contar un mismo gasto dos veces.</li>
-          <li>Esta configuración es global: aplica a todo el hogar, no a cada usuario por separado.</li>
+          <li>Esta configuración fija el <strong>predeterminado del hogar</strong>. Cada integrante puede apartarse desde las fichas de «Proyección de cierre» en el resumen, y esa preferencia sólo afecta su propia vista.</li>
         </ul>
       </div>
 

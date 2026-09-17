@@ -14,7 +14,7 @@ import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/ex
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investments"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getGlobalSetting, getSetting } from "@/lib/actions/settings"
+import { getSetting } from "@/lib/actions/settings"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
 import {
   calculateExpenseRate,
@@ -383,10 +383,13 @@ export default async function DashboardPage() {
     getCumulativeBalance(),
     getSetting("ultimo_veraz"),
     getSetting("veraz_interval_days"),
-    getGlobalSetting("projection_model"),
-    getGlobalSetting("projection_sensitivity"),
-    getGlobalSetting("projection_include_transfers"),
-    getGlobalSetting("projection_include_scheduled_expenses"),
+    // `getSetting` resuelve primero la preferencia de quien mira y cae al valor
+    // del hogar: la configuración de administración fija el predeterminado y
+    // cada integrante puede apartarse desde las fichas del resumen.
+    getSetting("projection_model"),
+    getSetting("projection_sensitivity"),
+    getSetting("projection_include_transfers"),
+    getSetting("projection_include_scheduled_expenses"),
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
@@ -712,7 +715,6 @@ export default async function DashboardPage() {
             data={kpiData}
             cumulativeBalance={cumulativeBalance}
             prevMonthLabel={prevMonthLabel}
-            currentMonthNetARS={currentMonthNetARS}
             prevMonthClosingARS={prevMonthClosingARS}
           />
         </section>
