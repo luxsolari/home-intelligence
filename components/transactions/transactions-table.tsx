@@ -173,7 +173,10 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           </Button>
         </div>
       )}
-      <div className="border dark:border-border/50">
+      {/* El ancho útil lo define este contenedor, no la ventana: la barra lateral
+          se lleva casi 300px, así que las columnas secundarias deben aparecer
+          según el espacio real y no según el viewport. */}
+      <div className="@container border dark:border-border/50">
         <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow>
@@ -186,13 +189,13 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
               </TableHead>
               <TableHead className="w-[88px]">Fecha</TableHead>
               <TableHead>Descripción</TableHead>
-              <TableHead className="w-[150px]">Categoría</TableHead>
+              <TableHead className="hidden w-[150px] @2xl:table-cell">Categoría</TableHead>
               <TableHead className="w-[60px]">Tipo</TableHead>
               <TableHead className="w-[90px] text-right">ARS</TableHead>
-              <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Of.</TableHead>
-              <TableHead className="hidden xl:table-cell w-[80px] text-right">USD Cr.</TableHead>
-              <TableHead className="hidden xl:table-cell w-[100px]">Cuenta</TableHead>
-              <TableHead className="w-[72px]">Creador</TableHead>
+              <TableHead className="hidden @7xl:table-cell w-[80px] text-right">USD Of.</TableHead>
+              <TableHead className="hidden @7xl:table-cell w-[80px] text-right">USD Cr.</TableHead>
+              <TableHead className="hidden @7xl:table-cell w-[100px]">Cuenta</TableHead>
+              <TableHead className="hidden w-[72px] @2xl:table-cell">Creador</TableHead>
               <TableHead className="w-10"></TableHead>
             </TableRow>
           </TableHeader>
@@ -207,7 +210,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
               dayGroups.map((group) => (
                 <Fragment key={group.date}>
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={11} className="border-y border-border bg-muted/40 px-2 py-1.5">
+                    <TableCell colSpan={11} className="border-t-2 border-border px-2 pb-1 pt-3">
                       {/* La tabla desplaza en horizontal; el resumen queda fijo
                           a la izquierda para no perderse fuera de la vista. */}
                       <div className="sticky left-2 inline-flex flex-col items-start gap-x-4 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
@@ -251,7 +254,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   <TableCell className="font-mono text-xs tabular-nums">
                     {formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false })}
                   </TableCell>
-                  <TableCell className="privacy-sensitive font-medium text-sm max-w-[300px] truncate">
+                  <TableCell className="privacy-sensitive font-medium text-sm max-w-[150px] @2xl:max-w-[300px] truncate">
                     {transaction.description}
                     {transaction.is_projected && (
                       <span className="ml-1.5 inline-flex items-center gap-1 border border-foreground/40 bg-muted px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-foreground">
@@ -281,7 +284,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                       </span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden @2xl:table-cell">
                     {transaction.category ? (
                       <Badge variant="outline" className="font-normal text-xs max-w-[220px] justify-start">
                         <span className="truncate">{transaction.category.name}</span>
@@ -305,13 +308,13 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   >
                     {formatCurrency(transaction.amount_ars)}
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_oficial, "USD")}
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell">
+                  <TableCell className="hidden @7xl:table-cell">
                     {transaction.account ? (
                       <Badge variant="outline" className={cn("text-[10px] h-5 max-w-[90px] justify-start font-normal", getAccountTypeBadgeStyle(transaction.account.type))}>
                         <span className="truncate">{transaction.account.name}</span>
@@ -320,7 +323,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                       <span className="text-xs text-muted-foreground">-</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden @2xl:table-cell">
                     {transaction.creator ? (
                       <Badge
                         variant="outline"

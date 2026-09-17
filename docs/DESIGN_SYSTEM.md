@@ -119,6 +119,8 @@ Inputs, selects, checkboxes, switches, tabs, and date controls share consistent 
 - Right-aligned tabular numeric columns.
 - No accent-colored table borders or list markers.
 - Mobile layouts retain all critical values and actions through intentional scrolling or structured records.
+- A dense table's column breakpoints follow its own container, not the viewport. The sidebar takes close to 300px, so a viewport-keyed breakpoint reveals secondary columns at precisely the width where they no longer fit. Mark the table wrapper `@container` and use `@`-prefixed variants.
+- Order the columns so the ones that survive a narrow container come first: date, description, type, and amount are what a row has to say. Category and author are context and drop out early. The type label never drops, because it carries the income/expense distinction that colour alone must not.
 
 ### Icons
 
