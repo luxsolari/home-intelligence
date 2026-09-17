@@ -86,7 +86,7 @@ Red and turquoise do not touch on one component except in the governed tri-part 
 - Dense table descriptions use Space Grotesk; numeric columns use tabular figures.
 - Navigation and metadata use uppercase mono labels, `text-xs`, and `tracking-[0.2em]`.
 - Mono italic is reserved for annotations and figure captions.
-- Interior pages use a compact brand moment such as `02 — TRANSACCIONES`; the login retains the large identity treatment.
+- Interior pages use a compact brand moment such as `02 — MOVIMIENTOS`; the login retains the large identity treatment. That label names the domain the page belongs to, never the page itself: it sits directly above the title and repeating it there spends a line to say the same word twice. It must also differ from the page's first section heading, which usually carries the same index.
 
 ## 4. Geometry, spacing, and imagery
 
@@ -225,7 +225,7 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 
 ### Phase 4 — Page compositions
 
-**Status:** in progress on the same draft PR. The first route-family pass established indexed section hierarchy and removed page-local stock geometry from the page shells. A second pass squared the settings, administration, and quotation component interiors those shells render, and corrected four usability defects the authenticated review exposed: a viewport-height empty state stranded under an indexed heading, a self-clipping system select, and three `/cotizaciones` action clusters that overflowed the mobile viewport outside any scroll container. Populated-data density and the tablet/notebook band remain before Checkpoint 4 approval.
+**Status:** in progress on the same draft PR. The first route-family pass established indexed section hierarchy and removed page-local stock geometry from the page shells. A second pass squared the settings, administration, and quotation component interiors those shells render, and corrected four usability defects the authenticated review exposed: a viewport-height empty state stranded under an indexed heading, a self-clipping system select, and three `/cotizaciones` action clusters that overflowed the mobile viewport outside any scroll container. The tablet and notebook band was then swept across six route families at 768px and 1024px without page-level overflow, and both detail routes were reviewed: `/activos/[id]` gained the indexed section hierarchy every other route already had, and the account type label was moved out of a client module after a Server Component import left it resolving to the raw database value. Populated-data density is the last item before Checkpoint 4 approval, and needs real data rather than fixtures.
 
 - Recompose dashboard/balances, transactions/subscriptions, accounts/assets, quotations/projections, and settings/profile/admin.
 - Keep behavior unchanged unless visual migration exposes a usability defect that is explicitly recorded.
@@ -237,13 +237,40 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 - State the question answered by each chart.
 - Replace simple Recharts views with accessible SVG; use Observable Plot only where warranted.
 - Replace color-dependent meaning with labels, signs, alignment, patterns, and summaries.
+- Migrate the chart tooltip geometry held back from Phase 3, in `components/ui/chart.tsx` and the two Recharts consumers, so presentation moves with the chart semantics it belongs to.
 
-**Checkpoint 5:** chart-heavy routes in both themes and at narrow widths.
+#### Inherited colour inventory
+
+The audit after Phase 4 left the remaining raw colour concentrated in the sites below. They are listed because they are colour decisions, not geometry, and belong with the finance semantics rather than with page composition. They do not all resolve the same way: the first group encodes meaning and must express it through labels, signs, alignment, or ordering instead, while the second carries identity chosen by a person or owned by a third party, where removing the colour would discard real information rather than clarify it.
+
+Colour that carries meaning, and must stop being the only carrier:
+
+| Site | Sites | Encodes |
+|---|---:|---|
+| `lib/utils.ts` | 17 | Status, type, and account badge taxonomy |
+| `components/activos/constants.ts` | 6 | Asset-type badges |
+| `components/balance/annual-balance-table.tsx` | 7 | The expense block's red field |
+| `components/configuracion/settings-data.tsx` | 3 | Health indicators |
+| `components/proyecciones/projected-kpi-cards.tsx`, `components/transactions/transaction-form.tsx` | 2 | Unconfirmed projections |
+| `components/suscripciones/subscription-projection-chart.tsx` | 4 | Chart series and its legend |
+
+Colour that is data rather than design, and is expected to survive:
+
+| Site | Sites | Owns |
+|---|---:|---|
+| `components/perfil/profile-form.tsx`, `components/ui/user-avatar-badge.tsx` | ~30 | Avatar colours each member picks |
+| `app/(dashboard)/page.tsx` crypto map | 11 | Third-party coin brand identity |
+| `components/configuracion/settings-permissions.tsx`, `components/cuentas/account-form.tsx`, `components/activos/cartera-form.tsx` | 4 | Stored per-record colour |
+
+**Checkpoint 5:** chart-heavy routes in both themes and at narrow widths, plus the badge families that carried meaning through colour.
 
 ### Phase 6 — Consistency and accessibility
 
 - Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths.
 - Verify populated, empty, loading, error, disabled, and destructive states.
+- Migrate the unauthenticated surfaces. `/about` and `/auth/sign-up-success` still carry stock rounding; they sit outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
+- Remove `/admin/sistema/tri-swiss` unless it has earned a permanent administrative role by then. It was built as the Checkpoint 1 component sample and is still unlinked.
+- Decide whether the `geist-icons` migration belongs to this redesign at all. The contract names it as the icon target, but 90 files import `lucide-react` and the transitional stroke treatment in `app/globals.css` already satisfies the visual rule, so the swap is a large mechanical diff with little visible return inside this PR.
 
 **Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
 
