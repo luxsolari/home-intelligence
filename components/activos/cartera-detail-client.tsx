@@ -160,6 +160,16 @@ export function CarteraDetailClient({
     summary.realized_proceeds_ars + summary.realized_proceeds_usd +
     summary.realized_cost_ars + summary.realized_cost_usd !== 0
 
+  // La sección de duales activas es condicional; los índices se calculan para
+  // que la numeración no deje huecos cuando no se muestra.
+  const hasActiveDuals = detail.dual_investments.length > 0
+  const sectionIndex = {
+    resumen: "01",
+    posiciones: "02",
+    duales: "03",
+    historial: hasActiveDuals ? "04" : "03",
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -256,6 +266,7 @@ export function CarteraDetailClient({
       </div>
 
       {/* Resumen */}
+      <h2 className="tri-section-heading">{sectionIndex.resumen} — Resumen</h2>
       <Card className="p-4">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
@@ -297,7 +308,7 @@ export function CarteraDetailClient({
 
       {/* Posiciones abiertas */}
       <div>
-        <h3 className="mb-3 font-display text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
+        <h3 className="tri-section-heading mb-3">{sectionIndex.posiciones} — Posiciones ({detail.assets.length})</h3>
         <AssetsList
           assets={detail.assets}
           accountNames={accountNames}
@@ -316,7 +327,7 @@ export function CarteraDetailClient({
       {/* Inversiones duales activas */}
       {detail.dual_investments.length > 0 && (
         <div>
-          <h3 className="mb-3 font-display text-lg font-semibold">Inversiones duales activas ({detail.dual_investments.length})</h3>
+          <h3 className="tri-section-heading mb-3">{sectionIndex.duales} — Inversiones duales activas ({detail.dual_investments.length})</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {detail.dual_investments.map((di) => (
               <DualInvestmentCard
@@ -366,7 +377,7 @@ export function CarteraDetailClient({
 
       {/* Historial */}
       <div>
-        <h3 className="mb-3 font-display text-lg font-semibold">Historial</h3>
+        <h3 className="tri-section-heading mb-3">{sectionIndex.historial} — Historial</h3>
         {detail.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sin movimientos.</p>
         ) : (
