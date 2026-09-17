@@ -22,7 +22,7 @@ export function SubscriptionProjectionChart({ data, baseMonthlyCost, unprojected
           <p className="text-xs text-muted-foreground">Próximos 12 meses · USD</p>
         </div>
         {unprojectedCount > 0 && (
-          <div className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1">
+          <div className="flex items-center gap-1.5 bg-muted px-2 py-1">
             <Info className="h-3 w-3 shrink-0 text-muted-foreground" />
             <p className="text-xs text-muted-foreground">
               {unprojectedCount} {unprojectedCount === 1 ? "suscripción" : "suscripciones"} sin fecha de renovación no{" "}
@@ -52,7 +52,7 @@ export function SubscriptionProjectionChart({ data, baseMonthlyCost, unprojected
                   if (!active || !payload?.length) return null
                   const d = payload[0].payload as ProjectionPoint
                   return (
-                    <div className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs shadow-xl">
+                    <div className="border border-foreground bg-background px-2.5 py-1.5 text-xs">
                       <p className="mb-1 font-medium capitalize">{label}</p>
                       <p className="privacy-sensitive font-mono font-medium">${d.total.toFixed(2)} USD</p>
                       {d.spike > 0 && (
@@ -73,8 +73,8 @@ export function SubscriptionProjectionChart({ data, baseMonthlyCost, unprojected
                   strokeOpacity={0.6}
                 />
               )}
-              <Bar dataKey="base" stackId="cost" fill="#6366f1" fillOpacity={0.75} radius={[0, 0, 3, 3]} isAnimationActive={false} />
-              <Bar dataKey="spike" stackId="cost" fill="#f59e0b" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="base" stackId="cost" fill="var(--foreground)" fillOpacity={0.85} radius={0} isAnimationActive={false} />
+              <Bar dataKey="spike" stackId="cost" fill="var(--highlight)" radius={0} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -83,11 +83,11 @@ export function SubscriptionProjectionChart({ data, baseMonthlyCost, unprojected
       {hasData && (
         <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2 w-3 rounded-sm bg-[#6366f1] opacity-75" />
+            <span className="inline-block h-2 w-3 bg-foreground opacity-85" />
             mensual
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2 w-3 rounded-sm bg-[#f59e0b]" />
+            <span className="inline-block h-2 w-3 bg-highlight" />
             renovaciones
           </span>
         </div>

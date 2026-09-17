@@ -61,7 +61,7 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
                 type="button"
                 onClick={() => setCurrency(c)}
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium uppercase transition-colors",
+                  "px-1.5 py-0.5 text-[10px] font-medium uppercase transition-colors",
                   currency === c ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -76,7 +76,7 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
                 type="button"
                 onClick={() => setRange(r)}
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
+                  "px-1.5 py-0.5 text-[10px] font-medium transition-colors",
                   range === r ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -118,7 +118,7 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
                   if (!active || !payload?.length) return null
                   const point = payload[0].payload as { recorded_at: string; value: number; cost: number }
                   return (
-                    <div className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs shadow-xl">
+                    <div className="border border-foreground bg-background px-2.5 py-1.5 text-xs">
                       <p className="mb-1 font-medium">{formatDateOnlyCompactAR(label as string)}</p>
                       <p className="privacy-sensitive font-mono font-medium">{fmt(point.value)}</p>
                       {point.cost > 0 && (

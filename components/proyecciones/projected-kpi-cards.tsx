@@ -58,7 +58,7 @@ export function ProjectedKpiCards({ transactions, accounts = [] }: ProjectedKpiC
         <p className="text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground">
           Sin confirmar
         </p>
-        <p className="mt-1 font-mono text-xl font-bold text-violet-500">{unconfirmedCount}</p>
+        <p className="mt-1 font-mono text-xl font-bold text-foreground">{unconfirmedCount}</p>
         <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
           de {transactions.length} proyecciones
         </p>

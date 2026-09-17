@@ -76,10 +76,10 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
 
             <tbody>
               {/* GASTOS Section */}
-              <tr className="border-b border-border bg-red-50 dark:bg-red-950/30">
+              <tr className="border-b border-border bg-muted/30">
                 <td
                   colSpan={sortedYears.length + 1}
-                  className="px-6 py-3 font-display font-bold uppercase tracking-wide text-red-800 dark:text-red-200"
+                  className="px-6 py-3 font-display font-bold uppercase tracking-wide text-foreground"
                 >
                   Gastos
                 </td>
@@ -97,12 +97,12 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                   })}
                 </tr>
               ))}
-              <tr className="border-b-2 border-border bg-red-100/50 font-bold dark:bg-red-950/50">
-                <td className="sticky left-0 z-10 bg-red-100/50 px-6 py-3 dark:bg-red-950/50">TOTAL GASTOS</td>
+              <tr className="border-b-2 border-border bg-muted/40 font-bold">
+                <td className="sticky left-0 z-10 bg-muted/40 px-6 py-3">TOTAL GASTOS</td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
-                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-red-600 dark:text-red-400"
+                      className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-expense"
                   >
                     {formatCurrency(yearData.totals.expenses[currency], currency)}
                   </td>
@@ -227,7 +227,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                       key={yearData.year}
                       className={cn(
                         "privacy-sensitive px-6 py-3 text-right font-mono tabular-nums",
-                        percent > 100 ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
+                        percent > 100 ? "text-destructive" : "text-muted-foreground",
                       )}
                     >
                       {percent.toFixed(2)}%

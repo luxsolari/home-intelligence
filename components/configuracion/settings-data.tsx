@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { getSeverityBadgeStyle } from "@/lib/utils"
 
 interface SettingsDataProps {
   stats: Record<string, number>
@@ -62,15 +63,15 @@ function HealthIndicator({
   return (
     <div className="flex items-start gap-3 border px-4 py-3">
       {ok
-        ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-        : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+        : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
       }
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground">{detail}</p>
       </div>
       {!ok && (
-        <Badge variant="outline" className="ml-auto shrink-0 border-amber-500/40 text-amber-500">
+        <Badge variant="outline" className={`ml-auto shrink-0 ${getSeverityBadgeStyle("warning")}`}>
           Revisar
         </Badge>
       )}

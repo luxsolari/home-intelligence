@@ -108,6 +108,8 @@ Buttons use uppercase mono labels, wide tracking, and explicit states. The suppo
 
 Surfaces use named roles: default bordered surface, quiet background step, governed accent surface, interactive surface, and stat plate. None uses shadow.
 
+Badges divide into two kinds, and conflating them is what let raw colour in. A **taxonomy** badge names what something is — an account type, an asset type, a category — and its label already carries that, so it takes the neutral bordered treatment and no colour. A **severity** badge says how much attention something wants, and runs on a four-step scale through `getSeverityBadgeStyle`: neutral for a resting state, ink fill for success, a dashed ink outline for a warning, and a destructive fill for danger. The warning step is dashed rather than coloured because red stays reserved for the destructive and the genuinely urgent, and turquoise carries no state meaning; the contract already admits solid and dashed treatment as a non-chromatic carrier.
+
 ### Forms and feedback
 
 Inputs, selects, checkboxes, switches, tabs, and date controls share consistent heights, square geometry, border strength, focus, invalid, disabled, and loading states. Dialogs use a muted overlay and bordered square surface. Alerts, toasts, errors, skeletons, and empty states use the same grammar. All visible and accessibility copy remains Spanish.
@@ -131,7 +133,7 @@ Inputs, selects, checkboxes, switches, tabs, and date controls share consistent 
 
 - Simple charts use accessible hand-rolled SVG.
 - Observable Plot is reserved for axes, scales, interaction, or series complexity that earns a library.
-- Ink is primary; muted ink supplies context; red supplies selective emphasis; turquoise may carry one genuine secondary series.
+- Ink is primary; muted ink supplies context; red supplies selective emphasis; turquoise may carry one genuine secondary series. The subscription projection is that series: its monthly floor is ink and the occasional non-monthly renewal stacked above it is turquoise, which is the one place in the application where the governed highlight earns a semantic-adjacent role.
 - Labels, line styles, markers, and text summaries supplement color.
 - Recharts is removed only after every current behavior has a verified replacement.
 
@@ -236,6 +238,8 @@ The redesign lives on one branch and one draft pull request. Each phase ends in 
 **Checkpoint 4:** route-by-route hierarchy, density, responsive, and legacy-style inspection.
 
 ### Phase 5 — Charts and finance semantics
+
+**Status:** the colour inventory below is resolved — the taxonomy families lost their hues, the severity families moved onto the shared scale, and the chart tooltip geometry held back from Phase 3 is migrated. The accessible-SVG replacement for Recharts remains.
 
 - State the question answered by each chart.
 - Replace simple Recharts views with accessible SVG; use Observable Plot only where warranted.

@@ -736,7 +736,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
             <Button
               type="submit"
               disabled={isLoading}
-              className={isConfirmProjection ? "bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-600 dark:hover:bg-violet-500" : undefined}
             >
               {isLoading
                 ? isConfirmProjection ? "Confirmando..." : "Guardando..."
