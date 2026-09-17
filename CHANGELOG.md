@@ -14,7 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.29.0] - 2026-09-15
 
+### Added
+- Added free-text search to the transactions route. The `q` URL parameter is resolved server-side and matches on description, notes, debt name, and — by resolving names to ids first — category, account, and person; multiple terms are ANDed together while each term may match any field.
+
 ### Changed
+- Reworked the transaction filters into a tiered query: search and period lead, the detail filters moved into a labelled disclosure panel reporting how many are applied, and a summary line states the record count with one removable chip per active filter.
+- Squared the remaining page-local surfaces in the settings, administration, and quotation components, and replaced the quotation rate-series identity hues, crypto brand medallions, and directional sparkline colours with ink so colour is left only to the semantic change badges.
 - Began the integral Tri-Swiss redesign with the governed ink, cream, Swiss Red, and Pastel Turquoise palette; corrected Space Grotesk, Space Mono, Zilla Slab, and display typography roles; and documented the single-PR migration and preview checkpoints.
 - Softened repeated dark-mode borders to reduce glare in dense tables while preserving full-cream structural rules, and migrated legacy UI headings and financial figures away from the editorial serif role.
 

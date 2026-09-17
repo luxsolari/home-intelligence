@@ -25,6 +25,12 @@ export const CHANGELOG: ChangelogVersion[] = [
       "Home Intelligence adopta Tri-Swiss como sistema visual integral en toda la experiencia.",
     changes: [
       {
+        type: "new",
+        title: "Búsqueda de transacciones",
+        description:
+          "La pantalla de transacciones suma una búsqueda libre que encuentra registros por descripción, notas, categoría, cuenta o persona, y combina varios términos a la vez. Los filtros de detalle pasan a un panel desplegable y el recorte activo queda resumido con etiquetas que se pueden quitar de a una.",
+      },
+      {
         type: "improved",
         title: "Una base visual coherente",
         description:

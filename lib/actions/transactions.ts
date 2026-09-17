@@ -18,6 +18,7 @@ import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { tokenizeSearch } from "@/lib/transaction-search"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { aggregateGlobalTotals, buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
@@ -260,6 +261,7 @@ export async function getTransactions(params?: {
   dateFrom?: string // YYYY-MM-DD; cuando está presente, anula los filtros year/month
   dateTo?: string   // YYYY-MM-DD; cuando está presente, anula los filtros year/month
   includeProjected?: boolean  // si false (default), excluye filas con is_projected=true
+  search?: string   // búsqueda libre sobre descripción, notas, categoría, cuenta y persona
 }) {
   try {
     const supabase = await createClient()
@@ -309,6 +311,40 @@ export async function getTransactions(params?: {
     if (params?.accountId) {
       query = query.or(`account_id.eq.${params.accountId},destination_account_id.eq.${params.accountId}`)
     }
+
+    // Búsqueda libre: cada término debe aparecer en algún campo (AND entre
+    // términos, OR entre campos). Los nombres de categoría, cuenta y persona
+    // viven en otras tablas, así que primero se resuelven a ids.
+    const searchTokens = tokenizeSearch(params?.search)
+    for (const token of searchTokens) {
+      const pattern = `%${token}%`
+      const [categoryMatches, accountMatches, profileMatches] = await Promise.all([
+        supabase.from("categories").select("id").ilike("name", pattern),
+        supabase.from("accounts").select("id").ilike("name", pattern),
+        supabase.from("profiles").select("id").ilike("full_name", pattern),
+      ])
+
+      const clauses = [
+        `description.ilike.${pattern}`,
+        `notes.ilike.${pattern}`,
+        `debt_name.ilike.${pattern}`,
+      ]
+      const categoryIds = (categoryMatches.data ?? []).map((row) => row.id)
+      if (categoryIds.length > 0) clauses.push(`category_id.in.(${categoryIds.join(",")})`)
+      const accountIds = (accountMatches.data ?? []).map((row) => row.id)
+      if (accountIds.length > 0) {
+        clauses.push(`account_id.in.(${accountIds.join(",")})`)
+        clauses.push(`destination_account_id.in.(${accountIds.join(",")})`)
+      }
+      const profileIds = (profileMatches.data ?? []).map((row) => row.id)
+      if (profileIds.length > 0) {
+        clauses.push(`created_by.in.(${profileIds.join(",")})`)
+        clauses.push(`updated_by.in.(${profileIds.join(",")})`)
+      }
+
+      query = query.or(clauses.join(","))
+    }
+
     if (params?.limit) {
       query = query.limit(params.limit)
     }

@@ -8,6 +8,7 @@ import { getCategories } from "@/lib/actions/categories"
 import { getAllProfiles } from "@/lib/actions/profiles"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { normalizeSearchParam } from "@/lib/transaction-search"
 import type { TransactionType } from "@/lib/types"
 
 interface PageProps {
@@ -22,6 +23,7 @@ interface PageProps {
     dateFrom?: string
     dateTo?: string
     showProjected?: string
+    q?: string
   }>
 }
 
@@ -37,9 +39,10 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const dateFrom = params.dateFrom
   const dateTo = params.dateTo
   const showProjected = params.showProjected === "true"
+  const search = normalizeSearchParam(params.q)
 
   const [transactions, categories, profiles, accountsResult, largeAmountThreshold, exchangeRatesResult] = await Promise.all([
-    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected }),
+    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected, search }),
     getCategories(),
     getAllProfiles(),
     getAccounts(),
@@ -55,13 +58,19 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
 
       <div className="w-full space-y-8 p-4 sm:p-6 lg:p-8">
         <section aria-labelledby="transacciones-filtros" className="space-y-4">
-          <h2 id="transacciones-filtros" className="tri-section-heading">01 — Consulta</h2>
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <Suspense fallback={<div className="h-9 flex-1 animate-pulse bg-muted" />}>
-              <TransactionsFilters categories={categories} profiles={profiles} accounts={accounts} showProjected={showProjected} />
-            </Suspense>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <h2 id="transacciones-filtros" className="tri-section-heading min-w-0 sm:flex-1">01 — Consulta</h2>
             <TransactionFormButton categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
           </div>
+          <Suspense fallback={<div className="h-24 animate-pulse bg-muted" />}>
+            <TransactionsFilters
+              categories={categories}
+              profiles={profiles}
+              accounts={accounts}
+              showProjected={showProjected}
+              resultCount={transactions.length}
+            />
+          </Suspense>
         </section>
 
         <section aria-labelledby="transacciones-registro" className="space-y-4">
