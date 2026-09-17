@@ -437,6 +437,10 @@ export default async function DashboardPage() {
   const balance = currentIncome - currentBalanceExpenses
   const lastIncome = lastMonthTotals?.income.ars || 0
   const lastOperatingExpenses = lastMonthTotals?.expense.ars || 0
+  // Neto del mes anterior, con la misma definición que `balance`, para que la
+  // ficha del mes tenga contra qué compararse.
+  const lastMonthNetARS =
+    lastIncome - lastOperatingExpenses - (lastMonthTotals?.transfer_deducting?.ars || 0)
 
   const daysInMonth = new Date(currentYear, currentMonth, 0).getDate()
   const projectionModel = resolveProjectionModel(projectionModelSetting, "prorated_current")
@@ -716,6 +720,7 @@ export default async function DashboardPage() {
             cumulativeBalance={cumulativeBalance}
             prevMonthLabel={prevMonthLabel}
             prevMonthClosingARS={prevMonthClosingARS}
+            lastMonthNetARS={lastMonthNetARS}
           />
         </section>
 

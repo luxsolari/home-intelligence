@@ -1,7 +1,7 @@
 import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Wallet, CircleHelp } from "lucide-react"
+import { Wallet, CircleHelp, ArrowUpRight, ArrowDownRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ProjectionModel } from "@/lib/projections"
 import { SaldoActualCard } from "@/components/dashboard/saldo-actual-card"
@@ -112,6 +112,7 @@ interface KPICardsProps {
     incomeChange: number | null
     expenseChange: number | null
   }
+  lastMonthNetARS?: number
   cumulativeBalance?: {
     balance: { ars: number; usd_oficial: number; usd_crypto: number }
     firstTransactionDate: string | null
@@ -120,7 +121,7 @@ interface KPICardsProps {
   prevMonthClosingARS?: number
 }
 
-export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMonthClosingARS }: KPICardsProps) {
+export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMonthClosingARS, lastMonthNetARS }: KPICardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -143,7 +144,39 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
           title="Balance del mes"
           titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que impactan balance)."
           value={formatCurrency(data.balance)}
-          subtitle={data.balance >= 0 ? "Superávit" : "Déficit"}
+          subtitle={
+            <div className="space-y-2">
+              <span>{data.balance >= 0 ? "Superávit" : "Déficit"}</span>
+              {/* La ficha traía una sola palabra bajo la cifra. El neto del mes
+                  anterior le da contra qué leerse, igual que el cierre previo
+                  hace con el saldo acumulado. */}
+              {lastMonthNetARS !== undefined && (
+                <div className="border-t border-border/60 pt-2">
+                  <p className="tri-label">Neto {prevMonthLabel || "mes anterior"}</p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="privacy-sensitive font-mono text-sm font-semibold tabular-nums text-foreground">
+                      {formatCurrency(lastMonthNetARS)}
+                    </p>
+                    {lastMonthNetARS !== 0 && (
+                      <span
+                        className={cn(
+                          "privacy-sensitive font-mono text-[11px] tabular-nums",
+                          data.balance >= lastMonthNetARS ? "text-income" : "text-expense",
+                        )}
+                      >
+                        {data.balance >= lastMonthNetARS ? (
+                          <ArrowUpRight className="inline h-3 w-3" />
+                        ) : (
+                          <ArrowDownRight className="inline h-3 w-3" />
+                        )}{" "}
+                        {formatCurrency(Math.abs(data.balance - lastMonthNetARS))}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          }
           icon={<Wallet className="h-5 w-5" />}
           variant="default"
           valueVariant={data.balance < 0 ? "expense" : "default"}
