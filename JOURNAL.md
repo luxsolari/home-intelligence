@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-17 — Stop logging a missing session as a server error
+
+- Changed: `logServerError` now discards the errors that only mean there is no valid session — `AuthSessionMissingError`, which Supabase returns for an anonymous visitor, and `refresh_token_not_found`, which appears when a cookie has gone stale. The application already does the right thing in both cases and sends the visitor to the login page, so neither is a fault. The discard sits beside `isDynamicServerUsageError`, which already solved the same problem for a different non-error.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 208 tests and `git diff --check` passed. Seven new tests pin the distinction: the anonymous visit and the stale cookie stay quiet, dynamic server usage stays quiet as before, and a rate limit or invalid credentials still log, because those are signal.
+- Open: the error groups already accumulated in Vercel do not clear themselves; the dashboard tidies as they stop gaining occurrences. The noise dated from 17 June and was not introduced by this redesign — it surfaced while checking the state of the preview environment before starting Phase 5.
+- Ruled out: suppressing it only in `lib/actions/profiles.ts`, which leaves the same noise for every other path that reads the session, and silencing authentication errors wholesale, which would have hidden the rate limit that is worth seeing.
+- Files that matter: lib/server-error-utils.ts, lib/server-error-utils.test.ts, JOURNAL.md, PR #118.
+
 ## 2026-09-17 — Turn the narrow transaction row into a structured record
 
 - Changed: below `@2xl` the transaction table stops being a table. The table, its body and each row drop the column model, the header is hidden, and the cells are placed on a three-column grid: time and description on the first line, then type, category and the amount on the second. The description spans the width of the first line, because sharing a track with an eight-figure amount had cut it to three characters. The row menu gives up its place, since tapping the record already opens the detail dialog that offers the same actions. Lux approved the reworked header eyebrows and the density pass in the same round.

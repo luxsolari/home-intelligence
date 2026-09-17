@@ -10,8 +10,29 @@ export function isDynamicServerUsageError(error: unknown): boolean {
   )
 }
 
+/**
+ * Un pedido sin sesión válida no es una falla del servidor.
+ *
+ * Supabase devuelve `AuthSessionMissingError` cuando visita alguien sin
+ * autenticar, y `refresh_token_not_found` cuando la cookie quedó vieja. En los
+ * dos casos la aplicación ya hace lo correcto —tratar a quien visita como
+ * anónimo y mandarlo al login—, así que registrarlos como error sólo llena el
+ * panel de Vercel y tapa los errores de verdad.
+ */
+export function isMissingAuthSessionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+
+  const maybeError = error as { name?: string; code?: string }
+
+  return (
+    maybeError.name === "AuthSessionMissingError" ||
+    maybeError.code === "refresh_token_not_found"
+  )
+}
+
 export function logServerError(context: string, error: unknown) {
   if (isDynamicServerUsageError(error)) return
+  if (isMissingAuthSessionError(error)) return
   console.error(context, error)
 }
 
