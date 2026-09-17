@@ -152,7 +152,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
 
   const renderGroup = (title: string, cats: Category[]) => (
     <div className="space-y-2">
-      <h4 className="text-sm font-medium text-muted-foreground">{title}</h4>
+      <h4 className="tri-label">{title}</h4>
       {cats.length === 0 ? (
         <p className="text-xs text-muted-foreground">Sin categorias</p>
       ) : (
@@ -160,7 +160,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
           {cats.map((cat) => (
             <div
               key={cat.id}
-              className={`flex items-center justify-between rounded-md border px-3 py-2 ${!cat.is_active ? "opacity-50" : ""}`}
+              className={`flex items-center justify-between border px-3 py-2 ${!cat.is_active ? "opacity-50" : ""}`}
             >
               <div className="flex items-center gap-3">
                 {editId === cat.id ? (
@@ -174,7 +174,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                     />
                     {cat.type === "transfer" && (
                       <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 py-1">
+                        <div className="flex items-center gap-1.5 border border-border/60 bg-muted/30 px-2 py-1">
                           <Switch
                             checked={editSavingsTransfer}
                             onCheckedChange={setEditSavingsTransfer}
@@ -339,7 +339,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       </div>
 
       {/* Create new */}
-      <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
+      <div className="border bg-muted/30 p-4 space-y-3">
         {/* Row 1: name + type */}
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-2">
@@ -378,10 +378,10 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
 
         {/* Transfer-specific options */}
         {newType === "transfer" && (
-          <div className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-3">
+          <div className="flex flex-wrap items-end gap-3 border border-dashed border-border/50 bg-muted/20 p-3">
             <div className="w-48 space-y-2">
               <Label htmlFor="new-savings-toggle">¿Es transferencia a reservas?</Label>
-              <div className="flex h-10 items-center gap-2 rounded-md border bg-muted/30 px-3">
+              <div className="flex h-10 items-center gap-2 border bg-muted/30 px-3">
                 <Switch
                   id="new-savings-toggle"
                   checked={newSavingsTransfer}
@@ -506,7 +506,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                 if (defaultsCategory?.type !== "expense" && defaultsCategory?.type !== "transfer") return null
                 const isExpense = defaultsCategory.type === "expense"
                 return (
-                  <div className="space-y-3 rounded-md border border-dashed border-border/50 p-3">
+                  <div className="space-y-3 border border-dashed border-border/50 p-3">
                     <div className="flex items-center gap-2">
                       <Switch
                         id={`defaults-internal-transfer-${defaultsEditId}`}

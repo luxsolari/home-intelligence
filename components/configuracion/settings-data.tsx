@@ -60,7 +60,7 @@ function HealthIndicator({
   detail,
 }: { ok: boolean; label: string; detail: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border px-4 py-3">
+    <div className="flex items-start gap-3 border px-4 py-3">
       {ok
         ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
         : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
@@ -132,7 +132,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
     <div className="space-y-8">
       {/* Stats */}
       <div>
-        <h3 className="mb-3 text-sm font-semibold">Resumen</h3>
+        <h3 className="tri-section-heading mb-3">Resumen</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {STAT_ITEMS.map((item) => {
             const Icon = item.icon
@@ -151,7 +151,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
 
       {/* Data health */}
       <div>
-        <h3 className="mb-3 text-sm font-semibold">Salud de datos</h3>
+        <h3 className="tri-section-heading mb-3">Salud de datos</h3>
         <div className="space-y-2">
           <HealthIndicator
             ok={nullCatCount === 0}
@@ -177,10 +177,10 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       {/* Export — admin only */}
       {isAdmin && (
         <div>
-          <h3 className="mb-3 text-sm font-semibold">Exportar datos</h3>
+          <h3 className="tri-section-heading mb-3">Exportar datos</h3>
           <div className="space-y-2">
             {EXPORTS.map(({ type, label, description }) => (
-              <div key={type} className="flex items-center justify-between rounded-lg border px-4 py-3">
+              <div key={type} className="flex items-center justify-between border px-4 py-3">
                 <div className="min-w-0 pr-4">
                   <p className="text-sm font-medium">{label}</p>
                   <p className="text-xs text-muted-foreground">{description}</p>
@@ -207,8 +207,8 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       {/* Danger zone — admin only */}
       {isAdmin && (
         <div>
-          <h3 className="mb-3 text-sm font-semibold text-destructive">Zona peligrosa</h3>
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <h3 className="tri-section-heading mb-3 text-destructive">Zona peligrosa</h3>
+          <div className="border border-destructive/30 bg-destructive/5 px-4 py-3">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-medium">Limpiar todos los datos</p>

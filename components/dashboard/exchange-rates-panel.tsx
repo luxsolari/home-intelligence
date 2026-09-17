@@ -181,11 +181,10 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
                           </Badge>
                         )
                       })()}
-                      <div className="flex h-8 w-[72px] items-center justify-center">
+                      <div className="flex h-8 w-[72px] items-center justify-center text-foreground">
                         <div className="h-8 w-16">
                           <SparklineChart
                             data={sparklineByType[rate.type].map((value, index) => ({ value, date: String(index) }))}
-                            color={(formatRange(sparklineByType[rate.type])?.positive ?? true) ? "#10b981" : "#ef4444"}
                             height={28}
                             emphasizeVariation
                           />

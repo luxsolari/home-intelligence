@@ -124,7 +124,7 @@ export function CryptoPricesHistory({ history }: CryptoPricesHistoryProps) {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {sortedPrices.map((price) => (
-                    <div key={price.id} className="space-y-2 rounded-md bg-muted/50 px-3 py-2">
+                    <div key={price.id} className="space-y-2 bg-muted/50 px-3 py-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold">{price.symbol}</span>

@@ -33,6 +33,10 @@ interface SettingsPermissionsProps {
 type ResourceType = (typeof RESOURCE_TYPES)[number]
 type PermField = "own" | "others_member" | "others_admin"
 
+// Cada fila es su propia grilla dentro del scroller horizontal, así que las
+// columnas sólo se alinean entre filas si todas resuelven el mismo ancho.
+const PERM_GRID = "grid min-w-[50rem] grid-cols-[minmax(9rem,1fr)_12.5rem_12.5rem_12.5rem] items-center gap-x-3 px-4"
+
 // ── Reusable mode selector ────────────────────────────────────────────────────
 
 function ModeSelect({
@@ -52,12 +56,14 @@ function ModeSelect({
 
   return (
     <div className="flex items-center gap-1">
-      {pending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
+      <span className="flex h-3 w-3 shrink-0 items-center justify-center">
+        {pending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+      </span>
       <Select
         value={value || "__default__"}
         onValueChange={(v) => onChange(v === "__default__" ? "reset" : v as EditMode)}
       >
-        <SelectTrigger className="w-44 h-7 text-xs">
+        <SelectTrigger className="h-7 w-full min-w-0 text-xs">
           <SelectValue placeholder={placeholder ?? "Usar global"} />
         </SelectTrigger>
         <SelectContent>
@@ -81,11 +87,11 @@ function ModeSelect({
 
 function PermissionGridHeader() {
   return (
-    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-2 border-b bg-muted/40">
+    <div className={`${PERM_GRID} border-b bg-muted/40 py-2`}>
       <span className="text-xs font-medium text-muted-foreground" />
-      <span className="w-44 text-xs font-medium text-muted-foreground text-center">Registros propios</span>
-      <span className="w-44 text-xs font-medium text-muted-foreground text-center">De miembros</span>
-      <span className="w-44 text-xs font-medium text-muted-foreground text-center">De administradores</span>
+      <span className="text-center text-xs font-medium text-muted-foreground">Registros propios</span>
+      <span className="text-center text-xs font-medium text-muted-foreground">De miembros</span>
+      <span className="text-center text-xs font-medium text-muted-foreground">De administradores</span>
     </div>
   )
 }
@@ -116,7 +122,7 @@ function GlobalPermissionRow({
   const handleAdmin  = (m: EditMode | "reset") => { if (m === "reset") return; setAdminMode(m);  startAdmin(async ()  => onSave("others_admin",  m)) }
 
   return (
-    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-3">
+    <div className={`${PERM_GRID} py-3`}>
       <span className="text-sm font-medium">{RESOURCE_LABELS[resourceType]}</span>
       <ModeSelect value={ownMode}    onChange={handleOwn}    pending={pendingOwn}    placeholder="Seleccionar" />
       <ModeSelect value={memberMode} onChange={handleMember} pending={pendingMember} placeholder="Seleccionar" />
@@ -165,7 +171,7 @@ function UserPermissionRow({
   const globalAdmin  = global?.others_admin_edit_mode  ?? "block"
 
   return (
-    <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center px-4 py-2">
+    <div className={`${PERM_GRID} py-2`}>
       <span className="text-xs text-muted-foreground">{RESOURCE_LABELS[resourceType]}</span>
       <div className="flex flex-col items-end gap-0.5">
         {!perUser && <span className="text-[10px] text-muted-foreground italic">(global: {EDIT_MODE_LABELS[globalOwn]})</span>}
@@ -209,11 +215,11 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
     <div className="space-y-8">
       {/* Globales */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Valores globales</h3>
+        <h3 className="tri-section-heading mb-2">Valores globales</h3>
         <p className="text-xs text-muted-foreground mb-3">
           Define el comportamiento predeterminado para todos los miembros sin excepción configurada.
         </p>
-        <div className="rounded-lg border overflow-x-auto">
+        <div className="border overflow-x-auto">
           <PermissionGridHeader />
           <div className="divide-y">
             {RESOURCE_TYPES.map((type) => (
@@ -230,17 +236,17 @@ export function SettingsPermissions({ permissions, profiles }: SettingsPermissio
 
       {/* Por usuario */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Excepciones por usuario</h3>
+        <h3 className="tri-section-heading mb-2">Excepciones por usuario</h3>
         <p className="text-xs text-muted-foreground mb-3">
           Configura un comportamiento distinto al global para usuarios específicos.
           &quot;Usar global&quot; elimina la excepción del usuario.
         </p>
         {nonAdminProfiles.length === 0 ? (
-          <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+          <div className="border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
             No hay miembros para configurar excepciones.
           </div>
         ) : (
-          <div className="rounded-lg border overflow-x-auto">
+          <div className="border overflow-x-auto">
             {nonAdminProfiles.map((profile, idx) => (
               <div key={profile.id} className={idx > 0 ? "border-t" : ""}>
                 <div className="flex items-center gap-2 px-4 pt-3 pb-1">

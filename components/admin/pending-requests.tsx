@@ -46,14 +46,12 @@ export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
 
   if (pendingDeletions.length === 0) {
     return (
-      <div className="flex h-full min-h-[60vh] items-center justify-center">
-        <div className="rounded-lg border bg-muted/20 p-12 text-center max-w-sm">
-          <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" />
-          <p className="font-medium">No hay solicitudes pendientes</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Cuando algún miembro requiera aprobación para una acción, aparecerá aquí.
-          </p>
-        </div>
+      <div className="border bg-muted/20 p-8 text-center">
+        <Clock className="mx-auto mb-3 h-8 w-8 text-muted-foreground/30" />
+        <p className="font-medium">No hay solicitudes pendientes</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Cuando algún miembro requiera aprobación para una acción, aparecerá aquí.
+        </p>
       </div>
     )
   }
@@ -65,10 +63,10 @@ export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
         return (
           <div
             key={req.id}
-            className="flex items-center justify-between rounded-lg border bg-card p-4 max-w-full"
+            className="flex items-center justify-between border bg-card p-4 max-w-full"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-muted">
                 <Clock className="h-4 w-4 text-muted-foreground" />
               </div>
               <div className="min-w-0">

@@ -88,7 +88,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {sortedRates.map((rate) => (
-                    <div key={rate.id} className="space-y-2 rounded-md bg-muted/50 px-3 py-2">
+                    <div key={rate.id} className="space-y-2 bg-muted/50 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium">{getRateLabel(rate.rate_type)}</span>

@@ -4,12 +4,13 @@ import { LineChart, Line, ResponsiveContainer } from "recharts"
 
 interface SparklineChartProps {
   data: Array<{ value: number; date?: string }>
+  /** Trazo del sparkline. Por defecto hereda el color de texto del contenedor. */
   color?: string
   height?: number
   emphasizeVariation?: boolean
 }
 
-export function SparklineChart({ data, color = "#10b981", height = 40, emphasizeVariation = false }: SparklineChartProps) {
+export function SparklineChart({ data, color = "currentColor", height = 40, emphasizeVariation = false }: SparklineChartProps) {
   if (!data || data.length === 0) {
     return (
       <div className="flex h-10 items-center justify-center text-[10px] text-muted-foreground">

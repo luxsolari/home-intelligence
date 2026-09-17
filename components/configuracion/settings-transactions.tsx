@@ -91,9 +91,9 @@ export function SettingsTransactions({ settings, avgsByWindow }: SettingsTransac
         <p className="text-sm text-muted-foreground">Configuración de transacciones y badges automáticos</p>
       </div>
 
-      <div className="rounded-lg border bg-muted/30 p-6 space-y-5">
+      <div className="border bg-muted/30 p-6 space-y-5">
         <div>
-          <h4 className="font-medium">Monto Grande (Badge Automático)</h4>
+          <h4 className="tri-subheading">Monto Grande (Badge Automático)</h4>
           <p className="text-sm text-muted-foreground mt-1">
             Las transacciones que superen el umbral calculado mostrarán un badge &quot;💰 Monto Grande&quot;.
             El umbral se recalcula automáticamente en base al promedio de tus gastos.
@@ -143,7 +143,7 @@ export function SettingsTransactions({ settings, avgsByWindow }: SettingsTransac
         </div>
 
         {/* Live preview */}
-        <div className={`flex items-start gap-3 rounded-md border px-4 py-3 ${hasEnoughData ? "" : "border-dashed"}`}>
+        <div className={`flex items-start gap-3 border px-4 py-3 ${hasEnoughData ? "" : "border-dashed"}`}>
           <TrendingUp className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
           <div>
             <p className="text-sm font-medium">

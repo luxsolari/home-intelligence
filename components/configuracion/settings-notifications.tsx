@@ -112,7 +112,7 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         {NOTIFICATION_TYPES.map((nt) => {
           const Icon = nt.icon
           return (
-            <div key={nt.key} className="flex items-center justify-between rounded-lg border px-4 py-3">
+            <div key={nt.key} className="flex items-center justify-between border px-4 py-3">
               <div className="flex items-center gap-3">
                 <Icon className="h-4 w-4 text-muted-foreground" />
                 <div>
@@ -129,8 +129,8 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         })}
       </div>
 
-      <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-        <h4 className="text-sm font-medium">Umbrales</h4>
+      <div className="space-y-4 border bg-muted/30 p-4">
+        <h4 className="tri-subheading">Umbrales</h4>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">

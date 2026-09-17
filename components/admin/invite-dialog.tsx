@@ -53,7 +53,7 @@ export function InviteDialog() {
             onValueChange={(v) => setSelectedRole(v as InviteRole)}
             className="space-y-2"
           >
-            <div className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/30 transition-colors">
+            <div className="flex items-start gap-3 border p-3 cursor-pointer hover:bg-muted/30 transition-colors">
               <RadioGroupItem value="member" id="role-member" className="mt-0.5" />
               <Label htmlFor="role-member" className="cursor-pointer space-y-1">
                 <p className="font-semibold text-income">Miembro</p>
@@ -63,7 +63,7 @@ export function InviteDialog() {
               </Label>
             </div>
 
-            <div className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/30 transition-colors">
+            <div className="flex items-start gap-3 border p-3 cursor-pointer hover:bg-muted/30 transition-colors">
               <RadioGroupItem value="viewer" id="role-viewer" className="mt-0.5" />
               <Label htmlFor="role-viewer" className="cursor-pointer space-y-1">
                 <p className="font-semibold">Espectador</p>

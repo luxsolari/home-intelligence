@@ -168,7 +168,7 @@ export function CryptoPricesPanel({
     <Card className="p-6">
       <div className="space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             {error ? (
               <WifiOff className="h-4 w-4 text-muted-foreground" />
@@ -188,9 +188,9 @@ export function CryptoPricesPanel({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* ARS/USD toggle */}
-            <div className="flex rounded-md border">
+            <div className="flex border">
               <button
                 type="button"
                 onClick={() => setShowArs(false)}
@@ -218,13 +218,13 @@ export function CryptoPricesPanel({
 
         {/* Content */}
         {warning && !error && (
-          <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs text-foreground">
+          <div className="border border-primary/40 bg-primary/5 p-3 text-xs text-foreground">
             {warning}
           </div>
         )}
 
         {error ? (
-          <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
+          <div className="border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
             {error}
           </div>
         ) : prices.length > 0 ? (
@@ -255,11 +255,8 @@ export function CryptoPricesPanel({
                       <td className="py-3 text-xs text-muted-foreground">{idx + 1}</td>
                       <td className="py-3">
                         <div className="flex items-center gap-2.5">
-                          <div
-                            className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                            style={{ backgroundColor: coin.color }}
-                          >
-                            {coin.symbol.slice(0, 3)}
+                          <div className="flex h-7 w-9 shrink-0 items-center justify-center border border-border bg-muted font-mono text-[10px] font-bold uppercase tracking-[0.06em]">
+                            {coin.symbol.slice(0, 4)}
                           </div>
                           <div>
                             <p className="text-sm font-medium">{coin.name}</p>
@@ -311,13 +308,12 @@ export function CryptoPricesPanel({
                               </Badge>
                             )
                           })()}
-                          <div className="flex h-8 w-[72px] items-center justify-center">
+                          <div className="flex h-8 w-[72px] items-center justify-center text-foreground">
                             <div className="h-8 w-16">
                               {(showArs ? coin.sparkline_ars : coin.sparkline_usd) &&
                               (showArs ? coin.sparkline_ars : coin.sparkline_usd)!.length > 0 ? (
                                 <SparklineChart
                                   data={(showArs ? coin.sparkline_ars : coin.sparkline_usd)!.map((v, i) => ({ value: v, date: String(i) }))}
-                                  color={isPositive ? "#10b981" : "#ef4444"}
                                   height={28}
                                   emphasizeVariation
                                 />

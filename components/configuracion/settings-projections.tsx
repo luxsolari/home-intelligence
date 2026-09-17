@@ -130,7 +130,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
         </p>
       </div>
 
-      <div className="rounded-md border border-border bg-muted/30 p-4">
+      <div className="border border-border bg-muted/30 p-4">
         <p className="text-sm font-medium">Supuestos de cálculo</p>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
           <li>Ahorro estimado y Gasto estimado usan el mismo modelo, sensibilidad y transferencias: son dos vistas (ahorro vs. gasto) de una única proyección, no configuraciones independientes.</li>
@@ -142,7 +142,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
       </div>
 
       <div className="space-y-4">
-        <div className="space-y-2 rounded-md border border-border p-4">
+        <div className="space-y-2 border border-border p-4">
           <Label htmlFor="projection-model">Modelo de proyección</Label>
           <Select value={projectionModel} onValueChange={(value) => setProjectionModel(value as ProjectionModel)}>
             <SelectTrigger id="projection-model">
@@ -158,8 +158,8 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <p className="text-xs text-muted-foreground">Predeterminado: <strong>Extrapolación mensual</strong>.</p>
         </div>
 
-        <div className="space-y-3 rounded-md border border-border p-4">
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+        <div className="space-y-3 border border-border p-4">
+          <div className="flex items-center justify-between border border-border/60 bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a reservas)</span>
             <Switch
               checked={includeTransfers}
@@ -171,7 +171,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
             Predeterminado: <strong>Sí</strong>. Las transferencias a reservas se excluyen automáticamente.
           </p>
 
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <div className="flex items-center justify-between border border-border/60 bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">Incluir gastos programados (Bola de Cristal)</span>
             <Switch
               checked={includeScheduledExpenses}
@@ -185,7 +185,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           </p>
         </div>
 
-        <div className="space-y-2 rounded-md border border-border p-4">
+        <div className="space-y-2 border border-border p-4">
           <Label htmlFor="projection-sensitivity">Sensibilidad</Label>
           <Select
             value={projectionSensitivity}
@@ -219,7 +219,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
       </div>
 
       {saveError && (
-        <div className="flex items-center gap-2 rounded-md border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+        <div className="flex items-center gap-2 border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
           <AlertCircle className="h-4 w-4" /> {saveError}
         </div>
       )}
