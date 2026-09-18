@@ -147,32 +147,22 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
           subtitle={
             <div className="space-y-2">
               <span>{data.balance >= 0 ? "Superávit" : "Déficit"}</span>
-              {/* La ficha traía una sola palabra bajo la cifra. El neto del mes
-                  anterior le da contra qué leerse, igual que el cierre previo
-                  hace con el saldo acumulado. */}
-              {lastMonthNetARS !== undefined && (
-                <div className="border-t border-border/60 pt-2">
-                  <p className="tri-label">Neto {prevMonthLabel || "mes anterior"}</p>
-                  <div className="flex items-baseline gap-2">
-                    <p className="privacy-sensitive font-mono text-sm font-semibold tabular-nums text-foreground">
-                      {formatCurrency(lastMonthNetARS)}
-                    </p>
-                    {lastMonthNetARS !== 0 && (
-                      <span
-                        className={cn(
-                          "privacy-sensitive font-mono text-[11px] tabular-nums",
-                          data.balance >= lastMonthNetARS ? "text-income" : "text-expense",
-                        )}
-                      >
-                        {data.balance >= lastMonthNetARS ? (
-                          <ArrowUpRight className="inline h-3 w-3" />
-                        ) : (
-                          <ArrowDownRight className="inline h-3 w-3" />
-                        )}{" "}
-                        {formatCurrency(Math.abs(data.balance - lastMonthNetARS))}
-                      </span>
-                    )}
-                  </div>
+              {/* Antes se mostraban dos importes y una flecha sin decir cuál era
+                  cuál. La comparación va en palabras: un solo número, y la frase
+                  dice de qué mes habla y en qué dirección. */}
+              {lastMonthNetARS !== undefined && lastMonthNetARS !== data.balance && (
+                <div className="flex items-start gap-1.5 border-t border-border/60 pt-2">
+                  {data.balance > lastMonthNetARS ? (
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-income" />
+                  ) : (
+                    <ArrowDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-expense" />
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    <span className="privacy-sensitive font-mono font-semibold tabular-nums text-foreground">
+                      {formatCurrency(Math.abs(data.balance - lastMonthNetARS))}
+                    </span>{" "}
+                    {data.balance > lastMonthNetARS ? "más" : "menos"} que en {prevMonthLabel}
+                  </span>
                 </div>
               )}
             </div>
