@@ -4,7 +4,7 @@ import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TopTransactions } from "@/components/dashboard/top-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
-import { VerazAlert } from "@/components/dashboard/veraz-alert"
+import { UpcomingMilestones } from "@/components/dashboard/upcoming-milestones"
 import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-widget"
 import { NetWorthCard } from "@/components/dashboard/net-worth-card"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
@@ -13,6 +13,7 @@ import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearl
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investments"
+import { getUpcomingMilestones } from "@/lib/actions/upcoming-milestones"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
@@ -27,18 +28,11 @@ import {
   resolveProjectionModel,
   resolveProjectionSensitivity,
 } from "@/lib/projections"
-import { formatDateCompactAR } from "@/lib/utils"
 import {
   DEFAULT_TIMEZONE,
-  addDaysToDateOnly,
-  addDaysToDateTime,
-  daysUntilDateOnly,
-  daysUntilDateTime,
   formatDateTimeInTZ,
   getDateOnlyInTZ,
-  normalizeDateOnly,
   parseDateOnly,
-  parseFlexibleDateTime,
 } from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
@@ -355,8 +349,6 @@ export default async function DashboardPage() {
     cryptoHistoryResult,
     accountsResult,
     cumulativeResult,
-    lastVerazCheck,
-    verazIntervalSetting,
     projectionModelSetting,
     projectionSensitivitySetting,
     projectionIncludeTransfersSetting,
@@ -365,6 +357,7 @@ export default async function DashboardPage() {
     trackedCryptosSetting,
     customCryptosSetting,
     investmentOverviewResult,
+    upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getTopTransactionsByAmount({
@@ -381,8 +374,6 @@ export default async function DashboardPage() {
     getCryptoPriceHistory(5000),
     getAccountsWithBalances(),
     getCumulativeBalance(),
-    getSetting("ultimo_veraz"),
-    getSetting("veraz_interval_days"),
     // `getSetting` resuelve primero la preferencia de quien mira y cae al valor
     // del hogar: la configuración de administración fija el predeterminado y
     // cada integrante puede apartarse desde las fichas del resumen.
@@ -394,6 +385,7 @@ export default async function DashboardPage() {
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
     getInvestmentOverview(),
+    getUpcomingMilestones({ limit: 6 }),
   ])
 
   const exchangeRatesResult = initialExchangeRatesResult
@@ -403,8 +395,6 @@ export default async function DashboardPage() {
     ...account,
     balance: accountsResult.balances[account.id] ?? Number(account.initial_balance),
   }))
-
-  const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
   const trackedCoinIds = (trackedCryptosSetting || "")
     .split(",")
@@ -617,27 +607,8 @@ export default async function DashboardPage() {
   }
 
   // Calculate days until next Veraz check using configured interval
-  let daysUntilNext = verazInterval
-  let formattedLastVerazCheck = lastVerazCheck || "No registrado"
-  if (lastVerazCheck) {
-    const parsedLastCheck = parseFlexibleDateTime(lastVerazCheck)
-    if (parsedLastCheck) {
-      formattedLastVerazCheck = formatDateCompactAR(parsedLastCheck)
-    }
-
-    const isDateTime = lastVerazCheck.includes("T")
-    const nextCheckDateTime = isDateTime ? addDaysToDateTime(lastVerazCheck, verazInterval) : null
-    const normalizedLastCheck = normalizeDateOnly(lastVerazCheck)
-    const nextCheckDateOnly = !isDateTime ? addDaysToDateOnly(normalizedLastCheck, verazInterval) : null
-    const calculatedDays = nextCheckDateTime
-      ? daysUntilDateTime(nextCheckDateTime.toISOString(), now)
-      : nextCheckDateOnly
-        ? daysUntilDateOnly(nextCheckDateOnly, now)
-        : null
-    if (calculatedDays !== null) {
-      daysUntilNext = calculatedDays
-    }
-  }
+  const upcomingMilestones = upcomingMilestonesResult.data
+  const todayDateOnly = getDateOnlyInTZ(now, userTimezone)
 
   const latestExchangeTimestamp = exchangeRates
     .map((rate) => rate.created_at)
@@ -735,7 +706,7 @@ export default async function DashboardPage() {
           <section aria-labelledby="resumen-cuentas" className="min-w-0 space-y-5">
             <h2 id="resumen-cuentas" className="tri-section-heading">03 — Cuentas y próximos hitos</h2>
             <AccountsSummaryWidget accounts={dashboardAccounts} />
-            <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+            <UpcomingMilestones milestones={upcomingMilestones} today={todayDateOnly} />
           </section>
         </div>
 
