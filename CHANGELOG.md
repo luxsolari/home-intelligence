@@ -15,14 +15,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.29.0] - 2026-09-15
 
 ### Added
+- Added an upcoming-milestones feed to the dashboard, replacing the lone Veraz reminder. Subscription renewals, programmed transactions, dual-investment settlements and the Veraz check are gathered into one date-ordered list, with dates from both storage shapes reduced to their day in the reader's timezone before sorting.
+- Made the projection chips interactive and per-user. Toggling one writes to `user_settings` and the server recomputes; `getSetting` already resolved a personal override ahead of the household value, so the dashboard simply stopped calling `getGlobalSetting` for those keys. No migration was needed and administration keeps setting the household default.
 - Grouped the transactions list by day, with each day heading carrying its end-of-day balance for the accounts in scope, per currency and without conversion. The figure is a real account balance accumulated from every transaction up to that date, so a category, type, or search filter narrows the visible rows without altering it.
 - Added free-text search to the transactions route. The `q` URL parameter is resolved server-side and matches on description, notes, debt name, and — by resolving names to ids first — category, account, and person; multiple terms are ANDed together while each term may match any field.
 
 ### Changed
+- Reworked the dashboard position cards. `Saldo actual` promotes the previous month's close and the USD balances and drops its month-net line, which recomputed the same expression `Balance del mes` already showed as a hero; `Balance del mes` gains the previous month's net as a baseline.
+- Replaced colour as the sole carrier of meaning. Account-type and asset-type badges lost their hues because their labels already name them; status families moved onto one severity scale where only the destructive is filled red and a warning is distinguished by a dashed outline; chart series moved to ink with the governed turquoise reserved for a genuine second series; and the sparkline is now hand-rolled accessible SVG carrying a text summary.
+- Named Lucide as the icon library and retired the planned `geist-icons` migration, since the existing stroke treatment already produces the contract's geometry.
 - Reworked the transaction filters into a tiered query: search and period lead, the detail filters moved into a labelled disclosure panel reporting how many are applied, and a summary line states the record count with one removable chip per active filter.
 - Squared the remaining page-local surfaces in the settings, administration, and quotation components, and replaced the quotation rate-series identity hues, crypto brand medallions, and directional sparkline colours with ink so colour is left only to the semantic change badges.
 - Began the integral Tri-Swiss redesign with the governed ink, cream, Swiss Red, and Pastel Turquoise palette; corrected Space Grotesk, Space Mono, Zilla Slab, and display typography roles; and documented the single-PR migration and preview checkpoints.
 - Softened repeated dark-mode borders to reduce glare in dense tables while preserving full-cream structural rules, and migrated legacy UI headings and financial figures away from the editorial serif role.
+
+### Fixed
+- Gave every icon-only button an accessible name. The worst case was the member-delete action, which screen readers announced as an unlabelled button.
+- Stopped `formatDateTimeInTZ` from shifting a date-only value to the previous day: it was parsed as UTC midnight, which rendered it a day early in Buenos Aires with a fabricated time.
+- Resolved account type labels across the server boundary. The map was exported from a `"use client"` module, so a Server Component received a client reference and printed the raw database value.
+- Stopped logging a missing auth session as a server error, which was burying real errors in the Vercel dashboard.
 
 ## [0.28.0] - 2026-09-15
 

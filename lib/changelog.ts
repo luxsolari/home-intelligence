@@ -26,6 +26,36 @@ export const CHANGELOG: ChangelogVersion[] = [
     changes: [
       {
         type: "new",
+        title: "Próximos hitos en el resumen",
+        description:
+          "El resumen deja de mostrar sólo el recordatorio de Veraz y suma una lista de lo que se viene, ordenada por fecha: renovaciones de suscripciones, movimientos programados, liquidaciones de inversiones duales y el chequeo de Veraz, cada uno con su importe.",
+      },
+      {
+        type: "new",
+        title: "Proyección ajustable por persona",
+        description:
+          "Las fichas de «Proyección de cierre» pasan a ser controles: tocarlas cambia el modelo o incluye y excluye transferencias y gastos programados, y la proyección se recalcula. La preferencia es de cada integrante; la configuración del hogar sigue fijando el valor de partida.",
+      },
+      {
+        type: "improved",
+        title: "Tarjetas del resumen más legibles",
+        description:
+          "«Saldo actual» pone en primer plano el cierre del mes anterior y los saldos en dólares, que antes eran renglones diminutos, y deja de repetir el resultado del mes que la tarjeta de al lado ya muestra. «Balance del mes» suma el neto del mes anterior para tener contra qué leerse.",
+      },
+      {
+        type: "improved",
+        title: "El color deja de cargar significados solo",
+        description:
+          "Las etiquetas de tipo de cuenta y de activo pierden sus colores, porque su texto ya dice qué son, y los estados pasan a una escala única donde sólo lo destructivo va en rojo y una advertencia se distingue por su trazo. Los gráficos se dibujan en tinta, con el turquesa reservado a una segunda serie real.",
+      },
+      {
+        type: "fixed",
+        title: "Acciones con ícono accesibles",
+        description:
+          "Los botones que sólo muestran un ícono ahora se anuncian con nombre en los lectores de pantalla. El caso más grave era el de eliminar a un integrante, que se anunciaba como un botón sin nombre.",
+      },
+      {
+        type: "new",
         title: "Saldo del día en el listado",
         description:
           "El listado de transacciones se agrupa por día y cada día encabeza con su saldo de cierre. El saldo corresponde a las cuentas que estén filtradas en la vista, con cada moneda por separado, y es el saldo real de la cuenta: no cambia aunque se filtre por categoría o tipo.",

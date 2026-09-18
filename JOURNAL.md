@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-17 — Close the redesign checkpoint and prepare the release
+
+- Changed: completed the release metadata, which had stopped at Phase 5 while the work continued through Phase 7. The in-app changelog gained the upcoming-milestones feed, the per-user projection controls, the dashboard card rework, the move away from colour as a sole carrier of meaning, and the icon-button accessibility fix; `CHANGELOG.md` gained the same in developer terms plus the four defects closed along the way. `APP_VERSION` and `package.json` both remain at `0.29.0`, which is the version this branch has carried since the redesign opened, so no bump was due.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 238 tests across 25 files and a full `pnpm build` over every route passed. The branch is level with its remote and the preview deployed the exact head commit with both Vercel checks green.
+- Open: this closes the redesign for merge; Checkpoint 7 against real data is Lux's, on production rather than preview now. Two items travel with it: the Radix hydration mismatch, which is real, dev-only and not isolated, and the dual-investment row of the milestones feed, whose code path is shared with the other three kinds but which has never rendered, because no open contract existed to seed.
+- Ruled out: bumping the version for the merge. `0.29.0` was set when the redesign branch opened and every phase since has been part of that same unreleased version, so a bump now would imply a second release that never happened.
+- Files that matter: lib/changelog.ts, CHANGELOG.md, JOURNAL.md, PR #118.
+
 ## 2026-09-17 — Give section 03 a real feed of what is coming
 
 - Changed: `Balance del mes` gained the previous month's net beneath its figure, with the difference and its direction, so the month has a baseline the way `Saldo actual` has the previous close; its label reads "Neto agosto" rather than "Agosto", because the card beside it says "Cierre agosto" and those are different quantities that coincide when there is only one month of history. Section 03 replaced the lone Veraz card with `UpcomingMilestones`, fed by a new `getUpcomingMilestones` action over the pure `lib/upcoming-milestones.ts`: subscription renewals, programmed transactions, dual-investment settlements and the Veraz check in one date-ordered list, with the accounts list still above it. Removing the Veraz card left a block of date arithmetic and seven date imports in the dashboard with no remaining caller; those went too.
