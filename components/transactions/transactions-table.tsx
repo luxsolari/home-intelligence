@@ -311,7 +311,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "privacy-sensitive text-right font-mono text-xs tabular-nums",
+                      "privacy-sensitive text-right font-mono text-xs tabular-nums @2xl:text-sm @2xl:font-semibold",
                       "@max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:text-sm @max-2xl:font-bold",
                       transaction.transaction_type === "income" && "text-income",
                       transaction.transaction_type === "expense" && "text-expense",
@@ -320,10 +320,10 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   >
                     {formatCurrency(transaction.amount_ars)}
                   </TableCell>
-                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground @7xl:text-[13px]">
                     {formatCurrency(transaction.amount_usd_oficial, "USD")}
                   </TableCell>
-                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground @7xl:text-[13px]">
                     {formatCurrency(transaction.amount_usd_crypto, "USD")}
                   </TableCell>
                   <TableCell className="hidden @7xl:table-cell">
