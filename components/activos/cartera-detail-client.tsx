@@ -160,6 +160,16 @@ export function CarteraDetailClient({
     summary.realized_proceeds_ars + summary.realized_proceeds_usd +
     summary.realized_cost_ars + summary.realized_cost_usd !== 0
 
+  // La sección de duales activas es condicional; los índices se calculan para
+  // que la numeración no deje huecos cuando no se muestra.
+  const hasActiveDuals = detail.dual_investments.length > 0
+  const sectionIndex = {
+    resumen: "01",
+    posiciones: "02",
+    duales: "03",
+    historial: hasActiveDuals ? "04" : "03",
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -256,10 +266,11 @@ export function CarteraDetailClient({
       </div>
 
       {/* Resumen */}
+      <h2 className="tri-section-heading">{sectionIndex.resumen} — Resumen</h2>
       <Card className="p-4">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
-          <h2 className="font-serif text-lg font-semibold">{account.name}</h2>
+          <h2 className="font-display text-lg font-semibold">{account.name}</h2>
           {!account.is_active && <Badge variant="outline" className="text-[9px]">cerrada</Badge>}
           {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
           <OwnerBadge creator={account.creator} />
@@ -297,7 +308,7 @@ export function CarteraDetailClient({
 
       {/* Posiciones abiertas */}
       <div>
-        <h3 className="mb-3 font-serif text-lg font-semibold">Posiciones ({detail.assets.length})</h3>
+        <h3 className="tri-section-heading mb-3">{sectionIndex.posiciones} — Posiciones ({detail.assets.length})</h3>
         <AssetsList
           assets={detail.assets}
           accountNames={accountNames}
@@ -316,7 +327,7 @@ export function CarteraDetailClient({
       {/* Inversiones duales activas */}
       {detail.dual_investments.length > 0 && (
         <div>
-          <h3 className="mb-3 font-serif text-lg font-semibold">Inversiones duales activas ({detail.dual_investments.length})</h3>
+          <h3 className="tri-section-heading mb-3">{sectionIndex.duales} — Inversiones duales activas ({detail.dual_investments.length})</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {detail.dual_investments.map((di) => (
               <DualInvestmentCard
@@ -334,7 +345,7 @@ export function CarteraDetailClient({
 
       {/* Posiciones cerradas */}
       {detail.closed_assets.length > 0 && (
-        <details className="rounded-lg border p-4">
+        <details className="border p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Posiciones cerradas ({detail.closed_assets.length})</summary>
           <div className="mt-3 space-y-1 text-sm">
             {detail.closed_assets.map((a) => (
@@ -349,7 +360,7 @@ export function CarteraDetailClient({
 
       {/* Inversiones duales liquidadas */}
       {detail.dual_investments_closed.length > 0 && (
-        <details className="rounded-lg border p-4">
+        <details className="border p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Inversiones duales liquidadas ({detail.dual_investments_closed.length})</summary>
           <div className="mt-3 divide-y">
             {detail.dual_investments_closed.map((di) => (
@@ -366,11 +377,11 @@ export function CarteraDetailClient({
 
       {/* Historial */}
       <div>
-        <h3 className="mb-3 font-serif text-lg font-semibold">Historial</h3>
+        <h3 className="tri-section-heading mb-3">{sectionIndex.historial} — Historial</h3>
         {detail.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sin movimientos.</p>
         ) : (
-          <div className="rounded-lg border divide-y">
+          <div className="divide-y border">
             {detail.history.map((h) => {
               const amount = h.amount_usd !== 0 ? fmtUsd(h.amount_usd) : fmtArs(h.amount_ars)
               const positive = (h.amount_usd || h.amount_ars) >= 0

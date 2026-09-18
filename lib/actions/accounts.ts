@@ -9,7 +9,12 @@ import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { requestEdit } from "@/lib/actions/pending-edits"
 import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
-import { calculateAccountBalances, type AccountBalanceTransaction } from "@/lib/account-balance-utils"
+import {
+  calculateAccountBalances,
+  calculateDayEndBalances,
+  type AccountBalanceTransaction,
+  type DayEndBalance,
+} from "@/lib/account-balance-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
@@ -91,6 +96,76 @@ export async function getAccounts(): Promise<{
   } catch (error: unknown) {
     logServerError("Error fetching accounts:", error)
     return { success: false, error: getErrorMessage(error, "Error al cargar cuentas"), data: null }
+  }
+}
+
+/**
+ * Saldo de cierre de cada fecha pedida, para las cuentas en vista.
+ *
+ * Es un saldo real: acumula todas las transacciones hasta esa fecha, no sólo
+ * las que la lista tenga filtradas. `accountId` acota el saldo a una cuenta;
+ * sin él se suman las cuentas que impactan saldo, cada moneda por separado.
+ */
+export async function getDayEndBalances(params: {
+  dates: string[]
+  accountId?: string
+}): Promise<{
+  success: boolean
+  balances: Record<string, DayEndBalance>
+  hasArs: boolean
+  hasUsd: boolean
+  error?: string
+}> {
+  const empty = { success: true, balances: {}, hasArs: false, hasUsd: false }
+  if (params.dates.length === 0) return empty
+
+  try {
+    const accountsResult = await getAccounts()
+    const allAccounts = accountsResult.data ?? []
+
+    const scopedAccounts = params.accountId
+      ? allAccounts.filter((account) => account.id === params.accountId)
+      : allAccounts.filter((account) => account.type !== "legacy" && Boolean(account.impacts_balance))
+
+    if (scopedAccounts.length === 0) return empty
+
+    const supabase = await createClient()
+    const scopeUserId = await getScopeUserId()
+    const latestDate = params.dates.reduce((max, date) => (date > max ? date : max), params.dates[0])
+
+    let query = supabase
+      .from("transactions")
+      .select(`
+        transaction_type,
+        transaction_date,
+        account_id,
+        destination_account_id,
+        amount_ars,
+        amount_usd_oficial,
+        is_account_opening_balance,
+        category:categories(is_internal_transfer)
+      `)
+      .eq("is_projected", false)
+      .lte("transaction_date", latestDate)
+
+    if (scopeUserId) query = query.eq("created_by", scopeUserId)
+
+    const { data, error } = await query
+    if (error) throw error
+
+    return {
+      success: true,
+      balances: calculateDayEndBalances(
+        scopedAccounts,
+        (data ?? []) as AccountBalanceTransaction[],
+        params.dates,
+      ),
+      hasArs: scopedAccounts.some((account) => account.currency !== "USD"),
+      hasUsd: scopedAccounts.some((account) => account.currency === "USD"),
+    }
+  } catch (error: unknown) {
+    logServerError("Error calculating day-end balances:", error)
+    return { ...empty, success: false, error: getErrorMessage(error, "Error al calcular saldos diarios") }
   }
 }
 

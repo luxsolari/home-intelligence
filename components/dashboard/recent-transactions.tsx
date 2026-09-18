@@ -94,7 +94,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Receipt className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="font-serif text-base font-bold">Últimas Transacciones</CardTitle>
+          <CardTitle className="font-display text-base font-bold">Últimas Transacciones</CardTitle>
         </div>
         <Button variant="ghost" size="sm" className="text-xs" asChild>
           <Link href="/transacciones">
@@ -107,11 +107,11 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
         {transactions.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No hay transacciones recientes</p>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border/60">
             {transactions.map((transaction) => (
               <div
                 key={transaction.id}
-                className="flex cursor-pointer items-center justify-between rounded-md py-2 transition-colors hover:bg-muted/30"
+                className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/30"
                 onClick={() => handleOpenTransactionDetails(transaction.id)}
               >
                 <div className="flex min-w-0 items-center gap-3">

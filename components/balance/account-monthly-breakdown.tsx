@@ -41,16 +41,16 @@ export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: Account
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-foreground">Movimiento neto por cuenta</h3>
-      <div className="overflow-x-auto rounded-lg border">
+      <h3 className="font-display text-base font-bold text-foreground">Movimiento neto por cuenta</h3>
+      <div className="overflow-x-auto border border-border bg-card">
         <table className="w-full min-w-[700px] text-xs">
           <thead>
-            <tr className="border-b bg-muted/40">
-              <th className="sticky left-0 z-10 bg-muted/40 px-3 py-2 text-left font-medium text-muted-foreground backdrop-blur-sm min-w-[160px]">
+            <tr className="border-b-2 border-border bg-muted/40">
+              <th className="sticky left-0 z-10 min-w-[160px] bg-muted px-3 py-2 text-left font-mono font-bold uppercase tracking-[0.1em] text-muted-foreground">
                 Cuenta
               </th>
               {MONTH_LABELS.map((label) => (
-                <th key={label} className="px-2 py-2 text-right font-medium text-muted-foreground min-w-[80px]">
+                <th key={label} className="min-w-[80px] px-2 py-2 text-right font-mono font-bold uppercase tracking-[0.1em] text-muted-foreground">
                   {label}
                 </th>
               ))}
@@ -62,7 +62,7 @@ export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: Account
 
               return (
                 <tr key={account.id} className="hover:bg-muted/20 transition-colors">
-                  <td className="sticky left-0 z-10 bg-card px-3 py-2 backdrop-blur-sm">
+                  <td className="sticky left-0 z-10 bg-card px-3 py-2">
                     <Link
                       href={`/cuentas/${account.id}`}
                       className="group flex items-center gap-2 hover:underline"

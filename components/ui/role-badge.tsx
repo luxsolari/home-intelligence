@@ -11,7 +11,7 @@ interface RoleBadgeProps {
 
 const ROLE_CONFIG: Record<UserRole, { label: string; colorClass: string; icon: React.ElementType }> = {
   admin: {
-    label: "Admin",
+    label: "Administrador",
     colorClass: "bg-expense/20 text-expense border-expense/40 dark:bg-expense/25 dark:border-expense/45",
     icon: Shield,
   },
@@ -39,7 +39,7 @@ export function RoleBadge({ role, size = "sm", showIcon = false, className }: Ro
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded border font-medium",
+        "inline-flex items-center gap-1 border font-medium",
         config.colorClass,
         sizeClasses[size],
         className,

@@ -130,10 +130,10 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="font-serif text-base font-bold">Top 5 Transacciones</CardTitle>
+          <CardTitle className="font-display text-base font-bold">Top 5 Transacciones</CardTitle>
         </div>
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center rounded-md border border-border p-0.5">
+          <div className="inline-flex items-center border border-border p-0.5">
             <Button
               type="button"
               variant={scope === "all" ? "secondary" : "ghost"}
@@ -167,11 +167,11 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
         {transactions.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No hay transacciones para mostrar</p>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border/60">
             {transactions.map((transaction, index) => (
               <div
                 key={transaction.id}
-                className="flex cursor-pointer items-center justify-between rounded-md py-2 transition-colors hover:bg-muted/30"
+                className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/30"
                 onClick={() => handleOpenTransactionDetails(transaction.id)}
               >
                 <div className="flex min-w-0 items-start gap-3">

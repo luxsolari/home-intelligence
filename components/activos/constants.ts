@@ -22,14 +22,21 @@ export const ASSET_TYPE_ORDER: AssetType[] = [
   "hard_asset",
 ]
 
+// El tipo de activo es taxonomía, no severidad: la etiqueta ya dice "Cripto" o
+// "CEDEAR", así que los siete tonos no aportaban lectura y competían con la
+// paleta. Se mantienen como mapa por si un tipo llega a necesitar tratamiento
+// propio, pero hoy todos comparten el badge neutro.
+const NEUTRAL_BADGE =
+  "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+
 export const ASSET_TYPE_BADGE: Record<AssetType, string> = {
-  crypto: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-  stock: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-  cedear: "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300",
-  bond: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
-  fci: "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
-  real_estate: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
-  hard_asset: "bg-stone-100 text-stone-800 dark:bg-stone-800/40 dark:text-stone-300",
+  crypto: NEUTRAL_BADGE,
+  stock: NEUTRAL_BADGE,
+  cedear: NEUTRAL_BADGE,
+  bond: NEUTRAL_BADGE,
+  fci: NEUTRAL_BADGE,
+  real_estate: NEUTRAL_BADGE,
+  hard_asset: NEUTRAL_BADGE,
 }
 
 /** Tipos con cantidad × precio (vs. valor declarado). Definición única en lib/asset-valuation-utils. */

@@ -76,7 +76,7 @@ export function CarteraCardDialog({ mode, investmentAccounts, categories, defaul
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">{isExpense ? "Gasto en efectivo" : "Ingreso en efectivo"}</DialogTitle>
+          <DialogTitle className="font-display">{isExpense ? "Gasto en efectivo" : "Ingreso en efectivo"}</DialogTitle>
           <DialogDescription>
             {isExpense
               ? "Un gasto pagado con el efectivo sin desplegar de la cartera (ej. tarjeta virtual)."

@@ -57,7 +57,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
   }
 
   return (
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+    <div className="border border-primary/30 bg-primary/5 p-4">
       <p className="mb-3 text-sm font-semibold text-foreground">
         Renovaciones pendientes ({overdueSubscriptions.length})
       </p>
@@ -79,7 +79,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
           return (
             <div
               key={s.id}
-              className="flex flex-col gap-2 rounded-md border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-1 flex-wrap items-center gap-2">
                 <span className="privacy-sensitive text-sm font-medium">{s.service_name}</span>

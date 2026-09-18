@@ -24,7 +24,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { AccountForm, ACCOUNT_TYPE_LABELS } from "./account-form"
+import { AccountForm } from "./account-form"
+import { getAccountTypeLabel } from "@/lib/account-labels"
 import { AccountDetailsModal } from "./account-details-modal"
 import { deleteAccount } from "@/lib/actions/accounts"
 import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
@@ -118,7 +119,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
               <p className="privacy-sensitive truncate font-medium text-sm">{account.name}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 <Badge className={cn("text-[10px]", getAccountTypeBadgeStyle(account.type))}>
-                  {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                  {getAccountTypeLabel(account.type)}
                 </Badge>
                 {account.creator && (
                   <Badge
@@ -153,7 +154,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
             {!isViewer && !isLegacy && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Acciones de la cuenta">
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -229,7 +230,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
 
   if (visibleAccounts.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
+      <div className="border border-dashed p-10 text-center text-muted-foreground">
         <p className="text-sm">No hay cuentas registradas.</p>
         <p className="mt-1 text-xs">Creá tu primera cuenta con el botón de arriba.</p>
       </div>
@@ -241,7 +242,7 @@ export function AccountsList({ accounts, isAdmin, isViewer = false, balances = {
       <div className="space-y-6">
         {Object.entries(grouped).map(([type, typeAccounts]) => (
           <div key={type}>
-            <h3 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 className="tri-section-heading mb-4">
               {ACCOUNT_TYPE_SECTION_LABELS[type]}
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

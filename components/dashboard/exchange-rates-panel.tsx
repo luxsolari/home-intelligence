@@ -80,7 +80,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
           <div className="flex items-center gap-3">
             <Wifi className="h-4 w-4 text-income" />
             <div>
-              <h3 className="font-serif text-lg font-semibold">Dolar en Vivo</h3>
+              <h3 className="font-display text-lg font-semibold">Dolar en Vivo</h3>
               <p className="text-sm text-muted-foreground">
                 Ultimo snapshot guardado en historial
                 {lastUpdated && (
@@ -181,11 +181,10 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
                           </Badge>
                         )
                       })()}
-                      <div className="flex h-8 w-[72px] items-center justify-center">
+                      <div className="flex h-8 w-[72px] items-center justify-center text-foreground">
                         <div className="h-8 w-16">
                           <SparklineChart
                             data={sparklineByType[rate.type].map((value, index) => ({ value, date: String(index) }))}
-                            color={(formatRange(sparklineByType[rate.type])?.positive ?? true) ? "#10b981" : "#ef4444"}
                             height={28}
                             emphasizeVariation
                           />

@@ -37,7 +37,7 @@ export function AssetsList({
 }: AssetsListProps) {
   if (assets.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+      <div className="border border-dashed p-8 text-center text-sm text-muted-foreground">
         No hay activos registrados todavía. Agregá tu primer activo con el botón “Nuevo Activo”.
       </div>
     )
@@ -61,7 +61,7 @@ export function AssetsList({
               </h4>
               <span className="privacy-sensitive font-mono text-xs text-muted-foreground">{fmtUsd(subtotalUsd)}</span>
             </div>
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="overflow-x-auto border">
               <Table>
                 <TableHeader>
                   <TableRow>

@@ -114,7 +114,7 @@ export function MultiCurrencyAmounts({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border p-3">
+    <div className="space-y-3 border p-3">
       <div className="grid gap-3 sm:grid-cols-3">
         {visibleFields.map((field) => (
           <div key={field} className="space-y-1">

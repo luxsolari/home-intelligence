@@ -131,7 +131,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
       <PopoverContent align="end" className="w-80 p-0" sideOffset={8}>
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="font-serif text-sm font-semibold">Notificaciones</h3>
+          <h3 className="font-display text-sm font-semibold">Notificaciones</h3>
           {count > 0 && (
             <button
               type="button"
@@ -198,7 +198,7 @@ export function NotificationsPopover({ initialNotifications }: NotificationsPopo
                     <button
                       type="button"
                       onClick={() => handleDismiss(notification)}
-                      className="mt-0.5 flex-shrink-0 rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                      className="mt-0.5 flex-shrink-0 p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span className="sr-only">Descartar</span>

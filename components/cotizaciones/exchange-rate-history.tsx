@@ -64,7 +64,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
     <Card className="p-6">
       <div className="space-y-4">
         <div>
-          <h3 className="font-serif text-lg font-semibold">Historial de Cotizaciones</h3>
+          <h3 className="font-display text-lg font-semibold">Historial de Cotizaciones</h3>
           <p className="text-sm text-muted-foreground">Últimas actualizaciones de cotizaciones</p>
         </div>
 
@@ -88,7 +88,7 @@ export function ExchangeRateHistory({ history }: ExchangeRateHistoryProps) {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {sortedRates.map((rate) => (
-                    <div key={rate.id} className="space-y-2 rounded-md bg-muted/50 px-3 py-2">
+                    <div key={rate.id} className="space-y-2 bg-muted/50 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium">{getRateLabel(rate.rate_type)}</span>

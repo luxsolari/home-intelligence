@@ -1,5 +1,6 @@
 import type React from "react"
 import { Sidebar } from "@/components/layout/sidebar"
+import { MobileNavigation } from "@/components/layout/mobile-navigation"
 import { AutoRefresh } from "@/components/layout/auto-refresh"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getSetting } from "@/lib/actions/settings"
@@ -42,9 +43,12 @@ export default async function DashboardLayout({
       <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
         <div className="flex h-screen overflow-hidden">
           <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
-          <main className="app-privacy-scope flex-1 overflow-y-auto">
-            {children}
-          </main>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
+            <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
+              {children}
+            </main>
+          </div>
           <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
         </div>
       </TimezoneProvider>

@@ -9,7 +9,7 @@ import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/ac
 import { getSetting } from "@/lib/actions/settings"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
-import { ACCOUNT_TYPE_LABELS } from "@/components/cuentas/account-form"
+import { getAccountTypeLabel } from "@/lib/account-labels"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -47,7 +47,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
     <div className="flex flex-col">
       <Header
         title={account.name}
-        subtitle={ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+        subtitle={getAccountTypeLabel(account.type)}
       >
         <Button variant="outline" size="sm" asChild>
           <Link href="/cuentas">
@@ -57,7 +57,8 @@ export default async function CuentaDetailPage({ params }: PageProps) {
         </Button>
       </Header>
 
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1500px] space-y-8 p-4 sm:p-6 lg:p-8">
+        <h2 className="tri-section-heading">01 — Estado de la cuenta</h2>
         {/* Resumen de la cuenta */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-4">
@@ -80,7 +81,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tipo</p>
               <Badge className={cn("text-sm", getAccountTypeBadgeStyle(account.type))}>
-                {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                {getAccountTypeLabel(account.type)}
               </Badge>
             </div>
           </Card>
@@ -100,7 +101,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
           </Card>
         </div>
 
-        {/* Listado de movimientos */}
+        <h2 className="tri-section-heading">02 — Movimientos</h2>
         <Card>
           <div className="p-4 border-b">
             <h2 className="font-medium text-sm">

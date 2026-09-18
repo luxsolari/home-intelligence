@@ -133,14 +133,39 @@ export function getUserBadgeStyle(color?: string) {
   }
 }
 
+/**
+ * Escala de severidad sin depender del color.
+ *
+ * El rojo queda reservado para lo destructivo y para lo que de verdad pide
+ * atención, y el turquesa no tiene significado por contrato, así que el ámbar
+ * no tiene equivalente acá. La advertencia se distingue por trazo discontinuo,
+ * que el contrato admite como portador no cromático, y el peligro por relleno.
+ * En todos los casos la etiqueta sigue nombrando el estado.
+ */
+export type SeverityLevel = "neutral" | "success" | "warning" | "danger"
+
+export function getSeverityBadgeStyle(level: SeverityLevel = "neutral"): string {
+  switch (level) {
+    case "success":
+      return "border-income bg-income text-income-foreground"
+    case "warning":
+      return "border-dashed border-foreground/60 bg-transparent text-foreground"
+    case "danger":
+      return "border-destructive bg-destructive text-destructive-foreground"
+    case "neutral":
+    default:
+      return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+  }
+}
+
 export function getTransactionTypeBadgeStyle(type: string) {
   switch (type) {
     case "income":
-      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+      return "border-income bg-income text-income-foreground"
     case "expense":
-      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+      return "border-expense bg-expense text-expense-foreground"
     case "transfer":
-      return "bg-transfer/90 text-white border-transfer/90 dark:bg-transfer/25 dark:text-transfer dark:border-transfer/45"
+      return "border-transfer bg-transfer text-transfer-foreground"
     default:
       return ""
   }
@@ -156,40 +181,12 @@ export function getCategoryBadgeStyle() {
 }
 
 export function getAccountTypeBadgeStyle(type: string | null): string {
-  switch (type) {
-    case "cash":
-      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-    case "bank":
-      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-    case "digital_wallet":
-      return "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300"
-    case "credit_card":
-      return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
-    case "legacy":
-      return "border-border bg-muted/60 text-muted-foreground dark:bg-muted/20"
-    default:
-      return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
+  // El tipo de cuenta es taxonomía, no severidad: la etiqueta ya dice
+  // "Cuenta Bancaria" o "Efectivo", así que el color no agregaba lectura.
+  if (type === "legacy") {
+    return "border-border bg-muted/60 text-muted-foreground dark:bg-muted/20"
   }
-}
-
-/**
- * Returns theme-aware badge classes for asset type badges
- * Light mode: colored background + dark text
- * Dark mode: dark tinted background + light text
- */
-export function getAssetTypeBadgeStyle(type: string | null): string {
-  switch (type) {
-    case "crypto":
-      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-    case "stocks":
-      return "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
-    case "savings":
-      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-    case "other":
-      return "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
-    default:
-      return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
-  }
+  return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 }
 
 /**
@@ -199,17 +196,17 @@ export function getAssetTypeBadgeStyle(type: string | null): string {
  */
 export function getStatusBadgeStyle(variant: "default" | "info" | "success" | "warning" | "danger" = "default") {
   switch (variant) {
-    case "info":
-      return "bg-blue-600 text-white border-blue-600 dark:bg-blue-500/25 dark:text-blue-400 dark:border-blue-500/45"
     case "success":
-      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
+      return getSeverityBadgeStyle("success")
     case "warning":
-      return "bg-amber-600 text-white border-amber-600 dark:bg-amber-500/25 dark:text-amber-400 dark:border-amber-500/45"
+      return getSeverityBadgeStyle("warning")
     case "danger":
-      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+      return getSeverityBadgeStyle("danger")
+    // `info` no es una severidad: no pide nada de quien lee, así que queda neutro.
+    case "info":
     case "default":
     default:
-      return "bg-slate-600 text-white border-slate-600 dark:bg-slate-500/25 dark:text-slate-300 dark:border-slate-500/45"
+      return getSeverityBadgeStyle("neutral")
   }
 }
 
@@ -244,19 +241,19 @@ export function getMetricBadgeStyle() {
 export function getSubscriptionStatusStyle(status: string) {
   switch (status) {
     case "activo":
-      return "bg-income/90 text-white border-income/90 dark:bg-income/25 dark:text-income dark:border-income/45"
-    case "cancelado_pagado":
-      return "bg-amber-600 text-white border-amber-600 dark:bg-amber-500/25 dark:text-amber-400 dark:border-amber-500/45"
+      return getSeverityBadgeStyle("success")
     case "inactivo":
-      return "bg-expense/90 text-white border-expense/90 dark:bg-expense/25 dark:text-expense dark:border-expense/45"
+      return getSeverityBadgeStyle("danger")
+    // Una prueba termina y pasa a cobrarse: es el único de estos estados que
+    // pide atención. Los demás describen qué es la suscripción, no que algo
+    // ande mal, y su etiqueta ya los nombra.
     case "en_prueba":
-      return "bg-orange-700 text-white border-orange-700 dark:bg-orange-600/25 dark:text-orange-400 dark:border-orange-600/45"
+      return getSeverityBadgeStyle("warning")
+    case "cancelado_pagado":
     case "gratis":
-      return "bg-teal-600 text-white border-teal-600 dark:bg-teal-500/25 dark:text-teal-400 dark:border-teal-500/45"
     case "exploracion":
-      return "bg-slate-500 text-white border-slate-500 dark:bg-slate-400/25 dark:text-slate-300 dark:border-slate-400/45"
     default:
-      return "bg-slate-600 text-white border-slate-600 dark:bg-slate-500/25 dark:text-slate-300 dark:border-slate-500/45"
+      return getSeverityBadgeStyle("neutral")
   }
 }
 
@@ -267,13 +264,12 @@ export function getSubscriptionStatusStyle(status: string) {
  */
 export function getAlertBadgeStyle(severity: "info" | "warning" | "danger" = "info") {
   switch (severity) {
-    case "info":
-      return "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800"
     case "warning":
-      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-800"
+      return getSeverityBadgeStyle("warning")
     case "danger":
-      return "bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-800"
+      return getSeverityBadgeStyle("danger")
+    case "info":
     default:
-      return "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800"
+      return getSeverityBadgeStyle("neutral")
   }
 }

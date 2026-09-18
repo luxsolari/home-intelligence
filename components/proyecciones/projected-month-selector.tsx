@@ -48,7 +48,7 @@ export function ProjectedMonthSelector({ month, year, unconfirmedCount }: Projec
         <ChevronRight className="h-4 w-4" />
       </Button>
       {unconfirmedCount > 0 && (
-        <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+        <span className="bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
           {unconfirmedCount} sin confirmar
         </span>
       )}

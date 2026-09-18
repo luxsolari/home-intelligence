@@ -323,13 +323,14 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
         <>
           {/* Toggle de vista */}
           <div className="flex items-center justify-between">
-            <h3 className="font-serif text-lg font-semibold">
+            <h3 className="font-display text-lg font-semibold">
               Suscripciones ({activeSubscriptions.length + (overdueSubscriptions.length > 0 ? overdueSubscriptions.length : 0)})
             </h3>
-            <div className="flex items-center gap-1 rounded-md border p-0.5">
+            <div className="flex items-center gap-1 border p-0.5">
               <Button
                 variant={viewMode === "compact" ? "secondary" : "ghost"}
                 size="icon"
+                aria-pressed={viewMode === "compact"}
                 className="h-7 w-7"
                 onClick={() => handleViewMode("compact")}
                 aria-label="Vista compacta"
@@ -339,6 +340,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
               <Button
                 variant={viewMode === "card" ? "secondary" : "ghost"}
                 size="icon"
+                aria-pressed={viewMode === "card"}
                 className="h-7 w-7"
                 onClick={() => handleViewMode("card")}
                 aria-label="Vista tarjetas"

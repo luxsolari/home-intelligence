@@ -316,7 +316,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
       <DialogContent className="sm:max-w-xl">
         <LoadingOverlay active={isLoading} label={isConfirmProjection ? "Confirmando…" : isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
-          <DialogTitle className="font-serif">
+          <DialogTitle className="font-display">
             {isConfirmProjection ? "Confirmar Proyección" : isEditing ? "Editar Transacción" : "Nueva Transacción"}
           </DialogTitle>
           <DialogDescription>
@@ -329,9 +329,9 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
         </DialogHeader>
 
         {isConfirmProjection && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3.5 py-3">
-            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-            <p className="text-xs text-violet-600 dark:text-violet-400">
+          <div className="flex items-start gap-2.5 border border-border bg-muted px-3.5 py-3">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+            <p className="text-xs text-foreground">
               Estás convirtiendo una proyección en una transacción real. Esta operación afectará el balance y no se puede deshacer. Si necesitás corregirla, deberás eliminar la transacción y volver a crearla como proyección.
             </p>
           </div>
@@ -736,7 +736,6 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
             <Button
               type="submit"
               disabled={isLoading}
-              className={isConfirmProjection ? "bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-600 dark:hover:bg-violet-500" : undefined}
             >
               {isLoading
                 ? isConfirmProjection ? "Confirmando..." : "Guardando..."

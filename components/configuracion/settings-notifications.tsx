@@ -104,7 +104,7 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Notificaciones</h3>
+        <h3 className="font-display text-lg font-semibold">Notificaciones</h3>
         <p className="text-sm text-muted-foreground">Configura que alertas recibir en la campana de notificaciones</p>
       </div>
 
@@ -112,7 +112,7 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         {NOTIFICATION_TYPES.map((nt) => {
           const Icon = nt.icon
           return (
-            <div key={nt.key} className="flex items-center justify-between rounded-lg border px-4 py-3">
+            <div key={nt.key} className="flex items-center justify-between border px-4 py-3">
               <div className="flex items-center gap-3">
                 <Icon className="h-4 w-4 text-muted-foreground" />
                 <div>
@@ -129,8 +129,8 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         })}
       </div>
 
-      <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-        <h4 className="text-sm font-medium">Umbrales</h4>
+      <div className="space-y-4 border bg-muted/30 p-4">
+        <h4 className="tri-subheading">Umbrales</h4>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -159,12 +159,12 @@ export function SettingsNotifications({ settings }: SettingsNotificationsProps) 
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button className="w-full sm:w-auto" type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
           {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
         </Button>
-        <Button onClick={handleSave} disabled={saving || resetDone}>
+        <Button className="w-full sm:w-auto" onClick={handleSave} disabled={saving || resetDone}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {saved ? "Guardado" : "Guardar cambios"}
         </Button>

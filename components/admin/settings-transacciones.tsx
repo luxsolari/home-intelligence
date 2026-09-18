@@ -87,14 +87,14 @@ export function SettingsTransacciones({ settings, avgsByWindow }: SettingsTransa
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="text-sm font-semibold mb-1">Monto Grande (Badge Automático)</h3>
+        <h3 className="tri-section-heading mb-2">Monto Grande (Badge Automático)</h3>
         <p className="text-xs text-muted-foreground mb-3">
           Las transacciones que superen el umbral calculado mostrarán un badge &quot;💰 Monto Grande&quot;.
           El umbral se recalcula en base al promedio global de gastos y aplica para todos los usuarios.
         </p>
       </div>
 
-      <div className="rounded-lg border p-4 space-y-4">
+      <div className="border p-4 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="window-months">Ventana de cálculo</Label>
@@ -135,7 +135,7 @@ export function SettingsTransacciones({ settings, avgsByWindow }: SettingsTransa
           </div>
         </div>
 
-        <div className={`flex items-start gap-3 rounded-md border px-4 py-3 ${hasEnoughData ? "" : "border-dashed"}`}>
+        <div className={`flex items-start gap-3 border px-4 py-3 ${hasEnoughData ? "" : "border-dashed"}`}>
           <TrendingUp className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
           <div>
             <p className="text-sm font-medium">Umbral calculado: {formatARS(computedThreshold)}</p>

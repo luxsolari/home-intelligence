@@ -3,107 +3,112 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Duotone Swiss — ink + cream + blood red accent */
+/* Tri-Swiss — ink + cream, Swiss Red, and governed Pastel Turquoise. */
 :root {
   --background: #f5efe0;
-  --foreground: #0a0a0a;
+  --foreground: #000000;
   --card: #faf6ec;
-  --card-foreground: #0a0a0a;
+  --card-foreground: #000000;
   --popover: #faf6ec;
-  --popover-foreground: #0a0a0a;
-  --primary: #8b2e2e;
+  --popover-foreground: #000000;
+  --primary: #d3281b;
   --primary-foreground: #f5efe0;
-  --secondary: #0a0a0a;
+  --secondary: #000000;
   --secondary-foreground: #f5efe0;
   --muted: #ebe5d5;
-  --muted-foreground: #4a4a48;
+  --muted-foreground: #4a4838;
   --accent: #ebe5d5;
-  --accent-foreground: #0a0a0a;
-  --destructive: #8b2e2e;
+  --accent-foreground: #000000;
+  --destructive: #d3281b;
   --destructive-foreground: #f5efe0;
-  --border: #0a0a0a;
+  --border: #000000;
   --input: #faf6ec;
-  --ring: #8b2e2e;
+  --ring: #d3281b;
+  --highlight: #56bfa3;
+  --highlight-foreground: #000000;
 
-  /* Finance-specific semantic colors — functional exception to duotone */
-  --income: #10b981;
-  --income-foreground: #ffffff;
-  --expense: #ef4444;
-  --expense-foreground: #ffffff;
-  --transfer: #3b82f6;
-  --transfer-foreground: #ffffff;
+  /* Transitional aliases keep existing components legible while their
+     color-dependent semantics are migrated to labels and typography. */
+  --income: var(--foreground);
+  --income-foreground: var(--background);
+  --expense: var(--primary);
+  --expense-foreground: var(--primary-foreground);
+  --transfer: var(--muted-foreground);
+  --transfer-foreground: var(--background);
 
-  /* Chart colors */
-  --chart-1: #10b981;
-  --chart-2: #8b2e2e;
-  --chart-3: #4a4a48;
-  --chart-4: #8b5a2b;
-  --chart-5: #ebe5d5;
+  --chart-1: var(--foreground);
+  --chart-2: var(--highlight);
+  --chart-3: var(--primary);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--muted);
 
   --radius: 0.5rem;
 
   /* Sidebar — matches main palette */
   --sidebar: #faf6ec;
-  --sidebar-foreground: #0a0a0a;
-  --sidebar-primary: #8b2e2e;
+  --sidebar-foreground: #000000;
+  --sidebar-primary: #d3281b;
   --sidebar-primary-foreground: #f5efe0;
   --sidebar-accent: #ebe5d5;
-  --sidebar-accent-foreground: #0a0a0a;
-  --sidebar-border: #0a0a0a;
-  --sidebar-ring: #8b2e2e;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: #000000;
+  --sidebar-ring: #d3281b;
 }
 
 .dark {
-  --background: #0a0a0a;
+  --background: #000000;
   --foreground: #f5efe0;
   --card: #161616;
   --card-foreground: #f5efe0;
   --popover: #161616;
   --popover-foreground: #f5efe0;
-  --primary: #c04545;
+  --primary: #e2503f;
   --primary-foreground: #f5efe0;
   --secondary: #f5efe0;
-  --secondary-foreground: #0a0a0a;
+  --secondary-foreground: #000000;
   --muted: #1f1f1f;
-  --muted-foreground: #a8a8a0;
+  --muted-foreground: #a8a696;
   --accent: #1f1f1f;
   --accent-foreground: #f5efe0;
-  --destructive: #c04545;
+  --destructive: #e2503f;
   --destructive-foreground: #f5efe0;
-  --border: #3d3b38;
+  /* Repeated table and card rules use a quieter warm grey in dark mode.
+     Full-cream structural rules remain available through foreground. */
+  --border: #34322e;
   --input: #161616;
-  --ring: #c04545;
+  --ring: #e2503f;
+  --highlight: #63cbae;
+  --highlight-foreground: #000000;
 
-  /* Finance-specific semantic colors */
-  --income: #10b981;
-  --income-foreground: #ffffff;
-  --expense: #ef4444;
-  --expense-foreground: #ffffff;
-  --transfer: #3b82f6;
-  --transfer-foreground: #ffffff;
+  --income: var(--foreground);
+  --income-foreground: var(--background);
+  --expense: var(--primary);
+  --expense-foreground: var(--primary-foreground);
+  --transfer: var(--muted-foreground);
+  --transfer-foreground: var(--background);
 
-  /* Chart colors */
-  --chart-1: #10b981;
-  --chart-2: #c04545;
-  --chart-3: #a8a8a0;
-  --chart-4: #d4a373;
-  --chart-5: #1f1f1f;
+  --chart-1: var(--foreground);
+  --chart-2: var(--highlight);
+  --chart-3: var(--primary);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--muted);
 
   /* Sidebar */
   --sidebar: #161616;
   --sidebar-foreground: #f5efe0;
-  --sidebar-primary: #c04545;
+  --sidebar-primary: #e2503f;
   --sidebar-primary-foreground: #f5efe0;
   --sidebar-accent: #1f1f1f;
   --sidebar-accent-foreground: #f5efe0;
-  --sidebar-border: #3d3b38;
-  --sidebar-ring: #c04545;
+  --sidebar-border: #f5efe0;
+  --sidebar-ring: #e2503f;
 }
 
 @theme inline {
   --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --font-serif: var(--font-space-mono), ui-monospace, monospace;
+  --font-serif: var(--font-zilla-slab), Georgia, serif;
+  --font-display: var(--font-space-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -124,6 +129,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
 
   /* Finance colors */
   --color-income: var(--income);
@@ -160,6 +167,37 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  svg.lucide {
+    stroke-width: 1.5;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+}
+
+@layer components {
+  .tri-label {
+    @apply font-mono text-xs font-normal uppercase tracking-[0.2em] text-muted-foreground;
+  }
+
+  .tri-annotation {
+    @apply font-mono text-xs italic text-muted-foreground;
+  }
+
+  .tri-section-heading {
+    @apply flex items-baseline gap-3 font-mono text-xs font-bold uppercase tracking-[0.2em];
+  }
+
+  /* Encabezado de sección sin regla, para subsecciones dentro de una superficie
+     que ya tiene su propio borde. */
+  .tri-subheading {
+    @apply font-mono text-xs font-bold uppercase tracking-[0.2em] text-foreground;
+  }
+
+  .tri-section-heading::after {
+    content: "";
+    @apply h-px flex-1 bg-border;
   }
 }
 

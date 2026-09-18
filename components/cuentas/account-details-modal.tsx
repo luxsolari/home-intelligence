@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react"
 import Link from "next/link"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
@@ -10,7 +10,7 @@ import { cn, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
-import { ACCOUNT_TYPE_LABELS } from "./account-form"
+import { getAccountTypeLabel } from "@/lib/account-labels"
 import type { Account } from "@/lib/types"
 
 interface AccountDetailsModalProps {
@@ -32,13 +32,16 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg flex items-center gap-2">
+          <DialogTitle className="privacy-sensitive font-display text-lg flex items-center gap-2">
             <span
               className="inline-block h-3 w-3 rounded-full shrink-0"
               style={{ backgroundColor: account.color }}
             />
             {account.name}
           </DialogTitle>
+          <DialogDescription>
+            Resumen de saldo, configuración y actividad de la cuenta.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
@@ -46,7 +49,7 @@ export function AccountDetailsModal({ account, open, onOpenChange, balance }: Ac
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
               <Badge className={cn("text-xs", getAccountTypeBadgeStyle(account.type))}>
-                {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                {getAccountTypeLabel(account.type)}
               </Badge>
               <Badge variant="outline" className="text-xs">{account.currency}</Badge>
               {!account.is_active && (

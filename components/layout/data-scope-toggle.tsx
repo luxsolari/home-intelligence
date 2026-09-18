@@ -27,12 +27,10 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
 
   return (
     <div className="px-3 py-3">
-      <p className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        Vista de datos
-      </p>
+      <p className="tri-label mb-2 px-1">Vista de datos</p>
       <div
         className={cn(
-          "flex items-center rounded-md border bg-muted/50 p-0.5 transition-opacity",
+          "flex items-center border bg-muted/50 p-0.5 transition-opacity",
           isPending && "opacity-60",
         )}
       >
@@ -41,7 +39,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
           onClick={() => handleToggle("all")}
           disabled={isPending}
           className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors",
+            "flex flex-1 items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium transition-colors",
             scope === "all"
               ? "bg-background text-foreground border border-border"
               : "text-muted-foreground hover:text-foreground",
@@ -55,7 +53,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
           onClick={() => handleToggle("mine")}
           disabled={isPending}
           className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors",
+            "flex flex-1 items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium transition-colors",
             scope === "mine"
               ? "bg-background text-foreground border border-border"
               : "text-muted-foreground hover:text-foreground",

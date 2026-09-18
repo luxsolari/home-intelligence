@@ -83,7 +83,7 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">Transferir entre carteras</DialogTitle>
+          <DialogTitle className="font-display">Transferir entre carteras</DialogTitle>
           <DialogDescription>Mover efectivo de una cartera de inversión a otra.</DialogDescription>
         </DialogHeader>
 

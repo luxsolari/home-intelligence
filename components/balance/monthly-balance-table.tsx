@@ -82,25 +82,25 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="sticky left-0 z-10 bg-muted/50 px-4 py-3 text-left font-serif font-semibold">
+                <th className="sticky left-0 z-10 bg-muted/50 px-4 py-3 text-left font-display font-semibold">
                   Año {year}
                 </th>
                 {months.map((month) => {
                   const monthNum = Number.parseInt(month.month.split("-")[1], 10)
                   return (
-                    <th key={month.month} className="px-4 py-3 text-center font-serif font-semibold">
+                    <th key={month.month} className="px-4 py-3 text-center font-display font-semibold">
                       {MONTH_NAMES[monthNum - 1]}
                     </th>
                   )
                 })}
-                <th className="px-4 py-3 text-center font-serif font-semibold">Total Año</th>
+                <th className="px-4 py-3 text-center font-display font-semibold">Total Año</th>
               </tr>
             </thead>
 
             <tbody>
               {/* BALANCE DEL MES */}
               <tr className="border-b-4 border-border bg-muted/50 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/50 px-4 py-3 font-serif uppercase">
+                <td className="sticky left-0 z-10 bg-muted/50 px-4 py-3 font-display uppercase">
                   Balance del Mes
                 </td>
                 {months.map((month) => {
@@ -144,7 +144,7 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
 
               {/* SALDO ARRASTRADO */}
               <tr className="border-b border-border/40 bg-muted/20 text-sm">
-                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2 font-serif text-xs uppercase tracking-wide text-muted-foreground">
+                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2 font-display text-xs uppercase tracking-wide text-muted-foreground">
                   Saldo arrastrado
                 </td>
                 {runningBalances.map((rb, i) => {
@@ -173,7 +173,7 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
 
               {/* GASTOS */}
               <tr className="border-b border-border bg-muted/30">
-                <td colSpan={14} className="px-4 py-2 font-serif font-bold uppercase tracking-wide">
+                <td colSpan={14} className="px-4 py-2 font-display font-bold uppercase tracking-wide">
                   Gastos
                 </td>
               </tr>
@@ -219,7 +219,7 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
 
               {/* INGRESOS */}
               <tr className="border-b border-border bg-muted/30">
-                <td colSpan={14} className="px-4 py-2 font-serif font-bold uppercase tracking-wide">
+                <td colSpan={14} className="px-4 py-2 font-display font-bold uppercase tracking-wide">
                   Ingresos
                 </td>
               </tr>
@@ -265,7 +265,7 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
 
               {/* TRANSFERENCIAS */}
               <tr className="border-b border-border bg-muted/30">
-                <td colSpan={14} className="px-4 py-2 font-serif font-bold uppercase tracking-wide">
+                <td colSpan={14} className="px-4 py-2 font-display font-bold uppercase tracking-wide">
                   Transferencias
                 </td>
               </tr>

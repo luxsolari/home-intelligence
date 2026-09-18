@@ -5,7 +5,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import { Space_Grotesk, Space_Mono } from "next/font/google"
+import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"
 import { VersionChecker } from "@/components/layout/version-checker"
 import { SiteBackdrop } from "@/components/layout/site-backdrop"
 import { APP_VERSION } from "@/lib/changelog"
@@ -22,6 +22,13 @@ const spaceMono = Space_Mono({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-space-mono",
+})
+
+const zillaSlab = Zilla_Slab({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-zilla-slab",
 })
 
 export const metadata: Metadata = {
@@ -61,7 +68,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${spaceGrotesk.variable} ${spaceMono.variable} font-mono antialiased`}>
+      <body className={`${spaceGrotesk.variable} ${spaceMono.variable} ${zillaSlab.variable} font-sans antialiased`}>
         <ThemeProvider>
           <SiteBackdrop />
           <div className="relative z-10 min-h-screen">{children}</div>

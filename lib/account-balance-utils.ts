@@ -55,6 +55,40 @@ function isOnOrAfterOpeningDate(
   return transaction.transaction_date >= account.initial_balance_date
 }
 
+/**
+ * Aplica una transacción sobre los saldos por cuenta, mutando `balances`.
+ * Compartido por el saldo actual y por el saldo de cierre de cada día, para que
+ * ambos no puedan divergir en cómo interpretan una transacción.
+ */
+function applyTransactionToBalances(
+  transaction: AccountBalanceTransaction,
+  accountMap: Map<string, BalanceAccount>,
+  balances: Record<string, number>,
+): void {
+  if (transaction.is_account_opening_balance) return
+
+  if (transaction.account_id) {
+    const origin = accountMap.get(transaction.account_id)
+    if (origin && isOnOrAfterOpeningDate(transaction, origin)) {
+      const amount = getAmountForAccount(transaction, origin)
+      balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
+    }
+  }
+
+  // Un gasto con cuenta destino es una "pseudotransferencia" (ej. pago de
+  // tarjeta de crédito): gasto en lo contable, pero también acredita la
+  // cuenta destino como una transferencia lo haría.
+  if (
+    (transaction.transaction_type === "transfer" || transaction.transaction_type === "expense") &&
+    transaction.destination_account_id
+  ) {
+    const destination = accountMap.get(transaction.destination_account_id)
+    if (destination && isOnOrAfterOpeningDate(transaction, destination)) {
+      balances[destination.id] += getAmountForAccount(transaction, destination)
+    }
+  }
+}
+
 export function calculateAccountBalances(
   accounts: BalanceAccount[],
   transactions: AccountBalanceTransaction[],
@@ -65,31 +99,63 @@ export function calculateAccountBalances(
   )
 
   for (const transaction of transactions) {
-    if (transaction.is_account_opening_balance) continue
-
-    if (transaction.account_id) {
-      const origin = accountMap.get(transaction.account_id)
-      if (origin && isOnOrAfterOpeningDate(transaction, origin)) {
-        const amount = getAmountForAccount(transaction, origin)
-        balances[origin.id] += transaction.transaction_type === "income" ? amount : -amount
-      }
-    }
-
-    // Un gasto con cuenta destino es una "pseudotransferencia" (ej. pago de
-    // tarjeta de crédito): gasto en lo contable, pero también acredita la
-    // cuenta destino como una transferencia lo haría.
-    if (
-      (transaction.transaction_type === "transfer" || transaction.transaction_type === "expense") &&
-      transaction.destination_account_id
-    ) {
-      const destination = accountMap.get(transaction.destination_account_id)
-      if (destination && isOnOrAfterOpeningDate(transaction, destination)) {
-        balances[destination.id] += getAmountForAccount(transaction, destination)
-      }
-    }
+    applyTransactionToBalances(transaction, accountMap, balances)
   }
 
   return balances
+}
+
+/** Saldo de cierre de un día, separado por moneda de la cuenta. */
+export interface DayEndBalance {
+  ars: number
+  usd: number
+}
+
+/**
+ * Saldo de cierre de las cuentas indicadas para cada fecha pedida.
+ *
+ * Es un saldo real: acumula **todas** las transacciones hasta esa fecha, no
+ * sólo las que la lista tenga a la vista. Por eso un recorte por categoría o
+ * tipo no altera la cifra, aunque los movimientos visibles de ese día no
+ * expliquen por sí solos la diferencia contra el día anterior.
+ *
+ * Las monedas no se convierten: cada cuenta suma en la suya.
+ */
+export function calculateDayEndBalances(
+  accounts: BalanceAccount[],
+  transactions: AccountBalanceTransaction[],
+  dates: string[],
+): Record<string, DayEndBalance> {
+  const result: Record<string, DayEndBalance> = {}
+  if (accounts.length === 0 || dates.length === 0) return result
+
+  const accountMap = new Map(accounts.map((account) => [account.id, account]))
+  const balances = Object.fromEntries(
+    accounts.map((account) => [account.id, Number(account.initial_balance)]),
+  )
+
+  const orderedDates = [...new Set(dates)].sort()
+  const orderedTransactions = [...transactions].sort((a, b) =>
+    a.transaction_date < b.transaction_date ? -1 : a.transaction_date > b.transaction_date ? 1 : 0,
+  )
+
+  let cursor = 0
+  for (const date of orderedDates) {
+    while (cursor < orderedTransactions.length && orderedTransactions[cursor].transaction_date <= date) {
+      applyTransactionToBalances(orderedTransactions[cursor], accountMap, balances)
+      cursor += 1
+    }
+
+    const snapshot: DayEndBalance = { ars: 0, usd: 0 }
+    for (const account of accounts) {
+      const balance = balances[account.id]
+      if (account.currency === "USD") snapshot.usd += balance
+      else snapshot.ars += balance
+    }
+    result[date] = snapshot
+  }
+
+  return result
 }
 
 export function getCreditCardDebt(balance: number): number {

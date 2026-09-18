@@ -12,11 +12,11 @@ export default async function SolicitudesPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="mb-4 font-serif text-base font-semibold">Ediciones pendientes</h2>
+        <h2 className="tri-section-heading mb-4">01 — Ediciones pendientes</h2>
         <PendingEditsSection pendingEdits={editsResult.data ?? []} />
       </div>
       <div>
-        <h2 className="mb-4 font-serif text-base font-semibold">Eliminaciones pendientes</h2>
+        <h2 className="tri-section-heading mb-4">02 — Eliminaciones pendientes</h2>
         <PendingRequests pendingDeletions={deletionsResult.data ?? []} />
       </div>
     </div>

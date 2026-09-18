@@ -91,14 +91,14 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-semibold">Miembros del equipo</h3>
+          <h3 className="tri-subheading">Miembros del equipo</h3>
           <p className="text-sm text-muted-foreground">{profiles.length} usuario{profiles.length !== 1 ? "s" : ""} registrado{profiles.length !== 1 ? "s" : ""}</p>
         </div>
         <InviteDialog />
       </div>
 
       {/* Role legend */}
-      <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
+      <div className="border bg-muted/20 p-4 space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Permisos por rol</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="flex items-start gap-2">
@@ -161,7 +161,7 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
             return (
               <div
                 key={profile.id}
-                className="flex items-center justify-between rounded-lg border bg-card p-4"
+                className="flex items-center justify-between border bg-card p-4"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <UserAvatarBadge
@@ -207,6 +207,7 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Eliminar a ${profile.full_name}`}
                       onClick={() => {
                         setUserToDelete(profile)
                         setDeleteDialogOpen(true)

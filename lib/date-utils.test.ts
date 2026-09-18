@@ -128,4 +128,28 @@ describe("date-utils", () => {
   it("formatDateTimeInTZ returns '-' for invalid input", () => {
     expect(formatDateTimeInTZ("not-a-date", "America/Argentina/Buenos_Aires")).toBe("-")
   })
+
+  // Un date-only no denota un instante. Leerlo como medianoche UTC lo corría al
+  // día anterior en Buenos Aires y le inventaba una hora.
+  it("formatDateTimeInTZ keeps a date-only value on its own day", () => {
+    expect(formatDateTimeInTZ("2026-09-15", "America/Argentina/Buenos_Aires")).toBe("15 sep 2026")
+  })
+
+  it("formatDateTimeInTZ omits the time for a date-only value", () => {
+    const formatted = formatDateTimeInTZ("2026-09-15", "America/Argentina/Buenos_Aires")
+    expect(formatted).not.toMatch(/\d{2}:\d{2}/)
+  })
+
+  it("formatDateTimeInTZ honours includeYear for a date-only value", () => {
+    expect(
+      formatDateTimeInTZ("2026-09-15", "America/Argentina/Buenos_Aires", { includeYear: false }),
+    ).toBe("15 sep")
+  })
+
+  it("formatDateTimeInTZ keeps converting a real timestamp to the target zone", () => {
+    // 2026-09-16T01:30Z es todavía el 15 por la noche en Buenos Aires.
+    expect(
+      formatDateTimeInTZ("2026-09-16T01:30:00.000Z", "America/Argentina/Buenos_Aires"),
+    ).toBe("15 sep 2026 22:30")
+  })
 })

@@ -382,7 +382,7 @@ export function AssetActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Acciones del activo"><MoreHorizontal className="h-4 w-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
           {canMutate && (
@@ -434,7 +434,7 @@ export function AssetActions({
       {/* Vender */}
       <Dialog open={sellOpen} onOpenChange={setSellOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Vender {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Vender {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleSell} className="space-y-4">
             {hasQuantity && (
               <div className="space-y-2">
@@ -473,22 +473,22 @@ export function AssetActions({
       {/* Swap */}
       <Dialog open={swapOpen} onOpenChange={setSwapOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Swap desde {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Swap desde {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleSwap} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a intercambiar (de {asset.quantity} {asset.ticker})</Label>
               <Input type="number" step="0.00000001" min="0" value={swapQtyFrom} onChange={(e) => setSwapQtyFrom(e.target.value)} required />
             </div>
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="space-y-2 border p-3">
               <Label className="text-xs">Cripto destino</Label>
               <div className="flex gap-2">
                 <Input value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }} placeholder="bitcoin, eth…" />
-                <Button type="button" variant="outline" size="icon" onClick={searchCoin} disabled={searching}>
+                <Button type="button" variant="outline" size="icon" aria-label="Buscar moneda" onClick={searchCoin} disabled={searching}>
                   {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>
               {swapResults.length > 0 && (
-                <div className="max-h-36 overflow-y-auto rounded-md border">
+                <div className="max-h-36 overflow-y-auto border">
                   {swapResults.map((c) => (
                     <button key={c.id} type="button" onClick={() => { setSwapCoin(c); setSwapToName(`${c.symbol} en spot`); setSwapResults([]); setSwapQuery("") }}
                       className="flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted">
@@ -511,7 +511,7 @@ export function AssetActions({
       {/* Mover */}
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Mover {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Mover {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleMove} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a mover (de {asset.quantity})</Label>
@@ -540,7 +540,7 @@ export function AssetActions({
       {/* Revaluar */}
       <Dialog open={revalueOpen} onOpenChange={setRevalueOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Revaluar {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Revaluar {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleRevalue} className="space-y-4">
             {isStated ? (
               <div className="grid grid-cols-2 gap-3">
@@ -567,7 +567,7 @@ export function AssetActions({
       {/* Comprar más */}
       <Dialog open={buyMoreOpen} onOpenChange={setBuyMoreOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Comprar más {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Comprar más {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleBuyMore} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad a comprar</Label>
@@ -617,7 +617,7 @@ export function AssetActions({
       {/* Gasto */}
       <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Gasto con {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Gasto con {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleExpense} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad gastada (de {asset.quantity}{asset.ticker ? ` ${asset.ticker}` : ""})</Label>
@@ -683,7 +683,7 @@ export function AssetActions({
       {/* Ingreso */}
       <Dialog open={incomeOpen} onOpenChange={setIncomeOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="font-serif">Ingreso en {asset.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-display">Ingreso en {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleIncome} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs">Cantidad recibida</Label>

@@ -25,11 +25,11 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
     return (
       <div className="flex flex-col">
         <Header title="Cartera" subtitle="Detalle de cartera de inversión" />
-        <div className="p-6">
-          <Card className="border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
+        <div className="p-4 sm:p-6 lg:p-8">
+          <Card className="border-destructive bg-card p-6">
             <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              <p className="text-red-900 dark:text-red-100">{detailResult.error || "Cartera no encontrada"}</p>
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              <p className="text-foreground">{detailResult.error || "Cartera no encontrada"}</p>
             </div>
           </Card>
           <Button asChild variant="ghost" size="sm" className="mt-4 gap-2">
@@ -49,7 +49,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           <Link href="/activos"><ArrowLeft className="h-4 w-4" /> Activos</Link>
         </Button>
       </Header>
-      <div className="space-y-6 p-6">
+      <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
         <CarteraDetailClient
           detail={detailResult.data}
           accounts={accounts}

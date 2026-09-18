@@ -29,12 +29,12 @@ export function SettingsUsuarios({ profiles, currentUserId }: SettingsUsuariosPr
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-serif text-lg font-semibold">Directorio</h3>
+        <h3 className="font-display text-lg font-semibold">Directorio</h3>
         <p className="text-sm text-muted-foreground">Miembros del hogar y sus roles</p>
       </div>
 
       {/* Role legend */}
-      <div className="rounded-lg border bg-muted/20 p-4 text-xs text-muted-foreground space-y-1">
+      <div className="border bg-muted/20 p-4 text-xs text-muted-foreground space-y-1">
         <p className="font-medium text-foreground mb-2">Permisos por rol</p>
         <p><span className="font-semibold text-expense">Admin</span> — acceso completo; gestiona usuarios, configuración y todos los datos</p>
         <p><span className="font-semibold text-income">Miembro</span> — crea y edita sus propios registros; las eliminaciones requieren aprobación</p>
@@ -73,7 +73,7 @@ export function SettingsUsuarios({ profiles, currentUserId }: SettingsUsuariosPr
           filtered.map((profile) => {
             const isCurrentUser = profile.id === currentUserId
             return (
-              <div key={profile.id} className="flex items-center justify-between rounded-lg border bg-card p-4">
+              <div key={profile.id} className="flex items-center justify-between border bg-card p-4">
                 <div className="flex items-center gap-3">
                   <UserAvatarBadge
                     name={profile.full_name}

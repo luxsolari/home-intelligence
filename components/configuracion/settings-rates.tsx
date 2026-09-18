@@ -296,7 +296,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-serif text-lg font-semibold">Cotizaciones y Criptomonedas</h3>
+        <h3 className="font-display text-lg font-semibold">Cotizaciones y Criptomonedas</h3>
         <p className="text-sm text-muted-foreground">Fuentes de datos, sincronizacion y activos trackeados</p>
       </div>
 
@@ -304,7 +304,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       <div className="space-y-3">
         <Label>Fuentes de datos</Label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border bg-muted/30 p-4">
+          <div className="border bg-muted/30 p-4">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <p className="text-sm font-medium">Dolar</p>
@@ -318,11 +318,11 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
                 </a>
                 <p className="text-[11px] text-muted-foreground">API gratuita, sin autenticacion</p>
               </div>
-              <span className="rounded border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
+              <span className="border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
             </div>
           </div>
 
-          <div className="rounded-lg border bg-muted/30 p-4">
+          <div className="border bg-muted/30 p-4">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <p className="text-sm font-medium">Criptomonedas</p>
@@ -336,7 +336,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
                 </a>
                 <p className="text-[11px] text-muted-foreground">API gratuita, precios en USD y ARS</p>
               </div>
-              <span className="rounded border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
+              <span className="border border-income/40 bg-income/20 px-2 py-0.5 text-[11px] font-medium text-income dark:bg-income/25 dark:border-income/45">Activo</span>
             </div>
           </div>
         </div>
@@ -373,7 +373,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
               key={rt.key}
               type="button"
               onClick={() => toggleType(rt.key)}
-              className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors ${
+              className={`flex items-center justify-between border px-3 py-2 text-sm transition-colors ${
                 trackedTypes.includes(rt.key)
                   ? "border-foreground/20 bg-foreground/5 font-medium"
                   : "border-dashed text-muted-foreground"
@@ -398,7 +398,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
               key={coin.id}
               type="button"
               onClick={() => toggleCrypto(coin.id)}
-              className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors ${
+              className={`flex items-center justify-between border px-3 py-2 text-sm transition-colors ${
                 trackedCryptos.includes(coin.id)
                   ? "border-foreground/20 bg-foreground/5 font-medium"
                   : "border-dashed text-muted-foreground"
@@ -432,13 +432,13 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
               }}
             />
             {showSearchDropdown && (
-              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-background p-1 shadow-lg">
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto border border-foreground bg-background p-1">
                 {searchResults.map((coin) => (
                   <button
                     key={coin.id}
                     type="button"
                     onClick={() => handleSelectSearchResult(coin)}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                    className="flex w-full items-center justify-between px-2 py-1.5 text-left text-sm hover:bg-muted"
                   >
                     <span>{coin.name}</span>
                     <span className="font-mono text-xs text-muted-foreground">{coin.symbol} · {coin.id}</span>
@@ -463,19 +463,19 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
         </div>
 
         {customCryptoValidated && (
-          <div className="rounded-md border border-income/40 bg-income/10 px-3 py-2 text-xs text-income">
+          <div className="border border-income/40 bg-income/10 px-3 py-2 text-xs text-income">
             {customCryptoValidated}
           </div>
         )}
 
         {customCryptoError && (
-          <div className="flex items-center gap-2 rounded-md border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+          <div className="flex items-center gap-2 border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
             <AlertCircle className="h-4 w-4" /> {customCryptoError}
           </div>
         )}
 
         {customCryptos.length > 0 && (
-          <div className="space-y-2 rounded-md border p-3">
+          <div className="space-y-2 border p-3">
             {customCryptos.map((coin) => (
               <div key={coin.id} className="grid gap-2 sm:grid-cols-[1.2fr_120px_1fr_auto]">
                 <Input
@@ -514,7 +514,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       </div>
 
       {saveError && (
-        <div className="flex items-center gap-2 rounded-md border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+        <div className="flex items-center gap-2 border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
           <AlertCircle className="h-4 w-4" /> {saveError}
         </div>
       )}

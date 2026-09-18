@@ -4,7 +4,7 @@ import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TopTransactions } from "@/components/dashboard/top-transactions"
 import { BalanceSummary } from "@/components/dashboard/balance-summary"
-import { VerazAlert } from "@/components/dashboard/veraz-alert"
+import { UpcomingMilestones } from "@/components/dashboard/upcoming-milestones"
 import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-widget"
 import { NetWorthCard } from "@/components/dashboard/net-worth-card"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
@@ -13,8 +13,9 @@ import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearl
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investments"
+import { getUpcomingMilestones } from "@/lib/actions/upcoming-milestones"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getGlobalSetting, getSetting } from "@/lib/actions/settings"
+import { getSetting } from "@/lib/actions/settings"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
 import {
   calculateExpenseRate,
@@ -27,18 +28,11 @@ import {
   resolveProjectionModel,
   resolveProjectionSensitivity,
 } from "@/lib/projections"
-import { formatDateCompactAR } from "@/lib/utils"
 import {
   DEFAULT_TIMEZONE,
-  addDaysToDateOnly,
-  addDaysToDateTime,
-  daysUntilDateOnly,
-  daysUntilDateTime,
   formatDateTimeInTZ,
   getDateOnlyInTZ,
-  normalizeDateOnly,
   parseDateOnly,
-  parseFlexibleDateTime,
 } from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
@@ -355,8 +349,6 @@ export default async function DashboardPage() {
     cryptoHistoryResult,
     accountsResult,
     cumulativeResult,
-    lastVerazCheck,
-    verazIntervalSetting,
     projectionModelSetting,
     projectionSensitivitySetting,
     projectionIncludeTransfersSetting,
@@ -365,6 +357,7 @@ export default async function DashboardPage() {
     trackedCryptosSetting,
     customCryptosSetting,
     investmentOverviewResult,
+    upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getTopTransactionsByAmount({
@@ -381,16 +374,18 @@ export default async function DashboardPage() {
     getCryptoPriceHistory(5000),
     getAccountsWithBalances(),
     getCumulativeBalance(),
-    getSetting("ultimo_veraz"),
-    getSetting("veraz_interval_days"),
-    getGlobalSetting("projection_model"),
-    getGlobalSetting("projection_sensitivity"),
-    getGlobalSetting("projection_include_transfers"),
-    getGlobalSetting("projection_include_scheduled_expenses"),
+    // `getSetting` resuelve primero la preferencia de quien mira y cae al valor
+    // del hogar: la configuración de administración fija el predeterminado y
+    // cada integrante puede apartarse desde las fichas del resumen.
+    getSetting("projection_model"),
+    getSetting("projection_sensitivity"),
+    getSetting("projection_include_transfers"),
+    getSetting("projection_include_scheduled_expenses"),
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
     getInvestmentOverview(),
+    getUpcomingMilestones({ limit: 6 }),
   ])
 
   const exchangeRatesResult = initialExchangeRatesResult
@@ -400,8 +395,6 @@ export default async function DashboardPage() {
     ...account,
     balance: accountsResult.balances[account.id] ?? Number(account.initial_balance),
   }))
-
-  const verazInterval = verazIntervalSetting ? parseInt(verazIntervalSetting) : 90
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
   const trackedCoinIds = (trackedCryptosSetting || "")
     .split(",")
@@ -434,6 +427,10 @@ export default async function DashboardPage() {
   const balance = currentIncome - currentBalanceExpenses
   const lastIncome = lastMonthTotals?.income.ars || 0
   const lastOperatingExpenses = lastMonthTotals?.expense.ars || 0
+  // Neto del mes anterior, con la misma definición que `balance`, para que la
+  // ficha del mes tenga contra qué compararse.
+  const lastMonthNetARS =
+    lastIncome - lastOperatingExpenses - (lastMonthTotals?.transfer_deducting?.ars || 0)
 
   const daysInMonth = new Date(currentYear, currentMonth, 0).getDate()
   const projectionModel = resolveProjectionModel(projectionModelSetting, "prorated_current")
@@ -610,27 +607,8 @@ export default async function DashboardPage() {
   }
 
   // Calculate days until next Veraz check using configured interval
-  let daysUntilNext = verazInterval
-  let formattedLastVerazCheck = lastVerazCheck || "No registrado"
-  if (lastVerazCheck) {
-    const parsedLastCheck = parseFlexibleDateTime(lastVerazCheck)
-    if (parsedLastCheck) {
-      formattedLastVerazCheck = formatDateCompactAR(parsedLastCheck)
-    }
-
-    const isDateTime = lastVerazCheck.includes("T")
-    const nextCheckDateTime = isDateTime ? addDaysToDateTime(lastVerazCheck, verazInterval) : null
-    const normalizedLastCheck = normalizeDateOnly(lastVerazCheck)
-    const nextCheckDateOnly = !isDateTime ? addDaysToDateOnly(normalizedLastCheck, verazInterval) : null
-    const calculatedDays = nextCheckDateTime
-      ? daysUntilDateTime(nextCheckDateTime.toISOString(), now)
-      : nextCheckDateOnly
-        ? daysUntilDateOnly(nextCheckDateOnly, now)
-        : null
-    if (calculatedDays !== null) {
-      daysUntilNext = calculatedDays
-    }
-  }
+  const upcomingMilestones = upcomingMilestonesResult.data
+  const todayDateOnly = getDateOnlyInTZ(now, userTimezone)
 
   const latestExchangeTimestamp = exchangeRates
     .map((rate) => rate.created_at)
@@ -702,37 +680,39 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col">
       <AutoSyncOnLoad enabled />
-      <Header title="Dashboard" subtitle="Resumen de tus finanzas personales" />
+      <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
 
-      <div className="space-y-6 p-6">
-        {/* Veraz Alert */}
-        <VerazAlert lastCheck={formattedLastVerazCheck} daysUntilNext={daysUntilNext} />
+      <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">
+        <section aria-labelledby="resumen-posicion" className="space-y-5">
+          <h2 id="resumen-posicion" className="tri-section-heading">01 — Posición y resultado</h2>
+          <NetWorthCard breakdown={netWorthBreakdown} />
+          <KPICards
+            data={kpiData}
+            cumulativeBalance={cumulativeBalance}
+            prevMonthLabel={prevMonthLabel}
+            prevMonthClosingARS={prevMonthClosingARS}
+            lastMonthNetARS={lastMonthNetARS}
+          />
+        </section>
 
-        <NetWorthCard breakdown={netWorthBreakdown} />
-
-        {/* KPI Cards */}
-        <KPICards
-          data={kpiData}
-          cumulativeBalance={cumulativeBalance}
-          prevMonthLabel={prevMonthLabel}
-          currentMonthNetARS={currentMonthNetARS}
-          prevMonthClosingARS={prevMonthClosingARS}
-        />
-
-        {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column - reduced width to give quote panels more room */}
-          <div className="space-y-6 lg:col-span-6">
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <section aria-labelledby="resumen-movimiento" className="min-w-0 space-y-5">
+            <h2 id="resumen-movimiento" className="tri-section-heading">02 — Movimiento</h2>
             <RecentTransactions transactions={formattedTransactions} />
-            <TopTransactions
-              initialTransactions={formattedTopTransactions}
-              initialScope="month"
-            />
+            <TopTransactions initialTransactions={formattedTopTransactions} initialScope="month" />
             <BalanceSummary data={balanceData} />
-          </div>
+          </section>
 
-          {/* Right Column - wider for quote panel content density */}
-          <div className="space-y-6 lg:col-span-6">
+          <section aria-labelledby="resumen-cuentas" className="min-w-0 space-y-5">
+            <h2 id="resumen-cuentas" className="tri-section-heading">03 — Cuentas y próximos hitos</h2>
+            <AccountsSummaryWidget accounts={dashboardAccounts} />
+            <UpcomingMilestones milestones={upcomingMilestones} today={todayDateOnly} />
+          </section>
+        </div>
+
+        <section aria-labelledby="resumen-cotizaciones" className="space-y-5">
+          <h2 id="resumen-cotizaciones" className="tri-section-heading">04 — Cotizaciones</h2>
+          <div className="grid items-start gap-6 xl:grid-cols-2">
             <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
             <CryptoPricesPanel
               refreshInterval={refreshInterval}
@@ -741,9 +721,8 @@ export default async function DashboardPage() {
               lastUpdated={latestCryptoUpdated}
               trackedCoinIds={trackedCoinIds}
             />
-            <AccountsSummaryWidget accounts={dashboardAccounts} />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

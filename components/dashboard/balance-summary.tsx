@@ -26,7 +26,7 @@ export function BalanceSummary({ data }: BalanceSummaryProps) {
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
           <BarChart3 className="shrink-0 h-10 w-10 text-muted-foreground" />
-          <CardTitle className="font-serif text-base font-bold">Balance Anual {data.year}</CardTitle>
+          <CardTitle className="font-display text-base font-bold">Balance Anual {data.year}</CardTitle>
         </div>
       </CardHeader>
       <CardContent className="pt-0 flex flex-col flex-1">

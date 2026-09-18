@@ -110,7 +110,7 @@ export function CashFlowDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">{isDeposit ? "Depositar en cartera" : "Retirar de cartera"}</DialogTitle>
+          <DialogTitle className="font-display">{isDeposit ? "Depositar en cartera" : "Retirar de cartera"}</DialogTitle>
           <DialogDescription>
             {isDeposit
               ? "Transferir efectivo de una cuenta hacia la cartera de inversión."

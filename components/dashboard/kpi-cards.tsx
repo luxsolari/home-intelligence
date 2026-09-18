@@ -1,7 +1,7 @@
 import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Wallet, CircleHelp } from "lucide-react"
+import { Wallet, CircleHelp, ArrowUpRight, ArrowDownRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ProjectionModel } from "@/lib/projections"
 import { SaldoActualCard } from "@/components/dashboard/saldo-actual-card"
@@ -55,7 +55,7 @@ function KPICard({
             </div>
             <p
               className={cn(
-                "privacy-sensitive whitespace-nowrap font-serif text-2xl font-bold tracking-tight [font-variant-numeric:tabular-nums]",
+                "privacy-sensitive whitespace-nowrap font-mono text-2xl font-bold tracking-tight tabular-nums",
                 resolvedValueVariant === "income" && "text-income",
                 resolvedValueVariant === "expense" && "text-expense",
               )}
@@ -77,7 +77,7 @@ function KPICard({
           </div>
           <div
             className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+              "flex h-10 w-10 shrink-0 items-center justify-center",
               variant === "income" && "bg-income/10 text-income",
               variant === "expense" && "bg-expense/10 text-expense",
               variant === "default" && "bg-muted text-muted-foreground",
@@ -112,16 +112,16 @@ interface KPICardsProps {
     incomeChange: number | null
     expenseChange: number | null
   }
+  lastMonthNetARS?: number
   cumulativeBalance?: {
     balance: { ars: number; usd_oficial: number; usd_crypto: number }
     firstTransactionDate: string | null
   } | null
   prevMonthLabel?: string
-  currentMonthNetARS?: number
   prevMonthClosingARS?: number
 }
 
-export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", currentMonthNetARS, prevMonthClosingARS }: KPICardsProps) {
+export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMonthClosingARS, lastMonthNetARS }: KPICardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
@@ -138,14 +138,35 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", current
         <SaldoActualCard
           cumulativeBalance={cumulativeBalance ?? null}
           prevMonthLabel={prevMonthLabel}
-          currentMonthNetARS={currentMonthNetARS}
           prevMonthClosingARS={prevMonthClosingARS}
         />
         <KPICard
-          title="Balance del mes"
+          title="Neto del mes"
           titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que impactan balance)."
           value={formatCurrency(data.balance)}
-          subtitle={data.balance >= 0 ? "Superávit" : "Déficit"}
+          subtitle={
+            <div className="space-y-2">
+              <span>{data.balance >= 0 ? "Superávit" : "Déficit"}</span>
+              {/* Antes se mostraban dos importes y una flecha sin decir cuál era
+                  cuál. La comparación va en palabras: un solo número, y la frase
+                  dice de qué mes habla y en qué dirección. */}
+              {lastMonthNetARS !== undefined && lastMonthNetARS !== data.balance && (
+                <div className="flex items-start gap-1.5 border-t border-border/60 pt-2">
+                  {data.balance > lastMonthNetARS ? (
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-income" />
+                  ) : (
+                    <ArrowDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-expense" />
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    <span className="privacy-sensitive font-mono font-semibold tabular-nums text-foreground">
+                      {formatCurrency(Math.abs(data.balance - lastMonthNetARS))}
+                    </span>{" "}
+                    {data.balance > lastMonthNetARS ? "más" : "menos"} que en {prevMonthLabel}
+                  </span>
+                </div>
+              )}
+            </div>
+          }
           icon={<Wallet className="h-5 w-5" />}
           variant="default"
           valueVariant={data.balance < 0 ? "expense" : "default"}

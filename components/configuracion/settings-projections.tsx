@@ -124,25 +124,25 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
     <div className="space-y-6">
       <LoadingOverlay active={saving} />
       <div>
-        <h3 className="font-serif text-lg font-semibold">Proyecciones</h3>
+        <h3 className="font-display text-lg font-semibold">Proyecciones</h3>
         <p className="text-sm text-muted-foreground">
-          Configuración global del hogar para Ahorro estimado y Gasto estimado en el dashboard.
+          Valores predeterminados del hogar para Ahorro estimado y Gasto estimado en el resumen.
         </p>
       </div>
 
-      <div className="rounded-md border border-border bg-muted/30 p-4">
+      <div className="border border-border bg-muted/30 p-4">
         <p className="text-sm font-medium">Supuestos de cálculo</p>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
           <li>Ahorro estimado y Gasto estimado usan el mismo modelo, sensibilidad y transferencias: son dos vistas (ahorro vs. gasto) de una única proyección, no configuraciones independientes.</li>
           <li>La sensibilidad solo afecta el modelo <strong>Extrapolación mensual</strong>.</li>
           <li>Las transferencias a reservas <strong>nunca</strong> se incluyen en las proyecciones, incluso cuando el toggle está activado (son dinero que se está guardando).</li>
           <li>Cuando “Incluir gastos programados” está activo, los movimientos programados (Bola de Cristal) del resto del mes actúan como piso del gasto proyectado — nunca se suman al valor estadístico, para no contar un mismo gasto dos veces.</li>
-          <li>Esta configuración es global: aplica a todo el hogar, no a cada usuario por separado.</li>
+          <li>Esta configuración fija el <strong>predeterminado del hogar</strong>. Cada integrante puede apartarse desde las fichas de «Proyección de cierre» en el resumen, y esa preferencia sólo afecta su propia vista.</li>
         </ul>
       </div>
 
       <div className="space-y-4">
-        <div className="space-y-2 rounded-md border border-border p-4">
+        <div className="space-y-2 border border-border p-4">
           <Label htmlFor="projection-model">Modelo de proyección</Label>
           <Select value={projectionModel} onValueChange={(value) => setProjectionModel(value as ProjectionModel)}>
             <SelectTrigger id="projection-model">
@@ -158,8 +158,8 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           <p className="text-xs text-muted-foreground">Predeterminado: <strong>Extrapolación mensual</strong>.</p>
         </div>
 
-        <div className="space-y-3 rounded-md border border-border p-4">
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+        <div className="space-y-3 border border-border p-4">
+          <div className="flex items-center justify-between border border-border/60 bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">Incluir transferencias (excepto a reservas)</span>
             <Switch
               checked={includeTransfers}
@@ -171,7 +171,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
             Predeterminado: <strong>Sí</strong>. Las transferencias a reservas se excluyen automáticamente.
           </p>
 
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <div className="flex items-center justify-between border border-border/60 bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">Incluir gastos programados (Bola de Cristal)</span>
             <Switch
               checked={includeScheduledExpenses}
@@ -185,7 +185,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
           </p>
         </div>
 
-        <div className="space-y-2 rounded-md border border-border p-4">
+        <div className="space-y-2 border border-border p-4">
           <Label htmlFor="projection-sensitivity">Sensibilidad</Label>
           <Select
             value={projectionSensitivity}
@@ -219,7 +219,7 @@ export function SettingsProjections({ settings }: SettingsProjectionsProps) {
       </div>
 
       {saveError && (
-        <div className="flex items-center gap-2 rounded-md border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+        <div className="flex items-center gap-2 border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
           <AlertCircle className="h-4 w-4" /> {saveError}
         </div>
       )}

@@ -38,10 +38,10 @@ interface ExchangeRateFormProps {
 }
 
 const RATE_CONFIG = [
-  { key: "oficial", type: "usd_oficial", label: "USD Oficial", color: "bg-blue-500" },
-  { key: "crypto", type: "usd_crypto", label: "USD Crypto", color: "bg-orange-500" },
-  { key: "tarjeta", type: "usd_tarjeta", label: "USD Tarjeta", color: "bg-purple-500" },
-  { key: "mep", type: "usd_mep", label: "USD MEP", color: "bg-emerald-500" },
+  { key: "oficial", type: "usd_oficial", label: "USD Oficial" },
+  { key: "crypto", type: "usd_crypto", label: "USD Crypto" },
+  { key: "tarjeta", type: "usd_tarjeta", label: "USD Tarjeta" },
+  { key: "mep", type: "usd_mep", label: "USD MEP" },
 ] as const
 
 export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
@@ -55,13 +55,6 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
   const [liveError, setLiveError] = useState<string | null>(null)
   const [liveWarning, setLiveWarning] = useState<string | null>(null)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
-
-  const colorMap: Record<string, string> = {
-    "bg-blue-500": "#3b82f6",
-    "bg-orange-500": "#f97316",
-    "bg-purple-500": "#a855f7",
-    "bg-emerald-500": "#10b981",
-  }
 
   const formatCurrency = (value: number) => 
     new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(value)
@@ -219,7 +212,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
       {/* Live rates panel */}
       <Card className="p-6">
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               {liveError ? (
                 <WifiOff className="h-4 w-4 text-muted-foreground" />
@@ -227,7 +220,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
                 <Wifi className="h-4 w-4 text-income" />
               )}
               <div>
-                <h3 className="font-serif text-lg font-semibold">Cotizaciones en Vivo</h3>
+                <h3 className="font-display text-lg font-semibold">Cotizaciones en Vivo</h3>
                 <p className="text-sm text-muted-foreground">
                   Datos de dolarapi.com
                   {lastFetched && (
@@ -239,7 +232,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${fetchingLive ? "animate-spin" : ""}`} />
                 Refrescar
@@ -252,13 +245,13 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
           </div>
 
           {liveWarning && !liveError && (
-            <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs text-foreground">
+            <div className="border border-primary/40 bg-primary/5 p-3 text-xs text-foreground">
               {liveWarning}
             </div>
           )}
 
           {liveError ? (
-            <div className="rounded-lg border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
+            <div className="border border-dashed border-muted-foreground/25 p-4 text-center text-sm text-muted-foreground">
               {liveError}
             </div>
           ) : liveRates.length > 0 ? (
@@ -276,17 +269,16 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
                     type="button"
                     key={config.type}
                     onClick={() => handleApplyLiveRate(config.type, config.key)}
-                    className="group relative rounded-lg border bg-card p-4 text-left transition-colors hover:border-foreground/20 hover:bg-muted/50"
+                    className="group relative border bg-card p-4 text-left transition-colors hover:border-foreground/20 hover:bg-muted/50"
                   >
                     <div className="mb-1 flex items-center gap-2">
-                      <div className={`h-2 w-2 rounded-full ${config.color}`} />
+                      <div className="h-2 w-2 rounded-full bg-foreground" />
                       <span className="text-xs font-medium text-muted-foreground">{config.label}</span>
                     </div>
-                    <div className="mb-2 h-8 w-full border-b border-border pb-1">
+                    <div className="mb-2 h-8 w-full border-b border-border pb-1 text-foreground">
                       {live.sparkline && live.sparkline.length > 1 ? (
                         <SparklineChart
                           data={live.sparkline.map((value, idx) => ({ value, date: String(idx) }))}
-                          color={colorMap[config.color] || "#10b981"}
                           height={24}
                           emphasizeVariation
                         />
@@ -342,9 +334,9 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
 
               {/* Blue rate as extra info */}
               {blueRate && (
-                <div className="rounded-lg border border-dashed bg-card p-4">
+                <div className="border border-dashed bg-card p-4">
                   <div className="mb-1 flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-sky-500" />
+                    <div className="h-2 w-2 rounded-full bg-muted-foreground" />
                     <span className="text-xs font-medium text-muted-foreground">USD Blue</span>
                   </div>
                   <div className="flex items-baseline gap-2">
@@ -364,7 +356,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
           ) : null}
 
           {liveRates.length > 0 && (
-            <div className="flex items-center justify-between border-t pt-3">
+            <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
                 Hace click en una cotizacion para aplicarla al formulario, o usa los botones de arriba.
               </p>
@@ -381,7 +373,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
         <Card className="p-6">
           <div className="space-y-6">
             <div>
-              <h3 className="font-serif text-lg font-semibold">Cotizaciones Guardadas</h3>
+              <h3 className="font-display text-lg font-semibold">Cotizaciones Guardadas</h3>
               <p className="text-sm text-muted-foreground">Ajusta manualmente o aplica valores en vivo y guarda</p>
             </div>
 
@@ -392,7 +384,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
                   <div key={config.key} className="space-y-2">
                     <div className="flex items-center justify-between">
                       <Label htmlFor={config.key} className="flex items-center gap-2">
-                        <div className={`h-2 w-2 rounded-full ${config.color}`} />
+                        <div className="h-2 w-2 rounded-full bg-foreground" />
                         {config.label}
                       </Label>
                       {diff !== null && diff !== 0 && (

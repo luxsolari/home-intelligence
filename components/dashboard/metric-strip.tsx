@@ -52,7 +52,7 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
       </span>
       <span
         className={cn(
-          "privacy-sensitive whitespace-nowrap font-serif text-base font-bold tracking-tight [font-variant-numeric:tabular-nums]",
+          "privacy-sensitive whitespace-nowrap font-mono text-base font-bold tracking-tight tabular-nums",
           item.variant === "income" ? "text-income" : "text-expense",
         )}
       >

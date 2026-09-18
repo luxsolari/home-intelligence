@@ -1,13 +1,13 @@
 "use client"
 
 import type { CSSProperties } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import { useTimeFormat } from "@/components/providers/time-format-context"
-import { normalizeDateOnly, parseDateOnlyToLocalDate } from "@/lib/date-utils"
+import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {
@@ -34,10 +34,10 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
   const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
   const transactionDateTime = transaction.transaction_occurred_at || normalizedTransactionDate
-  const transactionDateTimeParsed = new Date(transactionDateTime)
-  const transactionLocalDate = Number.isNaN(transactionDateTimeParsed.getTime())
-    ? parseDateOnlyToLocalDate(normalizedTransactionDate)
-    : transactionDateTimeParsed
+  // `new Date("YYYY-MM-DD")` daría medianoche UTC y nunca sería NaN, así que el
+  // respaldo anterior jamás corría; parseFlexibleDateTime ancla el date-only al
+  // mediodía local y deja el ISO intacto.
+  const transactionLocalDate = parseFlexibleDateTime(transactionDateTime)
   const createdAtDate = new Date(transaction.created_at)
   const isEarlyRegistration =
     !!transactionLocalDate &&
@@ -71,7 +71,10 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-[90vw] md:max-w-[600px]" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg break-words">{transaction.description}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-display text-lg break-words">{transaction.description}</DialogTitle>
+          <DialogDescription>
+            Detalle financiero, fechas y registro de la transacción.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">

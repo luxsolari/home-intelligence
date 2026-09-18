@@ -34,7 +34,7 @@ export function VerazAlert({ lastCheck, daysUntilNext }: VerazAlertProps) {
         </div>
         <div className="text-right">
           <p
-            className={cn("font-serif text-2xl font-bold", isUrgent && "text-expense", isWarning && "text-primary")}
+            className={cn("font-mono text-2xl font-bold tabular-nums", isUrgent && "text-expense", isWarning && "text-primary")}
           >
             {daysUntilNext}
           </p>

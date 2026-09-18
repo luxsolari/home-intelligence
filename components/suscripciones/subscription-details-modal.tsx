@@ -1,7 +1,7 @@
 "use client"
 
 import type { CSSProperties } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { cn, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, normalizeDateOnly, daysUntilDateOnly, daysUntilDateTime } from "@/lib/date-utils"
@@ -52,7 +52,8 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
-          <DialogTitle className="privacy-sensitive font-serif text-lg">{subscription.service_name}</DialogTitle>
+          <DialogTitle className="privacy-sensitive font-display text-lg">{subscription.service_name}</DialogTitle>
+          <DialogDescription>Resumen de costos, estado, renovación y metadatos de la suscripción.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
@@ -67,7 +68,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
                 className={cn(
                   "text-xs",
                   isTrialEnding
-                    ? "border-red-400 bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
+                    ? "border-destructive bg-destructive text-destructive-foreground"
                     : "",
                 )}
               >
@@ -131,7 +132,7 @@ export function SubscriptionDetailsModal({ subscription, open, onOpenChange }: S
               {subscription.status === "en_prueba" && trialValue && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Fin de prueba</span>
-                  <span className={cn("privacy-sensitive", isTrialEnding && "font-semibold text-red-500")}>
+                  <span className={cn("privacy-sensitive", isTrialEnding && "font-semibold text-destructive")}>
                     {formatDateTimeInTZ(trialValue, timezone, { timeFormat })}
                     {daysUntilTrial !== null && (
                       <span className="ml-1 text-xs text-muted-foreground">({daysUntilTrial}d)</span>

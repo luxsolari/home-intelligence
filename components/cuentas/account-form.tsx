@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -19,15 +19,7 @@ import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
 import type { CurrencyAmounts } from "@/lib/multi-currency-utils"
 import type { ExchangeRate } from "@/lib/types"
-
-export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
-  cash:           "Efectivo",
-  bank:           "Cuenta Bancaria",
-  digital_wallet: "Billetera Digital",
-  credit_card:    "Tarjeta de Crédito",
-  savings:        "Reserva",
-  legacy:         "Legado",
-}
+import { ACCOUNT_TYPE_LABELS } from "@/lib/account-labels"
 
 interface AccountFormProps {
   account?: Account
@@ -115,6 +107,11 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{account ? "Editar Cuenta" : "Nueva Cuenta"}</DialogTitle>
+          <DialogDescription>
+            {account
+              ? "Actualiza la identidad y el comportamiento financiero de la cuenta."
+              : "Registra una cuenta y define cómo participa en los balances del hogar."}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -199,7 +196,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
                 name="color"
                 type="color"
                 defaultValue={account?.color ?? "#6B7280"}
-                className="h-10 w-16 cursor-pointer rounded-md border p-1"
+                className="h-10 w-16 cursor-pointer border p-1"
               />
               <span className="text-sm text-muted-foreground">Color para identificar la cuenta</span>
             </div>
@@ -215,7 +212,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-4 border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="impacts_balance">Impacta en el balance</Label>
               <p className="text-xs text-muted-foreground">
@@ -229,7 +226,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-4 border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="is_active">Cuenta activa</Label>
               <p className="text-xs text-muted-foreground">
@@ -244,7 +241,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
           </div>
 
           {selectedType === "credit_card" && (
-            <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
+            <p className="bg-muted/50 p-3 text-xs text-muted-foreground">
               En tarjetas, un saldo negativo representa deuda y uno positivo representa crédito a favor.
             </p>
           )}

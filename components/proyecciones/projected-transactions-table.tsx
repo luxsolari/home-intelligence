@@ -65,7 +65,7 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
 
   if (transactions.length === 0) {
     return (
-      <div className="flex items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
+      <div className="flex items-center justify-center border border-dashed border-border py-16 text-center">
         <p className="text-sm text-muted-foreground">No hay proyecciones para este mes.</p>
       </div>
     )
@@ -73,7 +73,7 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
 
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="overflow-x-auto border border-border">
         <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5">
           <TableHeader>
             <TableRow className="bg-muted/40">

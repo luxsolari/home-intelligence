@@ -161,6 +161,14 @@ export function formatDateTimeInTZ(
   options: { includeYear?: boolean; timeFormat?: string } = {},
 ): string {
   const { includeYear = true, timeFormat = "24h" } = options
+
+  // Un valor date-only no denota un instante, así que no tiene hora que mostrar
+  // en ninguna zona. `new Date("YYYY-MM-DD")` lo leería como medianoche UTC y
+  // lo correría al día anterior en Buenos Aires, inventando además una hora.
+  if (typeof input === "string" && isDateOnlyString(input)) {
+    return formatDateOnlyCompactAR(input, { includeYear })
+  }
+
   const date = toSafeDate(input)
   if (Number.isNaN(date.getTime())) return "-"
 

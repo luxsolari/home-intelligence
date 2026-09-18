@@ -133,10 +133,10 @@ export default function AboutPage() {
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
-              <span className="font-serif text-xs font-bold text-primary-foreground">H</span>
+            <div className="flex h-7 w-7 items-center justify-center bg-primary">
+              <span className="font-display text-xs font-bold text-primary-foreground">H</span>
             </div>
-            <span className="font-serif font-bold">{APP_NAME}</span>
+            <span className="font-display font-bold">{APP_NAME}</span>
             <span className="font-mono text-xs text-muted-foreground">v{APP_VERSION}</span>
           </div>
           <Link
@@ -152,7 +152,7 @@ export default function AboutPage() {
       <main className="mx-auto max-w-4xl px-6 py-12">
         {/* Hero */}
         <div className="mb-14 space-y-3">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">Notas de versión</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight">Notas de versión</h1>
           <p className="text-muted-foreground max-w-2xl">
             Seguí la evolución de {APP_NAME} — todas las novedades, mejoras y correcciones de cada versión, organizadas
             cronológicamente.

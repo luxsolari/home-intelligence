@@ -6,6 +6,7 @@ import type { Area } from "react-easy-crop"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -87,10 +88,11 @@ export function AvatarCropDialog({ imageSrc, open, onClose, onConfirm }: AvatarC
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Recortar foto de perfil</DialogTitle>
+          <DialogDescription>Ajustá el encuadre y el nivel de zoom antes de guardar la imagen.</DialogDescription>
         </DialogHeader>
 
         {/* Crop area */}
-        <div className="relative h-72 w-full overflow-hidden rounded-lg bg-black">
+        <div className="relative h-72 w-full overflow-hidden bg-black">
           <Cropper
             image={imageSrc}
             crop={crop}

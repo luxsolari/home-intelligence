@@ -3,6 +3,7 @@ import {
   aggregateGlobalTotals,
   buildImpactsBalanceMap,
   calculateAccountBalances,
+  calculateDayEndBalances,
   getBalancePerimeterTransferFactor,
   getCreditCardDebt,
   getGlobalBalanceFactor,
@@ -215,6 +216,75 @@ describe("calculateAccountBalances", () => {
     )
 
     expect(balances.inactive).toBe(75)
+  })
+})
+
+describe("calculateDayEndBalances", () => {
+  const ars = account({ id: "ars-1", currency: "ARS", initial_balance: 1000, initial_balance_date: "2026-01-01" })
+  const usd = account({ id: "usd-1", currency: "USD", initial_balance: 50, initial_balance_date: "2026-01-01" })
+
+  const movements = [
+    { transaction_type: "expense" as const, transaction_date: "2026-03-02", account_id: "ars-1", destination_account_id: null, amount_ars: 200, amount_usd_oficial: 0 },
+    { transaction_type: "income" as const,  transaction_date: "2026-03-04", account_id: "ars-1", destination_account_id: null, amount_ars: 500, amount_usd_oficial: 0 },
+    { transaction_type: "expense" as const, transaction_date: "2026-03-04", account_id: "usd-1", destination_account_id: null, amount_ars: 0,   amount_usd_oficial: 20 },
+  ]
+
+  it("acumula el saldo de cierre de cada día pedido", () => {
+    const result = calculateDayEndBalances([ars], movements, ["2026-03-02", "2026-03-04"])
+    expect(result["2026-03-02"].ars).toBe(800)
+    expect(result["2026-03-04"].ars).toBe(1300)
+  })
+
+  it("arrastra el saldo a un día sin movimientos", () => {
+    const result = calculateDayEndBalances([ars], movements, ["2026-03-03"])
+    expect(result["2026-03-03"].ars).toBe(800)
+  })
+
+  it("devuelve el saldo inicial para una fecha anterior a todo movimiento", () => {
+    const result = calculateDayEndBalances([ars], movements, ["2026-02-01"])
+    expect(result["2026-02-01"].ars).toBe(1000)
+  })
+
+  it("mantiene cada moneda separada, sin convertir", () => {
+    const result = calculateDayEndBalances([ars, usd], movements, ["2026-03-04"])
+    expect(result["2026-03-04"]).toEqual({ ars: 1300, usd: 30 })
+  })
+
+  it("no depende del orden en que lleguen las fechas ni las transacciones", () => {
+    const shuffled = [movements[2], movements[0], movements[1]]
+    const result = calculateDayEndBalances([ars], shuffled, ["2026-03-04", "2026-03-02"])
+    expect(result["2026-03-02"].ars).toBe(800)
+    expect(result["2026-03-04"].ars).toBe(1300)
+  })
+
+  it("ignora movimientos anteriores a la fecha de saldo inicial de la cuenta", () => {
+    const late = account({ id: "ars-1", currency: "ARS", initial_balance: 1000, initial_balance_date: "2026-03-03" })
+    const result = calculateDayEndBalances([late], movements, ["2026-03-04"])
+    // El gasto del 02 queda fuera del perímetro; sólo entra el ingreso del 04.
+    expect(result["2026-03-04"].ars).toBe(1500)
+  })
+
+  it("ignora la conciliación inicial, que ya está en el saldo inicial", () => {
+    const opening = [
+      { transaction_type: "income" as const, transaction_date: "2026-01-01", account_id: "ars-1", destination_account_id: null, amount_ars: 1000, amount_usd_oficial: 0, is_account_opening_balance: true },
+    ]
+    const result = calculateDayEndBalances([ars], opening, ["2026-01-01"])
+    expect(result["2026-01-01"].ars).toBe(1000)
+  })
+
+  it("acredita la cuenta destino de una pseudotransferencia", () => {
+    const target = account({ id: "ars-2", currency: "ARS", initial_balance: 0, initial_balance_date: "2026-01-01" })
+    const payment = [
+      { transaction_type: "expense" as const, transaction_date: "2026-03-05", account_id: "ars-1", destination_account_id: "ars-2", amount_ars: 300, amount_usd_oficial: 0 },
+    ]
+    const result = calculateDayEndBalances([ars, target], payment, ["2026-03-05"])
+    // Sale de una cuenta y entra en la otra: el total combinado no se mueve.
+    expect(result["2026-03-05"].ars).toBe(1000)
+  })
+
+  it("devuelve un objeto vacío sin cuentas o sin fechas", () => {
+    expect(calculateDayEndBalances([], movements, ["2026-03-04"])).toEqual({})
+    expect(calculateDayEndBalances([ars], movements, [])).toEqual({})
   })
 })
 

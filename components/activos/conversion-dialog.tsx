@@ -92,7 +92,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif">Convertir efectivo</DialogTitle>
+          <DialogTitle className="font-display">Convertir efectivo</DialogTitle>
           <DialogDescription>Cambiar ARS↔USD dentro de la misma cartera.</DialogDescription>
         </DialogHeader>
 
@@ -131,7 +131,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
               <Label className="text-xs">Recibís</Label>
               <Input type="number" step="0.01" min="0" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} required placeholder="0.00" />
             </div>
-            <div className="flex h-10 w-24 items-center justify-center rounded-md border bg-muted/40 text-sm font-medium">{toCurrency}</div>
+            <div className="flex h-10 w-24 items-center justify-center border bg-muted/40 font-mono text-sm font-medium">{toCurrency}</div>
           </div>
 
           <div className="space-y-2">

@@ -32,10 +32,10 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
   const [active, setActive] = useState<SectionKey>("veraz")
 
   return (
-    <div className="flex gap-6">
+    <div className="flex min-w-0 flex-col gap-6 md:flex-row">
       {/* Vertical tabs (desktop) */}
       <nav className="hidden w-48 shrink-0 md:block">
-        <div className="sticky top-6 space-y-1">
+        <div className="sticky top-6 border-l border-border">
           {SECTIONS.map((section) => {
             const Icon = section.icon
             const isActive = active === section.key
@@ -44,10 +44,10 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
                 key={section.key}
                 type="button"
                 onClick={() => setActive(section.key)}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex w-full items-center gap-3 border-l-2 px-3 py-2 text-left font-mono text-xs uppercase tracking-[0.12em] transition-colors ${
                   isActive
-                    ? "bg-foreground/5 font-medium text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "-ml-px border-primary bg-muted font-semibold text-foreground"
+                    : "-ml-px border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -70,9 +70,9 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
                   key={section.key}
                   type="button"
                   onClick={() => setActive(section.key)}
-                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors ${
+                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors ${
                     isActive
-                      ? "border-foreground font-medium text-foreground"
+                      ? "border-primary font-semibold text-foreground"
                       : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -86,7 +86,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
       </div>
 
       {/* Content */}
-      <Card className="hidden flex-1 p-6 md:block">
+      <Card className="hidden min-w-0 flex-1 p-6 md:block">
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
@@ -94,7 +94,7 @@ export function SettingsClient({ settings, categories, usageCounts, profiles, cu
       </Card>
 
       {/* Mobile content (no card wrapper) */}
-      <div className="flex-1 md:hidden">
+      <div className="min-w-0 flex-1 md:hidden">
         {active === "veraz" && <SettingsVeraz settings={settings} />}
         {active === "categories" && <SettingsCategories categories={categories} usageCounts={usageCounts} currentUserId={currentUserId} isAdmin={isAdmin} profiles={profiles} />}
         {active === "notifications" && <SettingsNotifications settings={settings} />}
