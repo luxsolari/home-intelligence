@@ -141,7 +141,7 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
           prevMonthClosingARS={prevMonthClosingARS}
         />
         <KPICard
-          title="Balance del mes"
+          title="Neto del mes"
           titleHelp="Resultado neto del mes a la fecha: ingresos menos egresos que impactan el balance (gastos + transferencias que impactan balance)."
           value={formatCurrency(data.balance)}
           subtitle={

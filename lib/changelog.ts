@@ -40,7 +40,7 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "improved",
         title: "Tarjetas del resumen más legibles",
         description:
-          "«Saldo actual» pone en primer plano el cierre del mes anterior y los saldos en dólares, que antes eran renglones diminutos, y deja de repetir el resultado del mes que la tarjeta de al lado ya muestra. «Balance del mes» suma el neto del mes anterior para tener contra qué leerse.",
+          "«Saldo actual» pone en primer plano el cierre del mes anterior y los saldos en dólares, que antes eran renglones diminutos, y deja de repetir el resultado del mes que la tarjeta de al lado ya muestra. «Neto del mes» —antes «Balance del mes», que sugería un saldo acumulado en lugar del resultado del período— dice cuánto más o menos es respecto del mes anterior.",
       },
       {
         type: "improved",
