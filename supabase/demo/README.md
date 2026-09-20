@@ -42,19 +42,31 @@ service-role key in a public deployment, which was judged too expensive.
 
 ## Install
 
-Against the demo project, in order:
+Both steps that follow need credentials that should live on a workstation and
+not in a chat log, so they are run by hand:
 
-1. Replay `supabase/migrations/`, oldest first.
-2. `CREATE EXTENSION IF NOT EXISTS pg_cron;`
-3. Seed:
-   ```bash
-   NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote
-   ```
-   `--remote` is a narrow hatch, not an off switch: it is refused unless the
-   target project has no accounts yet, and `--reset` is refused with it outright.
-   Seeding needs the secret key because it creates users and bypasses RLS — but
-   that is a one-off run from a workstation, not a value stored in a deployment.
-4. `\i 02-reset-job.sql` (and `01-…` only if the account is a member).
+```bash
+# 1. schema — use the CLI, not a hand-applied dump. It records every version in
+#    supabase_migrations.schema_migrations, so a later `db push` is a no-op
+#    rather than an attempt to replay all 98 migrations onto a live project.
+supabase link --project-ref <demo-project-ref>
+supabase db push
+
+# 2. seed. Needs the secret key because it creates users and bypasses RLS —
+#    a one-off run from a workstation, never a value stored in a deployment.
+NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote
+```
+
+`--remote` is a narrow hatch, not an off switch: it is refused unless the target
+project has no accounts yet, and `--reset` is refused alongside it, so seeding
+over a database that already holds a household stays impossible.
+
+Then, with only the project reference needed:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+\i 02-reset-job.sql          -- and 01-… only if the account is ever a member
+```
 
 ## Vercel project
 
