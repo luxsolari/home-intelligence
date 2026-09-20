@@ -99,7 +99,7 @@ app/                          # Next.js App Router
     notifications/
     sync/                     # Price sync endpoints (all-prices, crypto-prices, exchange-rates)
     transactions/[id]/        # Single transaction CRUD
-  auth/                       # Auth pages (login, sign-up, callback, error)
+  auth/                       # Auth pages (login, sign-up, setup, callback, error)
 components/
   ui/                         # shadcn/ui components (copy-paste, not npm)
   activos/                    # Investment cartera + asset components
@@ -172,9 +172,25 @@ No Redux/Zustand. Use:
 - React Context for cross-cutting concerns (timezone)
 
 ### Auth Guards (No Middleware)
-There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) is a deliberate no-op pass-through: it matches all non-asset routes but only returns `NextResponse.next()`. Do not add auth checks there without revisiting this section. Auth is enforced at the layout level:
+There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) is a deliberate no-op pass-through: it matches all non-asset routes but only returns `NextResponse.next()`. Do not add auth checks there without revisiting this section. Registration is invite-only: `/auth/sign-up` requires a code issued by an admin, and the role
+comes from the invite rather than the form. The first admin is created by the first-run flow at
+`/auth/setup`, which is public only while no profile exists and closes for good once the global
+setting `setup_completed` is `"true"`.
+
+**There is no confirmation email, and the app sends no email at all.** Confirmation was blocking
+unsolicited sign-ups and showing that the applicant controlled the address; invite-only removes the
+first, and every invite is bound to an address an admin named, which covers the second. Accounts are
+created already confirmed (`email_confirm: true` via the admin client) and signed straight in, by
+both the sign-up and first-run paths. Consequences: no SMTP or Supabase URL configuration is needed,
+and there is **no password recovery** — `changePassword` requires the current password, so a
+forgotten one needs an admin. `/auth/callback` is retained though nothing currently reaches it: it is
+the landing route a federated (`signInWithOAuth`) flow would need unchanged.
+
+Auth is enforced at the layout level:
 - `app/(dashboard)/layout.tsx` - Calls `getCurrentProfile()`; redirects to `/auth/login` if null. Also loads timezone and data scope.
 - `app/(dashboard)/admin/layout.tsx` - Checks `profile.role !== "admin"`; redirects to `/` if not admin.
+- `app/(dashboard)/layout.tsx` also sends an admin to `/auth/setup` while `setup_completed` is unset,
+  so an interrupted first run is resumable. Households predating the wizard are backfilled by migration 098.
 
 ### Data Scope
 A `DataScope` toggle (`"all"` | `"mine"`) stored in a cookie (1-year expiration) controls whether users see all household data or only their own records. Implemented via `getDataScope()` / `setDataScope()` in `lib/actions/data-scope.ts`.
@@ -212,6 +228,9 @@ A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financia
 - **member_permissions** - Per-member permission grants
 - **pending_deletions** - Deletion request queue (member requests, admin approves)
 - **pending_edits** - Edit request queue, same approval flow as deletions
+- **invites** - Single-use registration codes. Stores the SHA-256 of the code, never the
+  plaintext; carries the role, an optional email binding and an expiry. Admin-only under RLS;
+  redemption runs server-side via the admin client, so applicants never read the table
 - **subscription_categories** - Subscription category taxonomy
 
 ### RLS Policy Pattern
@@ -300,6 +319,13 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
   - `fix:` → **patch** bump (0.4.1 → 0.4.2)
   - `feat:` → **minor** bump (0.4.x → 0.5.0)
   - `feat!:` / `BREAKING CHANGE` → **major** bump (0.x.x → 1.0.0)
+
+> **1.0.0 is reserved.** It marks the point where the project separates "Lux's
+> household instance" from "the public-facing project" — not any single
+> behavioural change, however large. Do not bump to 1.0.0 for a `feat!` before
+> that split exists; if a change feels breaking enough to want the major, raise
+> it rather than taking it. A user-visible behaviour change in an app with no
+> API consumers is a `feat`, not a `feat!`.
 - **Before every PR**:
   1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
   2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading

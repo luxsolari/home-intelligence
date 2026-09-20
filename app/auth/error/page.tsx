@@ -1,34 +1,33 @@
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { AlertCircle } from "lucide-react"
 import Link from "next/link"
+
+import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
+import { Button } from "@/components/ui/button"
 
 export default function AuthErrorPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md space-y-6 p-8 text-center">
-        <div className="flex justify-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-expense/10">
-            <AlertCircle className="h-8 w-8 text-expense" />
-          </div>
-        </div>
+    <main className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+      <section className="w-full max-w-md space-y-8 border bg-card p-7 text-card-foreground sm:p-10">
+        <HomeIntelligenceMark className="size-12" />
 
         <div className="space-y-2">
-          <h1 className="font-display text-2xl font-bold">Error de autenticacion</h1>
-          <p className="text-sm text-muted-foreground">
-            Hubo un problema al intentar ingresar. Verifica tus credenciales e intenta nuevamente.
+          <p className="font-mono text-[0.65rem] tracking-[0.2em] text-destructive uppercase">
+            Error de autenticación
+          </p>
+          <h1 className="font-mono text-2xl font-bold tracking-tight">No pudimos ingresarte</h1>
+          <p className="font-sans text-sm leading-relaxed text-muted-foreground">
+            Hubo un problema al intentar ingresar. Revisá tus credenciales y probá de nuevo.
           </p>
         </div>
 
-        <div className="flex gap-3 pt-4">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <Button asChild variant="outline" className="flex-1">
-            <Link href="/auth/sign-up">Crear cuenta</Link>
+            <Link href="/auth/sign-up">Tengo una invitación</Link>
           </Button>
           <Button asChild className="flex-1">
-            <Link href="/auth/login">Volver al login</Link>
+            <Link href="/auth/login">Volver a ingresar</Link>
           </Button>
         </div>
-      </Card>
-    </div>
+      </section>
+    </main>
   )
 }

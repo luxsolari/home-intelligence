@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
-import { updateUserRole, deleteUser, type Profile } from "@/lib/actions/profiles"
+import { updateUserRole, deleteUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
 import { useToast } from "@/hooks/use-toast"
 import {
   Select,
@@ -25,22 +25,35 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Trash2, Loader2, Shield, Eye, Users, Search } from "lucide-react"
+import { Trash2, Loader2, Shield, Eye, Users, Search, KeyRound } from "lucide-react"
 import { InviteDialog } from "./invite-dialog"
+import { InvitesList } from "./invites-list"
+import { OneTimeSecretPanel } from "./one-time-secret-panel"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { formatDateCompactAR } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
+import type { InviteSummary } from "@/lib/actions/invites"
 
 interface UsersManagementProps {
   profiles: Profile[]
   currentUserId: string
+  invites: InviteSummary[]
 }
 
-export function UsersManagement({ profiles, currentUserId }: UsersManagementProps) {
+export function UsersManagement({ profiles, currentUserId, invites }: UsersManagementProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState<Profile | null>(null)
+  const [resetTarget, setResetTarget] = useState<Profile | null>(null)
+  const [newPassword, setNewPassword] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [roleFilter, setRoleFilter] = useState<string>("all")
 
@@ -84,6 +97,27 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
     } finally {
       setLoading(null)
     }
+  }
+
+  const handleResetPassword = async () => {
+    if (!resetTarget) return
+    const target = resetTarget
+    setResetTarget(null)
+    setLoading(target.id)
+
+    const result = await resetUserPassword(target.id)
+    setLoading(null)
+
+    if (!result.success || !result.password) {
+      toast({
+        title: "No se pudo restablecer",
+        description: result.error ?? "Intentá de nuevo.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setNewPassword(result.password)
   }
 
   return (
@@ -207,6 +241,18 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Restablecer la contraseña de ${profile.full_name}`}
+                      onClick={() => setResetTarget(profile)}
+                      disabled={isLoading}
+                    >
+                      <KeyRound className="h-4 w-4" />
+                    </Button>
+                  )}
+
+                  {!isCurrentUser && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       aria-label={`Eliminar a ${profile.full_name}`}
                       onClick={() => {
                         setUserToDelete(profile)
@@ -227,6 +273,44 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
           })
         )}
       </div>
+
+      <AlertDialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              ¿Restablecer la contraseña de {resetTarget?.full_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Se genera una contraseña nueva y la actual deja de servir en el momento. Te la
+              mostramos una sola vez para que se la pases en persona.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetPassword}>Restablecer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={newPassword !== null} onOpenChange={(open) => !open && setNewPassword(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Contraseña nueva</DialogTitle>
+            <DialogDescription>
+              Pasásela en persona. Conviene que la cambie por una suya desde Perfil apenas entre.
+            </DialogDescription>
+          </DialogHeader>
+          {newPassword ? (
+            <OneTimeSecretPanel
+              secret={newPassword}
+              copyLabel="Copiar contraseña"
+              copiedLabel="¡Contraseña copiada!"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <InvitesList invites={invites} />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>

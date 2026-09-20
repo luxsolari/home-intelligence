@@ -3,6 +3,8 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNavigation } from "@/components/layout/mobile-navigation"
 import { AutoRefresh } from "@/components/layout/auto-refresh"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getGlobalSetting } from "@/lib/actions/settings"
+import { HOUSEHOLD_NAME_KEY, SETUP_COMPLETED_KEY } from "@/lib/constants"
 import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
@@ -19,17 +21,26 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned] = await Promise.all([
+  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned, setupCompleted, householdName] = await Promise.all([
     getCurrentProfile(),
     getSetting("user_timezone"),
     getSetting("time_format"),
     getDataScope(),
     getSetting("auto_refresh_interval"),
     getShowOrphanedRecords(),
+    getGlobalSetting(SETUP_COMPLETED_KEY),
+    getGlobalSetting(HOUSEHOLD_NAME_KEY),
   ])
 
   if (!profile) {
     redirect("/auth/login")
+  }
+
+  // An admin who created their account but never finished the first-run wizard
+  // would otherwise land on an unconfigured dashboard with no way back to it.
+  // Households that predate the wizard are marked complete by migration 098.
+  if (profile.role === "admin" && setupCompleted !== "true") {
+    redirect("/auth/setup")
   }
 
   const refreshInterval = refreshIntervalRaw !== null
@@ -42,9 +53,9 @@ export default async function DashboardLayout({
     <TimeFormatProvider timeFormat={userTimeFormat || DEFAULT_TIME_FORMAT}>
       <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
         <div className="flex h-screen overflow-hidden">
-          <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
+          <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} />
+            <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
             <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
               {children}
             </main>

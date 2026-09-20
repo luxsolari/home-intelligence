@@ -10,7 +10,7 @@ import {
 
 import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
 import type { Profile } from "@/lib/actions/profiles"
-import { APP_VERSION } from "@/lib/changelog"
+import { APP_NAME, APP_VERSION } from "@/lib/changelog"
 import type { AppEnvironment } from "@/lib/env"
 import type { DataScope } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -40,6 +40,8 @@ interface SidebarProps {
   scope: DataScope
   env: AppEnvironment
   showOrphaned: boolean
+  /** The household's own name. Null until first-run setup has written it. */
+  householdName: string | null
 }
 
 interface SidebarNavigationProps extends SidebarProps {
@@ -86,7 +88,14 @@ function EnvironmentBadge({ env }: { env: AppEnvironment }) {
   )
 }
 
-export function SidebarNavigation({ profile, scope, env, showOrphaned, onNavigate }: SidebarNavigationProps) {
+export function SidebarNavigation({
+  profile,
+  scope,
+  env,
+  showOrphaned,
+  householdName,
+  onNavigate,
+}: SidebarNavigationProps) {
   const pathname = usePathname()
 
   return (
@@ -150,8 +159,8 @@ export function SidebarNavigation({ profile, scope, env, showOrphaned, onNavigat
 
       <div className="border-t border-border px-5 py-3 dark:border-border/55">
         <div className="flex items-center justify-between gap-3 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted-foreground">
-          <span>Home Intelligence</span>
-          <span>v{APP_VERSION}</span>
+          <span className="min-w-0 truncate">{householdName ?? APP_NAME}</span>
+          <span className="shrink-0">v{APP_VERSION}</span>
         </div>
       </div>
 

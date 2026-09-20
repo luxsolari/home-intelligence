@@ -12,11 +12,86 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.29.0";
+export const APP_VERSION = "0.30.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.30.0",
+    date: "2026-09-20",
+    title: "Puertas Adentro",
+    description:
+      "Las cuentas nuevas pasan a ser por invitación, y el primer arranque tiene su propia configuración guiada.",
+    changes: [
+      {
+        type: "new",
+        title: "Configuración inicial guiada",
+        description:
+          "La primera vez que se abre la aplicación, en vez de un formulario de registro suelto hay un recorrido: se crea la cuenta administradora, se le pone nombre al hogar, se elige la zona horaria y se cargan las primeras cuentas. Si se interrumpe a la mitad, se retoma donde quedó.",
+      },
+      {
+        type: "improved",
+        title: "Las invitaciones separan lo pendiente de lo ya resuelto",
+        description:
+          "La lista pasa a tener dos solapas: «Pendientes», que es lo único sobre lo que hay que decidir algo, e «Historial», donde quedan las usadas, las revocadas y las vencidas. Las invitaciones ya no se borran: el historial es justamente el registro de quién invitó a quién.",
+      },
+      {
+        type: "new",
+        title: "El nombre del hogar se puede cambiar",
+        description:
+          "Administración → Sistema suma el nombre del hogar, que hasta ahora sólo se podía elegir durante la configuración inicial y después quedaba fijo para siempre.",
+      },
+      {
+        type: "new",
+        title: "Un administrador puede restablecer contraseñas",
+        description:
+          "Como la aplicación no manda mails, no hay link de «olvidé mi contraseña». En su lugar, desde Administración → Usuarios un administrador genera una contraseña nueva para cualquier integrante y se la pasa en mano. Se muestra una sola vez, y conviene cambiarla por una propia desde Perfil apenas se entra.",
+      },
+      {
+        type: "improved",
+        title: "Las pantallas de acceso hablan el mismo idioma",
+        description:
+          "Crear cuenta, la configuración inicial y la pantalla de error pasan al mismo lenguaje visual que el resto de la aplicación: la marca en lugar de íconos genéricos dentro de círculos, tipografía monoespaciada en versales para los rótulos, y bordes rectos como en todo el sistema.",
+      },
+      {
+        type: "improved",
+        title: "Registrarse ya no pasa por el mail",
+        description:
+          "Al canjear una invitación la cuenta queda creada y con la sesión iniciada en el momento: no hay mail de confirmación ni link que clickear. La invitación ya es la prueba, y ahora va siempre atada a una dirección que elige quien invita.",
+      },
+      {
+        type: "improved",
+        title: "El hogar dice su nombre",
+        description:
+          "El pie de la barra lateral pasa a mostrar el nombre del hogar en lugar de repetir «Home Intelligence», que ya está arriba en el logo. Si todavía no hay nombre cargado, sigue mostrando el de la aplicación.",
+      },
+      {
+        type: "new",
+        title: "Las invitaciones se ven y se pueden regenerar",
+        description:
+          "Administración → Usuarios lista las invitaciones con su estado —pendiente, vencida, usada o revocada—, a quién están atadas y cuándo vencen. Una pendiente se puede revocar, y una pendiente o vencida se puede regenerar: como del código sólo guardamos un hash, regenerar revoca la vieja y emite una nueva con el mismo rol, el mismo email y la misma duración.",
+      },
+      {
+        type: "new",
+        title: "Registro por invitación",
+        description:
+          "Para crear una cuenta ahora hace falta un código de un solo uso que genera un administrador. El código se puede atar a una dirección de email, vence a los días que se elija y se puede revocar. El rol viaja en la invitación: quien se registra ya no lo elige.",
+      },
+      {
+        type: "fixed",
+        title: "Las invitaciones ahora invitan de verdad",
+        description:
+          "El «link de invitación» anterior no daba ningún acceso: era la dirección del formulario de registro con el rol preseleccionado, y cualquiera podía entrar sin él y elegirse el rol, que por defecto era el de miembro.",
+      },
+      {
+        type: "fixed",
+        title: "Los espectadores ya no pueden subir imágenes",
+        description:
+          "Las fotos de perfil se validaban contra el rol de la sesión y no contra el del integrante, así que una cuenta de sólo lectura podía subir archivos a un depósito de acceso público.",
+      },
+    ],
+  },
   {
     version: "0.29.0",
     date: "2026-09-15",

@@ -2,7 +2,11 @@
 
 import { useState, useTransition } from "react"
 import { useToast } from "@/hooks/use-toast"
-import { upsertSetting } from "@/lib/actions/settings"
+import { upsertSetting, upsertGlobalSetting } from "@/lib/actions/settings"
+import { HOUSEHOLD_NAME_KEY } from "@/lib/constants"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { useRouter } from "next/navigation"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Loader2, Settings2, Calculator, TrendingUp, Database, Zap } from "lucide-react"
@@ -32,17 +36,51 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"]
 
 interface SettingsSistemaProps {
+  householdName: string | null
   currentInterval: string
   settings: Record<string, string>
   stats: Record<string, number>
   avgsByWindow: Record<LargeAmountWindow, WindowAvg>
 }
 
-export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow }: SettingsSistemaProps) {
+export function SettingsSistema({ currentInterval, householdName, settings, stats, avgsByWindow }: SettingsSistemaProps) {
   const [active, setActive] = useState<TabKey>("sistema")
   const [value, setValue] = useState(currentInterval)
+  const [name, setName] = useState(householdName ?? "")
+  const [savingName, setSavingName] = useState(false)
   const [pending, startTransition] = useTransition()
   const { toast } = useToast()
+  const router = useRouter()
+
+  const trimmedName = name.trim()
+  // Clearing it is allowed and meaningful: getGlobalSetting maps an empty
+  // value to null, so the sidebar falls back to the application's own name.
+  const nameChanged = trimmedName !== (householdName ?? "")
+
+  const handleSaveName = async () => {
+    setSavingName(true)
+    const result = await upsertGlobalSetting(HOUSEHOLD_NAME_KEY, trimmedName)
+    setSavingName(false)
+
+    if (!result.success) {
+      toast({
+        title: "Error al guardar",
+        description: result.error ?? "No se pudo cambiar el nombre del hogar",
+        variant: "destructive",
+      })
+      return
+    }
+
+    toast({
+      title: trimmedName ? "Nombre actualizado" : "Nombre borrado",
+      description: trimmedName
+        ? undefined
+        : "La barra lateral vuelve a mostrar el nombre de la aplicación.",
+    })
+    // The sidebar footer reads this in the dashboard layout, so the whole
+    // server tree has to re-render for the change to show up there.
+    router.refresh()
+  }
 
   const handleChange = (next: string) => {
     setValue(next)
@@ -82,6 +120,39 @@ export function SettingsSistema({ currentInterval, settings, stats, avgsByWindow
       {/* Content */}
       {active === "sistema" && (
         <div className="space-y-6">
+          <div>
+            <h3 className="tri-section-heading mb-2">Nombre del hogar</h3>
+            <p className="text-xs text-muted-foreground mb-3">
+              Es el nombre que aparece al pie de la barra lateral. Si lo dejás vacío se muestra el
+              nombre de la aplicación.
+            </p>
+            <div className="border p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <Label htmlFor="household-name" className="text-sm">
+                  Cómo se llama la casa
+                </Label>
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <Input
+                    id="household-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Casa Solari"
+                    maxLength={80}
+                    className="h-8 w-full text-sm sm:w-56"
+                  />
+                  <Button
+                    size="sm"
+                    className="h-8 shrink-0"
+                    onClick={handleSaveName}
+                    disabled={savingName || !nameChanged}
+                  >
+                    {savingName ? <Loader2 className="h-3 w-3 animate-spin" /> : "Guardar"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div>
             <h3 className="tri-section-heading mb-2">Actualización automática</h3>
             <p className="text-xs text-muted-foreground mb-3">

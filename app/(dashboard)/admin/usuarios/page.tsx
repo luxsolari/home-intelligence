@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation"
 import { getAllProfiles, getCurrentProfile } from "@/lib/actions/profiles"
+import { listInvites } from "@/lib/actions/invites"
 import { UsersManagement } from "@/components/admin/users-management"
 
 export default async function UsuariosAdminPage() {
-  const [profiles, currentProfile] = await Promise.all([
+  const [profiles, currentProfile, invitesResult] = await Promise.all([
     getAllProfiles(),
     getCurrentProfile(),
+    listInvites(),
   ])
 
   // En una request no autenticada, esta página se renderiza en paralelo con el
@@ -15,5 +17,11 @@ export default async function UsuariosAdminPage() {
     redirect("/auth/login")
   }
 
-  return <UsersManagement profiles={profiles} currentUserId={currentProfile.id} />
+  return (
+    <UsersManagement
+      profiles={profiles}
+      currentUserId={currentProfile.id}
+      invites={invitesResult.data ?? []}
+    />
+  )
 }
