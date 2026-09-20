@@ -9,6 +9,7 @@ import { AccountsSummaryWidget } from "@/components/dashboard/accounts-summary-w
 import { NetWorthCard } from "@/components/dashboard/net-worth-card"
 import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/sync/auto-sync-on-load"
+import { isDemoMode } from "@/lib/demo"
 import { getTopTransactionsByAmount, getTransactions, getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transactions"
 import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
@@ -679,7 +680,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col">
-      <AutoSyncOnLoad enabled />
+      <AutoSyncOnLoad enabled={!isDemoMode()} />
       <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
 
       <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">

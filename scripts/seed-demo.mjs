@@ -15,12 +15,21 @@
  *   supabase start && supabase db reset     # fresh schema
  *   pnpm seed:demo                          # fill it
  *   pnpm seed:demo --reset                  # wipe demo data first, then fill
+ *   pnpm seed:demo --demo                   # also create the public demo account
  *
  * Reads credentials from .env.local. Afterwards, sign in as any of:
  *
  *   ana@ejemplo.com     admin    — sees everything, manages users and invites
  *   bruno@ejemplo.com   member   — own records, requests deletions
  *   clara@ejemplo.com   viewer   — read-only
+ *
+ * With --demo it also creates demo@ejemplo.com, the single account published on
+ * the public demo. It is created last, so it never becomes the first-user admin,
+ * and it authors none of the seeded rows. That is deliberate: member_permissions
+ * defaults to others_admin_edit_mode='block' and others_member_edit_mode='request',
+ * so an account that owns nothing cannot mutate the seed — an edit becomes a
+ * pending request and a deletion needs an admin who never logs in. The periodic
+ * reset is therefore "delete what this user created", not a restore.
  *
  * All three share the password below. That is deliberate: this data only ever
  * exists on a local stack.
@@ -131,7 +140,10 @@ const round2 = (value) => Math.round(value * 100) / 100
 
 // ─── Fabricated household ────────────────────────────────────────────────────
 
-export const USERS = [
+export /** The published demo account. Kept out of USERS so it authors nothing. */
+const DEMO_ACCOUNT = { email: "demo@ejemplo.com", name: "Visitante", role: "member" }
+
+const USERS = [
   { key: "admin", email: "ana@ejemplo.com", name: "Ana Duarte", role: "admin" },
   { key: "member", email: "bruno@ejemplo.com", name: "Bruno Ferrari", role: "member" },
   { key: "viewer", email: "clara@ejemplo.com", name: "Clara Medina", role: "viewer" },
@@ -531,6 +543,27 @@ async function main() {
 
   const costUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
   await insert(supabase, "investment_valuation_snapshots", buildSnapshots({ accountId: carteraId, today, costUsd }))
+
+  // Last, so the first-user-admin branch of handle_new_user cannot pick it, and
+  // after every insert above, so it owns none of it.
+  if (process.argv.includes("--demo")) {
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: DEMO_ACCOUNT.email,
+      password: DEMO_PASSWORD,
+      email_confirm: true,
+      user_metadata: { full_name: DEMO_ACCOUNT.name },
+    })
+    if (error) fail(`Could not create ${DEMO_ACCOUNT.email}: ${error.message}`)
+    const { error: roleError } = await supabase
+      .from("profiles")
+      .update({ role: DEMO_ACCOUNT.role, full_name: DEMO_ACCOUNT.name })
+      .eq("id", data.user.id)
+    if (roleError) fail(`Could not set role for ${DEMO_ACCOUNT.email}: ${roleError.message}`)
+    console.log(`  ${DEMO_ACCOUNT.email.padEnd(32)} ${DEMO_ACCOUNT.role} (public demo account)`)
+
+    const owned = await supabase.from("transactions").select("id", { count: "exact", head: true }).eq("created_by", data.user.id)
+    if (owned.count) fail(`The demo account owns ${owned.count} seeded rows; it must own none.`)
+  }
 
   console.log(`\n✔ Done. Sign in at http://localhost:3000/auth/login\n`)
   for (const user of USERS) {

@@ -1,5 +1,7 @@
 import type React from "react"
 import { Sidebar } from "@/components/layout/sidebar"
+import { DemoBanner } from "@/components/demo/demo-banner"
+import { isDemoMode } from "@/lib/demo"
 import { MobileNavigation } from "@/components/layout/mobile-navigation"
 import { AutoRefresh } from "@/components/layout/auto-refresh"
 import { getCurrentProfile } from "@/lib/actions/profiles"
@@ -55,6 +57,7 @@ export default async function DashboardLayout({
         <div className="flex h-screen overflow-hidden">
           <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
           <div className="flex min-w-0 flex-1 flex-col">
+            {isDemoMode() && <DemoBanner />}
             <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
             <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
               {children}
