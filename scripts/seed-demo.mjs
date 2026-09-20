@@ -467,12 +467,31 @@ async function main() {
   const remote = process.argv.includes("--remote")
   assertTargetAllowed(url, { remote, reset })
 
+  // A script that bypasses RLS says what it is about to write to, every time,
+  // before it does anything. Silence here is how the wrong database gets seeded.
+  const host = new URL(url).hostname
+  console.log(`\nTarget: ${url}${isLocal(url) ? "  (local stack)" : "  (REMOTE)"}`)
+
   const supabase = createClient(url, key, { auth: { persistSession: false } })
   const today = todayIn(TIMEZONE)
 
   // Guard: never clobber a local instance someone is working in.
   const { data: existing, error: profilesError } = await supabase.from("profiles").select("id")
-  if (profilesError) fail(`Cannot read profiles: ${profilesError.message}. Is the stack running?`)
+  if (profilesError) {
+    const unreachable = /fetch failed|ECONNREFUSED|ENOTFOUND/i.test(profilesError.message)
+    fail(
+      `Could not reach ${url}\n` +
+        `  ${profilesError.message}\n\n` +
+        (unreachable && isLocal(url)
+          ? "Nothing is listening there. Either start the local stack with `supabase start`,\n" +
+            "or — if you meant a hosted project — pass both variables on the SAME line:\n" +
+            "  NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote\n" +
+            `(with nothing on the line, the script falls back to .env.local, which points at ${host}.)`
+          : unreachable
+            ? "The host did not answer. Check the project reference and that the project is not paused."
+            : "Check that SUPABASE_SECRET_KEY belongs to this project."),
+    )
+  }
   // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
   // is a .mjs script and cannot import the TypeScript module. It is a synthetic
   // profile with no auth.users row, so it never counts as a real account.
