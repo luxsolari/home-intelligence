@@ -6,7 +6,6 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card } from "@/components/ui/card"
 import {
   Select,
   SelectContent,
@@ -14,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Home, Wallet, Plus, Trash2, Loader2, ArrowLeft, ArrowRight, Check } from "lucide-react"
+import { Plus, Trash2, Loader2, ArrowLeft, ArrowRight, Check } from "lucide-react"
 import { completeSetup } from "@/lib/actions/setup"
 import { COMMON_TIMEZONES } from "@/lib/timezones"
 import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
@@ -90,16 +89,18 @@ export function SetupWizard({ adminName }: { adminName: string }) {
   const canContinue = householdName.trim().length > 0
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-2xl space-y-6 p-6 sm:p-8">
+    <main className="flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
+      <section className="w-full max-w-2xl space-y-6 border bg-card p-6 text-card-foreground sm:p-10">
         <div className="space-y-2">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">
-            Paso {step} de 2
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight">
+          <div className="flex items-center gap-3 font-mono text-[0.65rem] tracking-[0.2em] text-muted-foreground uppercase">
+            <span>0{step} — Paso {step} de 2</span>
+            <span aria-hidden="true" className="h-px w-5 bg-border/40" />
+            <span>Configuración inicial</span>
+          </div>
+          <h1 className="font-mono text-2xl font-bold tracking-tight">
             {step === 1 ? `Bienvenido${firstName ? `, ${firstName}` : ""}` : "Tus primeras cuentas"}
           </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <p className="font-sans text-sm text-muted-foreground leading-relaxed">
             {step === 1
               ? "Contanos cómo se llama el hogar y en qué zona horaria vive. Podés cambiarlo después."
               : "Agregá las cuentas con las que arrancás. Si preferís, saltealo y cargalas más tarde."}
@@ -109,10 +110,7 @@ export function SetupWizard({ adminName }: { adminName: string }) {
         {step === 1 ? (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="household-name">
-                <Home className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                Nombre del hogar
-              </Label>
+              <Label htmlFor="household-name">Nombre del hogar</Label>
               <Input
                 id="household-name"
                 value={householdName}
@@ -278,13 +276,12 @@ export function SetupWizard({ adminName }: { adminName: string }) {
               </Button>
             </div>
 
-            <p className="flex items-center justify-center gap-1 text-center text-xs text-muted-foreground">
-              <Wallet className="h-3 w-3" aria-hidden="true" />
+            <p className="text-center font-sans text-xs text-muted-foreground">
               Las cuentas sin nombre se ignoran.
             </p>
           </div>
         )}
-      </Card>
-    </div>
+      </section>
+    </main>
   )
 }

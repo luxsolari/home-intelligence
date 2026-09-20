@@ -32,6 +32,12 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "improved",
+        title: "Las pantallas de acceso hablan el mismo idioma",
+        description:
+          "Crear cuenta, la configuración inicial y la pantalla de error pasan al mismo lenguaje visual que el resto de la aplicación: la marca en lugar de íconos genéricos dentro de círculos, tipografía monoespaciada en versales para los rótulos, y bordes rectos como en todo el sistema.",
+      },
+      {
+        type: "improved",
         title: "Registrarse ya no pasa por el mail",
         description:
           "Al canjear una invitación la cuenta queda creada y con la sesión iniciada en el momento: no hay mail de confirmación ni link que clickear. La invitación ya es la prueba, y ahora va siempre atada a una dirección que elige quien invita.",
