@@ -18,7 +18,7 @@ Aplicación web moderna de gestión financiera familiar diseñada para el mercad
 - 💳 **Seguimiento de Suscripciones** - Control de servicios recurrentes
 - 🏦 **Gestión de Activos** - Inversiones, cripto, ahorros
 - 📥 **Importación de Datos** - Carga masiva desde CSV
-- 👥 **Multi-Usuario** - Roles de Admin y Miembro
+- 👥 **Multi-Usuario** - Roles de administrador, miembro y espectador, con alta sólo por invitación
 - 🔐 **Autenticación Segura** - Powered by Supabase Auth
 - 🎨 **Temas Personalizables** - Modo claro/oscuro
 
@@ -61,9 +61,11 @@ Documentación completa disponible en [`/docs`](./docs):
 
 ### Prerequisitos
 
-- Node.js 18+
+- Node.js 20.9+ (el proyecto despliega en 24.x)
 - pnpm (recomendado) o npm
-- Cuenta en Supabase
+- Para el stack local: [Supabase CLI](https://supabase.com/docs/guides/local-development)
+  y un runtime de contenedores (Docker Desktop, Colima o Podman)
+- Alternativamente, una cuenta en Supabase si preferís apuntar a un proyecto remoto
 
 ### Instalación
 
@@ -75,15 +77,38 @@ cd home-intelligence
 # Instalar dependencias
 pnpm install
 
+# Levantar Supabase local (aplica todas las migraciones)
+supabase start
+
+# Ver las credenciales que generó el stack local
+supabase status --output env
+
 # Configurar variables de entorno
 cp .env.example .env.local
-# Editar .env.local con tus credenciales de Supabase
+# Editar .env.local con esos valores.
 
 # Iniciar servidor de desarrollo
 pnpm dev
 ```
 
-Visita [http://localhost:3000](http://localhost:3000) y crea tu cuenta de administrador.
+> **Ojo con los nombres de las variables.** El proyecto lee
+> `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`, no `ANON_KEY`
+> ni `SERVICE_ROLE_KEY`. Usar los nombres de la documentación de Supabase hace
+> que el cliente se construya con `undefined` y el error que aparece después no
+> explica el motivo. Está detallado en [`.env.example`](./.env.example).
+
+Las notas por plataforma para levantar el stack local (Colima en macOS, Podman
+en Linux, WSL2 en Windows) están en [Troubleshooting](./docs/10-troubleshooting.md)
+y en [`AGENTS.md`](./AGENTS.md).
+
+Visitá [http://localhost:3000](http://localhost:3000). Como todavía no existe
+ninguna cuenta, la aplicación te lleva a la configuración inicial en
+`/auth/setup`: ahí creás la cuenta administradora del hogar, le ponés nombre,
+elegís la zona horaria y cargás las primeras cuentas.
+
+A partir de ahí el registro es **sólo por invitación**. Un administrador genera
+un código de un solo uso desde *Administración → Usuarios*, elige con qué rol
+se va a registrar quien lo use y, si quiere, lo ata a una dirección de email.
 
 ## 🏗️ Estructura del Proyecto
 
@@ -99,7 +124,9 @@ home-intelligence/
 │   ├── actions/       # Server Actions
 │   ├── supabase/      # Clientes Supabase
 │   └── types.ts       # TypeScript types
-├── scripts/           # Migraciones SQL
+├── scripts/           # Herramientas de desarrollo
+├── supabase/
+│   └── migrations/    # Migraciones SQL (fuente de verdad del esquema)
 └── docs/              # Documentación
 ```
 
@@ -109,8 +136,15 @@ home-intelligence/
 pnpm dev          # Servidor de desarrollo
 pnpm build        # Build de producción
 pnpm start        # Servidor de producción
-pnpm lint         # Ejecutar linter
+pnpm typecheck    # Chequeo de tipos
+pnpm lint         # ESLint + validación del contrato de fechas
+pnpm lint:dates   # Sólo la validación del contrato de fechas
+pnpm test         # Tests (vitest)
+pnpm test:watch   # Tests en modo watch
 ```
+
+> `pnpm lint` **no** chequea tipos: es `eslint . && pnpm lint:dates`. Para tipos,
+> `pnpm typecheck`. Un lint en verde no dice nada sobre si el proyecto compila.
 
 ## 🤝 Contribuir
 
@@ -156,7 +190,7 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 ---
 
-**Última actualización**: Febrero 2026  
-**Versión**: 0.1.0
+**Última actualización**: Septiembre 2026  
+**Versión**: 0.30.0
 
 *Automatically synced with [v0.app](https://v0.app) deployments*
