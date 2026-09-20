@@ -21,8 +21,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Mail, Ban, RefreshCw, Loader2, TicketCheck } from "lucide-react"
-import { regenerateInvite, revokeInvite, type InviteSummary } from "@/lib/actions/invites"
+import { Mail, Ban, RefreshCw, Loader2, TicketCheck, Trash2 } from "lucide-react"
+import {
+  deleteInvite,
+  regenerateInvite,
+  revokeInvite,
+  type InviteSummary,
+} from "@/lib/actions/invites"
 import { InviteCodePanel } from "./invite-code-panel"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
@@ -45,12 +50,30 @@ const STATUS_CLASSES: Record<InviteStatus, string> = {
 
 const ROLE_LABELS = { member: "Miembro", viewer: "Espectador" } as const
 
+type ConfirmAction = "revoke" | "delete"
+
+const CONFIRM_COPY: Record<ConfirmAction, { title: string; body: string; cta: string }> = {
+  revoke: {
+    title: "¿Revocar esta invitación?",
+    body: "El código deja de funcionar inmediatamente. La invitación se conserva en la lista como revocada.",
+    cta: "Revocar",
+  },
+  delete: {
+    title: "¿Eliminar esta invitación?",
+    body: "Se borra de la lista y no se puede deshacer. Sólo se pueden eliminar invitaciones revocadas: las usadas se conservan para saber de dónde salió cada cuenta.",
+    cta: "Eliminar",
+  },
+}
+
 export function InvitesList({ invites }: { invites: InviteSummary[] }) {
   const router = useRouter()
   const timezone = useTimezone()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [newCode, setNewCode] = useState<string | null>(null)
-  const [revokeTarget, setRevokeTarget] = useState<InviteSummary | null>(null)
+  const [confirming, setConfirming] = useState<{
+    invite: InviteSummary
+    action: ConfirmAction
+  } | null>(null)
 
   const outstanding = invites.filter((i) => i.status === "pending").length
 
@@ -68,44 +91,46 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
     router.refresh()
   }
 
-  const handleRevoke = async () => {
-    if (!revokeTarget) return
-    const target = revokeTarget
-    setRevokeTarget(null)
-    setBusyId(target.id)
-    const result = await revokeInvite(target.id)
+  const handleConfirm = async () => {
+    if (!confirming) return
+    const { invite, action } = confirming
+    setConfirming(null)
+    setBusyId(invite.id)
+
+    const result = action === "revoke" ? await revokeInvite(invite.id) : await deleteInvite(invite.id)
     setBusyId(null)
 
     if (!result.success) {
-      toast.error(result.error ?? "No se pudo revocar la invitación")
+      toast.error(
+        result.error ??
+          (action === "revoke"
+            ? "No se pudo revocar la invitación"
+            : "No se pudo eliminar la invitación"),
+      )
       return
     }
 
-    toast.success("Invitación revocada")
+    toast.success(action === "revoke" ? "Invitación revocada" : "Invitación eliminada")
     router.refresh()
   }
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-sm font-semibold uppercase tracking-widest">
-            Invitaciones
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {outstanding === 0
-              ? "No hay invitaciones pendientes"
-              : `${outstanding} pendiente${outstanding === 1 ? "" : "s"}`}
-          </p>
-        </div>
+      <div>
+        <h2 className="font-display text-sm font-semibold uppercase tracking-widest">
+          Invitaciones
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          {outstanding === 0
+            ? "No hay invitaciones pendientes"
+            : `${outstanding} pendiente${outstanding === 1 ? "" : "s"}`}
+        </p>
       </div>
 
       {invites.length === 0 ? (
         <div className="border border-dashed p-6 text-center">
           <TicketCheck className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">
-            Todavía no generaste ninguna invitación.
-          </p>
+          <p className="text-sm text-muted-foreground">Todavía no generaste ninguna invitación.</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -114,6 +139,9 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
             // deliberately dead. Neither should offer a new code.
             const canRegenerate = invite.status === "pending" || invite.status === "expired"
             const canRevoke = invite.status === "pending"
+            // Only revoked rows go: a used invite records which account came
+            // from whose invitation, which is worth keeping.
+            const canDelete = invite.status === "revoked"
             const busy = busyId === invite.id
 
             return (
@@ -133,9 +161,7 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
 
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {invite.email ?? "Cualquiera con el código"}
-                    </span>
+                    <span className="truncate">{invite.email ?? "Cualquiera con el código"}</span>
                   </p>
 
                   <p className="text-xs text-muted-foreground">
@@ -171,9 +197,25 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
                       variant="ghost"
                       disabled={busy}
                       aria-label="Revocar invitación"
-                      onClick={() => setRevokeTarget(invite)}
+                      onClick={() => setConfirming({ invite, action: "revoke" })}
                     >
                       <Ban className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : null}
+
+                  {canDelete ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label="Eliminar invitación"
+                      onClick={() => setConfirming({ invite, action: "delete" })}
+                    >
+                      {busy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5 text-expense" />
+                      )}
                     </Button>
                   ) : null}
                 </div>
@@ -195,25 +237,23 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
-        open={revokeTarget !== null}
-        onOpenChange={(open) => !open && setRevokeTarget(null)}
-      >
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Revocar esta invitación?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {confirming ? CONFIRM_COPY[confirming.action].title : ""}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              El código deja de funcionar inmediatamente. La invitación se conserva en la lista como
-              revocada.
+              {confirming ? CONFIRM_COPY[confirming.action].body : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleRevoke}
+              onClick={handleConfirm}
               className="bg-expense text-expense-foreground hover:bg-expense/90"
             >
-              Revocar
+              {confirming ? CONFIRM_COPY[confirming.action].cta : ""}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

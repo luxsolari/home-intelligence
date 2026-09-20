@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-20 — Deleting revoked invites, and a setting that nothing reads
+
+- Changed: revoked invites can now be deleted from `/admin/usuarios`. `deleteInvite` is admin-only and refuses anything that is not revoked, so the rule lives in the action rather than in whether the UI drew a button; a redeemed invite is refused explicitly, with a message saying why. The confirm dialog in the invites list was restructured to carry an action rather than gaining a second dialog. No migration: `invites_delete_admin` already existed from 096.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 246 tests across 24 files, and a full `pnpm build`. As with the rest of the invite list, none of this has been clicked against a real database.
+- Open: `household_name` is written by `completeSetup` and read nowhere — confirmed by grep, the only references are the constant, the write, and the import. The wizard collects it because a setup flow felt like it should, not because anything consumes it. Either it earns a place in the UI or the field comes out; leaving a write-only setting is the worst of the three. Not yet decided.
+- Ruled out: archiving deleted invites instead of removing them, which would have been archive-over-delete applied twice and left the list growing forever. Lux asked for deletion directly and the audit value of a revoked invite is nil, since the code never worked and nobody used it. The line was drawn at redeemed invites, which do carry a real link between an account and its invitation.
+- Files that matter: lib/actions/invites.ts, components/admin/invites-list.tsx.
+
 ## 2026-09-20 — Pending invites became visible, and regenerable
 
 - Changed: `/admin/usuarios` now lists invitations. `listInvites` and `revokeInvite` had been built with the rest of the invite work but nothing rendered them, so a generated code vanished from view the moment its dialog closed — Lux hit exactly that. The list shows status (pendiente / vencida / usada / revocada), the email binding or "cualquiera con el código", creation, and expiry or the date it was used or revoked. Pending invites can be revoked; pending and expired ones can be regenerated. `regenerateInvite` is new: since only the hash is stored the old code can never be shown again, so it issues a replacement carrying the same role, email binding and validity window, then revokes the original — in that order, so a failure between the two leaves the admin with a working new invite rather than neither. The once-only code display moved to `components/admin/invite-code-panel.tsx` and is shared with the create dialog instead of being duplicated.
