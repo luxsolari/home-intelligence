@@ -319,6 +319,13 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
   - `fix:` → **patch** bump (0.4.1 → 0.4.2)
   - `feat:` → **minor** bump (0.4.x → 0.5.0)
   - `feat!:` / `BREAKING CHANGE` → **major** bump (0.x.x → 1.0.0)
+
+> **1.0.0 is reserved.** It marks the point where the project separates "Lux's
+> household instance" from "the public-facing project" — not any single
+> behavioural change, however large. Do not bump to 1.0.0 for a `feat!` before
+> that split exists; if a change feels breaking enough to want the major, raise
+> it rather than taking it. A user-visible behaviour change in an app with no
+> API consumers is a `feat`, not a `feat!`.
 - **Before every PR**:
   1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
   2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading

@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-20 — 1.0.0 got a definition
+
+- Changed: both agent files now state what 1.0.0 means for this project. Lux's criterion is that the major marks the separation of his household instance from the public-facing project, not any single behavioural change however large, and that a user-visible change in an app with no API consumers is a `feat` rather than a `feat!`. Recorded under the SemVer rules in CLAUDE.md and AGENTS.md, parity verified. PR #119's title dropped its `!` accordingly and the release stays at 0.30.0.
+- Verified: body parity between the two agent files by diff. Nothing executable changed, so no application checks were run.
+- Open: the already-pushed commit 1bc0037 still reads `feat!: drop email confirmation…`. Correcting it means rewriting a pushed branch, which was not done unilaterally — offered to Lux instead. It only reaches `main` at all if #119 is merged with a merge commit; a squash takes the PR title, which is now correct.
+- Ruled out: bumping to 1.0.0. The `feat!` marker was mine and it was wrong — it was reaching for significance rather than following the rule the repository already documents, which maps `!` to a major. Dropping the marker is the honest correction, since nothing about removing email breaks a consumer: there is no API and no external caller.
+- Files that matter: CLAUDE.md, AGENTS.md.
+
 ## 2026-09-20 — The auth screens joined the design system
 
 - Changed: `/auth/sign-up` and `components/setup/first-admin-form.tsx` rebuilt on the two-panel split the login page already used, so the three public entry points read as one family: brand mark top-left, the Home/Intelligence lockup, a numbered mono meta strip (00 primer arranque, 01 acceso seguro, 02 invitación), and the form in the right panel. The setup wizard and the auth error page dropped `Card` for plain bordered containers. Every `rounded-full` medallion went, along with the `DollarSign`, `ShieldCheck` and `AlertCircle` inside them, and the decorative `Home`/`Wallet` icons on wizard labels.
