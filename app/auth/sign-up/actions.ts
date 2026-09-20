@@ -4,24 +4,45 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
+import { getAppEnvironment } from "@/lib/env"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
 import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/invites"
 import { logServerError } from "@/lib/server-error-utils"
 
+/**
+ * Where a confirmation link should bring the applicant back to.
+ *
+ * Branch on the deployment's own environment rather than on which variables
+ * happen to be set. VERCEL_PROJECT_PRODUCTION_URL holds the project's
+ * production domain and is present on *every* deployment, previews included,
+ * so testing a preview used to mail out a link pointing at production — where
+ * a different build is serving.
+ *
+ * Whatever this returns must also be in the Supabase project's Redirect URLs
+ * allow list. Supabase silently discards an `emailRedirectTo` that is not
+ * listed and falls back to the Site URL, which looks like the app ignoring the
+ * option rather than the option being rejected.
+ */
 function getRedirectUrl() {
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  switch (getAppEnvironment()) {
+    case "production":
+      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+        return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      }
+      break
+    case "preview":
+      // The deployment's own URL, so a preview confirms against the build
+      // being tested. Needs a wildcard entry in the allow list, since this
+      // changes with every deployment.
+      if (process.env.VERCEL_URL) {
+        return `https://${process.env.VERCEL_URL}`
+      }
+      break
+    case "development":
+      break
   }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`
-  }
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL
-  }
-  if (process.env.NEXT_PUBLIC_VERCEL_URL) {
-    return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
-  }
-  return "http://localhost:3000"
+
+  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
 }
 
 const signupSchema = z.object({
