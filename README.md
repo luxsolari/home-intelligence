@@ -137,6 +137,29 @@ serie de cotizaciones. Después entrás con cualquiera de estas cuentas
 > de forzarlo. También se niega a pisar una base que ya tenga perfiles, salvo
 > que le pases `--reset`.
 
+### Capturas
+
+Las capturas de `docs/images/` se generan con un script, no a mano: se pudren en
+cuanto la interfaz se mueve, y regenerarlas tiene que ser un comando o no pasa.
+
+```bash
+npx playwright install chromium   # una sola vez
+pnpm dev                          # en otra terminal
+pnpm screenshots
+```
+
+Recorre las pantallas principales en dos tamaños (1440×960 y 390×844) y en tema
+claro y oscuro, con `deviceScaleFactor: 2`, locale `es-AR` y la zona horaria de
+Buenos Aires fijos para que las tandas sean comparables entre sí. Desactiva el
+modo privacidad antes del primer pintado — si no, sale todo borroso.
+
+Acepta `--theme`, `--viewport`, `--only`, `--url`, `--email` y `--password`; por
+ejemplo `pnpm screenshots --only=dashboard,activos --theme=dark`.
+
+> En imágenes de CI o sandboxes que ya traen Chromium con otro número de build,
+> `PLAYWRIGHT_CHROMIUM_EXECUTABLE` apunta el script a ese binario en vez de al
+> que administra Playwright.
+
 ## 🏗️ Estructura del Proyecto
 
 ```
@@ -162,6 +185,7 @@ home-intelligence/
 ```bash
 pnpm dev          # Servidor de desarrollo
 pnpm seed:demo    # Llena un stack LOCAL con un hogar de ejemplo
+pnpm screenshots  # Captura las pantallas a docs/images/ (requiere la app corriendo)
 pnpm build        # Build de producción
 pnpm start        # Servidor de producción
 pnpm typecheck    # Chequeo de tipos

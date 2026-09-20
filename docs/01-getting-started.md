@@ -133,12 +133,42 @@ La aplicación estará disponible en [http://localhost:3000](http://localhost:30
 
 ## Primer Uso
 
-### Crear la Cuenta de Administrador
+### Configuración Inicial del Hogar
 
-1. Ve a [http://localhost:3000/auth/sign-up](http://localhost:3000/auth/sign-up)
-2. Completa el formulario de registro
-3. El primer usuario se convierte automáticamente en **Admin**
-4. Los usuarios subsiguientes requieren confirmación por email
+Mientras no exista ningún perfil, la aplicación te lleva sola a la configuración
+inicial:
+
+1. Abre [http://localhost:3000](http://localhost:3000); al no haber cuentas, te
+   redirige a `/auth/setup`
+2. Crea la cuenta administradora del hogar — queda confirmada y con sesión
+   iniciada en el acto, sin paso intermedio
+3. Continúa el asistente: nombre del hogar, zona horaria y cuentas iniciales
+4. Al terminar se escribe `setup_completed` y `/auth/setup` deja de ser pública
+
+Si el asistente se interrumpe a la mitad, es retomable: `setup_completed` es lo
+que lo cierra, así que el layout del dashboard devuelve al admin sin terminar a
+esa misma pantalla.
+
+### Registro por Invitación
+
+No hay registro abierto. A partir del primer admin, cada cuenta nueva necesita un
+código de un solo uso que un administrador genera desde *Administración →
+Usuarios*, eligiendo el rol (`member` o `viewer`) y atándolo a una dirección de
+email. El rol sale de la invitación, no del formulario, y `admin` no es un rol
+que una invitación pueda otorgar: el único camino a administrador es la
+configuración inicial.
+
+> **La aplicación no envía email.** No hay confirmación de cuenta ni recuperación
+> de contraseña por correo: `changePassword` exige la contraseña actual, así que
+> una contraseña olvidada la resuelve un administrador desde *Administración →
+> Usuarios*. No hace falta configurar SMTP ni URLs de redirección en Supabase.
+
+### Datos de Ejemplo
+
+Para ver la aplicación con contenido sin cargar nada a mano, `pnpm seed:demo`
+siembra un hogar ficticio con trece meses de historia. Se niega a correr si
+`NEXT_PUBLIC_SUPABASE_URL` no apunta a localhost. Ver el
+[README](../README.md#datos-de-ejemplo).
 
 ### Explorar la Aplicación
 

@@ -17,6 +17,7 @@ Home Intelligence utiliza las siguientes tablas principales en Supabase PostgreS
 9. `pending_deletions` - Solicitudes de eliminación
 10. `pending_edits` - Solicitudes de edición
 11. `member_permissions` - Reglas de edición por recurso y usuario
+12. `invites` - Códigos de registro de un solo uso
 
 ## Cuentas financieras
 
@@ -499,6 +500,62 @@ CREATE TABLE public.settings (
 - `settings_insert_admin`: Solo admins pueden crear
 - `settings_update_admin`: Solo admins pueden actualizar
 - `settings_delete_admin`: Solo admins pueden eliminar
+
+### 8. invites
+
+Códigos de registro de un solo uso. El registro es **sólo por invitación**: no
+hay alta abierta, y el rol sale de la invitación y no del formulario.
+
+```sql
+CREATE TABLE public.invites (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code_hash TEXT UNIQUE NOT NULL,
+  email TEXT,
+  role TEXT NOT NULL CHECK (role IN ('member', 'viewer')),
+  created_by UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  redeemed_at TIMESTAMPTZ,
+  redeemed_by UUID REFERENCES public.profiles(id),
+  revoked_at TIMESTAMPTZ
+);
+```
+
+**Columnas:**
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `id` | UUID | PK |
+| `code_hash` | TEXT | SHA-256 del código. El texto plano existe una sola vez, en la respuesta a quien lo crea |
+| `email` | TEXT | Dirección a la que queda atada la invitación |
+| `role` | TEXT | `member` o `viewer`. `admin` está ausente a propósito |
+| `created_by` | UUID | Admin que la emitió |
+| `expires_at` | TIMESTAMPTZ | Vencimiento elegido al crearla |
+| `redeemed_at` / `redeemed_by` | TIMESTAMPTZ / UUID | Cuándo y quién la usó |
+| `revoked_at` | TIMESTAMPTZ | Revocación. Las invitaciones se archivan, no se borran |
+
+**Por qué `admin` no es un rol invitable:** el único camino a administrador es la
+configuración inicial en `/auth/setup`, que deja de ser pública en cuanto existe
+un perfil. Una invitación no puede crear administradores.
+
+**El canje es la propia escritura.** No se lee la fila y después se actualiza:
+se hace un `UPDATE ... WHERE redeemed_at IS NULL` sin revocar y sin vencer, y
+quien recibe la fila ganó. Dos personas corriendo con el mismo código no pueden
+ganar las dos, y si la creación de la cuenta falla después, el canje se libera en
+vez de gastarse.
+
+**Dónde vive la lógica:** `lib/invites.ts`, deliberadamente **fuera** de cualquier
+módulo `"use server"`. Cada export de un módulo `"use server"` se convierte en un
+endpoint invocable, y el canje no debe serlo. La administración (crear, listar,
+revocar, regenerar) sí vive en `lib/actions/invites.ts`.
+
+**RLS Policies:** admin-only en los cuatro comandos. El canje corre del lado del
+servidor con el cliente de servicio, así que quien se registra nunca necesita leer
+la tabla y no puede enumerarla.
+
+**Estados derivados** (`InviteStatus` en `lib/types.ts`): `pending`, `redeemed`,
+`revoked`, `expired`. La lista en *Administración → Usuarios* separa `Pendientes`
+—lo que todavía espera una decisión— de `Historial`.
 
 ## Funciones PostgreSQL
 

@@ -59,6 +59,7 @@ Family finance management web app for the Argentine market with multi-currency s
 ```bash
 pnpm dev            # Start dev server (localhost:3000)
 pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
+pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
 pnpm typecheck      # tsc --noEmit — type errors only, much faster than a full build
 pnpm lint           # ESLint + date contract validation (does NOT type check)
@@ -469,6 +470,7 @@ Commands declared in package.json:
 ```sh
 pnpm dev           # Development server
 pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
+pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
 pnpm typecheck     # TypeScript check
 pnpm lint          # ESLint plus date-contract validation
 pnpm lint:dates    # Date-contract validation alone

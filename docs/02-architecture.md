@@ -104,14 +104,24 @@ no se exportan porque se regeneran desde `accounts.initial_balance`.
 #### Next.js App Router
 
 - **Rutas del Dashboard** (`app/(dashboard)/`)
-  - Protegidas por middleware de autenticación
+  - Protegidas **a nivel de layout**, no por middleware — ver abajo
   - Usan React Server Components para rendering inicial
   - Datos pre-fetched en el servidor
 
 - **Rutas de Autenticación** (`app/auth/`)
-  - Login, Sign-up, Callback
-  - Públicamente accesibles
+  - Login, Sign-up (por invitación), Setup, Callback
+  - Públicamente accesibles, con la excepción de `/auth/setup`, que deja de
+    serlo en cuanto `setup_completed` queda escrito
   - Manejo de sesiones con cookies HTTP-only
+
+> **No hay `middleware.ts`.** El `proxy.ts` de la raíz — el nombre que Next.js 16
+> le da al middleware, y que el build imprime como `ƒ Proxy (Middleware)` — es un
+> pass-through deliberado: matchea todas las rutas que no son assets y sólo
+> devuelve `NextResponse.next()`. La autenticación se hace en los layouts:
+> `app/(dashboard)/layout.tsx` llama a `getCurrentProfile()` y redirige a
+> `/auth/login` si es null, y `app/(dashboard)/admin/layout.tsx` comprueba
+> `profile.role !== "admin"`. No muevas los chequeos al proxy sin revisar esta
+> decisión.
 
 #### Componentes
 
@@ -291,6 +301,35 @@ Cada tabla tiene 4 políticas estándar:
 7. Si válida, renderea dashboard
 8. Si inválida, redirect a /auth/login
 ```
+
+### Flujo de Alta
+
+El registro es **sólo por invitación**, y la aplicación **no envía email**.
+
+```text
+Primer arranque (una sola vez por hogar)
+1. No existe ningún perfil → / redirige a /auth/setup
+2. Se crea el admin con admin.auth.admin.createUser({ email_confirm: true })
+3. Sesión iniciada en el acto; sigue el asistente (hogar, zona horaria, cuentas)
+4. Se escribe setup_completed → /auth/setup deja de ser pública
+
+Alta por invitación (todas las demás)
+1. Un admin genera un código de un solo uso; se guarda el SHA-256, nunca el texto
+2. El código se entrega fuera de banda y se ingresa en /auth/sign-up
+3. claimInvite hace UPDATE ... WHERE redeemed_at IS NULL — el canje ES la escritura
+4. Se crea la cuenta ya confirmada y se inicia sesión; el rol sale de la invitación
+5. Si la creación falla, el canje se libera en vez de gastarse
+```
+
+**Por qué no hay email.** La confirmación hacía dos trabajos: frenar altas no
+solicitadas, y mostrar que quien se registra controla la dirección. El registro
+por invitación elimina el primero por completo, y el segundo lo cubre que la
+dirección la nombre un administrador. Consecuencias: no hace falta SMTP ni
+configurar URLs en Supabase, y **no hay recuperación de contraseña** —
+`changePassword` exige la actual, así que una olvidada la resetea un admin.
+
+`/auth/callback` se conserva aunque hoy no lo alcance nada: es la ruta a la que
+aterrizaría un flujo federado (`signInWithOAuth`) sin cambios.
 
 ## Patrones de Diseño
 
