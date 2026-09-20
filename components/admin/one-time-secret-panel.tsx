@@ -6,18 +6,28 @@ import { Button } from "@/components/ui/button"
 import { Copy, Check, AlertTriangle } from "lucide-react"
 
 /**
- * Shows a freshly issued invite code, once.
+ * Shows a freshly issued secret, once.
  *
- * Shared by the create dialog and the invite list's regenerate action: only the
- * hash is stored, so whichever surface issued the code is the only place it
- * will ever appear.
+ * Shared by invite creation, invite regeneration and the admin password reset:
+ * in every case only a hash is stored, so whichever surface issued the secret
+ * is the only place it will ever appear. The labels are passed whole rather
+ * than built from a noun, because Spanish agreement differs between "código
+ * copiado" and "contraseña copiada".
  */
-export function InviteCodePanel({ code }: { code: string }) {
+export function OneTimeSecretPanel({
+  secret,
+  copyLabel = "Copiar código",
+  copiedLabel = "¡Código copiado!",
+}: {
+  secret: string
+  copyLabel?: string
+  copiedLabel?: string
+}) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(code)
+      await navigator.clipboard.writeText(secret)
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {
@@ -28,7 +38,7 @@ export function InviteCodePanel({ code }: { code: string }) {
   return (
     <div className="space-y-4">
       <div className="border bg-muted/40 p-4 text-center">
-        <p className="font-mono text-lg font-semibold tracking-[0.2em] break-all">{code}</p>
+        <p className="font-mono text-lg font-semibold tracking-[0.2em] break-all">{secret}</p>
       </div>
 
       <div className="flex items-start gap-2 border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
@@ -42,12 +52,12 @@ export function InviteCodePanel({ code }: { code: string }) {
         {copied ? (
           <>
             <Check className="mr-2 h-4 w-4 text-income" />
-            ¡Código copiado!
+            {copiedLabel}
           </>
         ) : (
           <>
             <Copy className="mr-2 h-4 w-4" />
-            Copiar código
+            {copyLabel}
           </>
         )}
       </Button>

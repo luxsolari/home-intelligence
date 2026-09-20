@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-20 — Password recovery, without an inbox or a request queue
+
+- Changed: an admin can reset another member's password from `/admin/usuarios`. `resetUserPassword` generates one, sets it through the admin client and returns it once; the admin hands it over in person. It refuses your own account, pointing at Perfil instead, and refuses the system placeholder. The generator moved out of `lib/invites.ts` into `lib/readable-secret.ts` and now serves both invite codes (3×5, ~73 bits) and temporary passwords (4×4, ~78 bits), and `invite-code-panel.tsx` became `one-time-secret-panel.tsx`, taking whole labels rather than a noun since Spanish agreement differs between "código copiado" and "contraseña copiada".
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 246 tests across 24 files, and a full `pnpm build`. The existing invite-code tests passing unchanged is what shows the generator extraction preserved behaviour, since they assert its shape, alphabet and uniqueness. The reset itself has not been exercised against a real account.
+- Open: the one gap this leaves is an admin who forgets their own password. They cannot log in, so they cannot reach the reset either, and no other admin exists to do it for them unless the household has more than one. Worth having a second admin rather than worth building around.
+- Ruled out: the anonymous request queue Lux had asked for earlier, and the invite-request affordance alongside it. He withdrew both himself, having raised the pattern twice — each needed an unauthenticated endpoint, a spam surface and an admin inbox, for a household of two. The admin-initiated reset covers the real case because the person locked out lives in the same house and can simply ask. Also ruled out forcing a password change on next login: that needs a profile flag and a layout guard, and the dialog telling the admin to say so covers it at this scale.
+- Files that matter: lib/readable-secret.ts, lib/actions/profiles.ts, components/admin/one-time-secret-panel.tsx, components/admin/users-management.tsx, lib/invites.ts.
+
 ## 2026-09-20 — 1.0.0 got a definition
 
 - Changed: both agent files now state what 1.0.0 means for this project. Lux's criterion is that the major marks the separation of his household instance from the public-facing project, not any single behavioural change however large, and that a user-visible change in an app with no API consumers is a `feat` rather than a `feat!`. Recorded under the SemVer rules in CLAUDE.md and AGENTS.md, parity verified. PR #119's title dropped its `!` accordingly and the release stays at 0.30.0.

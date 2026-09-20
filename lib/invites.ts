@@ -6,40 +6,15 @@
  * It is reached only through the sign-up action, which imports from here.
  */
 
-import { createHash, randomBytes } from "node:crypto"
+import { createHash } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { generateReadableSecret } from "@/lib/readable-secret"
 import { logServerError } from "@/lib/server-error-utils"
 import type { InviteRole } from "@/lib/types"
 
-/**
- * No 0/1/I/L/O/U: a code read aloud, written down or retyped should not be
- * able to turn into a different valid code.
- */
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
-const GROUP_COUNT = 3
-const GROUP_LENGTH = 5
-
 /** 15 characters over a 30-symbol alphabet — about 73 bits. */
 export function generateInviteCode(): string {
-  const total = GROUP_COUNT * GROUP_LENGTH
-  const picked: string[] = []
-  // Reject bytes past the last whole multiple of the alphabet, so every symbol
-  // stays equally likely rather than the first few being slightly favoured.
-  const ceiling = Math.floor(256 / CODE_ALPHABET.length) * CODE_ALPHABET.length
-
-  while (picked.length < total) {
-    for (const byte of randomBytes(total * 2)) {
-      if (picked.length >= total) break
-      if (byte >= ceiling) continue
-      picked.push(CODE_ALPHABET[byte % CODE_ALPHABET.length])
-    }
-  }
-
-  const groups: string[] = []
-  for (let i = 0; i < GROUP_COUNT; i += 1) {
-    groups.push(picked.slice(i * GROUP_LENGTH, (i + 1) * GROUP_LENGTH).join(""))
-  }
-  return groups.join("-")
+  return generateReadableSecret(3, 5)
 }
 
 /** Accepts the code however it was pasted: lowercase, spaced, with or without dashes. */

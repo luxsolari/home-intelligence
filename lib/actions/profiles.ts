@@ -8,6 +8,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
 
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
+import { generateTemporaryPassword } from "@/lib/readable-secret"
 
 export interface Profile {
   id: string
@@ -254,5 +255,56 @@ export async function saveAvatarUrl(avatarUrl: string | null): Promise<{ success
   } catch (err) {
     logServerError("Exception in saveAvatarUrl:", err)
     return { success: false, error: "Error al guardar avatar" }
+  }
+}
+
+/**
+ * Sets a new password for another member and returns it once.
+ *
+ * This app sends no email, so there is no self-service reset link. Recovery is
+ * deliberately admin-initiated and out of band: the person who is locked out
+ * lives in the same household, asks, and an admin hands over the new password.
+ * That keeps recovery working without an unauthenticated endpoint for anyone
+ * to submit requests to.
+ *
+ * Not available for your own account. An admin who still knows their password
+ * changes it from Perfil; one who does not cannot reach this either, which is
+ * the one gap this leaves and is why a household wants more than one admin.
+ */
+export async function resetUserPassword(
+  userId: string,
+): Promise<{ success: boolean; password?: string; error?: string }> {
+  try {
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile || currentProfile.role !== "admin") {
+      return { success: false, error: "Solo los administradores pueden restablecer contraseñas" }
+    }
+
+    if (currentProfile.id === userId) {
+      return {
+        success: false,
+        error: "Para la tuya, usá Perfil → Cambiar contraseña",
+      }
+    }
+
+    if (userId === DELETED_USER_PLACEHOLDER_ID) {
+      return { success: false, error: "Ese perfil es del sistema" }
+    }
+
+    const password = generateTemporaryPassword()
+
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.auth.admin.updateUserById(userId, { password })
+
+    if (error) {
+      logServerError("Error resetting user password:", error.message)
+      return { success: false, error: "No se pudo restablecer la contraseña" }
+    }
+
+    revalidatePath("/admin/usuarios")
+    return { success: true, password }
+  } catch (err) {
+    logServerError("Exception in resetUserPassword:", err)
+    return { success: false, error: "Error inesperado al restablecer la contraseña" }
   }
 }

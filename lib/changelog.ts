@@ -31,6 +31,12 @@ export const CHANGELOG: ChangelogVersion[] = [
           "La primera vez que se abre la aplicación, en vez de un formulario de registro suelto hay un recorrido: se crea la cuenta administradora, se le pone nombre al hogar, se elige la zona horaria y se cargan las primeras cuentas. Si se interrumpe a la mitad, se retoma donde quedó.",
       },
       {
+        type: "new",
+        title: "Un administrador puede restablecer contraseñas",
+        description:
+          "Como la aplicación no manda mails, no hay link de «olvidé mi contraseña». En su lugar, desde Administración → Usuarios un administrador genera una contraseña nueva para cualquier integrante y se la pasa en mano. Se muestra una sola vez, y conviene cambiarla por una propia desde Perfil apenas se entra.",
+      },
+      {
         type: "improved",
         title: "Las pantallas de acceso hablan el mismo idioma",
         description:

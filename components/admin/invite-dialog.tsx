@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UserPlus, Loader2 } from "lucide-react"
 import { createInvite } from "@/lib/actions/invites"
-import { InviteCodePanel } from "./invite-code-panel"
+import { OneTimeSecretPanel } from "./one-time-secret-panel"
 import type { InviteRole } from "@/lib/types"
 
 const EXPIRY_OPTIONS = [
@@ -96,7 +96,7 @@ export function InviteDialog() {
 
         {code ? (
           <div className="space-y-4 py-2">
-            <InviteCodePanel code={code} />
+            <OneTimeSecretPanel secret={code} />
 
             <Button variant="ghost" className="w-full" onClick={resetForm}>
               Crear otra invitación

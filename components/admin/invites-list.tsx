@@ -28,7 +28,7 @@ import {
   revokeInvite,
   type InviteSummary,
 } from "@/lib/actions/invites"
-import { InviteCodePanel } from "./invite-code-panel"
+import { OneTimeSecretPanel } from "./one-time-secret-panel"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
 import type { InviteStatus } from "@/lib/types"
@@ -233,7 +233,7 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
               La invitación anterior quedó revocada. Pasale este código en su lugar.
             </DialogDescription>
           </DialogHeader>
-          {newCode ? <InviteCodePanel code={newCode} /> : null}
+          {newCode ? <OneTimeSecretPanel secret={newCode} /> : null}
         </DialogContent>
       </Dialog>
 
