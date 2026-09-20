@@ -230,11 +230,25 @@ const SUBSCRIPTIONS = [
   { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26, is_trial: true },
 ]
 
+/**
+ * Positions are USD-denominated end to end. That is not cosmetic: the app's
+ * buckets are single-currency by design — `createAsset` writes
+ * `cost_basis_ars = costCurrency === "ARS" ? amount : 0` and the mirror for
+ * USD, and `deriveInvestmentData` adds both legs into one cost. Filling both
+ * for the same purchase counts it twice and reports a loss that never happened.
+ *
+ * `unit_usd` is the price per unit *as held*: for a CEDEAR that is the price of
+ * one CEDEAR, not of the underlying share — `computeAssetCurrentValue` does
+ * quantity × unit price and never divides by `cedear_ratio`.
+ */
 export const ASSETS = [
   { key: "aapl", type: "cedear", name: "Apple Inc.", ticker: "AAPL", quantity: 40, cost_basis_usd: 980, cedear_ratio: 20, unit_usd: 28.4 },
   { key: "al30", type: "bond", name: "Bonar 2030", ticker: "AL30", quantity: 1500, cost_basis_usd: 840, unit_usd: 0.62 },
   { key: "btc", type: "crypto", name: "Bitcoin", ticker: "BTC", coin_id: "bitcoin", quantity: 0.018, cost_basis_usd: 960, unit_usd: 59500 },
 ]
+
+/** Opening USD funding of the cartera. Above the deployed cost, so some sits idle. */
+export const CARTERA_OPENING_USD = 3400
 
 /** Rate path, oldest → newest, ending at values close to the app's defaults. */
 export function rateForMonthsAgo(monthsAgo) {
@@ -256,7 +270,12 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
   const rows = []
   const push = (row) => rows.push(row)
 
-  for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
+  // The loop runs one month past today: /proyecciones opens on next month, and
+  // with nothing there the whole screen is an empty state. Projected rows are
+  // ordinary transactions carrying is_projected — only the commitments a
+  // household would actually plan ahead, not its impulse purchases.
+  for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= -1; monthsAgo--) {
+    const projected = monthsAgo < 0
     const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
     const rates = rateForMonthsAgo(monthsAgo)
     const lastDay = monthsAgo === 0 ? today.day : daysInMonth(year, month)
@@ -287,7 +306,7 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
         destination_account_id: destination ? (accountIds.get(destination) ?? null) : null,
         created_by: author,
         updated_by: author,
-        is_projected: false,
+        is_projected: projected,
       })
     }
 
@@ -297,7 +316,7 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
     if (month === 6 || month === 12) {
       add({ category: "Aguinaldo", description: "Medio aguinaldo", amount: inflate(1_315_000, monthsAgo), day: 18, account: "sueldo", type: "income", author: authorIds.admin })
     }
-    if (random() < 0.4) {
+    if (!projected && random() < 0.4) {
       add({ category: "Honorarios", description: pick(["Proyecto freelance", "Consultoría", "Trabajo por fuera"]), amount: inflate(jitter(420_000, 0.5), monthsAgo), day: 1 + Math.floor(random() * 25), account: "mp", type: "income", author: authorIds.member })
     }
 
@@ -313,6 +332,10 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
         author: random() < 0.6 ? authorIds.admin : authorIds.member,
       })
     }
+
+    // Everything from here down is what actually happened, so a projected month
+    // stops at the fixed commitments above.
+    if (projected) continue
 
     // Groceries and outings, spread through the month.
     for (let i = 0; i < GROCERY_RUNS; i++) {
@@ -389,7 +412,6 @@ export function buildSubscriptions({ today, authorId }) {
 export function buildPortfolio({ accountId, authorId, today }) {
   const opened = shiftMonth(today.year, today.month, -MONTHS_OF_HISTORY)
   const openedOn = ymd(opened.year, opened.month, 15)
-  const rate = rateForMonthsAgo(MONTHS_OF_HISTORY).usd_crypto
 
   const assets = ASSETS.map((asset) => ({
     key: asset.key,
@@ -401,7 +423,7 @@ export function buildPortfolio({ accountId, authorId, today }) {
       coin_id: asset.coin_id ?? null,
       quantity: asset.quantity,
       cost_basis_usd: asset.cost_basis_usd,
-      cost_basis_ars: Math.round(asset.cost_basis_usd * rate),
+      cost_basis_ars: 0,
       current_unit_price_usd: asset.unit_usd,
       cedear_ratio: asset.cedear_ratio ?? null,
       status: "open",
@@ -411,12 +433,11 @@ export function buildPortfolio({ accountId, authorId, today }) {
     },
   }))
 
-  const fundedUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
   const opening = {
     account_id: accountId,
     type: "opening",
-    amount_usd: fundedUsd,
-    amount_ars: Math.round(fundedUsd * rate),
+    amount_usd: CARTERA_OPENING_USD,
+    amount_ars: 0,
     movement_date: openedOn,
     occurred_at: isoAt(openedOn, 11, 0),
     notes: "Fondeo inicial de la cartera",
@@ -426,16 +447,28 @@ export function buildPortfolio({ accountId, authorId, today }) {
   return { assets, opening }
 }
 
-export function buildSnapshots({ accountId, today, costUsd }) {
+/**
+ * The valuation series has to land on the same number the app's own
+ * `snapshotInvestmentValuations` would write today — cartera cash plus position
+ * value, not deployed cost — or the first live snapshot draws a cliff where the
+ * fabricated history meets reality. `startUsd` is what the cartera was worth on
+ * day one (all cash, before the buys); `endUsd` is what it is worth now.
+ *
+ * Like the app's writer, `value_ars`/`value_usd` are the same total expressed in
+ * both currencies rather than two independent legs.
+ */
+export function buildSnapshots({ accountId, today, costUsd, startUsd, endUsd }) {
   const rows = []
   for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
     const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
     const day = monthsAgo === 0 ? today.day : daysInMonth(year, month)
     const elapsed = MONTHS_OF_HISTORY - monthsAgo
-    // A gently rising curve with a visible wobble, so the chart is not a line.
-    const growth = 1 + elapsed * 0.019 + Math.sin(elapsed / 1.7) * 0.035
-    const valueUsd = round2(costUsd * growth)
-    const rate = rateForMonthsAgo(monthsAgo).usd_crypto
+    const progress = elapsed / MONTHS_OF_HISTORY
+    // Interpolate start → end, with a visible wobble so the chart is not a line.
+    // The wobble is damped at both ends so the series still hits `endUsd` exactly.
+    const wobble = Math.sin(elapsed / 1.7) * 0.035 * Math.sin(Math.PI * progress)
+    const valueUsd = round2(startUsd + (endUsd - startUsd) * progress + endUsd * wobble)
+    const rate = rateForMonthsAgo(monthsAgo).usd_oficial
     rows.push({
       account_id: accountId,
       recorded_at: ymd(year, month, day),
@@ -509,7 +542,12 @@ async function main() {
 
   if (reset) {
     console.log("\nClearing existing data…")
-    for (const table of ["investment_valuation_snapshots", "investment_movements", "assets", "transactions", "subscriptions", "exchange_rates", "accounts", "invites"]) {
+    // `accounts` is cleared before `transactions` on purpose. An account's
+    // "Conciliación inicial" row is owned by the account: deleting it directly
+    // raises from protect_account_opening_balance_transaction(), which only
+    // allows the mutation at pg_trigger_depth() >= 2 — that is, as a cascade
+    // from the accounts trigger. Dropping the account sweeps the row first.
+    for (const table of ["investment_valuation_snapshots", "investment_movements", "assets", "accounts", "transactions", "subscriptions", "exchange_rates", "invites"]) {
       const { error } = await supabase.from(table).delete().not("id", "is", null)
       if (error) fail(`Could not clear ${table}: ${error.message}`)
     }
@@ -579,7 +617,8 @@ async function main() {
 
   // 5. The rest.
   await insert(supabase, "exchange_rates", buildExchangeRates({ today }))
-  await insert(supabase, "transactions", buildTransactions({ categoryIds, accountIds, authorIds, today }))
+  const transactions = buildTransactions({ categoryIds, accountIds, authorIds, today })
+  await insert(supabase, "transactions", transactions)
   await insert(supabase, "subscriptions", buildSubscriptions({ today, authorId: authorIds.admin }))
 
   const carteraId = accountIds.get("cartera")
@@ -596,8 +635,10 @@ async function main() {
       account_id: carteraId,
       type: "buy",
       asset_id: assetId,
-      amount_usd: asset.cost_basis_usd,
-      amount_ars: Math.round(asset.cost_basis_usd * rateForMonthsAgo(MONTHS_OF_HISTORY).usd_crypto),
+      // Negative and USD-only, exactly as createAsset writes a cash-funded buy:
+      // a purchase takes money out of the cartera's cash in one currency.
+      amount_usd: -asset.cost_basis_usd,
+      amount_ars: 0,
       quantity_delta: asset.quantity,
       movement_date: openedOn,
       occurred_at: isoAt(openedOn, 12, 30),
@@ -607,8 +648,27 @@ async function main() {
   }
   await insert(supabase, "investment_movements", movements)
 
+  // Mirror deriveInvestmentData: cash is the opening funding less the buys plus
+  // the pesos transferred in over the period; value is quantity x unit price,
+  // which for every position here resolves in USD.
   const costUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
-  await insert(supabase, "investment_valuation_snapshots", buildSnapshots({ accountId: carteraId, today, costUsd }))
+  const positionsUsd = ASSETS.reduce((total, asset) => total + asset.quantity * asset.unit_usd, 0)
+  const carteraCashArs = transactions
+    .filter((row) => row.destination_account_id === carteraId)
+    .reduce((total, row) => total + Number(row.amount_ars ?? 0), 0)
+  const oficialToday = rateForMonthsAgo(0).usd_oficial
+  const cashUsd = CARTERA_OPENING_USD - costUsd + carteraCashArs / oficialToday
+  await insert(
+    supabase,
+    "investment_valuation_snapshots",
+    buildSnapshots({
+      accountId: carteraId,
+      today,
+      costUsd,
+      startUsd: CARTERA_OPENING_USD,
+      endUsd: round2(cashUsd + positionsUsd),
+    }),
+  )
 
   // Last, so the first-user-admin branch of handle_new_user cannot pick it, and
   // after every insert above, so it owns none of it.

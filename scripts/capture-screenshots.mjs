@@ -18,6 +18,7 @@
  *   --url=http://localhost:3000  where the dev server is
  *   --email=… --password=…       override the demo credentials
  *   --only=dashboard,activos     capture a subset by name
+ *   --scale=1|2                  device pixel ratio, default 1
  *
  * Set PLAYWRIGHT_CHROMIUM_EXECUTABLE to use a browser that is already on the
  * machine instead of the one Playwright manages — useful in CI images and
@@ -70,9 +71,13 @@ const password = arg("password", "demo-1234")
 const themes = arg("theme", "both") === "both" ? ["light", "dark"] : [arg("theme", "both")]
 const viewportNames = arg("viewport", "both") === "both" ? ["desktop", "mobile"] : [arg("viewport", "both")]
 const only = arg("only", "")
+// 1440px wide is already generous for a README embed, and 2x quadruples the
+// bytes that land in git history on every regeneration. Opt into 2 for print.
+const scale = Number(arg("scale", "1"))
 const routes = only ? ROUTES.filter((route) => only.split(",").includes(route.name)) : ROUTES
 
 if (!routes.length) fail(`No routes matched --only=${only}`)
+if (!Number.isFinite(scale) || scale <= 0) fail(`--scale must be a positive number, got ${arg("scale", "1")}`)
 
 /** The dev server must already be up; starting it here would hide its output. */
 async function assertServerUp() {
@@ -99,7 +104,7 @@ async function main() {
     for (const theme of themes) {
       const context = await browser.newContext({
         viewport,
-        deviceScaleFactor: 2,
+        deviceScaleFactor: scale,
         locale: "es-AR",
         timezoneId: "America/Argentina/Buenos_Aires",
         colorScheme: theme === "dark" ? "dark" : "light",
@@ -125,9 +130,11 @@ async function main() {
       await page.goto(`${baseUrl}/auth/login`, { waitUntil: "domcontentloaded" })
       await page.fill("#email", email)
       await page.fill("#password", password)
+      // Sign-in is a Server Action bound with `formAction`, so the button
+      // carries no explicit type= — match it inside the form, not by type.
       await Promise.all([
         page.waitForURL((url) => !url.pathname.startsWith("/auth/"), { timeout: 30_000 }),
-        page.click('button[type="submit"]'),
+        page.locator("form button").last().click(),
       ]).catch(() => fail(`Login failed for ${email}. Did you run \`pnpm seed:demo\`?`))
 
       for (const route of routes) {
