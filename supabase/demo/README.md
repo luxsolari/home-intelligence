@@ -45,17 +45,31 @@ service-role key in a public deployment, which was judged too expensive.
 Both steps that follow need credentials that should live on a workstation and
 not in a chat log, so they are run by hand:
 
-```bash
-# 1. schema — use the CLI, not a hand-applied dump. It records every version in
-#    supabase_migrations.schema_migrations, so a later `db push` is a no-op
-#    rather than an attempt to replay all 98 migrations onto a live project.
-supabase link --project-ref <demo-project-ref>
-supabase db push
+**The schema is applied as plain SQL, not with `supabase db push`.** If the demo
+project already carries another project's migrations — as it does when the demo
+is co-located with something else — the CLI sees them as foreign and offers to
+mark them reverted, which would break *that* project's next push.
+`supabase_migrations.schema_migrations` is one namespace per project, and two
+repos cannot both own it. So ours stays untracked there, and `db push` from this
+repo must never be aimed at that project.
 
-# 2. seed. Needs the secret key because it creates users and bypasses RLS —
-#    a one-off run from a workstation, never a value stored in a deployment.
-NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote
+Seeding:
+
+```bash
+# On the branch that has the script — `seed:demo` does not exist on main until
+# the demo work is merged.
+git checkout <branch> && pnpm install
+
+# Both variables on the SAME line as the command. They take precedence over
+# .env.local, so the file does not need editing and cannot silently redirect
+# the run at the wrong project.
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=<secret> \
+  pnpm seed:demo --demo --remote
 ```
+
+Writing them on their own lines first does not work: a bare `FOO=bar` sets a
+shell variable that is never exported, so the script would fall back to
+`.env.local` and target whatever that points at.
 
 `--remote` is a narrow hatch, not an off switch: it is refused unless the target
 project has no accounts yet, and `--reset` is refused alongside it, so seeding

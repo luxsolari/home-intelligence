@@ -18,7 +18,8 @@
  *   pnpm seed:demo --demo                   # also create the public demo account
  *   pnpm seed:demo --demo --remote          # a hosted demo project, which must be empty
  *
- * Reads credentials from .env.local. Afterwards, sign in as any of:
+ * Reads credentials from the environment, falling back to .env.local. Afterwards,
+ * sign in as any of:
  *
  *   ana@ejemplo.com     admin    — sees everything, manages users and invites
  *   bruno@ejemplo.com   member   — own records, requests deletions
@@ -56,18 +57,37 @@ export const MONTHS_OF_HISTORY = 12
 
 // ─── Environment ─────────────────────────────────────────────────────────────
 
-function readEnvLocal() {
+/**
+ * Real environment variables win over `.env.local`, so a one-off run against a
+ * hosted demo project does not need the file edited — and cannot silently use
+ * the wrong project because the file said otherwise. `.env.local` is only
+ * required when the environment does not already carry both values.
+ */
+function readConfig() {
+  const fromEnv = {
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+  }
+  if (fromEnv.NEXT_PUBLIC_SUPABASE_URL && fromEnv.SUPABASE_SECRET_KEY) return fromEnv
+
   const file = path.join(process.cwd(), ".env.local")
   if (!fs.existsSync(file)) {
-    fail(".env.local not found. Copy .env.example and fill it from `supabase status --output env`.")
+    fail(
+      "Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY, or create .env.local.\n" +
+        "Both must be on the same line as the command:\n" +
+        "  NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote",
+    )
   }
-  const env = {}
+  const fromFile = {}
   for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
     const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
     if (!match) continue
-    env[match[1]] = match[2].replace(/^["']|["']$/g, "")
+    fromFile[match[1]] = match[2].replace(/^["']|["']$/g, "")
   }
-  return env
+  return {
+    NEXT_PUBLIC_SUPABASE_URL: fromEnv.NEXT_PUBLIC_SUPABASE_URL || fromFile.NEXT_PUBLIC_SUPABASE_URL,
+    SUPABASE_SECRET_KEY: fromEnv.SUPABASE_SECRET_KEY || fromFile.SUPABASE_SECRET_KEY,
+  }
 }
 
 function isLocal(url) {
@@ -440,10 +460,10 @@ async function insert(supabase, table, rows, { chunk = 500 } = {}) {
 
 async function main() {
   const reset = process.argv.includes("--reset")
-  const env = readEnvLocal()
+  const env = readConfig()
   const url = env.NEXT_PUBLIC_SUPABASE_URL
   const key = env.SUPABASE_SECRET_KEY
-  if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env.local.")
+  if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must both be set (environment or .env.local).")
   const remote = process.argv.includes("--remote")
   assertTargetAllowed(url, { remote, reset })
 
