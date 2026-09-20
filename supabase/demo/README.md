@@ -39,6 +39,11 @@ service-role key in a public deployment, which was judged too expensive.
   key and no scheduled worker need to exist outside the database to run it. It
   sweeps every table the demo account could own, not just the two a viewer can
   touch, so promoting the account later cannot quietly leave a gap.
+- `03-clear-seed.sql` — empties the seeded household so the seed can run again.
+  It refuses outright if the database holds any profile the seed did not create,
+  and the whole thing is one transaction, so a refusal deletes nothing. Needed
+  because `--remote` and `--reset` are refused together on purpose: re-seeding a
+  demo is a deliberate act, not a flag.
 
 ## Install
 
@@ -75,6 +80,13 @@ shell variable that is never exported, so the script would fall back to
 project has no accounts yet, and `--reset` is refused alongside it, so seeding
 over a database that already holds a household stays impossible.
 
+**Re-seeding** an already-seeded demo therefore takes two steps, not a flag —
+clear it first, then seed as above:
+
+```bash
+psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/demo/03-clear-seed.sql
+```
+
 Then, with only the project reference needed:
 
 ```sql
@@ -84,14 +96,37 @@ CREATE EXTENSION IF NOT EXISTS pg_cron;
 
 ## Vercel project
 
-Separate project, so it never shares configuration with the household instance
-or with anything else in the Supabase project:
+Its **own** project, not an environment of the household one. Same repository,
+different project: that is what keeps the demo off the preview URLs used for
+ordinary development and off the household's production.
+
+Create it from `luxsolari/home-intelligence` and then set four things. Three of
+them are the reason it is a separate project at all, and the second is the one
+that silently ruins the demo if missed.
+
+1. **Production branch: `main`.** The demo is the shipped project, not a branch.
+2. **Vercel Authentication: off.** New projects inherit the team default, which
+   here is on (`all_except_custom_domains`) — and a `.vercel.app` URL is not a
+   custom domain, so the "public" demo would sit behind a Vercel login wall.
+   Settings → Deployment Protection → Vercel Authentication → Disabled.
+3. **Preview deployments: disabled.** Both projects watch the same repository,
+   so without this every push to every branch builds twice and produces demo
+   previews nobody asked for. Settings → Git → Preview Deployments.
+4. **Node.js 24.x**, matching the household project, so the two builds cannot
+   drift apart for reasons nobody is tracking.
+
+Environment variables, on **Production** only:
 
 | Variable | Value |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | the demo project's URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | its publishable key — RLS-bound, safe in a browser |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` |
+| `NEXT_PUBLIC_SITE_URL` | the demo's own URL, once Vercel has assigned it |
+
+Do **not** connect the Vercel–Supabase integration to this project. It would
+inject the variables for whichever Supabase project it is attached to, including
+a secret key, which is exactly what the next section says to leave out.
 
 **`SUPABASE_SECRET_KEY` is deliberately absent.** Leaving it out is the security
 property, not an oversight. What that costs, precisely:
