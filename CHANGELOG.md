@@ -31,9 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewers could upload avatars. The storage policies from migration 028 gate on `auth.role()`, which is the JWT role (`authenticated`) rather than the profile role, so read-only accounts could write into a `public: true`, world-readable bucket. The three write policies now also require `can_write()`; `avatars_select_all` is deliberately unchanged, since the bucket is public so avatars render without signed URLs.
 
 ### Migrations
-- `20260920000001_create_invites.sql` — the `invites` table, its partial index for pending invites, and four admin-only policies.
-- `20260920000002_gate_avatar_uploads.sql` — recreates the three avatar write policies with `can_write()`.
-- `20260920000003_mark_existing_households_setup.sql` — sets `setup_completed` for households that predate the wizard, guarded by `EXISTS (SELECT 1 FROM profiles WHERE NOT is_system)` so a fresh database is left alone and still runs setup.
+- `20260920162714_create_invites.sql` — the `invites` table, its partial index for pending invites, and four admin-only policies.
+- `20260920162856_gate_avatar_uploads.sql` — recreates the three avatar write policies with `can_write()`.
+- `20260920164123_mark_existing_households_setup.sql` — sets `setup_completed` for households that predate the wizard, guarded by `EXISTS (SELECT 1 FROM profiles WHERE NOT is_system)` so a fresh database is left alone and still runs setup.
 
 ## [0.29.0] - 2026-09-15
 
