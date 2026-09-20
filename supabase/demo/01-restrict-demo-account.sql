@@ -6,12 +6,18 @@
 -- database, where none of this belongs. Apply it by hand, to the demo project
 -- only, after the migrations have been replayed and the demo seeded.
 --
--- Stops the single published account from writing to storage. `can_write()` is
--- true for members, so without this a visitor could put arbitrary images into
--- the demo project's bucket — and the project also hosts a personal blog. The
--- UI hides the upload control in demo mode, but that is convenience: the anon
--- key is in the browser and the storage API can be called directly. This is
--- the boundary.
+-- OPTIONAL. Not needed while the published account is a `viewer`.
+--
+-- `can_write()` returns true only for 'admin' and 'member', and all three avatar
+-- storage policies already require it, so a viewer cannot upload and this file
+-- adds nothing. It is kept because the demo was briefly designed around a member
+-- account, and if that is ever revisited this is what closes the hole: without
+-- it, a writable public account could put arbitrary images into a bucket in the
+-- project that also hosts a personal blog.
+--
+-- Apply it only if the demo account is promoted to `member`. Note that doing so
+-- also means the deployment needs a service-role key, since member writes are
+-- routed through the admin client — see README.md.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- The demo account is identified by address rather than a hardcoded UUID, so

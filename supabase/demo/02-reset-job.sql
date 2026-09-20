@@ -4,12 +4,17 @@
 -- Periodically removes whatever the published demo account created, leaving the
 -- seeded household untouched.
 --
--- Why deleting is enough, rather than restoring from a snapshot: the seeded rows
--- belong to the admin and member accounts, not to the demo account, and
--- member_permissions defaults to others_admin_edit_mode = 'block' and
--- others_member_edit_mode = 'request'. So a demo visitor cannot mutate a seeded
--- row at all — an edit becomes a pending request, and a deletion needs an admin
--- who never logs in. The seed is structurally protected; only new rows accumulate.
+-- With the published account a `viewer`, there is very little for this to do:
+-- can_write() is false for that role, so RLS refuses every insert and update on
+-- every table. What a viewer *can* still change is its own profile row
+-- (profiles_update_own is auth.uid() = id, which is not gated on can_write) and
+-- its own user_settings. So in practice this resets a display name and some
+-- preferences.
+--
+-- The table sweep below is kept anyway. It costs nothing on an empty set, and it
+-- is what makes the demo safe to promote to a `member` account later without
+-- remembering to revisit this file. Defence that only works while someone
+-- remembers a precondition is not defence.
 --
 -- This runs inside Postgres via pg_cron, which is the point: no service-role key
 -- and no scheduled worker live outside the database to do it.

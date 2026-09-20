@@ -7,85 +7,89 @@ Nothing in this directory is a migration. `supabase/migrations/` runs against
 every instance including the household's production database, and none of this
 belongs there. These files are applied by hand, to the demo project only.
 
-## Why these files exist
+## The published account is a viewer, and that is the whole design
 
-The demo publishes one `member` account, so visitors can add records rather than
-only look. That account cannot touch the seeded household: `member_permissions`
-defaults to `others_admin_edit_mode = 'block'` and `others_member_edit_mode =
-'request'`, and the seed is authored by the admin and member accounts, not the
-demo one. An edit attempt becomes a pending request; a deletion needs an admin
-who never logs in. So the seed is protected by the schema rather than by
-convention, and cleanup is only ever "delete what the demo account created".
+One account is published. It is a **`viewer`**, and that single fact is what
+makes the rest safe:
 
-Two things the app cannot enforce on its own:
+- `can_write()` returns true only for `admin` and `member`, and every write
+  policy in the schema requires it. A viewer cannot insert or update any table,
+  and cannot upload to storage.
+- **The deployment therefore needs no service-role key.** That is the point. A
+  `member` demo could not avoid one: `lib/actions/transactions.ts` routes member
+  writes through `createAdminClient()` on purpose, because RLS blocks the
+  cross-user edits `member_permissions` permits. So a writable public account
+  would mean an anonymous visitor's writes running with a key that can reach
+  every table in the project — including, if the demo is co-located, someone
+  else's.
 
-- `01-restrict-demo-account.sql` stops the demo account writing to storage.
-  `can_write()` is true for members, so without it a visitor could upload
-  arbitrary images. The UI hides the control in demo mode, but the anon key is
-  in the browser and the storage API can be called directly — this policy is the
-  boundary, not the hidden button.
-- `02-reset-job.sql` schedules the hourly cleanup with `pg_cron`, **inside**
-  Postgres. That is the point: no service-role key and no scheduled worker need
-  to exist outside the database to run it.
+What a viewer can still change is its own `profiles` row (`profiles_update_own`
+is `auth.uid() = id`, not gated on `can_write()`) and its own `user_settings`.
+That is a display name and some preferences. `02-reset-job.sql` puts them back.
+
+The trade is honest: visitors can look but not try. Buying "try it out" costs a
+service-role key in a public deployment, which was judged too expensive.
+
+## The files
+
+- `01-restrict-demo-account.sql` — **optional, and unnecessary as things stand.**
+  It denies the demo account storage writes, which `can_write()` already does for
+  a viewer. Kept for the case where the account is promoted to `member`.
+- `02-reset-job.sql` — hourly cleanup via `pg_cron`, **inside** Postgres, so no
+  key and no scheduled worker need to exist outside the database to run it. It
+  sweeps every table the demo account could own, not just the two a viewer can
+  touch, so promoting the account later cannot quietly leave a gap.
 
 ## Install
 
 Against the demo project, in order:
 
-```sql
--- 1. the 98 migrations from supabase/migrations/, oldest first
--- 2. then:
-CREATE EXTENSION IF NOT EXISTS pg_cron;
-```
-
-```bash
-# 3. seed the household plus the published account
-NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo
-```
-
-```sql
--- 4. then, in this order
-\i 01-restrict-demo-account.sql
-\i 02-reset-job.sql
-```
-
-Step 3 runs against a remote project, so it will not pass the script's localhost
-guard as written — seed a local stack and restore, or relax the guard
-deliberately and temporarily for that one run. The guard exists because this
-script bypasses RLS; do not remove it.
+1. Replay `supabase/migrations/`, oldest first.
+2. `CREATE EXTENSION IF NOT EXISTS pg_cron;`
+3. Seed:
+   ```bash
+   NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm seed:demo --demo --remote
+   ```
+   `--remote` is a narrow hatch, not an off switch: it is refused unless the
+   target project has no accounts yet, and `--reset` is refused with it outright.
+   Seeding needs the secret key because it creates users and bypasses RLS — but
+   that is a one-off run from a workstation, not a value stored in a deployment.
+4. `\i 02-reset-job.sql` (and `01-…` only if the account is a member).
 
 ## Vercel project
 
 Separate project, so it never shares configuration with the household instance
-or the blog:
+or with anything else in the Supabase project:
 
 | Variable | Value |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | the demo project's URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | its publishable key |
-| `SUPABASE_SECRET_KEY` | its secret key — see the warning below |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | its publishable key — RLS-bound, safe in a browser |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` |
 
-> **The secret key cannot be omitted.** A member's writes go through the
-> service-role client by design — `lib/actions/transactions.ts` selects
-> `createAdminClient()` when `profile.role === "member"`, because RLS blocks the
-> cross-user edits that `member_permissions` allows. So the demo's writes, made
-> on behalf of anonymous visitors, run with a key that can reach every table in
-> that project. No table name in the codebase comes from user input, so the app
-> itself cannot be steered at another tenant's tables; the exposure is the key
-> leaking from the deployment, not being misused through the app. Weigh that
-> before co-locating the demo with anything you care about.
+**`SUPABASE_SECRET_KEY` is deliberately absent.** Leaving it out is the security
+property, not an oversight. What that costs, precisely:
+
+- `/auth/sign-up` and `/api/sync/*` construct the admin client and will fail.
+  Both fail closed, and neither belongs on a demo — registration is meaningless
+  there, and price syncing from a public page spends an external API's rate limit
+  on every stranger's visit. Demo mode already disables the sync that runs on
+  load.
+- Nothing a viewer can reach needs it. That was checked rather than assumed:
+  `/api/cotizaciones/crypto` was the one read route that escalated, and it was
+  changed to the cookie-aware client, since it only reads a setting that
+  `settings_select_all` already grants to any authenticated caller.
 
 ## Rollback
 
 Everything the finance schema adds is disjoint from anything else in the project
-— verified table by table, function by function, type by type. So removal is
-mechanical and touches nothing that was already there:
+— verified table by table, function by function, type by type — so removal
+touches nothing that was already there:
 
 ```sql
 SELECT cron.unschedule('reset-demo-data');
 DROP SCHEMA demo CASCADE;
-DROP FUNCTION IF EXISTS public.is_demo_account();
+DROP FUNCTION IF EXISTS public.is_demo_account();  -- only if 01-… was applied
 -- then drop the finance tables, functions and types, and the avatars bucket
 ```
 

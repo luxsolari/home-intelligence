@@ -16,6 +16,7 @@
  *   pnpm seed:demo                          # fill it
  *   pnpm seed:demo --reset                  # wipe demo data first, then fill
  *   pnpm seed:demo --demo                   # also create the public demo account
+ *   pnpm seed:demo --demo --remote          # a hosted demo project, which must be empty
  *
  * Reads credentials from .env.local. Afterwards, sign in as any of:
  *
@@ -24,12 +25,14 @@
  *   clara@ejemplo.com   viewer   — read-only
  *
  * With --demo it also creates demo@ejemplo.com, the single account published on
- * the public demo. It is created last, so it never becomes the first-user admin,
- * and it authors none of the seeded rows. That is deliberate: member_permissions
- * defaults to others_admin_edit_mode='block' and others_member_edit_mode='request',
- * so an account that owns nothing cannot mutate the seed — an edit becomes a
- * pending request and a deletion needs an admin who never logs in. The periodic
- * reset is therefore "delete what this user created", not a restore.
+ * the public demo. It is a **viewer**: can_write() is false for that role, so it
+ * cannot write any table and cannot upload to storage. That is what lets the demo
+ * deployment run without a service-role key at all — a member's writes are routed
+ * through the admin client by design (lib/actions/transactions.ts), so a member
+ * demo would have to carry one.
+ *
+ * It is still created last, so it never becomes the first-user admin, and it
+ * authors none of the seeded rows.
  *
  * All three share the password below. That is deliberate: this data only ever
  * exists on a local stack.
@@ -67,19 +70,35 @@ function readEnvLocal() {
   return env
 }
 
-function assertLocalStack(url) {
+function isLocal(url) {
   let host
   try {
     host = new URL(url).hostname
   } catch {
     fail(`NEXT_PUBLIC_SUPABASE_URL is not a URL: ${url}`)
   }
-  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") {
+  return host === "localhost" || host === "127.0.0.1" || host === "::1"
+}
+
+/**
+ * The public demo lives on a hosted project, so "localhost only" cannot be
+ * absolute — but the escape hatch is narrow rather than a way to switch the
+ * guard off. A remote target must be named explicitly with --remote, and must
+ * be empty of real profiles; --reset, which exists to overwrite, is refused
+ * outright. So the one thing this must never do — write over a household that
+ * already has accounts in it — stays impossible regardless of flags.
+ */
+function assertTargetAllowed(url, { remote, reset }) {
+  if (isLocal(url)) return
+  if (!remote) {
     fail(
-      `Refusing to seed ${host}.\n` +
-        "This script bypasses RLS and only ever runs against a local stack.\n" +
-        "Point NEXT_PUBLIC_SUPABASE_URL at http://127.0.0.1:54321 first.",
+      `Refusing to seed ${new URL(url).hostname}.\n` +
+        "This script bypasses RLS. Pass --remote to target a hosted project,\n" +
+        "which is only permitted when that project has no accounts yet.",
     )
+  }
+  if (reset) {
+    fail("--reset is refused against a remote project. It exists to overwrite, which is the one thing this guard is for.")
   }
 }
 
@@ -141,7 +160,7 @@ const round2 = (value) => Math.round(value * 100) / 100
 // ─── Fabricated household ────────────────────────────────────────────────────
 
 export /** The published demo account. Kept out of USERS so it authors nothing. */
-const DEMO_ACCOUNT = { email: "demo@ejemplo.com", name: "Visitante", role: "member" }
+const DEMO_ACCOUNT = { email: "demo@ejemplo.com", name: "Visitante", role: "viewer" }
 
 const USERS = [
   { key: "admin", email: "ana@ejemplo.com", name: "Ana Duarte", role: "admin" },
@@ -425,7 +444,8 @@ async function main() {
   const url = env.NEXT_PUBLIC_SUPABASE_URL
   const key = env.SUPABASE_SECRET_KEY
   if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env.local.")
-  assertLocalStack(url)
+  const remote = process.argv.includes("--remote")
+  assertTargetAllowed(url, { remote, reset })
 
   const supabase = createClient(url, key, { auth: { persistSession: false } })
   const today = todayIn(TIMEZONE)
@@ -437,6 +457,13 @@ async function main() {
   // is a .mjs script and cannot import the TypeScript module. It is a synthetic
   // profile with no auth.users row, so it never counts as a real account.
   const realProfiles = existing.filter((profile) => profile.id !== "00000000-0000-0000-0000-000000000001")
+  if (realProfiles.length > 0 && remote) {
+    fail(
+      `Refusing: ${new URL(url).hostname} already has ${realProfiles.length} account(s).\n` +
+        "A remote target must be an empty project. This is the guard that stops a\n" +
+        "household database being seeded over; there is no flag that lifts it.",
+    )
+  }
   if (realProfiles.length > 0 && !reset) {
     fail(`This database already has ${realProfiles.length} profile(s). Re-run with --reset to wipe and reseed.`)
   }

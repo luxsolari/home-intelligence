@@ -7,11 +7,10 @@
  *
  * What the flag turns off is narrow and deliberate:
  *
- * - **Avatar upload.** `can_write()` is true for members, so without this a
- *   public account could put arbitrary images into the demo project's storage.
- *   The UI hiding it is convenience, not a boundary — the storage policy in
- *   `supabase/demo/01-restrict-demo-account.sql` is what actually enforces it,
- *   because a determined visitor can call the storage API directly.
+ * - **Avatar upload.** The published account is a `viewer`, and `can_write()` is
+ *   false for that role, so all three avatar storage policies already deny it.
+ *   Hiding the control is purely so a visitor does not press a button that can
+ *   only fail; the database is the boundary, as it should be.
  * - **Auto-sync on load.** Every dashboard mount POSTs to `/api/sync/all-prices`,
  *   which calls external price APIs. On a page strangers load, that is someone
  *   else's rate limit being spent, from a public site, for prices nobody reads.
@@ -20,8 +19,9 @@
  * application from the one being demonstrated.
  */
 
-/** The single published account. It authors none of the seeded data, so the
- *  periodic reset is "delete what this user created" rather than a restore. */
+/** The single published account: a read-only `viewer`. Authoring nothing and
+ *  writing nothing is what lets the demo deployment run with no service-role
+ *  key — see supabase/demo/README.md. */
 export const DEMO_ACCOUNT_EMAIL = "demo@ejemplo.com"
 
 export function isDemoMode(): boolean {
