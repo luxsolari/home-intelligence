@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-20 — The household-name field now does what it says
+
+- Changed: the rename field accepts an empty value, which clears the setting and returns the sidebar footer to `APP_NAME`. Its own help text had always said so; the guard required a non-empty string and contradicted it. Saving a blank writes an empty value, which `getGlobalSetting` maps to null via `data?.value || null`, so the existing fallback covers it with no new action and no migration. The toast distinguishes updating from clearing.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 246 tests across 24 files, and a full `pnpm build`. The empty-to-null mapping was read from `getGlobalSetting` rather than assumed. Not clicked.
+- Open: nothing new.
+- Ruled out: rewriting the help text to say the name is required, which was the other way to make the two agree. The sidebar already tolerates an unset name and falls back, so the ability to clear is real behaviour that was being withheld — worth more to a forked instance than to this household, since it is what returns a copy of the app to its own name.
+- Note on process: this exact contradiction was written into the previous entry's "Open" line and then shipped anyway. Noticing a defect and recording it is not the same as fixing it; if it is small enough to describe in a sentence it was small enough to fix before committing.
+- Files that matter: components/admin/settings-sistema.tsx.
+
 ## 2026-09-20 — Invitations split pending from history; the household can be renamed
 
 - Changed: the invite list has two tabs. `Pendientes` holds only invites still awaiting a decision, with revoke and regenerate; `Historial` holds the used, revoked and expired ones, with regenerate still offered on the expired. Deleting invites is gone, and `deleteInvite` with it. Separately, `/admin/sistema` gained a household-name field: the name could previously only be set during first-run setup, and nothing else wrote the key, so a household could never rename itself. Saving calls `router.refresh()`, because the sidebar footer reads the value in the dashboard layout and `upsertGlobalSetting` only revalidates `/admin/sistema` and `/transacciones`.

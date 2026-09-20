@@ -53,7 +53,9 @@ export function SettingsSistema({ currentInterval, householdName, settings, stat
   const router = useRouter()
 
   const trimmedName = name.trim()
-  const nameChanged = trimmedName.length > 0 && trimmedName !== (householdName ?? "")
+  // Clearing it is allowed and meaningful: getGlobalSetting maps an empty
+  // value to null, so the sidebar falls back to the application's own name.
+  const nameChanged = trimmedName !== (householdName ?? "")
 
   const handleSaveName = async () => {
     setSavingName(true)
@@ -69,7 +71,12 @@ export function SettingsSistema({ currentInterval, householdName, settings, stat
       return
     }
 
-    toast({ title: "Nombre actualizado" })
+    toast({
+      title: trimmedName ? "Nombre actualizado" : "Nombre borrado",
+      description: trimmedName
+        ? undefined
+        : "La barra lateral vuelve a mostrar el nombre de la aplicación.",
+    })
     // The sidebar footer reads this in the dashboard layout, so the whole
     // server tree has to re-render for the change to show up there.
     router.refresh()
