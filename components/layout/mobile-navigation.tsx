@@ -18,6 +18,7 @@ interface MobileNavigationProps {
   scope: DataScope
   env: AppEnvironment
   showOrphaned: boolean
+  householdName: string | null
 }
 
 export function MobileNavigation(props: MobileNavigationProps) {

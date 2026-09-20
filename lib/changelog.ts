@@ -31,6 +31,12 @@ export const CHANGELOG: ChangelogVersion[] = [
           "La primera vez que se abre la aplicación, en vez de un formulario de registro suelto hay un recorrido: se crea la cuenta administradora, se le pone nombre al hogar, se elige la zona horaria y se cargan las primeras cuentas. Si se interrumpe a la mitad, se retoma donde quedó.",
       },
       {
+        type: "improved",
+        title: "El hogar dice su nombre",
+        description:
+          "El pie de la barra lateral pasa a mostrar el nombre del hogar en lugar de repetir «Home Intelligence», que ya está arriba en el logo. Si todavía no hay nombre cargado, sigue mostrando el de la aplicación.",
+      },
+      {
         type: "new",
         title: "Las invitaciones se ven y se pueden regenerar",
         description:

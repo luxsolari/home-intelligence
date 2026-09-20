@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-20 — The household name found its one job
+
+- Changed: the sidebar footer renders the household name where it previously repeated `Home Intelligence`, which the header lockup two rows above already says in a designed two-line mark. `household_name` had been written by `completeSetup` and read nowhere, which Lux spotted; this is its only consumer. `APP_NAME` is the fallback while the setting is unset, and `getGlobalSetting` already maps an empty value to null, so a blank name falls back rather than rendering nothing. The name threads from the dashboard layout through `SidebarProps`, so both the desktop sidebar and the mobile sheet get it from one place.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 246 tests across 24 files, and a full `pnpm build`. The first attempt used a bare `truncate`, which does nothing to a flex child whose `min-width` still resolves to `auto`; since the wizard permits an 80-character name, the span gained `min-w-0` and the version beside it `shrink-0`, so the name is what gives way rather than the version.
+- Open: the household name can only be set during first-run setup. Once `setup_completed` is true the wizard is unreachable, and nothing else writes the key, so a household that wants to rename itself currently cannot. `/admin/sistema` is the obvious home for that field but it has not been added.
+- Ruled out: putting the name in the header lockup. That mark is a deliberate two-line composition with the primary colour on "Intelligence", built during the Tri-Swiss redesign, and a household name would have replaced it rather than joined it. Also ruled out a dynamic browser-tab title, which would need `generateMetadata` and a settings read on every page's metadata for a cosmetic gain.
+- Files that matter: components/layout/sidebar.tsx, components/layout/mobile-navigation.tsx, app/(dashboard)/layout.tsx.
+
 ## 2026-09-20 — Deleting revoked invites, and a setting that nothing reads
 
 - Changed: revoked invites can now be deleted from `/admin/usuarios`. `deleteInvite` is admin-only and refuses anything that is not revoked, so the rule lives in the action rather than in whether the UI drew a button; a redeemed invite is refused explicitly, with a message saying why. The confirm dialog in the invites list was restructured to carry an action rather than gaining a second dialog. No migration: `invites_delete_admin` already existed from 096.
