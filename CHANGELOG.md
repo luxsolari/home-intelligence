@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added `pnpm seed:demo` (`scripts/seed-demo.mjs`), which fills a local stack with a fabricated household so the app can be demoed and screenshotted without touching real finances. Thirteen months of history: two salaries with the June and December aguinaldo, fixed monthly bills, groceries and outings, a monthly dollar purchase, an alternating contribution to the brokerage account, six subscriptions across both currencies and three statuses, a three-asset portfolio with its valuation curve, and the exchange-rate series. It creates one admin, one member and one viewer through the admin API, so `handle_new_user` fires and the profiles are real. Because it writes with the service-role key and bypasses RLS, it refuses to run unless `NEXT_PUBLIC_SUPABASE_URL` resolves to localhost — there is no override flag — and refuses a database that already holds profiles unless given `--reset`. Row generation is deterministic, so re-seeding reproduces the same household.
+
+### Changed
+- Generalised the one real person named in `docs/superpowers/plans/2026-03-11-cross-user-permission-scopes.md`; its QA checklist referred to a household member by first name. The repository is being prepared to go public and a planning document is not the place for it.
+
 ## [0.30.0] - 2026-09-20
 
 ### Added

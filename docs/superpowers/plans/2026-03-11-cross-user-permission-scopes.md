@@ -1125,9 +1125,9 @@ gh pr create \
 
 - [ ] Apply migration 034 in Supabase; verify existing rows get defaults (`request` / `block`)
 - [ ] Open `/admin/permisos` — confirm 3-column grid renders for globals and per-user
-- [ ] Set Romina's "De miembros" to **Permitir** — verify she can edit/delete another member's transaction
-- [ ] Set Romina's "De miembros" to **Solicitar aprobación** — verify a pending request is created
-- [ ] Set Romina's "De administradores" to **Solicitar aprobación** — verify she can request on admin records
+- [ ] Set a member's "De miembros" to **Permitir** — verify they can edit/delete another member's transaction
+- [ ] Set a member's "De miembros" to **Solicitar aprobación** — verify a pending request is created
+- [ ] Set a member's "De administradores" to **Solicitar aprobación** — verify they can request on admin records
 - [ ] Confirm "De administradores" dropdown never shows "Permitir"
 - [ ] Run `pnpm test` — all pass
 - [ ] Run `pnpm lint` — clean

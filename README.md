@@ -110,6 +110,33 @@ A partir de ahí el registro es **sólo por invitación**. Un administrador gene
 un código de un solo uso desde *Administración → Usuarios*, elige con qué rol
 se va a registrar quien lo use y, si quiere, lo ata a una dirección de email.
 
+### Datos de ejemplo
+
+Para ver la aplicación con algo adentro —y para sacar capturas sin usar datos
+reales— hay un hogar ficticio listo para cargar:
+
+```bash
+pnpm seed:demo            # sobre una base recién migrada
+pnpm seed:demo --reset    # borra lo que haya y vuelve a sembrar
+```
+
+Genera trece meses de historia: sueldos con aguinaldo en junio y diciembre,
+gastos fijos, supermercado, salidas, una compra de dólares por mes, seis
+suscripciones, una cartera con tres activos y su curva de valuación, y la
+serie de cotizaciones. Después entrás con cualquiera de estas cuentas
+(contraseña `demo-1234` en las tres):
+
+| Cuenta | Rol | Qué puede hacer |
+| --- | --- | --- |
+| `ana@ejemplo.com` | admin | Todo: usuarios, invitaciones, configuración |
+| `bruno@ejemplo.com` | member | Sus propios registros; pide bajas |
+| `clara@ejemplo.com` | viewer | Sólo lectura |
+
+> El script escribe con la clave de servicio y se saltea RLS, así que **se niega
+> a correr si `NEXT_PUBLIC_SUPABASE_URL` no apunta a localhost**, y no hay forma
+> de forzarlo. También se niega a pisar una base que ya tenga perfiles, salvo
+> que le pases `--reset`.
+
 ## 🏗️ Estructura del Proyecto
 
 ```
@@ -134,6 +161,7 @@ home-intelligence/
 
 ```bash
 pnpm dev          # Servidor de desarrollo
+pnpm seed:demo    # Llena un stack LOCAL con un hogar de ejemplo
 pnpm build        # Build de producción
 pnpm start        # Servidor de producción
 pnpm typecheck    # Chequeo de tipos

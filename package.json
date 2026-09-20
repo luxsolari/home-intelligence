@@ -5,6 +5,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
+    "seed:demo": "node scripts/seed-demo.mjs",
     "lint": "eslint . && pnpm lint:dates",
     "lint:dates": "node scripts/validate-date-contract.mjs",
     "typecheck": "tsc --noEmit",

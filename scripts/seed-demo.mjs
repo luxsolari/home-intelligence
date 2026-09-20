@@ -1,0 +1,543 @@
+/**
+ * seed-demo.mjs
+ *
+ * Fills a LOCAL Supabase stack with a fabricated household so the app can be
+ * demoed and screenshotted without touching anyone's real finances.
+ *
+ * ── Safety ───────────────────────────────────────────────────────────────────
+ * This script writes with the service-role key and bypasses RLS, so it refuses
+ * to run against anything that is not a local stack: NEXT_PUBLIC_SUPABASE_URL
+ * must resolve to localhost or 127.0.0.1. There is no flag to override that.
+ * It also refuses to run against a database that already has profiles, unless
+ * you pass --reset, so a local instance you are actually working in is safe.
+ *
+ * ── Usage ────────────────────────────────────────────────────────────────────
+ *   supabase start && supabase db reset     # fresh schema
+ *   pnpm seed:demo                          # fill it
+ *   pnpm seed:demo --reset                  # wipe demo data first, then fill
+ *
+ * Reads credentials from .env.local. Afterwards, sign in as any of:
+ *
+ *   ana@ejemplo.com     admin    — sees everything, manages users and invites
+ *   bruno@ejemplo.com   member   — own records, requests deletions
+ *   clara@ejemplo.com   viewer   — read-only
+ *
+ * All three share the password below. That is deliberate: this data only ever
+ * exists on a local stack.
+ *
+ * ── Dates ────────────────────────────────────────────────────────────────────
+ * Per docs/14-date-handling-contract.md, date-only values are built as
+ * YYYY-MM-DD strings with integer arithmetic. Nothing here parses a date-only
+ * string with new Date(). "Today" is resolved in the household's timezone via
+ * Intl, not via the host's local clock.
+ */
+
+import fs from "node:fs"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+import { createClient } from "@supabase/supabase-js"
+
+const DEMO_PASSWORD = "demo-1234"
+const TIMEZONE = "America/Argentina/Buenos_Aires"
+const HOUSEHOLD = "Casa Ejemplo"
+export const MONTHS_OF_HISTORY = 12
+
+// ─── Environment ─────────────────────────────────────────────────────────────
+
+function readEnvLocal() {
+  const file = path.join(process.cwd(), ".env.local")
+  if (!fs.existsSync(file)) {
+    fail(".env.local not found. Copy .env.example and fill it from `supabase status --output env`.")
+  }
+  const env = {}
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
+    if (!match) continue
+    env[match[1]] = match[2].replace(/^["']|["']$/g, "")
+  }
+  return env
+}
+
+function assertLocalStack(url) {
+  let host
+  try {
+    host = new URL(url).hostname
+  } catch {
+    fail(`NEXT_PUBLIC_SUPABASE_URL is not a URL: ${url}`)
+  }
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") {
+    fail(
+      `Refusing to seed ${host}.\n` +
+        "This script bypasses RLS and only ever runs against a local stack.\n" +
+        "Point NEXT_PUBLIC_SUPABASE_URL at http://127.0.0.1:54321 first.",
+    )
+  }
+}
+
+function fail(message) {
+  console.error(`\n✖ ${message}\n`)
+  process.exit(1)
+}
+
+// ─── Dates (contract-safe: integer arithmetic, no date-only parsing) ─────────
+
+export function todayIn(timeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+  const value = (type) => Number(parts.find((part) => part.type === type).value)
+  return { year: value("year"), month: value("month"), day: value("day") }
+}
+
+export function shiftMonth(year, month, delta) {
+  const index = year * 12 + (month - 1) + delta
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 }
+}
+
+export function daysInMonth(year, month) {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+}
+
+export function ymd(year, month, day) {
+  const clamped = Math.min(day, daysInMonth(year, month))
+  return `${year}-${String(month).padStart(2, "0")}-${String(clamped).padStart(2, "0")}`
+}
+
+/** Argentina has had no DST since 2009, so a fixed -03:00 offset is exact. */
+export function isoAt(dateOnly, hour, minute) {
+  return `${dateOnly}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00-03:00`
+}
+
+// ─── Deterministic randomness ────────────────────────────────────────────────
+
+function mulberry32(seed) {
+  return function next() {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const random = mulberry32(0x5eed)
+const jitter = (base, spread) => Math.round(base * (1 + (random() - 0.5) * spread))
+const pick = (list) => list[Math.floor(random() * list.length)]
+const round2 = (value) => Math.round(value * 100) / 100
+
+// ─── Fabricated household ────────────────────────────────────────────────────
+
+export const USERS = [
+  { key: "admin", email: "ana@ejemplo.com", name: "Ana Duarte", role: "admin" },
+  { key: "member", email: "bruno@ejemplo.com", name: "Bruno Ferrari", role: "member" },
+  { key: "viewer", email: "clara@ejemplo.com", name: "Clara Medina", role: "viewer" },
+]
+
+export const ACCOUNTS = [
+  { key: "efectivo", name: "Efectivo", type: "cash", currency: "ARS", initial_balance: 120000, color: "#22c55e", icon: "wallet" },
+  { key: "sueldo", name: "Cuenta Sueldo", type: "bank", currency: "ARS", initial_balance: 850000, color: "#3b82f6", icon: "landmark" },
+  { key: "mp", name: "Mercado Pago", type: "digital_wallet", currency: "ARS", initial_balance: 210000, color: "#06b6d4", icon: "smartphone" },
+  { key: "visa", name: "Visa Santander", type: "credit_card", currency: "ARS", initial_balance: 0, color: "#ec4899", icon: "credit-card", impacts_balance: false },
+  { key: "ahorro", name: "Ahorro en dólares", type: "savings", currency: "USD", initial_balance: 3200, color: "#f59e0b", icon: "piggy-bank" },
+  { key: "cartera", name: "Cartera IOL", type: "investment", currency: "ARS", initial_balance: 0, color: "#8b5cf6", icon: "trending-up" },
+]
+
+/** Monthly shape of the household. Amounts are "current month" ARS; older
+ *  months are deflated below so the annual charts show a real trend. */
+const MONTHLY_EXPENSES = [
+  { category: "Vivienda", description: "Alquiler", amount: 520000, day: 3, account: "sueldo", spread: 0 },
+  { category: "Vivienda", description: "Expensas", amount: 98000, day: 8, account: "sueldo", spread: 0.08 },
+  { category: "Luz", description: "Edenor", amount: 42000, day: 12, account: "mp", spread: 0.3 },
+  { category: "Gas", description: "Metrogas", amount: 28000, day: 14, account: "mp", spread: 0.45 },
+  { category: "Agua", description: "AySA", amount: 16500, day: 14, account: "mp", spread: 0.1 },
+  { category: "Internet y Telefonía", description: "Fibertel + celulares", amount: 63000, day: 10, account: "visa", spread: 0.05 },
+  { category: "Impuestos y Tasas", description: "ABL", amount: 21000, day: 16, account: "mp", spread: 0.05 },
+]
+
+const GROCERY_RUNS = 4
+const OUTINGS = 3
+
+const OCCASIONAL = [
+  { category: "Salud y Farmacia", descriptions: ["Farmacia", "Consulta médica", "Estudios"], amount: 45000, spread: 0.5, chance: 0.7, account: "visa" },
+  { category: "Ropa y Accesorios", descriptions: ["Zapatillas", "Campera", "Ropa de trabajo"], amount: 95000, spread: 0.6, chance: 0.35, account: "visa" },
+  { category: "Gastos del Hogar", descriptions: ["Ferretería", "Bazar", "Arreglo eléctrico"], amount: 58000, spread: 0.7, chance: 0.4, account: "efectivo" },
+  { category: "Transporte", descriptions: ["Service del auto", "Cubiertas", "Patente"], amount: 120000, spread: 0.5, chance: 0.25, account: "visa" },
+  { category: "Viajes y Vacaciones", descriptions: ["Fin de semana en la costa", "Pasajes"], amount: 340000, spread: 0.4, chance: 0.12, account: "visa" },
+  { category: "Educación", descriptions: ["Curso de inglés", "Materiales de estudio"], amount: 72000, spread: 0.3, chance: 0.3, account: "sueldo" },
+]
+
+const SUBSCRIPTIONS = [
+  { service_name: "Netflix", category: "Streaming", cost_ars: 12400, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 7 },
+  { service_name: "Spotify Familiar", category: "Música", cost_ars: 9800, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 15 },
+  { service_name: "iCloud 200 GB", category: "Storage / AI", cost_usd: 2.99, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 2 },
+  { service_name: "GitHub Pro", category: "Programación", cost_usd: 4, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 20 },
+  { service_name: "Disney+", category: "Streaming", cost_ars: 8600, period: "monthly", status: "inactivo", payment_method: "Visa Santander", day: 11, is_active: false },
+  { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26, is_trial: true },
+]
+
+export const ASSETS = [
+  { key: "aapl", type: "cedear", name: "Apple Inc.", ticker: "AAPL", quantity: 40, cost_basis_usd: 980, cedear_ratio: 20, unit_usd: 28.4 },
+  { key: "al30", type: "bond", name: "Bonar 2030", ticker: "AL30", quantity: 1500, cost_basis_usd: 840, unit_usd: 0.62 },
+  { key: "btc", type: "crypto", name: "Bitcoin", ticker: "BTC", coin_id: "bitcoin", quantity: 0.018, cost_basis_usd: 960, unit_usd: 59500 },
+]
+
+/** Rate path, oldest → newest, ending at values close to the app's defaults. */
+export function rateForMonthsAgo(monthsAgo) {
+  const drift = Math.pow(1.035, -monthsAgo)
+  return {
+    usd_oficial: Math.round(1430 * drift),
+    usd_crypto: Math.round(1499 * drift),
+    usd_mep: Math.round(1460 * drift),
+    usd_tarjeta: Math.round(1885 * drift),
+  }
+}
+
+/** Older months carry smaller nominal ARS amounts: ~3.5% monthly drift. */
+const inflate = (amount, monthsAgo) => Math.round(amount * Math.pow(1.035, -monthsAgo))
+
+// ─── Row builders ────────────────────────────────────────────────────────────
+
+export function buildTransactions({ categoryIds, accountIds, authorIds, today }) {
+  const rows = []
+  const push = (row) => rows.push(row)
+
+  for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
+    const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
+    const rates = rateForMonthsAgo(monthsAgo)
+    const lastDay = monthsAgo === 0 ? today.day : daysInMonth(year, month)
+
+    const add = ({ category, description, amount, day, account, destination, type, direction, author, singleCurrency }) => {
+      if (day > lastDay) return
+      const categoryId = categoryIds.get(category)
+      if (!categoryId) fail(`Category not found: ${category}`)
+      const date = ymd(year, month, day)
+      push({
+        category_id: categoryId,
+        description,
+        amount_ars: amount,
+        // Transfers touching an investment account must move exactly one
+        // currency — validate_transaction_account_semantics() enforces it.
+        amount_usd_oficial: singleCurrency ? 0 : round2(amount / rates.usd_oficial),
+        amount_usd_crypto: singleCurrency ? 0 : round2(amount / rates.usd_crypto),
+        transaction_type: type,
+        is_balance_deducting: type === "transfer",
+        transfer_direction: direction ?? null,
+        is_recurring: false,
+        payment_method: null,
+        transaction_date: date,
+        transaction_occurred_at: isoAt(date, 9 + Math.floor(random() * 11), Math.floor(random() * 60)),
+        month,
+        year,
+        account_id: accountIds.get(account) ?? null,
+        destination_account_id: destination ? (accountIds.get(destination) ?? null) : null,
+        created_by: author,
+        updated_by: author,
+        is_projected: false,
+      })
+    }
+
+    // Income: two salaries, plus the June and December aguinaldo.
+    add({ category: "Sueldo", description: "Sueldo Ana", amount: inflate(1_450_000, monthsAgo), day: 4, account: "sueldo", type: "income", author: authorIds.admin })
+    add({ category: "Sueldo", description: "Sueldo Bruno", amount: inflate(1_180_000, monthsAgo), day: 5, account: "sueldo", type: "income", author: authorIds.member })
+    if (month === 6 || month === 12) {
+      add({ category: "Aguinaldo", description: "Medio aguinaldo", amount: inflate(1_315_000, monthsAgo), day: 18, account: "sueldo", type: "income", author: authorIds.admin })
+    }
+    if (random() < 0.4) {
+      add({ category: "Honorarios", description: pick(["Proyecto freelance", "Consultoría", "Trabajo por fuera"]), amount: inflate(jitter(420_000, 0.5), monthsAgo), day: 1 + Math.floor(random() * 25), account: "mp", type: "income", author: authorIds.member })
+    }
+
+    // Fixed monthly expenses.
+    for (const expense of MONTHLY_EXPENSES) {
+      add({
+        category: expense.category,
+        description: expense.description,
+        amount: inflate(jitter(expense.amount, expense.spread), monthsAgo),
+        day: expense.day,
+        account: expense.account,
+        type: "expense",
+        author: random() < 0.6 ? authorIds.admin : authorIds.member,
+      })
+    }
+
+    // Groceries and outings, spread through the month.
+    for (let i = 0; i < GROCERY_RUNS; i++) {
+      add({ category: "Supermercado", description: pick(["Coto", "Carrefour", "Día", "Verdulería del barrio", "Chino"]), amount: inflate(jitter(118_000, 0.45), monthsAgo), day: 2 + i * 7 + Math.floor(random() * 4), account: pick(["visa", "mp", "efectivo"]), type: "expense", author: random() < 0.5 ? authorIds.admin : authorIds.member })
+    }
+    for (let i = 0; i < OUTINGS; i++) {
+      add({ category: "Salidas y Ocio", description: pick(["Cena con amigos", "Cine", "Bar", "Café", "Delivery"]), amount: inflate(jitter(52_000, 0.6), monthsAgo), day: 5 + i * 9 + Math.floor(random() * 5), account: pick(["visa", "efectivo"]), type: "expense", author: random() < 0.5 ? authorIds.admin : authorIds.member })
+    }
+    add({ category: "Transporte", description: pick(["SUBE", "Nafta", "Peajes"]), amount: inflate(jitter(74_000, 0.35), monthsAgo), day: 9, account: "mp", type: "expense", author: authorIds.member })
+
+    for (const item of OCCASIONAL) {
+      if (random() > item.chance) continue
+      add({ category: item.category, description: pick(item.descriptions), amount: inflate(jitter(item.amount, item.spread), monthsAgo), day: 1 + Math.floor(random() * 27), account: item.account, type: "expense", author: random() < 0.5 ? authorIds.admin : authorIds.member })
+    }
+
+    // Monthly dollar saving: a transfer leaving the balance.
+    add({ category: "Transf. a Reservas", description: "Compra de dólares del mes", amount: inflate(380_000, monthsAgo), day: 22, account: "sueldo", destination: "ahorro", type: "transfer", direction: "salida", author: authorIds.admin })
+
+    // Every other month, some of it goes into the brokerage account instead.
+    if (monthsAgo % 2 === 0) {
+      add({ category: "Transf. a Cta. Inversión", description: "Aporte a la cartera", amount: inflate(240_000, monthsAgo), day: 24, account: "sueldo", destination: "cartera", type: "transfer", direction: "salida", author: authorIds.admin, singleCurrency: true })
+    }
+  }
+
+  return rows
+}
+
+export function buildExchangeRates({ today }) {
+  const rows = []
+  for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
+    const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
+    const rates = rateForMonthsAgo(monthsAgo)
+    const day = monthsAgo === 0 ? today.day : daysInMonth(year, month)
+    for (const [rateType, sell] of Object.entries(rates)) {
+      const buy = Math.round(sell * 0.975)
+      rows.push({
+        rate_type: rateType,
+        buy_rate: buy,
+        sell_rate: sell,
+        spread: sell - buy,
+        source: "manual",
+        recorded_at: ymd(year, month, day),
+      })
+    }
+  }
+  return rows
+}
+
+export function buildSubscriptions({ today, authorId }) {
+  const { year, month } = shiftMonth(today.year, today.month, 1)
+  return SUBSCRIPTIONS.map((subscription) => {
+    const renewal = ymd(year, month, subscription.day)
+    return {
+      service_name: subscription.service_name,
+      category: subscription.category,
+      description: null,
+      cost_ars: subscription.cost_ars ?? 0,
+      cost_usd: subscription.cost_usd ?? 0,
+      period: subscription.period,
+      payment_method: subscription.payment_method,
+      renewal_date: renewal,
+      renewal_at: isoAt(renewal, 9, 0),
+      status: subscription.status,
+      is_active: subscription.is_active ?? true,
+      is_trial: subscription.is_trial ?? false,
+      is_shared: true,
+      trial_end_date: subscription.is_trial ? renewal : null,
+      created_by: authorId,
+      updated_by: authorId,
+    }
+  })
+}
+
+export function buildPortfolio({ accountId, authorId, today }) {
+  const opened = shiftMonth(today.year, today.month, -MONTHS_OF_HISTORY)
+  const openedOn = ymd(opened.year, opened.month, 15)
+  const rate = rateForMonthsAgo(MONTHS_OF_HISTORY).usd_crypto
+
+  const assets = ASSETS.map((asset) => ({
+    key: asset.key,
+    row: {
+      account_id: accountId,
+      type: asset.type,
+      name: asset.name,
+      ticker: asset.ticker,
+      coin_id: asset.coin_id ?? null,
+      quantity: asset.quantity,
+      cost_basis_usd: asset.cost_basis_usd,
+      cost_basis_ars: Math.round(asset.cost_basis_usd * rate),
+      current_unit_price_usd: asset.unit_usd,
+      cedear_ratio: asset.cedear_ratio ?? null,
+      status: "open",
+      opened_at: openedOn,
+      created_by: authorId,
+      updated_by: authorId,
+    },
+  }))
+
+  const fundedUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
+  const opening = {
+    account_id: accountId,
+    type: "opening",
+    amount_usd: fundedUsd,
+    amount_ars: Math.round(fundedUsd * rate),
+    movement_date: openedOn,
+    occurred_at: isoAt(openedOn, 11, 0),
+    notes: "Fondeo inicial de la cartera",
+    created_by: authorId,
+  }
+
+  return { assets, opening }
+}
+
+export function buildSnapshots({ accountId, today, costUsd }) {
+  const rows = []
+  for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
+    const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
+    const day = monthsAgo === 0 ? today.day : daysInMonth(year, month)
+    const elapsed = MONTHS_OF_HISTORY - monthsAgo
+    // A gently rising curve with a visible wobble, so the chart is not a line.
+    const growth = 1 + elapsed * 0.019 + Math.sin(elapsed / 1.7) * 0.035
+    const valueUsd = round2(costUsd * growth)
+    const rate = rateForMonthsAgo(monthsAgo).usd_crypto
+    rows.push({
+      account_id: accountId,
+      recorded_at: ymd(year, month, day),
+      value_usd: valueUsd,
+      value_ars: Math.round(valueUsd * rate),
+      cost_usd: costUsd,
+      cost_ars: Math.round(costUsd * rate),
+    })
+  }
+  return rows
+}
+
+// ─── Insertion ───────────────────────────────────────────────────────────────
+
+async function insert(supabase, table, rows, { chunk = 500 } = {}) {
+  for (let i = 0; i < rows.length; i += chunk) {
+    const { error } = await supabase.from(table).insert(rows.slice(i, i + chunk))
+    if (error) fail(`Insert into ${table} failed: ${error.message}`)
+  }
+  console.log(`  ${table.padEnd(32)} ${rows.length}`)
+}
+
+async function main() {
+  const reset = process.argv.includes("--reset")
+  const env = readEnvLocal()
+  const url = env.NEXT_PUBLIC_SUPABASE_URL
+  const key = env.SUPABASE_SECRET_KEY
+  if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env.local.")
+  assertLocalStack(url)
+
+  const supabase = createClient(url, key, { auth: { persistSession: false } })
+  const today = todayIn(TIMEZONE)
+
+  // Guard: never clobber a local instance someone is working in.
+  const { data: existing, error: profilesError } = await supabase.from("profiles").select("id")
+  if (profilesError) fail(`Cannot read profiles: ${profilesError.message}. Is the stack running?`)
+  // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
+  // is a .mjs script and cannot import the TypeScript module. It is a synthetic
+  // profile with no auth.users row, so it never counts as a real account.
+  const realProfiles = existing.filter((profile) => profile.id !== "00000000-0000-0000-0000-000000000001")
+  if (realProfiles.length > 0 && !reset) {
+    fail(`This database already has ${realProfiles.length} profile(s). Re-run with --reset to wipe and reseed.`)
+  }
+
+  if (reset) {
+    console.log("\nClearing existing data…")
+    for (const table of ["investment_valuation_snapshots", "investment_movements", "assets", "transactions", "subscriptions", "exchange_rates", "accounts", "invites"]) {
+      const { error } = await supabase.from(table).delete().not("id", "is", null)
+      if (error) fail(`Could not clear ${table}: ${error.message}`)
+    }
+    const { data: users } = await supabase.auth.admin.listUsers()
+    for (const user of users?.users ?? []) {
+      await supabase.auth.admin.deleteUser(user.id)
+    }
+  }
+
+  console.log(`\nSeeding "${HOUSEHOLD}" — ${MONTHS_OF_HISTORY} months of history\n`)
+
+  // 1. Users. handle_new_user creates the profile and makes the first one admin.
+  const authorIds = {}
+  for (const user of USERS) {
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: user.email,
+      password: DEMO_PASSWORD,
+      email_confirm: true,
+      user_metadata: { full_name: user.name },
+    })
+    if (error) fail(`Could not create ${user.email}: ${error.message}`)
+    authorIds[user.key] = data.user.id
+    const { error: roleError } = await supabase.from("profiles").update({ role: user.role, full_name: user.name }).eq("id", data.user.id)
+    if (roleError) fail(`Could not set role for ${user.email}: ${roleError.message}`)
+    console.log(`  ${user.email.padEnd(32)} ${user.role}`)
+  }
+
+  // 2. Household settings, including the ones the first-run wizard writes.
+  for (const [key, value, description] of [
+    ["household_name", HOUSEHOLD, "Nombre del hogar"],
+    ["user_timezone", TIMEZONE, "Zona horaria del hogar"],
+    ["setup_completed", "true", "Primer arranque completado"],
+    ["current_year", String(today.year), "Año activo para visualización"],
+  ]) {
+    const { error } = await supabase.from("settings").upsert({ key, value, description }, { onConflict: "key" })
+    if (error) fail(`Could not write setting ${key}: ${error.message}`)
+  }
+  console.log(`  ${"settings".padEnd(32)} 4`)
+
+  // 3. Accounts.
+  const opened = shiftMonth(today.year, today.month, -MONTHS_OF_HISTORY)
+  const accountRows = ACCOUNTS.map((account) => ({
+    name: account.name,
+    type: account.type,
+    currency: account.currency,
+    initial_balance: account.initial_balance,
+    initial_balance_date: ymd(opened.year, opened.month, 1),
+    impacts_balance: account.impacts_balance ?? true,
+    color: account.color,
+    icon: account.icon,
+    is_active: true,
+    created_by: authorIds.admin,
+    updated_by: authorIds.admin,
+  }))
+  const { data: insertedAccounts, error: accountError } = await supabase.from("accounts").insert(accountRows).select("id, name")
+  if (accountError) fail(`Insert into accounts failed: ${accountError.message}`)
+  const accountIds = new Map()
+  for (const account of ACCOUNTS) {
+    accountIds.set(account.key, insertedAccounts.find((row) => row.name === account.name).id)
+  }
+  console.log(`  ${"accounts".padEnd(32)} ${insertedAccounts.length}`)
+
+  // 4. Categories already ship with the migrations; map them by name.
+  const { data: categories, error: categoryError } = await supabase.from("categories").select("id, name")
+  if (categoryError) fail(`Cannot read categories: ${categoryError.message}`)
+  const categoryIds = new Map(categories.map((category) => [category.name, category.id]))
+
+  // 5. The rest.
+  await insert(supabase, "exchange_rates", buildExchangeRates({ today }))
+  await insert(supabase, "transactions", buildTransactions({ categoryIds, accountIds, authorIds, today }))
+  await insert(supabase, "subscriptions", buildSubscriptions({ today, authorId: authorIds.admin }))
+
+  const carteraId = accountIds.get("cartera")
+  const { assets, opening } = buildPortfolio({ accountId: carteraId, authorId: authorIds.admin, today })
+  const { data: insertedAssets, error: assetError } = await supabase.from("assets").insert(assets.map((asset) => asset.row)).select("id, ticker")
+  if (assetError) fail(`Insert into assets failed: ${assetError.message}`)
+  console.log(`  ${"assets".padEnd(32)} ${insertedAssets.length}`)
+
+  const movements = [opening]
+  for (const asset of ASSETS) {
+    const assetId = insertedAssets.find((row) => row.ticker === asset.ticker).id
+    const openedOn = opening.movement_date
+    movements.push({
+      account_id: carteraId,
+      type: "buy",
+      asset_id: assetId,
+      amount_usd: asset.cost_basis_usd,
+      amount_ars: Math.round(asset.cost_basis_usd * rateForMonthsAgo(MONTHS_OF_HISTORY).usd_crypto),
+      quantity_delta: asset.quantity,
+      movement_date: openedOn,
+      occurred_at: isoAt(openedOn, 12, 30),
+      notes: `Compra inicial de ${asset.ticker}`,
+      created_by: authorIds.admin,
+    })
+  }
+  await insert(supabase, "investment_movements", movements)
+
+  const costUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
+  await insert(supabase, "investment_valuation_snapshots", buildSnapshots({ accountId: carteraId, today, costUsd }))
+
+  console.log(`\n✔ Done. Sign in at http://localhost:3000/auth/login\n`)
+  for (const user of USERS) {
+    console.log(`    ${user.email.padEnd(22)} ${DEMO_PASSWORD}   (${user.role})`)
+  }
+  console.log("")
+}
+
+const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+if (invokedDirectly) main().catch((error) => fail(error.stack ?? String(error)))
