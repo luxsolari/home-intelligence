@@ -32,6 +32,12 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "new",
+        title: "Las invitaciones se ven y se pueden regenerar",
+        description:
+          "Administración → Usuarios lista las invitaciones con su estado —pendiente, vencida, usada o revocada—, a quién están atadas y cuándo vencen. Una pendiente se puede revocar, y una pendiente o vencida se puede regenerar: como del código sólo guardamos un hash, regenerar revoca la vieja y emite una nueva con el mismo rol, el mismo email y la misma duración.",
+      },
+      {
+        type: "new",
         title: "Registro por invitación",
         description:
           "Para crear una cuenta ahora hace falta un código de un solo uso que genera un administrador. El código se puede atar a una dirección de email, vence a los días que se elija y se puede revocar. El rol viaja en la invitación: quien se registra ya no lo elige.",

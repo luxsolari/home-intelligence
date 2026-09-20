@@ -147,3 +147,89 @@ export async function revokeInvite(id: string): Promise<{ success: boolean; erro
     return { success: false, error: "No se pudo revocar la invitación" }
   }
 }
+
+const DEFAULT_EXPIRY_DAYS = 7
+const MIN_EXPIRY_DAYS = 1
+const MAX_EXPIRY_DAYS = 30
+
+/**
+ * Issues a fresh code for an invite whose code is gone or expired.
+ *
+ * The old code cannot be shown again — only its hash was ever stored — so
+ * "regenerate" means revoking the old invite and issuing a new one carrying the
+ * same role and email binding. The old row is kept, revoked, so the record of
+ * who was invited to what survives. A redeemed invite is not regenerable:
+ * that person already has an account.
+ */
+export async function regenerateInvite(
+  id: string,
+): Promise<{ success: boolean; code?: string; error?: string }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
+    if (profile.role !== "admin") {
+      return { success: false, error: "Solo los administradores pueden regenerar invitaciones" }
+    }
+
+    const supabase = await createClient()
+    const { data: original, error: readError } = await supabase
+      .from("invites")
+      .select("id, email, role, created_at, expires_at, redeemed_at, revoked_at")
+      .eq("id", id)
+      .maybeSingle()
+
+    if (readError || !original) {
+      logServerError("Error reading invite to regenerate:", readError?.message ?? "not found")
+      return { success: false, error: "No se encontró la invitación" }
+    }
+
+    if (original.redeemed_at) {
+      return { success: false, error: "Esa invitación ya fue usada; no se puede regenerar" }
+    }
+
+    // Reuse the original's validity window rather than silently resetting it to
+    // the default, so a deliberately short-lived invite stays short-lived.
+    const originalDays = Math.round(
+      (new Date(original.expires_at as string).getTime() -
+        new Date(original.created_at as string).getTime()) /
+        (24 * 60 * 60 * 1000),
+    )
+    const expiresInDays = Number.isFinite(originalDays)
+      ? Math.min(MAX_EXPIRY_DAYS, Math.max(MIN_EXPIRY_DAYS, originalDays))
+      : DEFAULT_EXPIRY_DAYS
+
+    const code = generateInviteCode()
+    const { error: insertError } = await supabase.from("invites").insert({
+      code_hash: hashInviteCode(code),
+      email: original.email,
+      role: original.role,
+      created_by: profile.id,
+      expires_at: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString(),
+    })
+
+    if (insertError) {
+      logServerError("Error creating replacement invite:", insertError.message)
+      return { success: false, error: "No se pudo generar el nuevo código" }
+    }
+
+    // Only once the replacement exists, so a failure here cannot leave the
+    // admin with neither a usable old invite nor a new one.
+    if (!original.revoked_at) {
+      const { error: revokeError } = await supabase
+        .from("invites")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("id", id)
+        .is("redeemed_at", null)
+
+      if (revokeError) {
+        logServerError("Error revoking superseded invite:", revokeError.message)
+      }
+    }
+
+    revalidatePath("/admin/usuarios")
+    return { success: true, code }
+  } catch (err) {
+    logServerError("Exception regenerating invite:", err)
+    return { success: false, error: "No se pudo regenerar la invitación" }
+  }
+}

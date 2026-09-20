@@ -21,8 +21,9 @@ import {
 } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { UserPlus, Copy, Check, AlertTriangle, Loader2 } from "lucide-react"
+import { UserPlus, Loader2 } from "lucide-react"
 import { createInvite } from "@/lib/actions/invites"
+import { InviteCodePanel } from "./invite-code-panel"
 import type { InviteRole } from "@/lib/types"
 
 const EXPIRY_OPTIONS = [
@@ -38,14 +39,12 @@ export function InviteDialog() {
   const [expiresInDays, setExpiresInDays] = useState("7")
   const [creating, setCreating] = useState(false)
   const [code, setCode] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
 
   const resetForm = () => {
     setSelectedRole("member")
     setEmail("")
     setExpiresInDays("7")
     setCode(null)
-    setCopied(false)
     setCreating(false)
   }
 
@@ -76,16 +75,6 @@ export function InviteDialog() {
     setCode(result.code)
   }
 
-  const handleCopy = async () => {
-    if (!code) return
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    } catch {
-      toast.error("No se pudo copiar. Seleccionalo y copialo a mano.")
-    }
-  }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -107,30 +96,7 @@ export function InviteDialog() {
 
         {code ? (
           <div className="space-y-4 py-2">
-            <div className="border bg-muted/40 p-4 text-center">
-              <p className="font-mono text-lg font-semibold tracking-[0.2em] break-all">{code}</p>
-            </div>
-
-            <div className="flex items-start gap-2 border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-              <span className="leading-relaxed">
-                Copialo ahora. Guardamos sólo un hash, así que no vamos a poder mostrártelo de nuevo.
-              </span>
-            </div>
-
-            <Button className="w-full" onClick={handleCopy} variant={copied ? "outline" : "default"}>
-              {copied ? (
-                <>
-                  <Check className="mr-2 h-4 w-4 text-income" />
-                  ¡Código copiado!
-                </>
-              ) : (
-                <>
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copiar código
-                </>
-              )}
-            </Button>
+            <InviteCodePanel code={code} />
 
             <Button variant="ghost" className="w-full" onClick={resetForm}>
               Crear otra invitación

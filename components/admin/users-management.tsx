@@ -27,15 +27,18 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Trash2, Loader2, Shield, Eye, Users, Search } from "lucide-react"
 import { InviteDialog } from "./invite-dialog"
+import { InvitesList } from "./invites-list"
 import { formatDateCompactAR } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
+import type { InviteSummary } from "@/lib/actions/invites"
 
 interface UsersManagementProps {
   profiles: Profile[]
   currentUserId: string
+  invites: InviteSummary[]
 }
 
-export function UsersManagement({ profiles, currentUserId }: UsersManagementProps) {
+export function UsersManagement({ profiles, currentUserId, invites }: UsersManagementProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
@@ -227,6 +230,8 @@ export function UsersManagement({ profiles, currentUserId }: UsersManagementProp
           })
         )}
       </div>
+
+      <InvitesList invites={invites} />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
