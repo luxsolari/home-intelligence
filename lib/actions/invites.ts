@@ -10,13 +10,14 @@ import type { Invite, InviteStatus } from "@/lib/types"
 
 const createInviteSchema = z.object({
   role: z.enum(["member", "viewer"]),
+  // Required. With no confirmation email, the address the admin names is the
+  // only thing tying the account to a person they meant to invite.
   email: z
     .string()
     .trim()
+    .min(1, "El email es obligatorio")
     .email("El email no es válido")
-    .max(255, "El email es demasiado largo")
-    .nullable()
-    .optional(),
+    .max(255, "El email es demasiado largo"),
   expiresInDays: z
     .number()
     .int("Los días deben ser un número entero")
@@ -64,7 +65,7 @@ export async function createInvite(
     const supabase = await createClient()
     const { error } = await supabase.from("invites").insert({
       code_hash: hashInviteCode(code),
-      email: email ? email.toLowerCase() : null,
+      email: email.toLowerCase(),
       role,
       created_by: profile.id,
       expires_at: expiresAt.toISOString(),

@@ -4,46 +4,10 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { getAppEnvironment } from "@/lib/env"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
 import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/invites"
 import { logServerError } from "@/lib/server-error-utils"
-
-/**
- * Where a confirmation link should bring the applicant back to.
- *
- * Branch on the deployment's own environment rather than on which variables
- * happen to be set. VERCEL_PROJECT_PRODUCTION_URL holds the project's
- * production domain and is present on *every* deployment, previews included,
- * so testing a preview used to mail out a link pointing at production — where
- * a different build is serving.
- *
- * Whatever this returns must also be in the Supabase project's Redirect URLs
- * allow list. Supabase silently discards an `emailRedirectTo` that is not
- * listed and falls back to the Site URL, which looks like the app ignoring the
- * option rather than the option being rejected.
- */
-function getRedirectUrl() {
-  switch (getAppEnvironment()) {
-    case "production":
-      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-        return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      }
-      break
-    case "preview":
-      // The deployment's own URL, so a preview confirms against the build
-      // being tested. Needs a wildcard entry in the allow list, since this
-      // changes with every deployment.
-      if (process.env.VERCEL_URL) {
-        return `https://${process.env.VERCEL_URL}`
-      }
-      break
-    case "development":
-      break
-  }
-
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
-}
 
 const signupSchema = z.object({
   email: z.string().trim().email().max(255),
@@ -53,13 +17,16 @@ const signupSchema = z.object({
 })
 
 /**
- * Registration is invite-only.
+ * Registration is invite-only, and the invite is the proof.
  *
- * The role is read off the invite, never off the form: before this, the
- * sign-up body carried `initial_role` and any visitor could pick their own,
- * defaulting to `member` when the field was absent. Creating the first admin
- * is no longer possible here at all — that belongs to the first-run setup
- * flow, which closes as soon as a profile exists.
+ * There is no confirmation email. Email confirmation was doing two jobs:
+ * blocking unsolicited sign-ups, and showing that the applicant controls the
+ * address. Invite-only removes the first entirely, and an invite is bound to
+ * an address the admin named, which covers the second better than a link the
+ * applicant clicks — nobody reaches this code without a code an admin issued.
+ *
+ * The account is therefore created already confirmed and signed straight in,
+ * the same way the first-run flow creates the household's admin.
  */
 export async function signup(formData: FormData) {
   // First run: nobody exists yet, so there is no admin to have issued an
@@ -86,18 +53,16 @@ export async function signup(formData: FormData) {
     redirect(`/auth/sign-up?error=${claim.reason}`)
   }
 
-  const supabase = await createClient()
-  const { data, error } = await supabase.auth.signUp({
+  const admin = createAdminClient()
+  const { data, error } = await admin.auth.admin.createUser({
     email,
     password,
-    options: {
-      data: {
-        full_name: fullName,
-        // Consumed by the handle_new_user trigger. 'admin' is not reachable
-        // from here: the invite schema only permits member and viewer.
-        initial_role: claim.role,
-      },
-      emailRedirectTo: `${getRedirectUrl()}/auth/callback`,
+    email_confirm: true,
+    user_metadata: {
+      full_name: fullName,
+      // Consumed by the handle_new_user trigger. 'admin' is not reachable
+      // from here: the invite schema only permits member and viewer.
+      initial_role: claim.role,
     },
   })
 
@@ -110,20 +75,16 @@ export async function signup(formData: FormData) {
 
   await finalizeInviteRedemption(claim.inviteId, data.user.id)
 
-  revalidatePath("/", "layout")
-  redirect(`/auth/sign-up-success?email=${encodeURIComponent(email)}`)
-}
-
-export async function resendConfirmationEmail(email: string) {
   const supabase = await createClient()
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
 
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email,
-    options: {
-      emailRedirectTo: `${getRedirectUrl()}/auth/callback`,
-    },
-  })
+  if (signInError) {
+    // The account exists and the invite was legitimately spent, so the claim
+    // stands; only the automatic sign-in failed. They can log in by hand.
+    logServerError("Post-signup sign-in error:", signInError.message)
+    redirect("/auth/login")
+  }
 
-  return { success: !error, error: error?.message }
+  revalidatePath("/", "layout")
+  redirect("/")
 }

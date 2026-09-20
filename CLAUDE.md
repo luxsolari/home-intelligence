@@ -175,7 +175,18 @@ No Redux/Zustand. Use:
 There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) is a deliberate no-op pass-through: it matches all non-asset routes but only returns `NextResponse.next()`. Do not add auth checks there without revisiting this section. Registration is invite-only: `/auth/sign-up` requires a code issued by an admin, and the role
 comes from the invite rather than the form. The first admin is created by the first-run flow at
 `/auth/setup`, which is public only while no profile exists and closes for good once the global
-setting `setup_completed` is `"true"`. Auth is enforced at the layout level:
+setting `setup_completed` is `"true"`.
+
+**There is no confirmation email, and the app sends no email at all.** Confirmation was blocking
+unsolicited sign-ups and showing that the applicant controlled the address; invite-only removes the
+first, and every invite is bound to an address an admin named, which covers the second. Accounts are
+created already confirmed (`email_confirm: true` via the admin client) and signed straight in, by
+both the sign-up and first-run paths. Consequences: no SMTP or Supabase URL configuration is needed,
+and there is **no password recovery** — `changePassword` requires the current password, so a
+forgotten one needs an admin. `/auth/callback` is retained though nothing currently reaches it: it is
+the landing route a federated (`signInWithOAuth`) flow would need unchanged.
+
+Auth is enforced at the layout level:
 - `app/(dashboard)/layout.tsx` - Calls `getCurrentProfile()`; redirects to `/auth/login` if null. Also loads timezone and data scope.
 - `app/(dashboard)/admin/layout.tsx` - Checks `profile.role !== "admin"`; redirects to `/` if not admin.
 - `app/(dashboard)/layout.tsx` also sends an admin to `/auth/setup` while `setup_completed` is unset,

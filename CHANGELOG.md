@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `.env.example`, which the README's install steps already told the reader to copy. It documents that the code reads `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` rather than the `ANON_KEY`/`SERVICE_ROLE_KEY` names Supabase's own docs use — the mismatch constructs the client with `undefined` and fails later in a way that does not name the cause. `.gitignore` carried a blanket `.env*`, so it also needed a `!.env.example` exception.
 
 ### Changed
+- Removed email confirmation from sign-up. Confirmation was doing two jobs — blocking unsolicited sign-ups and showing the applicant controlled the address — and invite-only removes the first entirely while an admin-named binding covers the second. Accounts are now created with `email_confirm: true` through the admin client and signed straight in, matching what the first-run flow already did. The app now sends no email at all, so no SMTP and no Supabase URL configuration are required.
+- Invites must now carry an email. With nothing verifying the address, the one the admin names is all that ties an account to a person they meant to invite; an unbound code would have let its holder register under anything they typed. `claimInvite` still tolerates a null binding so invites issued before this change stay redeemable.
 - The role now travels on the invite instead of the sign-up form. `initial_role` was a form field, so an applicant chose their own role and an absent field defaulted to `member`; the invite schema permits `member` and `viewer` only, leaving first-run setup as the sole path to an admin account.
 - Extracted `COMMON_TIMEZONES` into `lib/timezones.ts`, shared by setup and settings so the two lists cannot drift.
 - Brought the README's setup section up to date: Node 20.9+ (Next 16.1.6 declares `engines.node >=20.9.0`) rather than 18+, the local Supabase stack as the source of the development credentials, the full command list with the note that `pnpm lint` does not type check, `supabase/migrations/` rather than `scripts/` as the schema's source of truth, the three roles rather than two, the first-run setup flow, and the version footer moved off 0.1.0.
@@ -243,6 +245,7 @@ Limpieza profunda de la interfaz: campos sin uso eliminados en transacciones y c
 - **Seguimiento de Veraz ahora es por usuario** — El registro de último chequeo dejó de ser un ajuste global compartido. Cada usuario tiene su propio contador independiente.
 
 ### Removed
+- `resendConfirmationEmail`, `getRedirectUrl` and `/auth/sign-up-success` — all reachable only from the confirmation-email flow. `/auth/callback` is deliberately kept: nothing reaches it now, but it is the landing route a federated `signInWithOAuth` flow needs unchanged.
 - **Campos sin uso eliminados del formulario de transacciones** — Recurrente, Deducible de impuestos, Medio de Pago, Deuda/Préstamo y Monto bruto quitados del formulario de alta y edición.
 - **Campos adicionales eliminados del formulario de categorías** — La sección de opciones adicionales (Recurrente, Medio de pago, Deducible, Presupuesto mensual) removida del alta y del diálogo de valores por defecto.
 - **Pestaña "Tema" eliminada de Configuración** — El ajuste de tema se movió al header principal como toggle de tres estados visible en todas las pantallas.

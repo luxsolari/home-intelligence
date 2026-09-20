@@ -61,7 +61,7 @@ export function InviteDialog() {
 
     const result = await createInvite({
       role: selectedRole,
-      email: trimmedEmail ? trimmedEmail : null,
+      email: trimmedEmail,
       expiresInDays: Number(expiresInDays),
     })
 
@@ -131,17 +131,17 @@ export function InviteDialog() {
             </RadioGroup>
 
             <div className="space-y-2">
-              <Label htmlFor="invite-email">Email (opcional)</Label>
+              <Label htmlFor="invite-email">Email</Label>
               <Input
                 id="invite-email"
                 type="email"
                 placeholder="persona@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                required
               />
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Si lo completás, el código sólo sirve para esa dirección. Si lo dejás vacío, lo puede
-                usar cualquiera que lo tenga.
+                El código sólo sirve para esta dirección, y es con la que se va a crear la cuenta.
               </p>
             </div>
 
@@ -161,7 +161,11 @@ export function InviteDialog() {
               </Select>
             </div>
 
-            <Button className="w-full" onClick={handleCreate} disabled={creating}>
+            <Button
+              className="w-full"
+              onClick={handleCreate}
+              disabled={creating || email.trim().length === 0}
+            >
               {creating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

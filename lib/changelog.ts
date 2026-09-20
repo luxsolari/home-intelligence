@@ -32,6 +32,12 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "improved",
+        title: "Registrarse ya no pasa por el mail",
+        description:
+          "Al canjear una invitación la cuenta queda creada y con la sesión iniciada en el momento: no hay mail de confirmación ni link que clickear. La invitación ya es la prueba, y ahora va siempre atada a una dirección que elige quien invita.",
+      },
+      {
+        type: "improved",
         title: "El hogar dice su nombre",
         description:
           "El pie de la barra lateral pasa a mostrar el nombre del hogar en lugar de repetir «Home Intelligence», que ya está arriba en el logo. Si todavía no hay nombre cargado, sigue mostrando el de la aplicación.",
