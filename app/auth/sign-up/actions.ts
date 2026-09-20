@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/invites"
 import { logServerError } from "@/lib/server-error-utils"
 
 function getRedirectUrl() {
@@ -23,77 +24,73 @@ function getRedirectUrl() {
   return "http://localhost:3000"
 }
 
+const signupSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(6).max(72),
+  fullName: z.string().trim().min(1).max(120),
+  code: z.string().trim().min(1),
+})
+
+/**
+ * Registration is invite-only.
+ *
+ * The role is read off the invite, never off the form: before this, the
+ * sign-up body carried `initial_role` and any visitor could pick their own,
+ * defaulting to `member` when the field was absent. Creating the first admin
+ * is no longer possible here at all — that belongs to the first-run setup
+ * flow, which closes as soon as a profile exists.
+ */
 export async function signup(formData: FormData) {
-  const email = formData.get("email") as string
-  const password = formData.get("password") as string
-  const fullName = formData.get("full_name") as string
-  const rawRole = formData.get("initial_role") as string | null
-  const initialRole = rawRole === "viewer" ? "viewer" : "member"
-
-  // Check if this is the first user (will become admin)
-  const onboardingComplete = await isOnboardingComplete()
-  const isFirstUser = !onboardingComplete
-
-  const adminClient = createAdminClient()
-
-  if (isFirstUser) {
-    // First user: auto-confirm and sign in immediately
-    console.log("[v0] First user signup - auto-confirming")
-    
-    const { error: createError } = await adminClient.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        full_name: fullName,
-        initial_role: initialRole,
-      },
-    })
-
-    if (createError) {
-      logServerError("Signup error:", createError.message)
-      redirect("/auth/error")
-    }
-
-    // Sign in the user
-    const supabase = await createClient()
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (signInError) {
-      logServerError("Auto sign-in error:", signInError.message)
-      redirect("/auth/error")
-    }
-
-    revalidatePath("/", "layout")
-    redirect("/")
-  } else {
-    // Subsequent users: require email confirmation
-    console.log("[v0] Subsequent user signup - requiring email confirmation")
-    
-    const supabase = await createClient()
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          initial_role: initialRole,
-        },
-        emailRedirectTo: `${getRedirectUrl()}/auth/callback`,
-      },
-    })
-
-    if (error) {
-      logServerError("Signup error:", error.message)
-      redirect("/auth/error")
-    }
-
-    revalidatePath("/", "layout")
-    redirect(`/auth/sign-up-success?email=${encodeURIComponent(email)}`)
+  // First run: nobody exists yet, so there is no admin to have issued an
+  // invite. The setup flow owns that case.
+  if (!(await isOnboardingComplete())) {
+    redirect("/auth/setup")
   }
+
+  const parsed = signupSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+    fullName: formData.get("full_name"),
+    code: formData.get("invite_code"),
+  })
+
+  if (!parsed.success) {
+    redirect("/auth/sign-up?error=datos")
+  }
+
+  const { email, password, fullName, code } = parsed.data
+
+  const claim = await claimInvite(code, email)
+  if (!claim.ok) {
+    redirect(`/auth/sign-up?error=${claim.reason}`)
+  }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+        // Consumed by the handle_new_user trigger. 'admin' is not reachable
+        // from here: the invite schema only permits member and viewer.
+        initial_role: claim.role,
+      },
+      emailRedirectTo: `${getRedirectUrl()}/auth/callback`,
+    },
+  })
+
+  if (error || !data.user) {
+    // The account never got created, so the invite should not stay spent.
+    await releaseInviteClaim(claim.inviteId)
+    logServerError("Signup error:", error?.message ?? "no user returned")
+    redirect("/auth/sign-up?error=registro")
+  }
+
+  await finalizeInviteRedemption(claim.inviteId, data.user.id)
+
+  revalidatePath("/", "layout")
+  redirect(`/auth/sign-up-success?email=${encodeURIComponent(email)}`)
 }
 
 export async function resendConfirmationEmail(email: string) {

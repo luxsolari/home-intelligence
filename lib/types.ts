@@ -36,6 +36,27 @@ export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonu
 // viewer – read-only access to all shared data
 export type UserRole = "admin" | "member" | "viewer"
 
+/** Roles an invite can grant. 'admin' is deliberately absent: the only path to
+ *  an admin account is the first-run setup flow. */
+export type InviteRole = Extract<UserRole, "member" | "viewer">
+
+export interface Invite {
+  id: string
+  /** SHA-256 of the code. The plaintext is shown once, at creation, and never stored. */
+  code_hash: string
+  /** When set, only this address may redeem the invite. */
+  email: string | null
+  role: InviteRole
+  created_by: string | null
+  created_at: string
+  expires_at: string
+  redeemed_at: string | null
+  redeemed_by: string | null
+  revoked_at: string | null
+}
+
+export type InviteStatus = "pending" | "redeemed" | "revoked" | "expired"
+
 export interface Account {
   id: string
   name: string

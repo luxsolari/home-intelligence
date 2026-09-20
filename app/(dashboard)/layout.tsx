@@ -3,6 +3,8 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNavigation } from "@/components/layout/mobile-navigation"
 import { AutoRefresh } from "@/components/layout/auto-refresh"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getGlobalSetting } from "@/lib/actions/settings"
+import { SETUP_COMPLETED_KEY } from "@/lib/constants"
 import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
@@ -19,17 +21,25 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned] = await Promise.all([
+  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned, setupCompleted] = await Promise.all([
     getCurrentProfile(),
     getSetting("user_timezone"),
     getSetting("time_format"),
     getDataScope(),
     getSetting("auto_refresh_interval"),
     getShowOrphanedRecords(),
+    getGlobalSetting(SETUP_COMPLETED_KEY),
   ])
 
   if (!profile) {
     redirect("/auth/login")
+  }
+
+  // An admin who created their account but never finished the first-run wizard
+  // would otherwise land on an unconfigured dashboard with no way back to it.
+  // Households that predate the wizard are marked complete by migration 098.
+  if (profile.role === "admin" && setupCompleted !== "true") {
+    redirect("/auth/setup")
   }
 
   const refreshInterval = refreshIntervalRaw !== null

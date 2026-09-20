@@ -12,6 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-09-20
+
+### Added
+- Added invite-only registration. A new `invites` table stores the SHA-256 of a single-use code — the plaintext exists once, in the response to the admin who created it — with an optional email binding, a chosen expiry, and `revoked_at` so invites are archived rather than deleted. RLS is admin-only on every command; redemption runs server-side through the service-role client, so anonymous applicants never need read access and cannot enumerate the table. The claim is the `UPDATE` itself (`WHERE redeemed_at IS NULL` and unrevoked and unexpired), so two people racing one code cannot both win, and a failed account creation releases the claim rather than spending it.
+- Added a first-run setup flow at `/auth/setup`. While no profile exists the route is public and creates the household's admin; afterwards the same URL continues as an admin-only wizard covering household name, timezone and opening accounts, and stops being reachable once `setup_completed` is set. Because that key is what closes the flow, an interrupted setup resumes where it left off, and the dashboard layout sends an unfinished admin back to it.
+- Added `lib/invites.test.ts` covering code shape, the exclusion of confusable characters, normalisation across pasted spellings, and hash stability.
+
+### Changed
+- The role now travels on the invite instead of the sign-up form. `initial_role` was a form field, so an applicant chose their own role and an absent field defaulted to `member`; the invite schema permits `member` and `viewer` only, leaving first-run setup as the sole path to an admin account.
+- Extracted `COMMON_TIMEZONES` into `lib/timezones.ts`, shared by setup and settings so the two lists cannot drift.
+
+### Fixed
+- The previous invite link granted nothing. It was `/auth/sign-up?initial_role=<role>` and carried no secret: `/auth/sign-up` was reachable directly, ungated, and linked twice from the login page.
+- Viewers could upload avatars. The storage policies from migration 028 gate on `auth.role()`, which is the JWT role (`authenticated`) rather than the profile role, so read-only accounts could write into a `public: true`, world-readable bucket. The three write policies now also require `can_write()`; `avatars_select_all` is deliberately unchanged, since the bucket is public so avatars render without signed URLs.
+
+### Migrations
+- `20260920000001_create_invites.sql` — the `invites` table, its partial index for pending invites, and four admin-only policies.
+- `20260920000002_gate_avatar_uploads.sql` — recreates the three avatar write policies with `can_write()`.
+- `20260920000003_mark_existing_households_setup.sql` — sets `setup_completed` for households that predate the wizard, guarded by `EXISTS (SELECT 1 FROM profiles WHERE NOT is_system)` so a fresh database is left alone and still runs setup.
+
 ## [0.29.0] - 2026-09-15
 
 ### Added

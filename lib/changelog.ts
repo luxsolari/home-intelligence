@@ -12,11 +12,44 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.29.0";
+export const APP_VERSION = "0.30.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.30.0",
+    date: "2026-09-20",
+    title: "Puertas Adentro",
+    description:
+      "Las cuentas nuevas pasan a ser por invitación, y el primer arranque tiene su propia configuración guiada.",
+    changes: [
+      {
+        type: "new",
+        title: "Configuración inicial guiada",
+        description:
+          "La primera vez que se abre la aplicación, en vez de un formulario de registro suelto hay un recorrido: se crea la cuenta administradora, se le pone nombre al hogar, se elige la zona horaria y se cargan las primeras cuentas. Si se interrumpe a la mitad, se retoma donde quedó.",
+      },
+      {
+        type: "new",
+        title: "Registro por invitación",
+        description:
+          "Para crear una cuenta ahora hace falta un código de un solo uso que genera un administrador. El código se puede atar a una dirección de email, vence a los días que se elija y se puede revocar. El rol viaja en la invitación: quien se registra ya no lo elige.",
+      },
+      {
+        type: "fixed",
+        title: "Las invitaciones ahora invitan de verdad",
+        description:
+          "El «link de invitación» anterior no daba ningún acceso: era la dirección del formulario de registro con el rol preseleccionado, y cualquiera podía entrar sin él y elegirse el rol, que por defecto era el de miembro.",
+      },
+      {
+        type: "fixed",
+        title: "Los espectadores ya no pueden subir imágenes",
+        description:
+          "Las fotos de perfil se validaban contra el rol de la sesión y no contra el del integrante, así que una cuenta de sólo lectura podía subir archivos a un depósito de acceso público.",
+      },
+    ],
+  },
   {
     version: "0.29.0",
     date: "2026-09-15",
