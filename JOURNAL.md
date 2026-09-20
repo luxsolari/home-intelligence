@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-20 — Invitations split pending from history; the household can be renamed
+
+- Changed: the invite list has two tabs. `Pendientes` holds only invites still awaiting a decision, with revoke and regenerate; `Historial` holds the used, revoked and expired ones, with regenerate still offered on the expired. Deleting invites is gone, and `deleteInvite` with it. Separately, `/admin/sistema` gained a household-name field: the name could previously only be set during first-run setup, and nothing else wrote the key, so a household could never rename itself. Saving calls `router.refresh()`, because the sidebar footer reads the value in the dashboard layout and `upsertGlobalSetting` only revalidates `/admin/sistema` and `/transacciones`.
+- Verified: `pnpm typecheck`, `pnpm lint` including the date-contract guard, 246 tests across 24 files, and a full `pnpm build`. A grep confirms no reference to `deleteInvite` survives in either the action module or the component. Neither tab nor the rename has been clicked.
+- Open: nothing new. The rename field trims and requires a non-empty value, so a household cannot be renamed to blank from here even though the sidebar tolerates an unset value and falls back to `APP_NAME`.
+- Ruled out: keeping deletion available from within the history tab. The clutter that motivated deleting revoked invites — they accumulate on every regeneration — is exactly what moving them out of the pending list solves, and a history you can delete from stops being a record of who invited whom. This returns the branch to archive-over-delete, which the repository's conventions asked for in the first place and which was overruled earlier in the session; Lux amended it himself after seeing the result.
+- Files that matter: components/admin/invites-list.tsx, lib/actions/invites.ts, components/admin/settings-sistema.tsx, app/(dashboard)/admin/sistema/page.tsx.
+
 ## 2026-09-20 — Password recovery, without an inbox or a request queue
 
 - Changed: an admin can reset another member's password from `/admin/usuarios`. `resetUserPassword` generates one, sets it through the admin client and returns it once; the admin hands it over in person. It refuses your own account, pointing at Perfil instead, and refuses the system placeholder. The generator moved out of `lib/invites.ts` into `lib/readable-secret.ts` and now serves both invite codes (3×5, ~73 bits) and temporary passwords (4×4, ~78 bits), and `invite-code-panel.tsx` became `one-time-secret-panel.tsx`, taking whole labels rather than a noun since Spanish agreement differs between "código copiado" and "contraseña copiada".

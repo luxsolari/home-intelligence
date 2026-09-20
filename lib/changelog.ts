@@ -31,6 +31,18 @@ export const CHANGELOG: ChangelogVersion[] = [
           "La primera vez que se abre la aplicación, en vez de un formulario de registro suelto hay un recorrido: se crea la cuenta administradora, se le pone nombre al hogar, se elige la zona horaria y se cargan las primeras cuentas. Si se interrumpe a la mitad, se retoma donde quedó.",
       },
       {
+        type: "improved",
+        title: "Las invitaciones separan lo pendiente de lo ya resuelto",
+        description:
+          "La lista pasa a tener dos solapas: «Pendientes», que es lo único sobre lo que hay que decidir algo, e «Historial», donde quedan las usadas, las revocadas y las vencidas. Las invitaciones ya no se borran: el historial es justamente el registro de quién invitó a quién.",
+      },
+      {
+        type: "new",
+        title: "El nombre del hogar se puede cambiar",
+        description:
+          "Administración → Sistema suma el nombre del hogar, que hasta ahora sólo se podía elegir durante la configuración inicial y después quedaba fijo para siempre.",
+      },
+      {
         type: "new",
         title: "Un administrador puede restablecer contraseñas",
         description:

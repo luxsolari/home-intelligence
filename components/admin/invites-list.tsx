@@ -21,13 +21,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Mail, Ban, RefreshCw, Loader2, TicketCheck, Trash2 } from "lucide-react"
-import {
-  deleteInvite,
-  regenerateInvite,
-  revokeInvite,
-  type InviteSummary,
-} from "@/lib/actions/invites"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Mail, Ban, RefreshCw, Loader2, TicketCheck } from "lucide-react"
+import { regenerateInvite, revokeInvite, type InviteSummary } from "@/lib/actions/invites"
 import { OneTimeSecretPanel } from "./one-time-secret-panel"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/timezone-context"
@@ -50,32 +46,17 @@ const STATUS_CLASSES: Record<InviteStatus, string> = {
 
 const ROLE_LABELS = { member: "Miembro", viewer: "Espectador" } as const
 
-type ConfirmAction = "revoke" | "delete"
-
-const CONFIRM_COPY: Record<ConfirmAction, { title: string; body: string; cta: string }> = {
-  revoke: {
-    title: "¿Revocar esta invitación?",
-    body: "El código deja de funcionar inmediatamente. La invitación se conserva en la lista como revocada.",
-    cta: "Revocar",
-  },
-  delete: {
-    title: "¿Eliminar esta invitación?",
-    body: "Se borra de la lista y no se puede deshacer. Sólo se pueden eliminar invitaciones revocadas: las usadas se conservan para saber de dónde salió cada cuenta.",
-    cta: "Eliminar",
-  },
-}
-
 export function InvitesList({ invites }: { invites: InviteSummary[] }) {
   const router = useRouter()
   const timezone = useTimezone()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [newCode, setNewCode] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<{
-    invite: InviteSummary
-    action: ConfirmAction
-  } | null>(null)
+  const [revokeTarget, setRevokeTarget] = useState<InviteSummary | null>(null)
 
-  const outstanding = invites.filter((i) => i.status === "pending").length
+  // Pending invites are the only ones that still need a decision. Everything
+  // else is a record of what happened, which is what the history tab is for.
+  const pending = invites.filter((i) => i.status === "pending")
+  const history = invites.filter((i) => i.status !== "pending")
 
   const handleRegenerate = async (invite: InviteSummary) => {
     setBusyId(invite.id)
@@ -91,28 +72,100 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
     router.refresh()
   }
 
-  const handleConfirm = async () => {
-    if (!confirming) return
-    const { invite, action } = confirming
-    setConfirming(null)
-    setBusyId(invite.id)
+  const handleRevoke = async () => {
+    if (!revokeTarget) return
+    const target = revokeTarget
+    setRevokeTarget(null)
+    setBusyId(target.id)
 
-    const result = action === "revoke" ? await revokeInvite(invite.id) : await deleteInvite(invite.id)
+    const result = await revokeInvite(target.id)
     setBusyId(null)
 
     if (!result.success) {
-      toast.error(
-        result.error ??
-          (action === "revoke"
-            ? "No se pudo revocar la invitación"
-            : "No se pudo eliminar la invitación"),
-      )
+      toast.error(result.error ?? "No se pudo revocar la invitación")
       return
     }
 
-    toast.success(action === "revoke" ? "Invitación revocada" : "Invitación eliminada")
+    toast.success("Invitación revocada")
     router.refresh()
   }
+
+  const renderInvite = (invite: InviteSummary) => {
+    // A used invite has already become an account; a revoked one is
+    // deliberately dead. Neither should offer a new code.
+    const canRegenerate = invite.status === "pending" || invite.status === "expired"
+    const canRevoke = invite.status === "pending"
+    const busy = busyId === invite.id
+
+    return (
+      <div
+        key={invite.id}
+        className="flex flex-col gap-3 border p-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`border px-2 py-0.5 font-mono text-[0.6rem] tracking-[0.14em] uppercase ${STATUS_CLASSES[invite.status]}`}
+            >
+              {STATUS_LABELS[invite.status]}
+            </span>
+            <span className="text-sm font-medium">{ROLE_LABELS[invite.role]}</span>
+          </div>
+
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{invite.email ?? "Cualquiera con el código"}</span>
+          </p>
+
+          <p className="text-xs text-muted-foreground">
+            Creada {formatDateTimeInTZ(invite.created_at, timezone)} ·{" "}
+            {invite.status === "redeemed"
+              ? `usada ${formatDateTimeInTZ(invite.redeemed_at ?? invite.expires_at, timezone)}`
+              : invite.status === "revoked"
+                ? `revocada ${formatDateTimeInTZ(invite.revoked_at ?? invite.expires_at, timezone)}`
+                : `vence ${formatDateTimeInTZ(invite.expires_at, timezone)}`}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {canRegenerate ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => handleRegenerate(invite)}
+            >
+              {busy ? (
+                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-2 h-3.5 w-3.5" />
+              )}
+              Regenerar
+            </Button>
+          ) : null}
+
+          {canRevoke ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              aria-label="Revocar invitación"
+              onClick={() => setRevokeTarget(invite)}
+            >
+              <Ban className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
+  const emptyState = (message: string) => (
+    <div className="border border-dashed p-6 text-center">
+      <TicketCheck className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
+      <p className="text-sm text-muted-foreground">{message}</p>
+    </div>
+  )
 
   return (
     <div className="space-y-3">
@@ -121,109 +174,30 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
           Invitaciones
         </h2>
         <p className="text-xs text-muted-foreground">
-          {outstanding === 0
+          {pending.length === 0
             ? "No hay invitaciones pendientes"
-            : `${outstanding} pendiente${outstanding === 1 ? "" : "s"}`}
+            : `${pending.length} pendiente${pending.length === 1 ? "" : "s"}`}
         </p>
       </div>
 
-      {invites.length === 0 ? (
-        <div className="border border-dashed p-6 text-center">
-          <TicketCheck className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">Todavía no generaste ninguna invitación.</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {invites.map((invite) => {
-            // A used invite has already become an account; a revoked one is
-            // deliberately dead. Neither should offer a new code.
-            const canRegenerate = invite.status === "pending" || invite.status === "expired"
-            const canRevoke = invite.status === "pending"
-            // Only revoked rows go: a used invite records which account came
-            // from whose invitation, which is worth keeping.
-            const canDelete = invite.status === "revoked"
-            const busy = busyId === invite.id
+      <Tabs defaultValue="pendientes">
+        <TabsList>
+          <TabsTrigger value="pendientes">Pendientes ({pending.length})</TabsTrigger>
+          <TabsTrigger value="historial">Historial ({history.length})</TabsTrigger>
+        </TabsList>
 
-            return (
-              <div
-                key={invite.id}
-                className="flex flex-col gap-3 border p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`border px-2 py-0.5 text-[11px] uppercase tracking-wider ${STATUS_CLASSES[invite.status]}`}
-                    >
-                      {STATUS_LABELS[invite.status]}
-                    </span>
-                    <span className="text-sm font-medium">{ROLE_LABELS[invite.role]}</span>
-                  </div>
+        <TabsContent value="pendientes" className="mt-3 space-y-2">
+          {pending.length === 0
+            ? emptyState("No hay invitaciones esperando respuesta.")
+            : pending.map(renderInvite)}
+        </TabsContent>
 
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{invite.email ?? "Cualquiera con el código"}</span>
-                  </p>
-
-                  <p className="text-xs text-muted-foreground">
-                    Creada {formatDateTimeInTZ(invite.created_at, timezone)} ·{" "}
-                    {invite.status === "redeemed"
-                      ? `usada ${formatDateTimeInTZ(invite.redeemed_at ?? invite.expires_at, timezone)}`
-                      : invite.status === "revoked"
-                        ? `revocada ${formatDateTimeInTZ(invite.revoked_at ?? invite.expires_at, timezone)}`
-                        : `vence ${formatDateTimeInTZ(invite.expires_at, timezone)}`}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {canRegenerate ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => handleRegenerate(invite)}
-                    >
-                      {busy ? (
-                        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="mr-2 h-3.5 w-3.5" />
-                      )}
-                      Regenerar
-                    </Button>
-                  ) : null}
-
-                  {canRevoke ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      aria-label="Revocar invitación"
-                      onClick={() => setConfirming({ invite, action: "revoke" })}
-                    >
-                      <Ban className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
-
-                  {canDelete ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      aria-label="Eliminar invitación"
-                      onClick={() => setConfirming({ invite, action: "delete" })}
-                    >
-                      {busy ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5 text-expense" />
-                      )}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+        <TabsContent value="historial" className="mt-3 space-y-2">
+          {history.length === 0
+            ? emptyState("Todavía no hay invitaciones cerradas.")
+            : history.map(renderInvite)}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={newCode !== null} onOpenChange={(open) => !open && setNewCode(null)}>
         <DialogContent className="sm:max-w-md">
@@ -237,23 +211,25 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      <AlertDialog
+        open={revokeTarget !== null}
+        onOpenChange={(open) => !open && setRevokeTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirming ? CONFIRM_COPY[confirming.action].title : ""}
-            </AlertDialogTitle>
+            <AlertDialogTitle>¿Revocar esta invitación?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirming ? CONFIRM_COPY[confirming.action].body : ""}
+              El código deja de funcionar inmediatamente. La invitación pasa al historial como
+              revocada.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirm}
+              onClick={handleRevoke}
               className="bg-expense text-expense-foreground hover:bg-expense/90"
             >
-              {confirming ? CONFIRM_COPY[confirming.action].cta : ""}
+              Revocar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
