@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.30.0";
+export const APP_VERSION = "0.31.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.31.0",
+    date: "2026-09-21",
+    title: "Puertas Afuera",
+    description:
+      "El código del proyecto pasa a ser público y gana una demo que cualquiera puede recorrer. Dentro de casa no cambia nada: es la misma aplicación, con los mismos datos.",
+    changes: [
+      {
+        type: "new",
+        title: "Una demo pública, con un hogar que no existe",
+        description:
+          "Hay una demo abierta con trece meses de un hogar inventado: sueldos, aguinaldos, gastos fijos, una cartera de inversión y sus proyecciones. Entra cualquiera con una cuenta de sólo lectura, así que se puede recorrer todo y no se puede tocar nada. Se reinicia sola cada hora y vive en su propio proyecto, separada de esta instancia.",
+      },
+      {
+        type: "improved",
+        title: "La documentación dice lo que la aplicación hace",
+        description:
+          "El alta por invitación y la configuración inicial habían llegado en la versión anterior sin que la documentación se enterara: describía un registro abierto, confirmación por email y una recuperación de contraseña que no existen. Ahora coincide con el comportamiento real.",
+      },
+    ],
+  },
   {
     version: "0.30.0",
     date: "2026-09-20",

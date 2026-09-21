@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-21 — 0.31.0, the release that makes the project public
+
+- Changed: version bumped to **0.31.0** in the four places it lives — `package.json`, `APP_VERSION` in `lib/changelog.ts`, a new entry at the head of that file's `CHANGELOG` array, and the README footer. `CHANGELOG.md`'s `[Unreleased]` block closed as `## [0.31.0] - 2026-09-21` with a fresh empty `[Unreleased]` above it. Minor rather than patch: the block contains `feat:`-class additions (the seed, the screenshot command, demo mode), and per CLAUDE.md a `feat:` is a minor bump.
+- The in-app entry says what is actually true for a household user, which is **nothing**. The work in this release is the seed, demo mode, screenshots, the portfolio fixes to fabricated data, and documentation; none of it changes the app a household runs. So the entry is framed as the project going public — titled "Puertas Afuera" against 0.30.0's "Puertas Adentro", since that release closed registration and this one opens the project — and says plainly that inside the house nothing changes. Dressing developer tooling up as user-facing features would have been the easy lie.
+- Verified: `pnpm typecheck` (which now prints 0.31.0, confirming package.json took), `pnpm lint` with the date guard, 246 tests across 24 files. `package.json` and `APP_VERSION` agree.
+- Noted for the cleanup pass Lux has queued: the version now lives in **four** places, and CLAUDE.md's release checklist names only two of them (`lib/changelog.ts` and `package.json`). The README footer and the `CHANGELOG.md` heading are maintained by hand and will keep going stale — the README's was still on 0.30.0 when I found it.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md, README.md.
+
 ## 2026-09-21 — The public demo had an admin behind a published password
 
 - Found, by Lux: the README publishes `demo-1234` for `ana`, `bruno` and `clara`, and the seed had been giving the public demo those same passwords. `ana` is an **admin** and `bruno` a **member**. So anyone who read the documentation could sign into the public demo as an administrator, and the damage would have been permanent: `02-reset-job.sql` deletes rows `WHERE created_by = demo_id` — the published account and nothing else — so a household deleted as `ana` would not have come back on the hour. Only a re-seed would. The whole viewer-only design covered the published account and never looked at the two privileged accounts standing next to it. My oversight, not the seed's.
