@@ -198,50 +198,93 @@ Nothing from the original entry.
 
 ---
 
-## TD-004 — `user_timezone` is not validated as an IANA zone on the way in
+## TD-004 — `user_timezone` was not validated as an IANA zone on the way in — **RESOLVED**
 
-**Area:** Date handling / first-run setup
+**Area:** Date handling / settings writes
+**Added:** 2026-09-21
+**Resolved:** 2026-09-21
+**Current version:** 0.33.0+
+
+### What it was
+
+`completeSetup`'s Zod schema validated the timezone as `z.string().trim().min(1).max(64)`, so any
+non-empty string of 64 characters or fewer was storable, including `"hello world"`.
+`Intl.DateTimeFormat` throws `RangeError: Invalid time zone specified` on a bad zone — verified for
+`"Not/AZone"`, `"hello world"` and `""`. Since TD-002 and TD-003, essentially every date-only value
+in the application resolves through that setting.
+
+### Correction to the original entry
+
+The original entry said this "wants to be done alongside whatever UI change offers a proper zone
+picker rather than a free-text field." **That premise was wrong: the picker already exists.**
+`components/setup/setup-wizard.tsx` renders a `<Select>` over the 13 curated zones in
+`lib/timezones.ts`. So the practical exposure was never an admin fat-fingering a zone name.
+
+The real gap was elsewhere, and worse: the four generic `upsert*` actions in
+`lib/actions/settings.ts` take an arbitrary `(key, value)`, and **Server Actions are
+network-callable endpoints**. Validating only the first-run schema would have left
+`upsertSetting("user_timezone", "hello world")` wide open.
+
+### What was done
+
+- `isValidTimeZone(value)` added to `lib/date-utils.ts` — a pure predicate, since `Intl` throws
+  rather than returning a flag and three separate boundaries needed the same probe.
+- Applied at all three: the first-run schema (as a Zod `refine`), all four generic `upsert*`
+  actions (via an `invalidTimezoneError` guard keyed on `TIMEZONE_KEY`), and
+  `getHouseholdTimezone()`'s read.
+- The read guard is **kept** rather than replaced by the write validation. Rows stored before the
+  validation existed are not covered by an input-side check, and that function is the funnel every
+  date-only value passes through.
+- Validated against `Intl` rather than against `COMMON_TIMEZONES`: the schema's job is "can the
+  application use this zone", not "is it on the UI's shortlist". Otherwise widening the picker
+  would need a schema change too.
+- Four tests: the predicate's accept/reject cases, the write guard rejecting without touching the
+  database, a valid zone still writing, and — closing the loop — that **every** value in
+  `COMMON_TIMEZONES` is a zone the application can actually use, so a typo in the picker cannot
+  offer a household something that throws.
+
+The write guard was verified as a mechanism rather than observed green: removing it from
+`upsertMultipleGlobalSettings` makes the new test fail, and restoring it makes all 247 pass.
+
+---
+
+## TD-005 — The household timezone cannot be changed after first-run setup
+
+**Area:** Settings UI
 **Added:** 2026-09-21
 **Current version:** 0.33.0+
 
 ### The problem
 
-`completeSetup`'s Zod schema in `lib/actions/setup.ts` validates the timezone as
-`z.string().trim().min(1, "Elegí una zona horaria").max(64)`. Any non-empty string of 64
-characters or fewer is stored, including `"hello world"`.
+`components/setup/setup-wizard.tsx` is the **only** component in the codebase that touches
+`user_timezone` — confirmed by grepping `components/` for `COMMON_TIMEZONES`, `TIMEZONE_KEY` and
+`user_timezone`. The setting is written once, during first run, and there is no control anywhere in
+Configuración or the admin section to change it afterwards.
 
-`Intl.DateTimeFormat` throws `RangeError: Invalid time zone specified` on a bad zone — verified
-for `"Not/AZone"`, `"hello world"` and `""`. Since TD-002 and TD-003, essentially every
-date-only value in the application resolves through the stored setting, so one bad value would
-throw across the whole app rather than in one place.
+`docs/14-date-handling-contract.md` claimed it was "Set via Configuración → General", which was not
+true and has been corrected.
 
-### What is already mitigated
-
-`getHouseholdTimezone()` probes the stored value with `Intl.DateTimeFormat` and falls back to
-`DEFAULT_TIMEZONE` with a logged error if it is unusable. A household therefore sees Buenos
-Aires dates rather than an error page. That is a guard at the **read** boundary, deliberately
-added because that function is now the funnel every date-only value passes through.
-
-`lib/actions/setup.ts:132` still calls `getDateOnlyInTZ(new Date(), timezone)` with the
-unvalidated value directly, before it is ever stored, so the first-run flow itself would throw
-on a bad zone.
+So a household that picks the wrong zone in the wizard is stuck with it. After TD-002 and TD-003
+that setting now decides the date on every rate, price and valuation snapshot, which makes getting
+it wrong more consequential than it used to be.
 
 ### Preferred approach
 
-Validate in the schema, against `Intl.supportedValuesOf("timeZone")` or a `try`/`catch` probe
-in a Zod `refine`, so a bad zone is rejected with a message at the point of entry instead of
-being absorbed at every read. The read-side guard stays regardless — values already stored, and
-values written by any future path, are not covered by an input-side check.
+A timezone `<Select>` over `COMMON_TIMEZONES` in the admin settings area, next to the household
+name in `components/admin/settings-sistema.tsx`, writing through `upsertGlobalSetting(TIMEZONE_KEY,
+…)` — which validates the value as of TD-004. Admin-only, to match the household-global nature of
+the setting.
+
+Worth deciding at the same time: whether changing the zone should offer to re-date existing
+date-only rows, or leave history as it was recorded. Leaving it is probably right, for the same
+reason TD-002 left its future-dated rows alone.
 
 ### Why it is deferred
 
-It is an input-validation change in the first-run flow, reachable only once per household and
-only by an admin typing a zone by hand, and the read-side guard already prevents the
-application-wide failure. It wants to be done alongside whatever UI change offers a proper zone
-picker rather than a free-text field.
+It is a feature, not a defect in existing behaviour, and it was found while fixing the validation
+rather than requested. Nothing is broken today for a household that picked correctly.
 
 ### Triggers for doing it
 
-Any of: the first-run flow gains a timezone picker; a household reports dates in the wrong zone
-with `[settings] user_timezone is not a valid IANA zone` in the logs; or setup starts throwing
-on the timezone step.
+Any of: a household picks the wrong zone at first run; the app is offered to anyone outside
+Argentina; or the admin settings area gets worked on for another reason.

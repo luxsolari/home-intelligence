@@ -233,6 +233,24 @@ export function getDateOnlyInTZ(date: Date, ianaTimezone: string): string {
 }
 
 /**
+ * Whether a string is a timezone Intl will accept.
+ *
+ * Intl throws RangeError on an unknown zone rather than returning a flag, so
+ * probing is the only check available. Used at three boundaries: the first-run
+ * schema, the generic settings writes, and getHouseholdTimezone's read. See
+ * TD-004.
+ */
+export function isValidTimeZone(value: string): boolean {
+  if (!value.trim()) return false
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * The calendar year, month and day of an instant in a given zone.
  *
  * `month` is 1-indexed, matching parseDateOnly and SQL, NOT Date#getMonth().
