@@ -46,7 +46,8 @@ Use one of these two categories for every date field:
 
 ## Timezone Architecture
 
-- `settings.user_timezone`: IANA timezone string (e.g. `"America/Argentina/Buenos_Aires"`). Set **once, during first-run setup**, from the `COMMON_TIMEZONES` picker in `components/setup/setup-wizard.tsx` — the only component in the codebase that touches it. This line used to say "Set via Configuración → General"; no such control exists, so a household that picks the wrong zone at first run currently has no way to change it. Recorded as TD-005.
+- `settings.user_timezone`: IANA timezone string (e.g. `"America/Argentina/Buenos_Aires"`). Chosen at first run in `components/setup/setup-wizard.tsx` and changeable afterwards by an admin in **Admin → Sistema → General** (`components/admin/settings-sistema.tsx`), both from the `COMMON_TIMEZONES` list. Changing it does not re-date existing rows; history stays as it was recorded.
+- **Display and recording read it differently, on purpose.** `app/(dashboard)/layout.tsx` feeds `TimezoneProvider` from `getSetting("user_timezone")`, which layers a per-user override over the global, so each member sees timestamps in their own zone. Date-only *writes* use `getHouseholdTimezone()`, which reads the **global** value only, so one household-global price cannot be stamped with two different dates.
 - Validated by `isValidTimeZone()` at three boundaries: the first-run schema, the four generic `upsert*` settings actions, and `getHouseholdTimezone()`'s read. `Intl` throws `RangeError` on an unknown zone rather than returning a flag, so probing is the only check available.
 - `TimezoneProvider` (`components/providers/timezone-context.tsx`): React context loaded once in `app/(dashboard)/layout.tsx`. Client components consume it via `useTimezone()`.
 - Server components (e.g. `app/(dashboard)/page.tsx`) read `user_timezone` from settings and call `formatDateTimeInTZ` directly.
