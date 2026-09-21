@@ -312,6 +312,6 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 ---
 
 **Última actualización**: Septiembre 2026  
-**Versión**: 0.30.0
+**Versión**: 0.31.0
 
 *Automatically synced with [v0.app](https://v0.app) deployments*

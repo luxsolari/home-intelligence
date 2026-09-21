@@ -11,6 +11,7 @@ import {
 import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
 import type { Profile } from "@/lib/actions/profiles"
 import { APP_NAME, APP_VERSION } from "@/lib/changelog"
+import { isDemoMode } from "@/lib/demo"
 import type { AppEnvironment } from "@/lib/env"
 import type { DataScope } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -79,6 +80,17 @@ function NavigationLink({ item, pathname, onNavigate, active: activeOverride }: 
 }
 
 function EnvironmentBadge({ env }: { env: AppEnvironment }) {
+  // The demo deploys as a production Vercel environment, so without this it
+  // labels itself "Producción" — true of the deployment, misleading about the
+  // data. Demo wins, and it is the one label worth shouting.
+  if (isDemoMode()) {
+    return (
+      <span className="border border-[#8a0303] bg-[#8a0303] px-2 py-1 font-mono text-[0.6rem] font-bold tracking-[0.16em] text-white uppercase">
+        Demo
+      </span>
+    )
+  }
+
   const label = env === "production" ? "Producción" : env === "preview" ? "Previa" : "Local"
 
   return (
