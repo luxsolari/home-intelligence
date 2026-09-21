@@ -8,8 +8,14 @@ export async function createClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
   if (!url || !key) {
-    console.warn("[v0] Supabase env vars not set. Ensure Supabase integration is connected.")
-    throw new Error("Missing Supabase environment variables")
+    // Named rather than generic: these are not the ANON_KEY/SERVICE_ROLE_KEY
+    // names Supabase's own docs use, and reaching this with the documented
+    // names set is the most likely way to be here.
+    throw new Error(
+      "Missing Supabase environment variables. Both NEXT_PUBLIC_SUPABASE_URL and " +
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be set — note the second is not " +
+        "the NEXT_PUBLIC_SUPABASE_ANON_KEY name used in Supabase's documentation.",
+    )
   }
 
   return createServerClient(url, key, {

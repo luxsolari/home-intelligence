@@ -16,6 +16,7 @@ import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { Camera, Loader2, Palette, Save, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Profile } from "@/lib/actions/profiles"
+import { isDemoMode } from "@/lib/demo"
 
 const AVATAR_COLORS = [
   "#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16",
@@ -174,6 +175,10 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // The storage policy in supabase/demo/01-restrict-demo-account.sql is what
+  // actually blocks this; hiding the control keeps a visitor from hitting an
+  // opaque RLS error on a button we never meant them to press.
+  const avatarUploadDisabled = isDemoMode()
   const colorInputRef = useRef<HTMLInputElement>(null)
 
   const [name, setName] = useState(profile.full_name)
@@ -331,28 +336,32 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
                 getInitials(name)
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isBusy}
-              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted hover:bg-muted/80 transition-colors"
-            >
-              <Camera className="h-3.5 w-3.5" />
-            </button>
+            {!avatarUploadDisabled && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBusy}
+                className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted hover:bg-muted/80 transition-colors"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isBusy}
-              >
-                <Camera className="mr-2 h-4 w-4" />
-                {displayAvatarUrl ? "Cambiar foto" : "Subir foto"}
-              </Button>
+              {!avatarUploadDisabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isBusy}
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  {displayAvatarUrl ? "Cambiar foto" : "Subir foto"}
+                </Button>
+              )}
               {(previewUrl || avatarUrl) && (
                 <Button
                   type="button"

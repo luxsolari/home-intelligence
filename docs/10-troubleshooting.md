@@ -291,13 +291,21 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=tu_key
 **Síntomas**:
 Usuario registrado pero no puede ingresar.
 
+> **Esto ya no debería pasar.** La aplicación no envía email: las cuentas se
+> crean con `email_confirm: true` a través del cliente admin, tanto en el
+> registro por invitación como en la configuración inicial. Si aparece, es una
+> cuenta anterior a ese cambio, o alguien creó el usuario a mano desde el
+> dashboard de Supabase sin confirmarlo.
+
 **Solución**:
-1. Para primer usuario: Debería auto-confirmarse
-2. Para otros usuarios: Revisar bandeja de entrada/spam
-3. Confirmar manualmente desde Supabase Dashboard:
-   - Ve a Authentication > Users
-   - Find user
-   - Click "..." > Confirm email
+Confirmar a mano desde el dashboard de Supabase — *Authentication > Users*, el
+menú `...` de la fila, *Confirm email* — o por SQL:
+
+```sql
+UPDATE auth.users
+SET email_confirmed_at = NOW()
+WHERE email = 'usuario@ejemplo.com';
+```
 
 ### Error: "Invalid login credentials"
 
@@ -305,17 +313,14 @@ Usuario registrado pero no puede ingresar.
 Credenciales correctas pero login falla.
 
 **Solución**:
-1. Verifica email confirmado (ver arriba)
-2. Resetea password:
-
-```typescript
-// En Supabase Dashboard SQL Editor
-UPDATE auth.users
-SET email_confirmed_at = NOW()
-WHERE email = 'usuario@ejemplo.com';
-```
-
-3. O usa password reset flow desde la app
+1. Verifica que la cuenta esté confirmada (ver arriba)
+2. Si la contraseña se olvidó, **no hay recuperación por email**: la resetea un
+   administrador desde *Administración → Usuarios*, que genera una temporal y la
+   muestra una sola vez para entregarla en mano. `changePassword` exige la
+   contraseña actual, así que no sirve para este caso.
+3. Si quien olvidó la contraseña es el único administrador, no hay camino desde
+   la aplicación: hay que cambiarla desde el dashboard de Supabase. Tener un
+   segundo admin evita el problema entero.
 
 ## Problemas de Supabase
 

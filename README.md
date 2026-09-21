@@ -7,7 +7,30 @@
 
 Aplicación web moderna de gestión financiera familiar diseñada para el mercado argentino, con soporte multi-moneda (ARS, USD Oficial, USD Crypto) y seguimiento de activos.
 
-<img width="1895" height="946" alt="image" src="https://github.com/user-attachments/assets/5d33847c-743c-430d-9e2f-7ed2ef30e835" />
+![Panel principal](docs/images/dashboard-desktop-light.png)
+
+<details>
+<summary><b>Más capturas</b> — transacciones, balances, activos, proyecciones, tema oscuro y móvil</summary>
+
+<br />
+
+| Transacciones | Balance mensual |
+| --- | --- |
+| ![Transacciones](docs/images/transacciones-desktop-light.png) | ![Balance mensual](docs/images/balance-mensual-desktop-light.png) |
+
+| Activos | Proyecciones |
+| --- | --- |
+| ![Activos](docs/images/activos-desktop-light.png) | ![Proyecciones](docs/images/proyecciones-desktop-light.png) |
+
+| Tema oscuro | En el teléfono |
+| --- | --- |
+| ![Panel principal en tema oscuro](docs/images/dashboard-desktop-dark.png) | <img src="docs/images/dashboard-mobile-light.png" alt="Panel principal en móvil" width="260" /> |
+
+</details>
+
+> Las capturas salen de `pnpm seed:demo` + `pnpm screenshots` sobre un stack
+> local: el hogar que se ve es inventado. El cartel `LOCAL` del sidebar es el
+> badge de entorno, y dice la verdad — se tomaron en una instancia local.
 
 ## 🚀 Características
 
@@ -110,6 +133,65 @@ A partir de ahí el registro es **sólo por invitación**. Un administrador gene
 un código de un solo uso desde *Administración → Usuarios*, elige con qué rol
 se va a registrar quien lo use y, si quiere, lo ata a una dirección de email.
 
+### Datos de ejemplo
+
+Para ver la aplicación con algo adentro —y para sacar capturas sin usar datos
+reales— hay un hogar ficticio listo para cargar:
+
+```bash
+pnpm seed:demo            # sobre una base recién migrada
+pnpm seed:demo --reset    # borra lo que haya y vuelve a sembrar
+```
+
+Genera trece meses de historia: sueldos con aguinaldo en junio y diciembre,
+gastos fijos, supermercado, salidas, una compra de dólares por mes, seis
+suscripciones, una cartera con tres activos y su curva de valuación, y la
+serie de cotizaciones. Además deja los compromisos fijos del mes que viene
+cargados como proyecciones, así `/proyecciones` muestra la pantalla con datos y
+no el estado vacío. Después entrás con cualquiera de estas cuentas
+(contraseña `demo-1234` en las tres):
+
+| Cuenta | Rol | Qué puede hacer |
+| --- | --- | --- |
+| `ana@ejemplo.com` | admin | Todo: usuarios, invitaciones, configuración |
+| `bruno@ejemplo.com` | member | Sus propios registros; pide bajas |
+| `clara@ejemplo.com` | viewer | Sólo lectura |
+
+> El script escribe con la clave de servicio y se saltea RLS, así que **se niega
+> a correr si `NEXT_PUBLIC_SUPABASE_URL` no apunta a localhost**, y no hay forma
+> de forzarlo. También se niega a pisar una base que ya tenga perfiles, salvo
+> que le pases `--reset`.
+
+### Capturas
+
+Las capturas de `docs/images/` se generan con un script, no a mano: se pudren en
+cuanto la interfaz se mueve, y regenerarlas tiene que ser un comando o no pasa.
+
+```bash
+npx playwright install chromium   # una sola vez
+pnpm dev                          # en otra terminal
+pnpm screenshots
+```
+
+Recorre las pantallas principales en dos tamaños (1440×960 y 390×844) y en tema
+claro y oscuro, con locale `es-AR` y la zona horaria de Buenos Aires fijos para
+que las tandas sean comparables entre sí. Desactiva el modo privacidad antes del
+primer pintado — si no, sale todo borroso.
+
+Acepta `--theme`, `--viewport`, `--only`, `--url`, `--email`, `--password` y
+`--scale`; por ejemplo `pnpm screenshots --only=dashboard,activos --theme=dark`.
+El `--scale` es el device pixel ratio y viene en 1: a 1440 de ancho ya alcanza
+para un README, y el 2 cuadruplica los bytes que quedan en el historial de git
+en cada regeneración. Para impresión o zoom, `--scale=2`.
+
+`docs/images/` no guarda las 44 capturas que produce una corrida completa, sino
+las que el README usa. El resto se regenera con el mismo comando cuando hagan
+falta; que `git status` las muestre como sin seguimiento es lo esperado.
+
+> En imágenes de CI o sandboxes que ya traen Chromium con otro número de build,
+> `PLAYWRIGHT_CHROMIUM_EXECUTABLE` apunta el script a ese binario en vez de al
+> que administra Playwright.
+
 ## 🏗️ Estructura del Proyecto
 
 ```
@@ -134,6 +216,8 @@ home-intelligence/
 
 ```bash
 pnpm dev          # Servidor de desarrollo
+pnpm seed:demo    # Llena un stack LOCAL con un hogar de ejemplo
+pnpm screenshots  # Captura las pantallas a docs/images/ (requiere la app corriendo)
 pnpm build        # Build de producción
 pnpm start        # Servidor de producción
 pnpm typecheck    # Chequeo de tipos

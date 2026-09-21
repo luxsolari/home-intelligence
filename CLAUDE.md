@@ -58,6 +58,8 @@ Family finance management web app for the Argentine market with multi-currency s
 
 ```bash
 pnpm dev            # Start dev server (localhost:3000)
+pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
+pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
 pnpm typecheck      # tsc --noEmit — type errors only, much faster than a full build
 pnpm lint           # ESLint + date contract validation (does NOT type check)
@@ -329,7 +331,15 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - **Before every PR**:
   1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
   2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading
-- Branch from `main`
+- **Branching**: `develop` is the default branch and where work lands. Feature
+  branches start from it, PRs target it, and its Vercel previews are where
+  changes get tested. `main` is the release branch: `develop` merges into it
+  when a version ships. Both the household's production deployment and the
+  public demo project track `main`, so nothing reaches either until a release.
+- **Anything that lands on `main` without coming through `develop`** — a hotfix,
+  or a one-off merged directly — is backported by merging `main` into `develop`
+  in the same sitting. Skipping it leaves `develop` missing a commit that `main`
+  already has, and the next release silently reverts it.
 - PRs require review
 
 ## Security Checklist
@@ -467,6 +477,8 @@ Commands declared in package.json:
 
 ```sh
 pnpm dev           # Development server
+pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
+pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
 pnpm typecheck     # TypeScript check
 pnpm lint          # ESLint plus date-contract validation
 pnpm lint:dates    # Date-contract validation alone

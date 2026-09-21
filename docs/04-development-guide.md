@@ -648,14 +648,26 @@ git commit -m "docs: update database schema documentation"
 
 ### Pull Request Process
 
-1. Crea branch desde `main`
+`develop` es la branch por defecto y donde aterriza el trabajo; `main` es la
+branch de release. Las previews de Vercel salen de `develop`, y tanto el deploy
+productivo del hogar como el proyecto de demo siguen `main`, así que nada llega
+a ninguno de los dos hasta que se publica una versión.
+
+1. Crea branch desde `develop`
 2. Desarrolla feature
 3. Commit con mensajes descriptivos
-4. Push y abre PR
+4. Push y abre PR **contra `develop`**
 5. Descripción clara del cambio
 6. Wait for review
 7. Address feedback
 8. Merge cuando approved
+
+Para publicar, `develop` se mergea a `main`.
+
+Si algo llega a `main` sin pasar por `develop` — un hotfix, o un merge directo
+puntual — se backportea mergeando `main` de vuelta a `develop` en el momento. Si
+no, `develop` queda sin un commit que `main` ya tiene, y el próximo release lo
+revierte sin que nadie lo note.
 
 ## Debugging
 
