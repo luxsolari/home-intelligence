@@ -709,6 +709,6 @@ supabase db push backup.sql
 
 ## Próximos Pasos
 
-1. Revisar [API Reference](./05-api-reference.md) para Server Actions
+1. Leer los módulos de `lib/actions/` para ver cómo se consultan estas tablas
 2. Consultar [Development Guide](./04-development-guide.md) para patterns
 3. Ver [Troubleshooting](./10-troubleshooting.md) si hay problemas con DB

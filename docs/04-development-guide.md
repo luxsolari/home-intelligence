@@ -719,3 +719,33 @@ Antes de aprobar PR:
 ---
 
 **Última actualización**: Febrero 2026
+
+## Capturas de pantalla
+
+Las capturas de `docs/images/` se generan con un script, no a mano: se pudren en
+cuanto la interfaz se mueve, y regenerarlas tiene que ser un comando o no pasa.
+
+```bash
+npx playwright install chromium   # una sola vez
+pnpm dev                          # en otra terminal
+pnpm screenshots
+```
+
+Recorre las pantallas principales en dos tamaños (1440×960 y 390×844) y en tema
+claro y oscuro, con locale `es-AR` y la zona horaria de Buenos Aires fijos para
+que las tandas sean comparables entre sí. Desactiva el modo privacidad antes del
+primer pintado — si no, sale todo borroso.
+
+Acepta `--theme`, `--viewport`, `--only`, `--url`, `--email`, `--password` y
+`--scale`; por ejemplo `pnpm screenshots --only=dashboard,activos --theme=dark`.
+El `--scale` es el device pixel ratio y viene en 1: a 1440 de ancho ya alcanza
+para un README, y el 2 cuadruplica los bytes que quedan en el historial de git
+en cada regeneración. Para impresión o zoom, `--scale=2`.
+
+`docs/images/` no guarda las 44 capturas que produce una corrida completa, sino
+las que el README usa. El resto se regenera con el mismo comando cuando hagan
+falta; que `git status` las muestre como sin seguimiento es lo esperado.
+
+> En imágenes de CI o sandboxes que ya traen Chromium con otro número de build,
+> `PLAYWRIGHT_CHROMIUM_EXECUTABLE` apunta el script a ese binario en vez de al
+> que administra Playwright.

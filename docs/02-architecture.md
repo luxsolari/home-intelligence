@@ -505,5 +505,5 @@ export function FormExample() {
 ## Próximos Pasos
 
 1. Revisar [Database Schema](./03-database-schema.md) para detalles de datos
-2. Consultar [API Reference](./05-api-reference.md) para usar Server Actions
+2. Leer los módulos de `lib/actions/` para ver los Server Actions en uso
 3. Leer [Development Guide](./04-development-guide.md) para convenciones
