@@ -25,17 +25,22 @@ Read JOURNAL.md before starting repository work. Inspect the working tree and
 preserve existing user changes. Read the relevant code before trusting older
 documentation: README.md contains older version and setup information.
 
-AGENTS.md and CLAUDE.md are equivalent entry points for non-Claude and Claude
-agents. Both carry the same instructions and detailed architecture map; their
-bodies are byte-identical and only the filename in the title differs. Edit one,
-copy it to the other in the same task. Neither file should require reading the
-other to obtain missing guidance.
+AGENTS.md is the only entry point, for every agent. Claude Code reads it since
+2.1.277: with no CLAUDE.md in a folder it falls back to AGENTS.md, and the
+behaviour is toggleable in `/config`. Other agents read it as the cross-vendor
+convention. There was a CLAUDE.md, byte-identical to this file and held that way
+by a lint check; the fallback removed the reason for it, so it is gone. Do not
+reintroduce it — a second copy is how the two disagree. If an agent starts with
+no project instructions loaded, check that toggle first.
 
-`pnpm lint` enforces this — `scripts/validate-agent-parity.mjs` fails on any
-divergence and names the first line that differs, so the two cannot drift apart
-in a merge. Run `pnpm lint:agents` to check just this.
+The Project Structure block below is top-level orientation and nothing more —
+which way is up, not an index. It was a 61-line transcription of the tree with a
+lint check guarding it; both are gone, because the transcription had drifted
+(`app/about/` and all of `public/` were missing) and the check could not see that
+kind of drift. When a specific path matters, glob the tree. It costs seconds and
+it is always right. `CHANGELOG.md` and `JOURNAL.md` carry the reasoning.
 
-Use the detailed architecture map below, docs/14-date-handling-contract.md for
+Use the architecture sections below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
 for actual commands and dependencies. Treat old plans as historical context,
 not authorization to add features. When current personal priorities matter,
@@ -65,7 +70,7 @@ pnpm dev            # Start dev server (localhost:3000)
 pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
 pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
-pnpm typecheck      # tsc --noEmit — type errors only, much faster than a full build
+pnpm typecheck      # next typegen + tsc --noEmit — type errors only, much faster than a full build
 pnpm lint           # ESLint + date contract validation (does NOT type check)
 pnpm lint:dates     # Check for risky date patterns (bare new Date() on date-only fields)
 pnpm test           # Run vitest tests
@@ -74,70 +79,23 @@ pnpm test:watch     # Watch mode tests
 
 > **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
 
+> **`pnpm typecheck` runs `next typegen` first, and that is not optional.** `next-env.d.ts` is what declares the `*.webp`/`*.png` modules that `next/image` static imports rely on, plus the generated route types. Next writes it, `.gitignore` ignores it, and `tsconfig.json` includes it — so on a fresh clone it does not exist and a bare `tsc --noEmit` fails with `TS2307` on image imports that are perfectly correct. `next typegen` regenerates it in under a second without a full build. If you ever see that error, the types were not generated; do not go looking for a bug in the component.
+
 ## Project Structure
 
 ```
-app/                          # Next.js App Router
-  (dashboard)/                # Route group - all protected pages
-    layout.tsx                # Dashboard layout (sidebar, header, auth check)
-    page.tsx                  # Home dashboard (/)
-    activos/                  # Investment carteras (/activos, /activos/[id])
-    admin/                    # Admin section with own layout
-      permisos/               # Member permissions (/admin/permisos)
-      sistema/                # System settings incl. projections (/admin/sistema)
-      solicitudes/            # Pending deletion requests (/admin/solicitudes)
-      usuarios/               # User management (/admin/usuarios)
-    balance-anual/            # Annual balance (/balance-anual)
-    balance-mensual/          # Monthly balance (/balance-mensual)
-    balances/                 # Balances overview (/balances)
-    configuracion/            # Settings (/configuracion)
-    cotizaciones/             # Exchange rates (/cotizaciones)
-    cuentas/                  # Accounts (/cuentas, /cuentas/[id])
-    perfil/                   # User profile (/perfil)
-    proyecciones/             # Projections (/proyecciones)
-    solicitudes/              # Member-facing deletion requests (/solicitudes)
-    suscripciones/            # Subscriptions (/suscripciones)
-    transacciones/            # Transactions (/transacciones)
-  api/                        # API routes
-    cotizaciones/             # Exchange rate endpoints (+ crypto/ sub-routes)
-    dashboard/top-transactions/
-    export/                   # Data export (POST)
-    notifications/
-    sync/                     # Price sync endpoints (all-prices, crypto-prices, exchange-rates)
-    transactions/[id]/        # Single transaction CRUD
-  auth/                       # Auth pages (login, sign-up, setup, callback, error)
-components/
-  ui/                         # shadcn/ui components (copy-paste, not npm)
-  activos/                    # Investment cartera + asset components
-  admin/                      # Admin components
-  balance/                    # Balance tables/selectors
-  configuracion/              # Settings tabs
-  cotizaciones/               # Exchange rate components
-  cuentas/                    # Account form/list components
-  dashboard/                  # Dashboard widgets
-  financial/                  # Shared financial display components
-  layout/                     # Sidebar, header, notifications
-  perfil/                     # Profile form, avatar cropper
-  providers/                  # TimezoneProvider, theme, time-format contexts
-  proyecciones/               # Projection components
-  solicitudes/                # Deletion-request components
-  suscripciones/              # Subscription components
-  sync/                       # Auto-sync on load
-  transactions/               # Transaction form, table, filters
-lib/
-  actions/                    # Server Action modules (the main business logic layer)
-  supabase/                   # 3 Supabase clients: server.ts, client.ts, admin.ts
-  types.ts                    # All TypeScript interfaces
-  date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
-  projections.ts              # Financial projection calculations
-  server-error-utils.ts       # Error logging utilities
-  utils.ts                    # cn() function + badge/color style utilities
-hooks/                        # use-toast.ts
-scripts/                      # Dev tooling scripts (e.g. validate-date-contract.mjs)
-supabase/                     # Supabase CLI config and migrations
-  config.toml                 # Local stack configuration
-  migrations/                 # SQL migration files (Supabase CLI format, timestamp-named)
-docs/                         # Comprehensive documentation (see below)
+app/            # Next.js App Router. (dashboard)/ is the protected route group,
+                # authenticated at the layout level; api/ the route handlers;
+                # auth/ login, sign-up and first-run; about/ the in-app changelog
+components/     # One directory per feature area, plus ui/ for the shadcn/ui copies
+lib/            # The business-logic layer. actions/ holds the Server Actions;
+                # alongside it, helper modules each with their *.test.ts beside them
+hooks/          # React hooks
+public/         # Static assets served from the root (icons, backdrops)
+scripts/        # Dev tooling, invoked through package.json
+supabase/       # CLI config and timestamp-named migrations
+docs/           # Documentation — docs/README.md indexes it
+proxy.ts        # Next.js 16's middleware. Deliberately a pass-through; see Auth Guards
 ```
 
 ## Architecture Patterns
@@ -309,7 +267,7 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 
 ### Styling
 - **Responsive-first**: Design adapts gracefully across the full screen-size spectrum — large desktop monitors, laptops, small notebooks, tablets, and mobile phones. No layout should be designed exclusively for one screen size.
-- Use Tailwind utility classes
+- Use Tailwind utility classes, merged with `cn()` from `lib/utils.ts`, which also holds the badge and colour style helpers
 - Semantic tokens: `bg-card`, `text-foreground`, `border-border`
 - Use `class-variance-authority` (cva) for component variants
 - shadcn/ui components are copy-pasted (not npm installed) in `components/ui/`
@@ -409,7 +367,7 @@ Root-level files:
 - `CHANGELOG.md` - Developer-facing changelog (Keep a Changelog format); update alongside `lib/changelog.ts` on every PR
 
 **Documentation rules:**
-- All docs live in `docs/`. Root-level exceptions are `README.md`, `AGENTS.md`, `CLAUDE.md`, `JOURNAL.md`, and `CHANGELOG.md`.
+- All docs live in `docs/`. Root-level exceptions are `README.md`, `AGENTS.md`, `JOURNAL.md`, and `CHANGELOG.md`.
 - When working on a feature or refactor, update existing docs first before creating new ones. Only create a new doc file if no existing doc covers the topic.
 
 ## AI Agent Guidelines
@@ -454,7 +412,7 @@ Commands declared in package.json:
 pnpm dev           # Development server
 pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
 pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
-pnpm typecheck     # TypeScript check
+pnpm typecheck     # TypeScript check (runs next typegen first — see the note above)
 pnpm lint          # ESLint plus date-contract validation
 pnpm lint:dates    # Date-contract validation alone
 pnpm test          # Vitest, lib/**/*.test.ts

@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `docs/TECHNICAL_DEBT.md` **TD-002**, found while reading `lib/12-auto-sync-fixes.md` before deleting it. The `toLocalDateString()` helper it describes is still live at 8 call sites, and it composes a date from `getFullYear()`/`getMonth()`/`getDate()` — the *runtime's* timezone, not the configured `user_timezone`. Correct on a dev laptop in Argentina, wrong on Vercel, where Node runs in UTC: between 21:00 and midnight Argentine time it writes tomorrow's date into four `DATE NOT NULL` columns. Migration `20230101000018_cleanup_future_dated_rates.sql` already deletes rows `WHERE recorded_at > CURRENT_DATE`, calling it "timezone bug cleanup" — a cleanup exists for the rows this helper produces. Not fixed here: it changes what is written to four financial tables and shifts two read windows, so it wants its own change with regression tests.
+
+### Changed
+- `AGENTS.md` records where Claude Code's fallback is toggled (`/config`), since an agent that starts with no project instructions loaded will have hit that switch.
+- `AGENTS.md`'s `## Project Structure` block is trimmed from a 61-line transcription of the tree to 11 lines of top-level orientation. The long version had already drifted — it omitted `app/about/` (the in-app changelog route) and the whole of `public/` — and the pruned lint check could not have caught either, since both are directories. What it lost is filenames, the most drift-prone and least useful part; the behavioural guidance it carried was already stated elsewhere in the file, except `cn()`, which moved into the Styling conventions where it belongs. Every path the new block names was verified present on disk.
+- `pnpm typecheck` is now `next typegen && tsc --noEmit`. On a fresh clone it used to fail with two `TS2307` errors on the `*.webp` imports in `components/layout/site-backdrop.tsx`, which were never wrong: `next-env.d.ts` declares those image modules, Next generates it, `.gitignore` ignores it, and `tsconfig.json` includes it — so it does not exist until something generates it. `next typegen` does that in ~0.3s without a full build, against ~9.5s for the previous workaround of running `pnpm build` first. `AGENTS.md` records the failure mode so the next reader does not go hunting a bug in the component.
+
+### Removed
+- `CLAUDE.md`. It was a byte-identical copy of `AGENTS.md` — 485 lines carried twice so that Claude would load one and every other agent the other. Claude Code 2.1.277 falls back to `AGENTS.md` when a folder has no `CLAUDE.md`, which removed the only reason the copy existed. `AGENTS.md` is now the single entry point; `git show <commit>^:CLAUDE.md` recovers the file, though it holds nothing `AGENTS.md` does not.
+- `scripts/validate-agent-parity.mjs` and the `pnpm lint:agents` step. `pnpm lint` is `eslint . && pnpm lint:dates` again. The parity half died with `CLAUDE.md`; the surviving map check was audited rather than kept on reputation, and it did not earn its place — it validated 13 filenames out of a 61-line map, eight of them framework names like `layout.tsx` and `page.tsx` that cannot disappear, while all 55 directory lines went unchecked. With no CI in this repository it ran only when someone typed `pnpm lint`, which made it a promise rather than the mechanism it was sold as. It never caught anything, and it printed "project map matches the tree" — a broader claim than it checked. `AGENTS.md` now says the map is orientation and to glob the tree when a specific path matters.
+- `lib/12-auto-sync-fixes.md`, a 103-line implementation write-up from 0.15.4 sitting in `lib/` against the rule that all docs live in `docs/`. Nothing referenced it and nothing imports `.md`. Recoverable with `git show <commit>^:lib/12-auto-sync-fixes.md`.
+
 ## [0.33.0] - 2026-09-21
 
 The application presents one mark everywhere. Minor rather than patch: the favicon

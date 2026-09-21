@@ -52,3 +52,77 @@ Upgrade when any of these become true:
 3. Migrate existing placeholder-owned records back to the original user if any audit log is available; otherwise leave them under the placeholder or reassign to admin.
 4. Update all `getAllProfiles()` calls, permission checks, and UI components to filter `deleted_at IS NULL`.
 5. Remove the `is_system` placeholder infrastructure (migration + constant + filter logic) once Step 4 is fully in place.
+
+---
+
+## TD-002 — `toLocalDateString()` reads the server's timezone, not the household's
+
+**Area:** Date handling / price and rate ingestion
+**Added:** 2026-09-21
+**Current version:** 0.33.0
+
+### The problem
+
+`toLocalDateString()` in `lib/utils.ts` builds a `YYYY-MM-DD` string from `getFullYear()`,
+`getMonth()` and `getDate()`:
+
+```ts
+export function toLocalDateString(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+```
+
+Those getters read the **runtime's** timezone, not the configured `user_timezone`. On a
+developer's machine in Argentina that is `America/Argentina/Buenos_Aires` and the result is
+correct. On Vercel, Node runs in UTC — there is no `vercel.json` and no `TZ` variable anywhere
+in the repository — so between 21:00 and midnight Argentine time the helper returns **tomorrow's
+date**.
+
+Demonstrated with one instant, `2026-09-22T01:30:00Z`, which is 22:30 on 2026-09-21 in Buenos Aires:
+
+| Runtime | `toLocalDateString()` returns |
+|---|---|
+| `TZ=America/Argentina/Buenos_Aires` (a dev laptop) | `2026-09-21` — correct |
+| `TZ=UTC` (a Vercel server) | `2026-09-22` — tomorrow |
+
+This is the same off-by-one the helper was written to fix. The fix worked where it was tested
+and not where it runs.
+
+### Why it matters
+
+Every affected column is `DATE NOT NULL` — date-only, so there is no timezone to recover the
+truth from afterwards. 8 call sites across 5 modules:
+
+- `lib/actions/exchange-rates.ts` (2) — `exchange_rates.recorded_at`
+- `lib/actions/crypto-prices.ts` (1) — `crypto_prices.recorded_at`
+- `lib/actions/market-prices.ts` (2) — `market_prices.recorded_at`
+- `lib/actions/investments.ts` (3) — a snapshot `recorded_at` plus two `.gte("recorded_at", …)`
+  window boundaries, so reads shift as well as writes
+- `app/api/export/route.ts` (1) — export filename only, cosmetic
+
+`supabase/migrations/20230101000018_cleanup_future_dated_rates.sql` already deletes rows
+`WHERE recorded_at > CURRENT_DATE`, described in its own comment as "timezone bug cleanup".
+A migration exists to clean up the rows this helper produces, which is the strongest available
+evidence that it produces them in this deployment.
+
+Neither `pnpm lint:dates` nor `docs/14-date-handling-contract.md` covers the pattern: the linter
+looks for bare `new Date()` on date-only fields and does not inspect `getFullYear()`/`getMonth()`/
+`getDate()` composition, and the contract does not mention this helper at all.
+
+### Preferred approach
+
+Resolve the date in the household's configured timezone rather than the runtime's, via
+`lib/date-utils.ts` and the `user_timezone` setting, the way the rest of the codebase already
+does. The date contract should then name the `getFullYear()`/`getMonth()`/`getDate()` composition
+as a violation, and `scripts/validate-date-contract.mjs` should fail on it so it cannot come back.
+
+### Why it is deferred
+
+It changes what gets written to four financial tables and shifts two read windows, which is more
+than a drive-by. It wants its own change with focused regression tests around the 21:00–midnight
+boundary and DST, plus a decision on whether existing future-dated rows are corrected or left.
+
+### Triggers for doing it
+
+Any of: a household member reports a rate or price dated tomorrow; work touches the sync actions
+for another reason; or the date contract gets a review pass.
