@@ -124,6 +124,21 @@ Environment variables, on **Production** only:
 | `NEXT_PUBLIC_DEMO_MODE` | `true` |
 | `NEXT_PUBLIC_SITE_URL` | the demo's own URL, once Vercel has assigned it |
 
+All three are **Config**, not Secret. Vercel refuses to save a `NEXT_PUBLIC_*`
+variable as a secret, and it is right to: secrets are write-only, while a
+`NEXT_PUBLIC_*` value is inlined into the browser bundle at build time, so the
+two cannot both be true. The publishable key is not a secret — it identifies the
+project and carries no privileges of its own, because every table is behind RLS.
+It is readable in the page source of any Supabase app.
+
+Set them **before the first production deploy if you can**. `NEXT_PUBLIC_*` is
+inlined at build time, so adding them to a project whose deployment already
+exists changes nothing until that deployment is rebuilt — and a push to a
+feature branch only produces a preview, which does not replace production. Use
+Deployments → Redeploy on the production deployment, or push to the production
+branch. Without the variables the app throws from `lib/supabase/server.ts` and
+every request is a 500.
+
 Do **not** connect the Vercel–Supabase integration to this project. It would
 inject the variables for whichever Supabase project it is attached to, including
 a secret key, which is exactly what the next section says to leave out.
