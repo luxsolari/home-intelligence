@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-09-21
+
+The application presents one mark everywhere. Minor rather than patch: the favicon
+changes for every user — browser tab, bookmark, phone home screen — and `pnpm icons`
+is a new command, even though the commit that carried it is typed `fix:`.
+
 ### Fixed
 - The application shipped **two different logos**. The sidebar and login showed the `HI` ledger monogram; the favicon — browser tab, bookmark, phone home screen — showed an unrelated house-with-bars pictogram in `#8b2e2e`, a red found nowhere in the palette. They diverged because nothing generated one from the other. `scripts/generate-icons.mjs` (`pnpm icons`) is now that link: one block of geometry produces `icon.svg` and all three rasters.
 

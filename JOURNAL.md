@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-21 — 0.33.0, "Una Sola Cara"
+
+- Changed: version bumped to **0.33.0** in the three places — `package.json`, `APP_VERSION` plus a new entry in `lib/changelog.ts`, and the `CHANGELOG.md` heading.
+- **Minor rather than patch, and the commit carrying it is typed `fix:`.** The literal mapping in CLAUDE.md would make this 0.32.1. Taking the minor anyway: the favicon changes for every user — browser tab, bookmark, phone home screen — and `pnpm icons` is a new command. Lux named 0.33.0 when asking for the release, which settles it, but the reasoning is recorded because the commit type and the version disagree and the next reader deserves to know that was deliberate.
+- **The bump does real work here rather than being bookkeeping.** `lib/favicon.ts` cache-busts every icon URL with `?v=${APP_VERSION}`, so shipping the new mark without bumping would leave browsers serving the house pictogram from cache. This is the one release where forgetting the version would have silently undone the change it ships.
+- The in-app entry warns that a saved bookmark may keep the old icon until the browser re-requests it, which is true and is the one thing a household user might notice and wonder about.
+- No migrations in the range, verified against `supabase/migrations/`.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md.
+
 ## 2026-09-21 — One logo, and a docs tree I had walked straight past
 
 - Closed the logo divergence. The sidebar showed the `HI` ledger monogram; the favicon — the browser tab, the bookmark, the phone home screen — showed an unrelated house-with-bars pictogram in `#8b2e2e`, a red found nowhere in the palette. They diverged because **nothing generated one from the other**, so `scripts/generate-icons.mjs` (`pnpm icons`) is now that missing link: one block of geometry, four files out.
