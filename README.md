@@ -1,11 +1,18 @@
 # Home Intelligence - Gestión Financiera Familiar
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/lux-solaris-atelier/home-intelligence)
+[![Demo en vivo](https://img.shields.io/badge/Demo-en%20vivo-2ea043?style=for-the-badge&logo=vercel)](https://home-intelligence-demo.vercel.app)
 [![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/gDqlN2TLmKe)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Ready-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com)
 
 Aplicación web moderna de gestión financiera familiar diseñada para el mercado argentino, con soporte multi-moneda (ARS, USD Oficial, USD Crypto) y seguimiento de activos.
+
+### ▶︎ [Probar la demo](https://home-intelligence-demo.vercel.app)
+
+Un hogar inventado, con trece meses de historia. Entrá con **`demo@ejemplo.com`**
+/ **`demo-1234`**. Es una cuenta de sólo lectura: se puede recorrer todo, no se
+puede escribir nada — y eso lo garantiza RLS, no la interfaz. La demo se
+reinicia sola cada hora.
 
 ![Panel principal](docs/images/dashboard-desktop-light.png)
 
@@ -120,14 +127,23 @@ pnpm dev
 > que el cliente se construya con `undefined` y el error que aparece después no
 > explica el motivo. Está detallado en [`.env.example`](./.env.example).
 
-Las notas por plataforma para levantar el stack local (Colima en macOS, Podman
-en Linux, WSL2 en Windows) están en [Troubleshooting](./docs/10-troubleshooting.md)
-y en [`AGENTS.md`](./AGENTS.md).
+Las notas por plataforma para levantar el stack local — Docker Desktop, Colima
+en macOS, Podman en Linux y WSL2 en Windows — están en la
+[Guía de Inicio Rápido](./docs/01-getting-started.md); los errores concretos y
+cómo salir de ellos, en [Troubleshooting](./docs/10-troubleshooting.md).
 
-Visitá [http://localhost:3000](http://localhost:3000). Como todavía no existe
-ninguna cuenta, la aplicación te lleva a la configuración inicial en
-`/auth/setup`: ahí creás la cuenta administradora del hogar, le ponés nombre,
-elegís la zona horaria y cargás las primeras cuentas.
+> **Podman no es Docker en un detalle que cuesta caro.** No crea el directorio
+> de un bind mount si no existe: falla con `statfs ... no such file or directory`
+> *después* de aplicar todas las migraciones, y revierte. Hay que correr
+> `mkdir -p supabase/{snippets,functions,schemas}` una vez antes del primer
+> `supabase start`. Los directorios quedan vacíos, así que git los ignora.
+
+Visitá [http://localhost:3000](http://localhost:3000). Sin sesión, la raíz
+redirige al login; como todavía no existe ninguna cuenta, ahí aparece **Crear
+cuenta de administrador**, que lleva a la configuración inicial en `/auth/setup`.
+Ese recorrido crea la cuenta administradora del hogar, le pone nombre, define la
+zona horaria y carga las primeras cuentas. Si se interrumpe, se retoma donde
+quedó.
 
 A partir de ahí el registro es **sólo por invitación**. Un administrador genera
 un código de un solo uso desde *Administración → Usuarios*, elige con qué rol
@@ -158,9 +174,15 @@ no el estado vacío. Después entrás con cualquiera de estas cuentas
 | `clara@ejemplo.com` | viewer | Sólo lectura |
 
 > El script escribe con la clave de servicio y se saltea RLS, así que **se niega
-> a correr si `NEXT_PUBLIC_SUPABASE_URL` no apunta a localhost**, y no hay forma
-> de forzarlo. También se niega a pisar una base que ya tenga perfiles, salvo
-> que le pases `--reset`.
+> a correr si `NEXT_PUBLIC_SUPABASE_URL` no apunta a localhost**, y también se
+> niega a pisar una base que ya tenga perfiles, salvo que le pases `--reset`.
+>
+> La única excepción es `--remote`, que existe para instalar la demo pública en
+> su propio proyecto: rechaza cualquier destino que ya tenga cuentas, y rechaza
+> `--reset` en la misma corrida. Volver a sembrar una demo ya sembrada es por
+> eso dos pasos, no un flag — está en [`supabase/demo/README.md`](./supabase/demo/README.md).
+> `--demo` agrega la cuenta pública `demo@ejemplo.com` como `viewer`, última de
+> todas, para que el trigger de primer usuario no pueda convertirla en admin.
 
 ### Capturas
 
@@ -233,10 +255,13 @@ pnpm test:watch   # Tests en modo watch
 ## 🤝 Contribuir
 
 1. Fork el proyecto
-2. Crea tu feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit tus cambios (`git commit -m 'feat: add amazing feature'`)
-4. Push al branch (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
+2. Crea tu branch **desde `develop`** (`git checkout develop && git checkout -b feat/lo-que-sea`)
+3. Commit con [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'feat: agrega tal cosa'`)
+4. Push al branch (`git push origin feat/lo-que-sea`)
+5. Abre un Pull Request **contra `develop`**
+
+`develop` es la branch por defecto y de donde salen las previews; `main` es la
+branch de release, y es la que siguen tanto el deploy del hogar como la demo.
 
 Ver [Guía de Desarrollo](./docs/04-development-guide.md) para convenciones y mejores prácticas.
 
@@ -257,9 +282,14 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 ## 🔗 Enlaces
 
-- **Aplicación en Producción**: [https://home-intelligence.vercel.app](https://home-intelligence.vercel.app)
+- **Demo pública**: [https://home-intelligence-demo.vercel.app](https://home-intelligence-demo.vercel.app) — `demo@ejemplo.com` / `demo-1234`
 - **Chat de v0**: [https://v0.app/chat/gDqlN2TLmKe](https://v0.app/chat/gDqlN2TLmKe)
 - **Documentación Completa**: [/docs](./docs)
+
+> No hay un enlace a la instancia productiva porque es el hogar de una familia,
+> no un producto: está detrás de Vercel Authentication y no acepta registros.
+> Lo que se puede recorrer es la demo, y lo que se puede levantar es una
+> instancia propia siguiendo el inicio rápido.
 
 ## 👥 Autores
 
