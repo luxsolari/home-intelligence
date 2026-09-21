@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { DEMO_ACCOUNT_EMAIL, DEMO_ACCOUNT_PASSWORD, isDemoMode } from "@/lib/demo"
 import { APP_VERSION } from "@/lib/changelog"
 import { login } from "./actions"
 
@@ -46,6 +47,24 @@ export default async function LoginPage() {
             <p className="font-sans text-sm text-muted-foreground">Ingresa con tu cuenta para continuar.</p>
           </div>
 
+          {isDemoMode() ? (
+            <div className="mb-6 border-2 border-[#8a0303] bg-[#8a0303]/5 p-4">
+              <p className="font-mono text-[0.65rem] font-bold tracking-[0.2em] text-[#8a0303] uppercase">
+                Demo — entrá con esta cuenta
+              </p>
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-sm">
+                <dt className="text-muted-foreground">Email</dt>
+                <dd className="font-medium text-foreground">{DEMO_ACCOUNT_EMAIL}</dd>
+                <dt className="text-muted-foreground">Clave</dt>
+                <dd className="font-medium text-foreground">{DEMO_ACCOUNT_PASSWORD}</dd>
+              </dl>
+              <p className="mt-3 font-sans text-xs leading-relaxed text-muted-foreground">
+                Es de sólo lectura: se puede recorrer todo, no se puede modificar nada. El hogar
+                que vas a ver no existe.
+              </p>
+            </div>
+          ) : null}
+
           <form className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -62,7 +81,7 @@ export default async function LoginPage() {
             </Button>
           </form>
 
-          {!onboardingComplete ? (
+          {isDemoMode() ? null : !onboardingComplete ? (
             <p className="mt-8 text-center font-sans text-xs text-muted-foreground">
               ¿Primera vez?{" "}
               <Link href="/auth/sign-up" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">

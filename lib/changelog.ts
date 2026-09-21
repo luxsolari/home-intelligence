@@ -32,6 +32,12 @@ export const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "improved",
+        title: "La demo se anuncia desde la primera pantalla",
+        description:
+          "Antes el cartel de demo aparecía recién después de entrar, así que la pantalla de login no decía nada y tampoco daba la cuenta con la que se entra. Ahora hay una banda roja en todas las pantallas de acceso, el login muestra la cuenta y la clave, y el sidebar dice DEMO donde una instancia normal dice Producción.",
+      },
+      {
+        type: "improved",
         title: "La documentación dice lo que la aplicación hace",
         description:
           "El alta por invitación y la configuración inicial habían llegado en la versión anterior sin que la documentación se enterara: describía un registro abierto, confirmación por email y una recuperación de contraseña que no existen. Ahora coincide con el comportamiento real.",
