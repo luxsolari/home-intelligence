@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Removed
+- 39 unreachable modules found by walking the import graph from Next.js's entry points — 33 under `components/ui/` including the unused Recharts wrapper, two byte-identical duplicates of the `hooks/` versions, `lib/supabase/proxy.ts` (no caller since the root proxy became a pass-through), two orphaned util modules with their tests, and `styles/globals.css`.
+- 22 dependencies whose only consumers were those files, among them every Radix package behind a deleted component, `react-hook-form` (imported by nothing), and `tailwindcss-animate` (a v3-era leftover; the CSS imports `tw-animate-css`).
+- 490 lines of documentation teaching patterns the project rejected: a React Hook Form tutorial using packages that no longer install, and a state-management example recommending Zustand, which the architecture doc separately explains the project does not use.
+- 25 troubleshooting entries that were generic programming advice, and two that had stopped being true.
 - `/admin/sistema/tri-swiss`, the live component sample. It served development only but shipped to every household instance and to the public demo. What it demonstrated moved to the design reference.
 - Five documents from `docs/`, 2168 lines, all finished plans or duplicated guidance — including a 693-line third copy of the agent instructions that nothing loads. `docs/README.md` indexes what remains and names each removal with the commands to restore it from git history.
 - The README footer version line. It was the fourth place the version lived and the one that went stale, sitting on 0.30.0 while the app reported 0.31.0. Three places beat four and a checklist.

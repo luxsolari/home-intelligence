@@ -212,60 +212,42 @@ export async function createFeature(input: FeatureInput): Promise<FeatureResult>
 }
 ```
 
-### Form Handling con React Hook Form
+### Formularios
 
-```typescript
+No hay librería de formularios. Los componentes usan estado de React y llaman a
+un Server Action; la validación con Zod vive del lado del servidor, dentro del
+action, que es donde tiene que estar — un cliente puede saltearse cualquier
+validación que corra sólo en el navegador.
+
+```tsx
 "use client"
 
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
+export function FeatureForm() {
+  const [pending, setPending] = useState(false)
+  const { toast } = useToast()
 
-const schema = z.object({
-  amount: z.coerce.number().positive("El monto debe ser positivo"),
-  description: z.string().min(3, "Mínimo 3 caracteres"),
-  date: z.string(),
-})
+  async function handleSubmit(formData: FormData) {
+    setPending(true)
+    const result = await createFeature(formData)   // Server Action
+    setPending(false)
 
-type FormData = z.infer<typeof schema>
-
-export function AdvancedForm() {
-  const form = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      amount: 0,
-      description: "",
-      date: new Date().toISOString().split('T')[0],
-    },
-  })
-  
-  async function onSubmit(data: FormData) {
-    const result = await createFeature(data)
-    
+    // Inspeccionar el resultado: que la promesa resuelva no significa que haya salido bien.
     if (!result.success) {
-      form.setError('root', { message: result.error })
+      toast({ title: "No se pudo guardar", description: result.error, variant: "destructive" })
+      return
     }
+    router.refresh()
   }
-  
-  return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
-      <input {...form.register('amount')} />
-      {form.formState.errors.amount && (
-        <p className="text-red-500">
-          {form.formState.errors.amount.message}
-        </p>
-      )}
-      
-      <button 
-        type="submit" 
-        disabled={form.formState.isSubmitting}
-      >
-        Submit
-      </button>
-    </form>
-  )
+
+  return <form action={handleSubmit}>{/* ... */}</form>
 }
 ```
+
+> Esta sección enseñaba React Hook Form hasta 0.31.1. La librería estaba en
+> `package.json` y no la importaba ningún archivo; seguir el ejemplo fallaba en
+> el `pnpm install`. El ejemplo además armaba una fecha con
+> `new Date().toISOString().split('T')[0]`, justo lo que el
+> [contrato de fechas](./14-date-handling-contract.md) prohíbe.
 
 ### Data Fetching con SWR
 
@@ -318,30 +300,27 @@ const { data } = useSWR('/api/transactions', fetcher)
 await createTransaction(formData)
 ```
 
-### Estado UI Local
+### Estado
 
 ```typescript
-// Para UI state simple
+// UI local: useState, y casi siempre alcanza.
 const [isOpen, setIsOpen] = useState(false)
-const [loading, setLoading] = useState(false)
 
-// Para forms complejos
-const form = useForm()
+// Datos del servidor en un Client Component: SWR.
+const { data, isLoading } = useSWR("/api/cotizaciones", fetcher)
 
-// Para estado compartido entre componentes cercanos
-const [state, setState] = useState()
-// Pass via props
+// Filtros: la URL es la fuente de verdad, no el estado del componente.
+const params = useSearchParams()
 
-// Para estado global UI (raro)
-import { create } from 'zustand'
-
-const useUIStore = create((set) => ({
-  sidebarOpen: true,
-  toggleSidebar: () => set((state) => ({ 
-    sidebarOpen: !state.sidebarOpen 
-  })),
-}))
+// Preferencias transversales (zona horaria, tema, formato de hora): los
+// contextos que ya existen en components/providers/.
+const timezone = useTimezone()
 ```
+
+> **No hay Redux ni Zustand, y es deliberado.** Un ejemplo en esta guía
+> recomendaba Zustand hasta 0.31.1, contradiciendo la decisión que el propio
+> proyecto tomó. Los datos iniciales llegan por Server Components; lo que hace
+> falta refrescar en el cliente va por SWR.
 
 ## Styling con Tailwind
 

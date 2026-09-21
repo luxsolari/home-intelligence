@@ -382,50 +382,19 @@ SUPABASE_SECRET_KEY                  # Secret/service-role key (server-only, byp
 ```
 
 ## Local Development Setup
-The project uses the Supabase CLI with a local Docker-based stack.
+**[`docs/01-getting-started.md`](docs/01-getting-started.md) is the single path
+to a running local stack** — prerequisites, the per-platform `DOCKER_HOST`
+table, environment variables, first run and demo data. It is one sequence, it
+is kept current, and it is what a developer and an agent should both follow.
+Do not restate it here; a second copy is how the two disagree.
 
-**macOS with Colima** — requires `DOCKER_HOST` prefix:
-```bash
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase start
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase migration up   # apply new migrations (preserves data)
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset       # wipe + replay all migrations (destroys data)
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
-```
+The three facts worth carrying without opening it:
 
-**Linux with rootless Podman** — Podman's Docker-compatible socket works with the Supabase CLI:
-```bash
-systemctl --user enable --now podman.socket          # one-time, no sudo
-mkdir -p supabase/{snippets,functions,schemas}       # one-time: Podman won't auto-create bind-mount sources
-export DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"
-supabase start
-supabase status -o env
-```
-
-> Podman does not create a missing bind-mount source directory the way Docker does — it fails with `statfs ... no such file or directory` *after* applying every migration, then rolls back. The `mkdir -p` above is required, not optional. Those dirs are empty, so git ignores them.
-
-**Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
-```bash
-supabase start
-supabase migration up   # apply new migrations (preserves data)
-supabase db reset       # wipe + replay all migrations (destroys data)
-supabase status
-supabase stop
-```
-
-> Windows users: run these commands inside WSL2 with Docker Desktop's WSL integration enabled.
-
-**Migration files** live in `supabase/migrations/` (timestamp-named, Supabase CLI format). The legacy `scripts/` folder no longer exists — `supabase/migrations/` is the single source of truth.
-
-**Environment detection** — `lib/env.ts` exports `getAppEnvironment()` which reads `VERCEL_ENV`:
-- `"production"` — production Vercel deployment
-- `"preview"` — PR/branch Vercel deployment
-- `"development"` — local (`VERCEL_ENV` is undefined)
-
-**Environment constraints (Supabase hobby plan):**
-- Production → production Supabase project (managed via Vercel integration)
-- Preview → also uses production Supabase (no second free project available)
-- Development → local Supabase CLI stack (fully isolated)
+- **Node 20.9+.** Next.js 16 requires it; the `engines` field enforces it.
+- **`supabase start` applies every migration on a fresh checkout.** Never reach
+  for `supabase db reset` to set up — it wipes data. Use `supabase migration up`
+  to apply pending ones.
+- **The variable names are not Supabase's.** See Environment Variables below.
 
 ## Documentation
 Comprehensive docs in `docs/`:

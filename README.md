@@ -58,7 +58,7 @@ reinicia sola cada hora.
 - **Backend**: Supabase (PostgreSQL + Auth + RLS)
 - **Deployment**: Vercel
 - **State Management**: SWR para data fetching
-- **Forms**: React Hook Form + Zod
+- **Formularios**: estado de React + Server Actions; Zod valida del lado del servidor
 - **Charts**: Recharts
 
 ## 📚 Documentación
