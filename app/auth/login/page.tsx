@@ -59,8 +59,7 @@ export default async function LoginPage() {
                 <dd className="font-medium text-foreground">{DEMO_ACCOUNT_PASSWORD}</dd>
               </dl>
               <p className="mt-3 font-sans text-xs leading-relaxed text-muted-foreground">
-                Es de sólo lectura: se puede recorrer todo, no se puede modificar nada. El hogar
-                que vas a ver no existe.
+                Es de sólo lectura: se puede recorrer todo, no se puede modificar nada.
               </p>
             </div>
           ) : null}

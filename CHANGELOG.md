@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Dropped "El hogar que vas a ver no existe" from the login page's demo block. The banner directly above it already reads "datos ficticios", so the same screen said it twice.
+
 ## [0.31.0] - 2026-09-21
 
 The release that makes the project public: a demo anyone can open, a seed that
