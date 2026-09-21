@@ -108,10 +108,14 @@ that silently ruins the demo if missed.
 2. **Vercel Authentication: off.** New projects inherit the team default, which
    here is on (`all_except_custom_domains`) — and a `.vercel.app` URL is not a
    custom domain, so the "public" demo would sit behind a Vercel login wall.
-   Settings → Deployment Protection → Vercel Authentication → Disabled.
+   Settings → Deployment Protection → Vercel Authentication → Disabled, or
+   `vercel project protection disable <project> --sso`. Over the API it is
+   `"ssoProtection": null`.
 3. **Preview deployments: disabled.** Both projects watch the same repository,
    so without this every push to every branch builds twice and produces demo
-   previews nobody asked for. Settings → Git → Preview Deployments.
+   previews nobody asked for. It is **Settings → Environments → Preview →
+   Branch Tracking**, toggled off — not under Git, where you would look first.
+   Over the API it is `previewDeploymentsDisabled: true` on the project.
 4. **Node.js 24.x**, matching the household project, so the two builds cannot
    drift apart for reasons nobody is tracking.
 
