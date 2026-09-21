@@ -138,7 +138,23 @@ export async function getGlobalSetting(key: string): Promise<string | null> {
  * see docs/TECHNICAL_DEBT.md TD-002 for what that cost.
  */
 export async function getHouseholdTimezone(): Promise<string> {
-  return (await getGlobalSetting(TIMEZONE_KEY)) || DEFAULT_TIMEZONE
+  const stored = await getGlobalSetting(TIMEZONE_KEY)
+  if (!stored) return DEFAULT_TIMEZONE
+
+  // The stored value is not validated as an IANA zone on the way in — the
+  // first-run schema is z.string().min(1).max(64), so "hello world" is
+  // storable — and Intl throws RangeError on a bad zone. This function is the
+  // funnel every date-only value now passes through, so a bad setting would
+  // throw across the whole app rather than in one place. Falling back to the
+  // default is the better failure: a household sees Buenos Aires dates instead
+  // of an error page. See TD-004 for fixing the input side.
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: stored })
+    return stored
+  } catch {
+    console.error(`[settings] user_timezone is not a valid IANA zone: ${JSON.stringify(stored)}. Falling back to ${DEFAULT_TIMEZONE}.`)
+    return DEFAULT_TIMEZONE
+  }
 }
 
 export async function upsertGlobalSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {

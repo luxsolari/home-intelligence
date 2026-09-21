@@ -1,6 +1,8 @@
 import { Header } from "@/components/layout/header"
 import { getMonthlyBalanceByYear } from "@/lib/actions/balance"
 import { getCumulativeBalance } from "@/lib/actions/transactions"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
+import { getDatePartsInTZ } from "@/lib/date-utils"
 import { getAccountMonthlyBreakdown } from "@/lib/actions/accounts"
 import { getAnnualBalanceComparison } from "@/lib/actions/balance"
 import { MonthlyBalanceTable } from "@/components/balance/monthly-balance-table"
@@ -19,7 +21,8 @@ interface PageProps {
 export default async function BalancesPage({ searchParams }: PageProps) {
   const params = await searchParams
   const tab = params.tab === "anual" ? "anual" : "mensual"
-  const currentYear = new Date().getFullYear()
+  // El año del hogar, no el del servidor. Ver TD-003.
+  const currentYear = getDatePartsInTZ(new Date(), await getHouseholdTimezone()).year
   const selectedYear = params.year ? Number.parseInt(params.year, 10) : currentYear
 
   if (tab === "anual") {

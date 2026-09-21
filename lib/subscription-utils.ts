@@ -2,6 +2,7 @@
 // Importable tanto desde Server Components como desde Client Components
 
 import type { Subscription } from "@/lib/types"
+import { getDatePartsInTZ } from "@/lib/date-utils"
 
 /** Multiplicador mensual por período de facturación */
 export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
@@ -50,13 +51,21 @@ export interface ProjectionPoint {
  * - spike: renovaciones no-mensuales que caen en ese mes
  * Las subs sin fecha de renovación se cuentan en unprojectedCount pero no se proyectan.
  */
+/**
+ * `ianaTimezone` is required rather than optional on purpose: an optional zone
+ * that silently changes which month the projection starts in is the same
+ * footgun TD-002 and TD-003 were about. There is one production caller, so
+ * making every caller say which zone it means costs nothing. See TD-003.
+ */
 export function buildSubscriptionProjection(
   activeSubs: Subscription[],
   now: Date,
   tarjetaRate: number,
+  ianaTimezone: string,
 ): { data: ProjectionPoint[]; unprojectedCount: number } {
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth()
+  const parts = getDatePartsInTZ(now, ianaTimezone)
+  const currentYear = parts.year
+  const currentMonth = parts.month - 1 // getDatePartsInTZ is 1-indexed; Date is not
 
   const baseMonthlyCost = activeSubs
     .filter((s) => s.period === "monthly")
