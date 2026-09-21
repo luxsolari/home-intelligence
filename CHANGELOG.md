@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-09-21
+
+A cleanup release. 10,648 lines left the repository and 540 arrived. Minor rather
+than patch: an admin route and a feature were removed, and 22 dependencies left the
+install surface — more than a patch implies, even though none of it changes what a
+household does with the app.
+
 ### Removed
 - 39 unreachable modules found by walking the import graph from Next.js's entry points — 33 under `components/ui/` including the unused Recharts wrapper, two byte-identical duplicates of the `hooks/` versions, `lib/supabase/proxy.ts` (no caller since the root proxy became a pass-through), two orphaned util modules with their tests, and `styles/globals.css`.
 - 22 dependencies whose only consumers were those files, among them every Radix package behind a deleted component, `react-hook-form` (imported by nothing), and `tailwindcss-animate` (a v3-era leftover; the CSS imports `tw-animate-css`).

@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-21 — 0.32.0, "Limpieza de Primavera"
+
+- Changed: version bumped to **0.32.0** in the three places it now lives — `package.json`, `APP_VERSION` and a new entry in `lib/changelog.ts`, and the `CHANGELOG.md` heading. The fourth place, the README footer, was removed earlier today precisely so this would be a three-step job.
+- **Minor rather than patch, against the letter of the rule.** CLAUDE.md maps `fix:` to patch and `feat:` to minor, and this release has neither — six commits typed `chore:`, `docs:` and `refactor:`. But it removes an admin route, removes a feature, and drops 22 dependencies from the install surface. Patch means "nothing changed but bugs", and that is not what happened. Recorded here because the mapping did not decide it; judgement did, and the next person deserves to know which.
+- The in-app entry says the one thing true for a household user: the **Diseño** section is gone from Administración. Everything else moved beneath the floor. Titled for the date — 21 September is the first day of spring in Buenos Aires, and this was a cleanup.
+- No migrations in the range, so step 4 of `docs/11-release-notes.md` is a genuine no-op again, verified against `supabase/migrations/` rather than assumed.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md.
+
 ## 2026-09-21 — Dead code, and documentation that taught what the project rejected
 
 - Continued the trimming pass. A **reachability walk of the import graph** from Next.js's real entry points found 38 unreachable modules where a grep-based scan had found 29: a file imported only by other dead files still looks used, and `components/ui/` held a whole cluster of those.
