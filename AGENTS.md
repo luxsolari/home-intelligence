@@ -26,10 +26,14 @@ preserve existing user changes. Read the relevant code before trusting older
 documentation: README.md contains older version and setup information.
 
 AGENTS.md and CLAUDE.md are equivalent entry points for non-Claude and Claude
-agents. Both must contain the same instructions and detailed architecture map;
-keep their bodies identical, with only the filename in the title differing.
-Whenever either file changes, update the other in the same task and verify body
-parity. Neither file should require reading the other to obtain missing guidance.
+agents. Both carry the same instructions and detailed architecture map; their
+bodies are byte-identical and only the filename in the title differs. Edit one,
+copy it to the other in the same task. Neither file should require reading the
+other to obtain missing guidance.
+
+`pnpm lint` enforces this — `scripts/validate-agent-parity.mjs` fails on any
+divergence and names the first line that differs, so the two cannot drift apart
+in a merge. Run `pnpm lint:agents` to check just this.
 
 Use the detailed architecture map below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
@@ -328,9 +332,14 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 > that split exists; if a change feels breaking enough to want the major, raise
 > it rather than taking it. A user-visible behaviour change in an app with no
 > API consumers is a `feat`, not a `feat!`.
-- **Before every PR**:
-  1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
-  2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading
+- **Before every PR**: add an entry to `CHANGELOG.md` under `[Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+- **When cutting a release**, the version lives in **four** places and all four must agree. Missing one is how the README footer sat on 0.30.0 while the app reported 0.31.0:
+  1. `version` in `package.json`
+  2. `APP_VERSION` in `lib/changelog.ts`, plus a new entry at the top of that file's `CHANGELOG` array
+  3. The `## [Unreleased]` heading in `CHANGELOG.md`, closed as `## [x.y.z] - YYYY-MM-DD` with a fresh empty `[Unreleased]` above it
+  4. The `**Versión**:` line in the README footer
+
+  `pnpm typecheck` prints the `package.json` version, which is a free check that at least that one took. `docs/11-release-notes.md` has the full procedure.
 - **Branching**: `develop` is the default branch and where work lands. Feature
   branches start from it, PRs target it, and its Vercel previews are where
   changes get tested. `main` is the release branch: `develop` merges into it
@@ -351,16 +360,15 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Use `createClient()` (server) by default, `createAdminClient()` only for auth/admin ops
 
 ## Environment Variables
-No `.env.example` file exists. `.env.local` is gitignored and must be created manually on each machine.
+`.env.example` is the reference — it documents every variable and why it exists. Copy it: `cp .env.example .env.local`. `.env.local` is gitignored and must be created on each machine.
 
 > **Variable names:** the code reads `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` — **not** the `ANON_KEY`/`SERVICE_ROLE_KEY` names used in Supabase's own docs. See `lib/supabase/client.ts`, `server.ts`, `proxy.ts` and `admin.ts`. Using the Supabase-documented names produces a confusing runtime failure, because the client is constructed with `undefined` as its key.
 
-**For local development** — get values from `supabase status --output env` after starting the local stack:
+**For local development** — fill the two keys from `supabase status --output env` after starting the local stack:
 ```
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<ANON_KEY from supabase status --output env>
 SUPABASE_SECRET_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 > **JWT keys — verified working as of CLI v2.116.0:** the local stack sets `GOTRUE_JWT_VALIDMETHODS=HS256,RS256,ES256`, so the values from `supabase status -o env` work as-is — both the HS256 JWTs and the opaque `sb_publishable_`/`sb_secret_` keys, at anon and service_role privilege levels. Use them directly.

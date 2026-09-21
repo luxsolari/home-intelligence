@@ -108,7 +108,6 @@ Crea `.env.local` en la raíz del proyecto con los valores que muestra `supabase
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<Publishable key de supabase status>
 SUPABASE_SECRET_KEY=<Secret key de supabase status>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 > `.env.local` está en el `.gitignore` — nunca se commitea. Cada máquina lo crea manualmente.
