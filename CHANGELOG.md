@@ -12,6 +12,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- `/admin/sistema/tri-swiss`, the live component sample. It served development only but shipped to every household instance and to the public demo. What it demonstrated moved to the design reference.
+- Five documents from `docs/`, 2168 lines, all finished plans or duplicated guidance — including a 693-line third copy of the agent instructions that nothing loads. `docs/README.md` indexes what remains and names each removal with the commands to restore it from git history.
+- The README footer version line. It was the fourth place the version lived and the one that went stale, sitting on 0.30.0 while the app reported 0.31.0. Three places beat four and a checklist.
+- `NEXT_PUBLIC_SITE_URL`, documented in five places and read by none since `getRedirectUrl` went with email confirmation in 0.30.0.
+- Four superseded components (`settings-general`, `settings-transactions`, `veraz-alert`, `creator-badge`) and five v0 placeholder assets, each confirmed to have a live replacement.
+- The CSV **import** feature — `lib/actions/import.ts` and `lib/csv-parser.ts` — and its README bullet. The code was intact and had been maintained as recently as PR #96, but its UI entry point had gone missing and nothing could reach it. Lux confirmed there are no plans to bring it back, so it goes rather than lingering as working code nobody can run. CSV **export** is unaffected: `app/api/export/route.ts` builds its own output and never used the parser.
+
+### Added
+- `scripts/validate-agent-parity.mjs`, run by `pnpm lint`: `CLAUDE.md` and `AGENTS.md` can no longer diverge in a merge. It names the first differing line.
+- `docs/README.md`, an index of the documentation.
+
+### Fixed
+- Both agent files claimed no `.env.example` exists. It does, and the README tells you to copy it.
+- The release checklist named two of the version's locations.
+- `docs/02-architecture.md` and `docs/03-database-schema.md` both linked an `05-api-reference.md` that was never written. Every relative markdown link in the repository now resolves.
+
+
 ## [0.31.1] - 2026-09-21
 
 Label work in the sidebar. Nothing about what the app does changes; what changes is

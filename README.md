@@ -47,7 +47,6 @@ reinicia sola cada hora.
 - 📈 **Cotizaciones en Tiempo Real** - Integración con APIs de tipos de cambio
 - 💳 **Seguimiento de Suscripciones** - Control de servicios recurrentes
 - 🏦 **Gestión de Activos** - Inversiones, cripto, ahorros
-- 📥 **Importación de Datos** - Carga masiva desde CSV
 - 👥 **Multi-Usuario** - Roles de administrador, miembro y espectador, con alta sólo por invitación
 - 🔐 **Autenticación Segura** - Powered by Supabase Auth
 - 🎨 **Temas Personalizables** - Modo claro/oscuro
