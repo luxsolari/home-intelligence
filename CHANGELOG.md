@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `scripts/validate-agent-parity.mjs` is now `scripts/validate-agent-map.mjs`, still run by `pnpm lint` and `pnpm lint:agents`. Half its job went with the second file; the half that survives is the one worth keeping — it fails when the `## Project Structure` block names a file that no longer exists on disk, which is how `csv-parser.ts` came to survive its own deletion in 0.31.1.
 - `AGENTS.md` records where Claude Code's fallback is toggled (`/config`), since an agent that starts with no project instructions loaded will have hit that switch.
+- `pnpm typecheck` is now `next typegen && tsc --noEmit`. On a fresh clone it used to fail with two `TS2307` errors on the `*.webp` imports in `components/layout/site-backdrop.tsx`, which were never wrong: `next-env.d.ts` declares those image modules, Next generates it, `.gitignore` ignores it, and `tsconfig.json` includes it — so it does not exist until something generates it. `next typegen` does that in ~0.3s without a full build, against ~9.5s for the previous workaround of running `pnpm build` first. `AGENTS.md` records the failure mode so the next reader does not go hunting a bug in the component.
 
 ## [0.33.0] - 2026-09-21
 

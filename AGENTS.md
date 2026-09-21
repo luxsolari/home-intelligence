@@ -68,14 +68,16 @@ pnpm dev            # Start dev server (localhost:3000)
 pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
 pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
-pnpm typecheck      # tsc --noEmit — type errors only, much faster than a full build
+pnpm typecheck      # next typegen + tsc --noEmit — type errors only, much faster than a full build
 pnpm lint           # ESLint + date contract validation (does NOT type check)
 pnpm lint:dates     # Check for risky date patterns (bare new Date() on date-only fields)
 pnpm test           # Run vitest tests
 pnpm test:watch     # Watch mode tests
 ```
 
-> **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
+> **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates && pnpm lint:agents`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
+
+> **`pnpm typecheck` runs `next typegen` first, and that is not optional.** `next-env.d.ts` is what declares the `*.webp`/`*.png` modules that `next/image` static imports rely on, plus the generated route types. Next writes it, `.gitignore` ignores it, and `tsconfig.json` includes it — so on a fresh clone it does not exist and a bare `tsc --noEmit` fails with `TS2307` on image imports that are perfectly correct. `next typegen` regenerates it in under a second without a full build. If you ever see that error, the types were not generated; do not go looking for a bug in the component.
 
 ## Project Structure
 
@@ -457,7 +459,7 @@ Commands declared in package.json:
 pnpm dev           # Development server
 pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
 pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
-pnpm typecheck     # TypeScript check
+pnpm typecheck     # TypeScript check (runs next typegen first — see the note above)
 pnpm lint          # ESLint plus date-contract validation
 pnpm lint:dates    # Date-contract validation alone
 pnpm test          # Vitest, lib/**/*.test.ts

@@ -14,7 +14,7 @@
     "lint": "eslint . && pnpm lint:dates && pnpm lint:agents",
     "lint:dates": "node scripts/validate-date-contract.mjs",
     "lint:agents": "node scripts/validate-agent-map.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "next start"
