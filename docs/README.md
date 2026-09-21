@@ -30,6 +30,21 @@ git, que es donde vive un documento cuyo valor es histórico.
 | `16-investments-module-design.md` | Diseño del módulo de inversiones, marcado "Draft for review", objetivo v0.15.0+. Se implementó |
 | `08-ai-instructions.md` | Tercera copia de las instrucciones para agentes, en español. `CLAUDE.md` y `AGENTS.md` son las que un agente carga |
 
+### Y en 0.33.0, dos árboles enteros
+
+`docs/superpowers/` (30 archivos, 16.012 líneas) y `docs/reviews/` (1 archivo).
+
+Planes de implementación y documentos de diseño de funcionalidades que ya se
+construyeron: permisos por miembro, notificaciones de solicitudes, el rediseño
+de Activos, los KPI de proyecciones, la fila de KPI del panel, el badge de
+entorno, el favicon. Todos fechados entre marzo y agosto de 2026, todos
+implementados. Una vez que la función existe, el código es la verdad y el plan
+es historia.
+
+Se pasaron por alto en la limpieza de 0.32.0 porque el barrido miró `docs/*.md`
+y no entró en los subdirectorios. Se recuperan igual que los otros, con
+`git log --diff-filter=D`.
+
 Para recuperar cualquiera:
 
 ```sh

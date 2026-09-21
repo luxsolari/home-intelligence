@@ -1,19 +1,13 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
   <style>
-    .background { fill: #0a0a0a; }
-    .structure { fill: #f5efe0; }
-    .bars { fill: #8b2e2e; }
-
+    :root { --plate: #0a0a0a; --ink: #f5efe0; --red: #e2503f; }
     @media (prefers-color-scheme: dark) {
-      .background { fill: #f5efe0; }
-      .structure { fill: #0a0a0a; }
+      :root { --plate: #f5efe0; --ink: #0a0a0a; --red: #d3281b; }
     }
   </style>
-  <rect class="background" width="180" height="180" rx="36" />
-  <path
-    class="structure"
-    fill-rule="evenodd"
-    d="M36 80 90 34l54 46v62H36V80Zm16 8v38h76V88L90 56 52 88Z"
-  />
-  <path class="bars" d="M61 120h13v-19H61v19Zm23 0h13V91H84v29Zm23 0h13V76h-13v44Z" />
+  <rect width="180" height="180" rx="20" fill="var(--plate)"/>
+  <g transform="translate(24 30) scale(2.05)">
+    <path d="M6 0V56M6 28H34M34 0V56" fill="none" stroke="var(--ink)" stroke-width="8"/>
+    <path d="M50 0H66M58 0V56M50 56H66" fill="none" stroke="var(--red)" stroke-width="8"/>
+  </g>
 </svg>
