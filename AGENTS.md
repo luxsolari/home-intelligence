@@ -223,6 +223,7 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - **NEVER** use `new Date()` on `transaction_date` fields
 - **NEVER** store naive local times as UTC
 - **NEVER** use `.getHours()` in components - use `formatDateTimeInTZ()`
+- **NEVER** build `YYYY-MM-DD` from `getFullYear()`/`getMonth()`/`getDate()` server-side - that reads the runtime's timezone (UTC on Vercel), not the household's. Use `getDateOnlyInTZ(date, tz)` with `getHouseholdTimezone()`. Client components are exempt; see rule 8 of the date contract and TD-002
 
 ### Two Field Types
 - **DateOnly** (`transaction_date`): `YYYY-MM-DD` string, no timezone conversion needed
@@ -246,7 +247,9 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Server actions: Read timezone from settings before date operations
 
 ### Guardrail
-`pnpm lint:dates` runs `scripts/validate-date-contract.mjs` to catch violations.
+`pnpm lint:dates` runs `scripts/validate-date-contract.mjs` to catch violations, including
+date-only values composed from the runtime timezone. It exempts `"use client"` files and
+honours an adjacent `date-contract-allow: <reason>` comment.
 
 ## Conventions
 

@@ -30,6 +30,13 @@ Use one of these two categories for every date field:
 5. Use local date+time composition helpers when converting form inputs to ISO.
 6. **Never store a naive local time as UTC directly.** Always use `combineDateOnlyAndTimeToISOString(date, time, ianaTimezone)` with the user's IANA timezone from `settings.user_timezone`. Default: `"America/Argentina/Buenos_Aires"`.
 7. **Never display timestamps using `date.getHours()` or other runtime-local methods** in components that can run server-side. Always use `formatDateTimeInTZ(input, ianaTimezone)` with the timezone from `useTimezone()` (client components) or from settings (server components).
+8. **Never derive a date-only value from the runtime's timezone.** Composing `YYYY-MM-DD` out of `getFullYear()`/`getMonth()`/`getDate()` — or calling `toDateOnlyStringFromDate()` on `new Date()` — reads whatever zone the process happens to run in. On Vercel that is UTC, so between 21:00 and midnight Argentine time it yields tomorrow's date. Use `getDateOnlyInTZ(date, ianaTimezone)` with `getHouseholdTimezone()` from `lib/actions/settings.ts`.
+
+   This is exempt in **client components only**, where the browser's zone is the viewer's own. Server actions, route handlers and server components are not exempt. The one reviewed exception in `lib/date-utils.ts` carries a `date-contract-allow:` marker naming its reason: it is the inverse of `parseDateOnlyToLocalDate`, a local round trip that never crosses a zone.
+
+   Household-global rows (`exchange_rates`, `crypto_prices`, `market_prices`, `investment_valuation_snapshots`) resolve against the **global** setting, not a per-user override — two members in different timezones must not stamp the same price with two different dates. `getHouseholdTimezone()` does this.
+
+   Cost of getting it wrong: every one of those columns is `DATE NOT NULL`, so there is no timezone left in the stored value to recover the truth from. See `docs/TECHNICAL_DEBT.md` TD-002.
 
 ## Timezone Architecture
 
@@ -76,7 +83,13 @@ Use `lib/date-utils.ts` for date handling:
 
 ## Guardrail
 
-Run `pnpm lint:dates` to catch risky patterns (`new Date(...)` and `differenceInDays(new Date(...))`) on known date-only fields.
+Run `pnpm lint:dates` (`scripts/validate-date-contract.mjs`) over `app/`, `components/` and `lib/`. It flags:
+
+- `new Date(...)` and `differenceInDays(new Date(...))` on known date-only fields;
+- `YYYY-MM-DD` composed from `getFullYear()`/`getMonth()`/`getDate()`, anchored on the `` getFullYear()}-${ `` shape so it matches date-string composition and not legitimate uses such as `Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())`;
+- `toDateOnlyStringFromDate(new Date(...))`, the same helper applied to "now".
+
+The last two skip files with a `"use client"` directive, per rule 8, and honour a `date-contract-allow: <reason>` comment on the flagged line or the line directly above it. The marker must be adjacent — the check does not scan a whole comment block.
 
 ## Migration Note
 
