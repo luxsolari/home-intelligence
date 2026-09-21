@@ -35,8 +35,15 @@
  * It is still created last, so it never becomes the first-user admin, and it
  * authors none of the seeded rows.
  *
- * All three share the password below. That is deliberate: this data only ever
- * exists on a local stack.
+ * On a local stack all three share DEMO_PASSWORD, which is convenience: that
+ * data never leaves the machine and the README publishes the password.
+ *
+ * Under --demo they do NOT. ana is an admin and bruno a member, and the hourly
+ * reset in supabase/demo/02-reset-job.sql only sweeps rows created by the
+ * published demo account — so a visitor who signed in as ana could delete the
+ * household and nothing would put it back. Under --demo those three get a
+ * random password that is generated, used once and never printed, so the only
+ * publishable credential is the viewer's.
  *
  * ── Dates ────────────────────────────────────────────────────────────────────
  * Per docs/14-date-handling-contract.md, date-only values are built as
@@ -48,9 +55,20 @@
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import crypto from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 
 const DEMO_PASSWORD = "demo-1234"
+
+/**
+ * A password nobody holds. Used for the household accounts when seeding a
+ * public demo: they are privileged (admin and member) and the reset job does
+ * not undo what they do, so the published password must not open them. Nothing
+ * needs to log in as them afterwards — re-run the seed to get a fresh household.
+ */
+function unguessablePassword() {
+  return crypto.randomUUID() + crypto.randomUUID()
+}
 const TIMEZONE = "America/Argentina/Buenos_Aires"
 const HOUSEHOLD = "Casa Ejemplo"
 export const MONTHS_OF_HISTORY = 12
@@ -498,6 +516,7 @@ async function main() {
   const key = env.SUPABASE_SECRET_KEY
   if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must both be set (environment or .env.local).")
   const remote = process.argv.includes("--remote")
+  const demo = process.argv.includes("--demo")
   assertTargetAllowed(url, { remote, reset })
 
   // A script that bypasses RLS says what it is about to write to, every time,
@@ -568,11 +587,14 @@ async function main() {
   console.log(`\nSeeding "${HOUSEHOLD}" — ${MONTHS_OF_HISTORY} months of history\n`)
 
   // 1. Users. handle_new_user creates the profile and makes the first one admin.
+  // On a public demo these three keep an unguessable password — see
+  // unguessablePassword() for why the published one must not open them.
+  const householdPassword = demo ? unguessablePassword() : DEMO_PASSWORD
   const authorIds = {}
   for (const user of USERS) {
     const { data, error } = await supabase.auth.admin.createUser({
       email: user.email,
-      password: DEMO_PASSWORD,
+      password: householdPassword,
       email_confirm: true,
       user_metadata: { full_name: user.name },
     })
@@ -680,7 +702,7 @@ async function main() {
 
   // Last, so the first-user-admin branch of handle_new_user cannot pick it, and
   // after every insert above, so it owns none of it.
-  if (process.argv.includes("--demo")) {
+  if (demo) {
     const { data, error } = await supabase.auth.admin.createUser({
       email: DEMO_ACCOUNT.email,
       password: DEMO_PASSWORD,
@@ -699,11 +721,17 @@ async function main() {
     if (owned.count) fail(`The demo account owns ${owned.count} seeded rows; it must own none.`)
   }
 
-  console.log(`\n✔ Done. Sign in at http://localhost:3000/auth/login\n`)
-  for (const user of USERS) {
-    console.log(`    ${user.email.padEnd(22)} ${DEMO_PASSWORD}   (${user.role})`)
+  if (demo) {
+    console.log(`\n✔ Done. The only publishable account is ${DEMO_ACCOUNT.email} / ${DEMO_PASSWORD} (viewer).\n`)
+    console.log(`    ${USERS.map((user) => user.email).join(", ")}`)
+    console.log("    got a random password that was not recorded — re-seed if you need them.\n")
+  } else {
+    console.log(`\n✔ Done. Sign in at http://localhost:3000/auth/login\n`)
+    for (const user of USERS) {
+      console.log(`    ${user.email.padEnd(22)} ${DEMO_PASSWORD}   (${user.role})`)
+    }
+    console.log("")
   }
-  console.log("")
 }
 
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
