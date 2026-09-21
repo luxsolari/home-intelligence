@@ -49,7 +49,7 @@ Family finance management web app for the Argentine market with multi-currency s
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss` plugin), shadcn/ui ("new-york" style, copy-paste components)
 - **Backend**: Supabase (PostgreSQL + Auth + RLS)
 - **Data Fetching**: SWR for client-side caching
-- **Forms**: React Hook Form + Zod validation
+- **Forms**: React state and Server Actions; Zod validates server-side
 - **Charts**: Recharts
 - **Fonts**: Space Grotesk (sans-serif) + Space Mono (monospace) via Google Fonts
 - **Icons**: Lucide React
@@ -126,14 +126,13 @@ components/
   transactions/               # Transaction form, table, filters
 lib/
   actions/                    # Server Action modules (the main business logic layer)
-  supabase/                   # 4 Supabase clients: server.ts, client.ts, admin.ts, proxy.ts
+  supabase/                   # 3 Supabase clients: server.ts, client.ts, admin.ts
   types.ts                    # All TypeScript interfaces
   date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
-  csv-parser.ts               # CSV import parsing
   projections.ts              # Financial projection calculations
   server-error-utils.ts       # Error logging utilities
   utils.ts                    # cn() function + badge/color style utilities
-hooks/                        # use-mobile.ts, use-toast.ts
+hooks/                        # use-toast.ts
 scripts/                      # Dev tooling scripts (e.g. validate-date-contract.mjs)
 supabase/                     # Supabase CLI config and migrations
   config.toml                 # Local stack configuration
@@ -168,7 +167,6 @@ Key-value store in `settings` table. Access via `lib/actions/settings.ts`:
 - `lib/supabase/server.ts` - Server-side client (uses cookies, respects RLS). **Use this by default.**
 - `lib/supabase/client.ts` - Browser client (singleton). For client components only.
 - `lib/supabase/admin.ts` - Service role client (bypasses RLS). **Admin operations only. Never expose to client.**
-- `lib/supabase/proxy.ts` - Proxy variant.
 
 ### State Management
 No Redux/Zustand. Use:

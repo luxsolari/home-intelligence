@@ -61,11 +61,49 @@ if (diverged.length > 0) {
   problems.push(`  AGENTS.md:${first}  ${JSON.stringify(bodyB[first - 2] ?? "<past end of file>")}`)
 }
 
+// The Project Structure block is a map of the real tree, and a map that has
+// drifted is worse than no map — it sends a reader to a file that is not there.
+// `csv-parser.ts` survived its own deletion in 0.31.1 precisely because the
+// earlier check looked at directories and not at files.
+const structure = claude
+  .join("\n")
+  .match(/^## Project Structure\n([\s\S]*?)^## /m)?.[1]
+
+if (!structure) {
+  problems.push("CLAUDE.md: no '## Project Structure' section found")
+} else {
+  const roots = ["app", "components", "lib", "hooks", "scripts", "supabase", "docs"]
+  const named = new Set(structure.match(/[\w@()[\].-]+\.(?:ts|tsx|mjs|toml|css|sql|md)\b/g) ?? [])
+  const onDisk = new Set()
+  const walk = (dir, depth = 0) => {
+    if (depth > 4 || !fs.existsSync(dir)) return
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name.startsWith(".")) continue
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) walk(full, depth + 1)
+      else onDisk.add(e.name)
+    }
+  }
+  for (const r of roots) walk(path.join(ROOT, r))
+
+  const stale = [...named].filter((f) => !onDisk.has(f)).sort()
+  if (stale.length > 0) {
+    problems.push(`Project Structure names ${stale.length} file(s) that no longer exist: ${stale.join(", ")}`)
+  }
+}
+
 if (problems.length > 0) {
   console.error("Agent file parity violations:")
   for (const problem of problems) console.error(`- ${problem}`)
-  console.error("\nBoth files carry the same instructions under two names. Edit one, copy it to the other.")
+  // Two different failures want two different remedies; printing the parity
+  // advice at someone whose map went stale just sends them the wrong way.
+  if (problems.some((p) => p.startsWith("bodies") || p.includes("title"))) {
+    console.error("\nBoth files carry the same instructions under two names. Edit one, copy it to the other.")
+  }
+  if (problems.some((p) => p.startsWith("Project Structure"))) {
+    console.error("\nThe Project Structure block maps the real tree. Update it in both files when a file moves or goes.")
+  }
   process.exit(1)
 }
 
-console.log("Agent file parity check passed.")
+console.log("Agent file parity check passed (bodies identical, project map matches the tree).")
