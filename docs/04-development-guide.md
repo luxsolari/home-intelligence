@@ -664,6 +664,11 @@ a ninguno de los dos hasta que se publica una versión.
 
 Para publicar, `develop` se mergea a `main`.
 
+Si algo llega a `main` sin pasar por `develop` — un hotfix, o un merge directo
+puntual — se backportea mergeando `main` de vuelta a `develop` en el momento. Si
+no, `develop` queda sin un commit que `main` ya tiene, y el próximo release lo
+revierte sin que nadie lo note.
+
 ## Debugging
 
 ### Console Logs
