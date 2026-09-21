@@ -9,6 +9,7 @@ import {
   getDatePartsInTZ,
   getLocalTimeFromDateTime,
   isDateOnlyString,
+  isValidTimeZone,
   naiveLocalTimeToUTCISO,
   normalizeDateOnly,
   normalizeTimeHHmm,
@@ -17,6 +18,7 @@ import {
   toDateOnlyStringFromDate,
   toTimeHHmmFromDate,
 } from "./date-utils"
+import { COMMON_TIMEZONES } from "./timezones"
 
 describe("date-utils", () => {
   it("detects valid date-only strings", () => {
@@ -257,5 +259,26 @@ describe("date-utils", () => {
     expect(daysUntilDateOnly("2026-11-01", now, NY)).toBe(1)
     expect(daysUntilDateOnly("2026-11-02", now, NY)).toBe(2)
     expect(daysUntilDateOnly("2026-11-08", now, NY)).toBe(8)
+  })
+  // --- TD-004: the timezone setting is only as good as what validates it.
+
+  it("isValidTimeZone accepts real zones and rejects everything else", () => {
+    expect(isValidTimeZone("America/Argentina/Buenos_Aires")).toBe(true)
+    expect(isValidTimeZone("UTC")).toBe(true)
+    expect(isValidTimeZone("Europe/Madrid")).toBe(true)
+    // Intl throws RangeError on these rather than returning a flag, which is
+    // why the predicate probes instead of pattern-matching.
+    expect(isValidTimeZone("Not/AZone")).toBe(false)
+    expect(isValidTimeZone("hello world")).toBe(false)
+    expect(isValidTimeZone("")).toBe(false)
+    expect(isValidTimeZone("   ")).toBe(false)
+  })
+
+  it("every timezone offered in the UI is one the application can actually use", () => {
+    // Closes the loop between the picker and the validator: a typo in
+    // COMMON_TIMEZONES would otherwise offer a household a zone that throws.
+    for (const tz of COMMON_TIMEZONES) {
+      expect(isValidTimeZone(tz.value), `${tz.value} (${tz.label})`).toBe(true)
+    }
   })
 })

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { Setting } from "@/lib/types"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
+import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { TIMEZONE_KEY } from "@/lib/constants"
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -78,6 +78,9 @@ export async function upsertSetting(key: string, value: string): Promise<{ succe
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
 
+  const invalid = invalidTimezoneError([{ key, value }])
+  if (invalid) return { success: false, error: invalid }
+
   const row = {
     user_id: user.id,
     key,
@@ -101,6 +104,9 @@ export async function upsertMultipleSettings(
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
+
+  const invalid = invalidTimezoneError(entries)
+  if (invalid) return { success: false, error: invalid }
 
   const rows = entries.map((entry) => ({
     user_id: user.id,
@@ -141,20 +147,31 @@ export async function getHouseholdTimezone(): Promise<string> {
   const stored = await getGlobalSetting(TIMEZONE_KEY)
   if (!stored) return DEFAULT_TIMEZONE
 
-  // The stored value is not validated as an IANA zone on the way in — the
-  // first-run schema is z.string().min(1).max(64), so "hello world" is
-  // storable — and Intl throws RangeError on a bad zone. This function is the
-  // funnel every date-only value now passes through, so a bad setting would
-  // throw across the whole app rather than in one place. Falling back to the
-  // default is the better failure: a household sees Buenos Aires dates instead
-  // of an error page. See TD-004 for fixing the input side.
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: stored })
-    return stored
-  } catch {
-    console.error(`[settings] user_timezone is not a valid IANA zone: ${JSON.stringify(stored)}. Falling back to ${DEFAULT_TIMEZONE}.`)
-    return DEFAULT_TIMEZONE
+  // Kept even though the write paths now validate: rows stored before that
+  // validation existed are not covered by an input-side check, and this is the
+  // funnel every date-only value passes through. Falling back is the better
+  // failure — a household sees Buenos Aires dates instead of an error page.
+  if (isValidTimeZone(stored)) return stored
+
+  console.error(`[settings] user_timezone is not a valid IANA zone: ${JSON.stringify(stored)}. Falling back to ${DEFAULT_TIMEZONE}.`)
+  return DEFAULT_TIMEZONE
+}
+
+/**
+ * Rejects an invalid timezone at the generic settings writes.
+ *
+ * The four upsert* actions take an arbitrary (key, value), and Server Actions
+ * are network-callable endpoints — so validating only the first-run schema
+ * leaves `upsertSetting("user_timezone", "hello world")` open. This closes that
+ * without giving every key its own schema. See TD-004.
+ */
+function invalidTimezoneError(entries: { key: string; value: string }[]): string | null {
+  for (const entry of entries) {
+    if (entry.key === TIMEZONE_KEY && !isValidTimeZone(entry.value)) {
+      return `"${entry.value}" no es una zona horaria válida`
+    }
   }
+  return null
 }
 
 export async function upsertGlobalSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {
@@ -162,6 +179,9 @@ export async function upsertGlobalSetting(key: string, value: string): Promise<{
   const profile = await getCurrentProfile()
   if (!profile) return { success: false, error: "No autenticado" }
   if (profile.role !== "admin") return { success: false, error: "Sin permisos" }
+
+  const invalid = invalidTimezoneError([{ key, value }])
+  if (invalid) return { success: false, error: invalid }
 
   const { error } = await supabase
     .from("settings")
@@ -180,6 +200,9 @@ export async function upsertMultipleGlobalSettings(
   const profile = await getCurrentProfile()
   if (!profile) return { success: false, error: "No autenticado" }
   if (profile.role !== "admin") return { success: false, error: "Sin permisos" }
+
+  const invalid = invalidTimezoneError(entries)
+  if (invalid) return { success: false, error: invalid }
 
   const supabase = await createClient()
   const rows = entries.map((entry) => ({

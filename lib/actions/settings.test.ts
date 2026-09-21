@@ -103,4 +103,26 @@ describe("upsertMultipleGlobalSettings", () => {
 
     expect(result).toEqual({ success: false, error: "connection reset" })
   })
+  it("rejects an invalid timezone without touching the database", async () => {
+    // The upsert* actions take an arbitrary (key, value) and Server Actions are
+    // network-callable, so validating only the first-run schema would leave
+    // this open. See TD-004.
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+
+    const result = await upsertMultipleGlobalSettings([{ key: "user_timezone", value: "hello world" }])
+
+    expect(result).toEqual({ success: false, error: '"hello world" no es una zona horaria válida' })
+    expect(fromMock).not.toHaveBeenCalled()
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
+
+  it("still writes a valid timezone", async () => {
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    upsertMock.mockResolvedValue({ error: null })
+
+    const result = await upsertMultipleGlobalSettings([{ key: "user_timezone", value: "America/Montevideo" }])
+
+    expect(result).toEqual({ success: true })
+    expect(upsertMock).toHaveBeenCalledTimes(1)
+  })
 })
