@@ -1,5 +1,15 @@
 # Journal
 
+## 2026-09-21 — 0.31.1, and main catches up with develop
+
+- Changed: version bumped to **0.31.1** in the four places it lives — `package.json`, `APP_VERSION`, a new entry at the head of the `CHANGELOG` array in `lib/changelog.ts`, and the README footer. `CHANGELOG.md`'s `[Unreleased]` block closed as `## [0.31.1] - 2026-09-21` with a fresh empty one above it. Patch rather than minor: all three commits in the block are `fix:`, per CLAUDE.md's SemVer rules.
+- The in-app entry is titled "Dónde Estás Parado" and says the one thing that is true for a household user: the sidebar's footer now states the version and the instance, and the colour is the warning. No migrations in the range, so step 4 of `docs/11-release-notes.md` is a genuine no-op rather than a skipped step — verified with `git diff --name-only origin/main..origin/develop -- supabase/migrations/`, which is empty.
+- This is the **first `develop` → `main` merge since the branching split**. Everything before it reached `main` as a feature branch merged directly, which is the pattern #120 was declared the last of. Both the household's production deployment and the public demo track `main`, so this merge is what ships.
+- Blocked, and not by anything in the repository: **the merged feature branch could not be deleted from here.** `git push origin --delete` fails with `HTTP 403` from the agent proxy on every attempt — four, with backoff, identical error — and the GitHub MCP surface has `create_branch` but no delete. It is a one-click "Delete branch" on the merged PR for Lux. Recorded because it will recur on every branch this session opens.
+- Also worth noting about the first attempt at the fix that this release ships: I shortened the badge labels to buy clearance, which treated the symptom. The cause was that the masthead's two-line wordmark leaves no width for any label. Lux said the placement was still off, and he was right. The lesson is not about badges — measuring the thing I changed rather than the thing that was wrong let a partial fix look complete.
+- Verified: `pnpm typecheck` (which prints 0.31.1, confirming `package.json` took), `pnpm lint` with the date guard, 246 tests across 24 files, and a full `pnpm build`. `package.json` and `APP_VERSION` agree.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md, README.md.
+
 ## 2026-09-21 — The badge had no business beside the wordmark
 
 - Lux, on the badge I had just renamed and re-shaped: *"the placing is still a bit off"*. He was right and the earlier fix was addressing the wrong thing — I had bought clearance by shortening the labels, which treats the symptom. The masthead's wordmark is two lines with an unbreakable `INTELLIGENCE` on the second; at `w-64` that leaves no width for any label, so every label length is a compromise and a longer one would reopen it.

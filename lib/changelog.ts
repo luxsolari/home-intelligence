@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.31.0";
+export const APP_VERSION = "0.31.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.31.1",
+    date: "2026-09-21",
+    title: "Dónde Estás Parado",
+    description:
+      "La aplicación dice con más claridad en qué instancia estás: la de casa, una de prueba o la demo pública. Los datos y las funciones son los mismos.",
+    changes: [
+      {
+        type: "improved",
+        title: "El pie de la barra lateral dice qué versión y qué instancia",
+        description:
+          "El nombre del hogar tiene ahora su propia línea, y debajo van la versión y el entorno como dos etiquetas. Antes el entorno estaba arriba, apretado contra el logo, donde no entraba ninguna palabra larga. El color avisa: rojo en Preview y en Demo, oscuro en Live, y gris apagado en Local, que es el único donde no hay nada en juego.",
+      },
+    ],
+  },
   {
     version: "0.31.0",
     date: "2026-09-21",
