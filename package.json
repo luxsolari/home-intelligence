@@ -10,6 +10,7 @@
     "dev": "next dev",
     "seed:demo": "node scripts/seed-demo.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
+    "icons": "node scripts/generate-icons.mjs",
     "lint": "eslint . && pnpm lint:dates && pnpm lint:agents",
     "lint:dates": "node scripts/validate-date-contract.mjs",
     "lint:agents": "node scripts/validate-agent-parity.mjs",

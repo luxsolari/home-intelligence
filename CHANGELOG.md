@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The application shipped **two different logos**. The sidebar and login showed the `HI` ledger monogram; the favicon — browser tab, bookmark, phone home screen — showed an unrelated house-with-bars pictogram in `#8b2e2e`, a red found nowhere in the palette. They diverged because nothing generated one from the other. `scripts/generate-icons.mjs` (`pnpm icons`) is now that link: one block of geometry produces `icon.svg` and all three rasters.
+
+### Added
+- `pnpm icons`, which regenerates the favicon set from a single source. The favicon uses a deliberately **reduced** form of the mark — the frame, crosshair and register tick collapse into noise at 16px, which is the size a favicon is seen at. `apple-icon.png` is now a full-bleed square, since iOS applies its own corner mask and the previous file was being rounded twice.
+
+### Removed
+- `docs/superpowers/` and `docs/reviews/` — 31 files, 16,052 lines of implementation plans and design specs for features that all shipped between March and August 2026. The 0.32.0 prune missed them because its sweep ran over `docs/*.md` without recursing. `docs/README.md` records them with the command to restore any from git history.
+
 ## [0.32.0] - 2026-09-21
 
 A cleanup release. 10,648 lines left the repository and 540 arrived. Minor rather
