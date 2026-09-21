@@ -331,7 +331,11 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - **Before every PR**:
   1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
   2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading
-- Branch from `main`
+- **Branching**: `develop` is the default branch and where work lands. Feature
+  branches start from it, PRs target it, and its Vercel previews are where
+  changes get tested. `main` is the release branch: `develop` merges into it
+  when a version ships. Both the household's production deployment and the
+  public demo project track `main`, so nothing reaches either until a release.
 - PRs require review
 
 ## Security Checklist
