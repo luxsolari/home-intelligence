@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.31.1";
+export const APP_VERSION = "0.32.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.32.0",
+    date: "2026-09-21",
+    title: "Limpieza de Primavera",
+    description:
+      "Una limpieza a fondo del proyecto, el primer día de la primavera. Para el hogar no cambia prácticamente nada: se sacó una sección de administración que sólo servía para desarrollar, y todo lo demás pasó por debajo.",
+    changes: [
+      {
+        type: "removed",
+        title: "La sección Diseño salió de Administración",
+        description:
+          "Era una muestra de colores, tipografías y componentes que servía mientras se hacía el rediseño. Se quedó en la aplicación después de terminarlo, donde no le servía a nadie que use la casa. Ahora vive en la documentación del proyecto, que es donde se consulta.",
+      },
+      {
+        type: "improved",
+        title: "El proyecto pesa bastante menos",
+        description:
+          "Se sacaron archivos que ya no usaba nadie, veintidós librerías que nadie importaba y documentación que explicaba cómo hacer las cosas de una manera que el proyecto ya no usa. Nada de esto se ve desde adentro de la aplicación, pero hace que arreglarla y ampliarla sea más rápido.",
+      },
+    ],
+  },
   {
     version: "0.31.1",
     date: "2026-09-21",
