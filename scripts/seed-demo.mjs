@@ -526,9 +526,14 @@ async function main() {
     )
   }
   // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
-  // is a .mjs script and cannot import the TypeScript module. It is a synthetic
-  // profile with no auth.users row, so it never counts as a real account.
-  const realProfiles = existing.filter((profile) => profile.id !== "00000000-0000-0000-0000-000000000001")
+  // is a .mjs script and cannot import the TypeScript module. It is the
+  // "Usuario Eliminado" account that inherits records whose creator was
+  // deleted, created by 20230101000038_deleted_user_placeholder.sql — which
+  // inserts an auth.users row too, not only a profile. So it must be excluded
+  // both here (it is not a real account) and from the user deletion below (it
+  // is not ours to delete).
+  const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000001"
+  const realProfiles = existing.filter((profile) => profile.id !== SYSTEM_USER_ID)
   if (realProfiles.length > 0 && remote) {
     fail(
       `Refusing: ${new URL(url).hostname} already has ${realProfiles.length} account(s).\n` +
@@ -553,6 +558,9 @@ async function main() {
     }
     const { data: users } = await supabase.auth.admin.listUsers()
     for (const user of users?.users ?? []) {
+      // Deleting the placeholder cascades its profile away, and nothing
+      // recreates it short of replaying the migrations.
+      if (user.id === SYSTEM_USER_ID) continue
       await supabase.auth.admin.deleteUser(user.id)
     }
   }
