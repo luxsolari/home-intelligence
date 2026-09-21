@@ -9,9 +9,10 @@ import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { addCryptoToTracked } from "@/lib/actions/crypto-prices"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
-import { normalizeDateOnly } from "@/lib/date-utils"
+import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import {
   buildInvestmentAccountDeletionPlan,
   buildInvestmentTransferMetadata,
@@ -27,7 +28,6 @@ import {
   resolveMovementAmount,
   type MovementAmount,
 } from "@/lib/asset-valuation-utils"
-import { toLocalDateString } from "@/lib/utils"
 import type {
   Account,
   Asset,
@@ -798,7 +798,7 @@ export async function snapshotInvestmentValuations(): Promise<{ success: boolean
     const { summaries, rates } = derived
     if (summaries.size === 0) return { success: true }
 
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
     const rows = Array.from(summaries.values()).map((s) => {
       const totalArs = s.cash_ars + s.value_ars
       const totalUsd = s.cash_usd + s.value_usd
@@ -831,14 +831,14 @@ export async function getAccountValuationHistory(
 ): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string }> {
   try {
     const supabase = await createClient()
-    const since = new Date()
-    since.setDate(since.getDate() - days)
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
+    const since = addDaysToDateOnly(today, -days) ?? today
 
     const { data, error } = await supabase
       .from("investment_valuation_snapshots")
       .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
       .eq("account_id", accountId)
-      .gte("recorded_at", toLocalDateString(since))
+      .gte("recorded_at", since)
       .order("recorded_at", { ascending: true })
 
     if (error) return { success: false, data: [], error: error.message }
@@ -874,14 +874,14 @@ export async function getPortfolioValuationHistory(
     const accountIds = (accountsData ?? []).map((a) => a.id as string)
     if (accountIds.length === 0) return { success: true, data: [] }
 
-    const since = new Date()
-    since.setDate(since.getDate() - days)
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
+    const since = addDaysToDateOnly(today, -days) ?? today
 
     const { data, error } = await supabase
       .from("investment_valuation_snapshots")
       .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
       .in("account_id", accountIds)
-      .gte("recorded_at", toLocalDateString(since))
+      .gte("recorded_at", since)
       .order("recorded_at", { ascending: true })
 
     if (error) return { success: false, data: [], error: error.message }

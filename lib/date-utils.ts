@@ -47,7 +47,21 @@ export function parseDateOnly(value: string): DateOnlyParts | null {
   return { year, month, day }
 }
 
+/**
+ * Formats a Date's *runtime-local* calendar components as YYYY-MM-DD.
+ *
+ * Only valid as the inverse of parseDateOnlyToLocalDate — a round trip through
+ * local-midnight, which is internally consistent and DST-safe (verified across
+ * half-hour-offset zones). NEVER call it on `new Date()` or anything derived
+ * from "now": on a UTC server that yields the UTC date, not the household's.
+ * Use getDateOnlyInTZ(date, timezone) for that. See TD-002.
+ */
 export function toDateOnlyStringFromDate(date: Date): string {
+  // The inverse of parseDateOnlyToLocalDate: both ends use the same
+  // runtime-local frame, so the round trip never crosses a zone. Its only
+  // production caller is addDaysToDateOnly, covered by tests across
+  // half-hour-offset DST zones.
+  // date-contract-allow: local round trip, never applied to "now".
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
 

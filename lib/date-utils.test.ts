@@ -152,4 +152,61 @@ describe("date-utils", () => {
       formatDateTimeInTZ("2026-09-16T01:30:00.000Z", "America/Argentina/Buenos_Aires"),
     ).toBe("15 sep 2026 22:30")
   })
+  // --- TD-002 regression: date-only values must follow the household timezone,
+  // --- never the runtime's. These would all have passed under TZ=AR and failed
+  // --- under TZ=UTC with the old getFullYear()/getMonth()/getDate() helper.
+
+  it("getDateOnlyInTZ resolves the evening rollover window in the household zone", () => {
+    const AR = "America/Argentina/Buenos_Aires"
+    // 22:30 on the 21st in Buenos Aires is already the 22nd in UTC.
+    expect(getDateOnlyInTZ(new Date("2026-09-22T01:30:00.000Z"), AR)).toBe("2026-09-21")
+    // 20:59 ART — comfortably inside the same day either way.
+    expect(getDateOnlyInTZ(new Date("2026-09-21T23:59:00.000Z"), AR)).toBe("2026-09-21")
+    // 21:00 ART exactly, the first minute UTC disagrees.
+    expect(getDateOnlyInTZ(new Date("2026-09-22T00:00:00.000Z"), AR)).toBe("2026-09-21")
+    // 00:01 ART on the 22nd — the day really has turned over.
+    expect(getDateOnlyInTZ(new Date("2026-09-22T03:01:00.000Z"), AR)).toBe("2026-09-22")
+  })
+
+  it("getDateOnlyInTZ is independent of the runtime timezone", () => {
+    // The assertion holds whatever TZ the test process runs under, because the
+    // zone is an argument rather than ambient state. This is the whole fix.
+    const instant = new Date("2026-09-22T01:30:00.000Z")
+    expect(getDateOnlyInTZ(instant, "America/Argentina/Buenos_Aires")).toBe("2026-09-21")
+    expect(getDateOnlyInTZ(instant, "UTC")).toBe("2026-09-22")
+    expect(getDateOnlyInTZ(instant, "Asia/Tokyo")).toBe("2026-09-22")
+  })
+
+  it("getDateOnlyInTZ follows a DST-observing zone's midnight as the offset shifts", () => {
+    // user_timezone is configurable, so a zone with DST has to work even though
+    // Buenos Aires itself has been a fixed UTC-03:00 since 2009.
+    // US spring-forward 2026: Mar 8, 02:00 EST -> 03:00 EDT, i.e. 07:00Z.
+    const NY = "America/New_York"
+
+    // Before the jump the zone is EST (-05:00), so its midnight sits at 05:00Z.
+    expect(getDateOnlyInTZ(new Date("2026-03-08T04:59:00.000Z"), NY)).toBe("2026-03-07")
+    expect(getDateOnlyInTZ(new Date("2026-03-08T05:00:00.000Z"), NY)).toBe("2026-03-08")
+
+    // The transition instant itself stays on the 8th (01:59 EST -> 03:00 EDT).
+    expect(getDateOnlyInTZ(new Date("2026-03-08T06:59:00.000Z"), NY)).toBe("2026-03-08")
+    expect(getDateOnlyInTZ(new Date("2026-03-08T07:00:00.000Z"), NY)).toBe("2026-03-08")
+
+    // After the jump the zone is EDT (-04:00), so its midnight has moved an
+    // hour earlier in UTC — 04:00Z, not 05:00Z. A fixed-offset implementation
+    // gets exactly this pair wrong.
+    expect(getDateOnlyInTZ(new Date("2026-03-09T03:59:00.000Z"), NY)).toBe("2026-03-08")
+    expect(getDateOnlyInTZ(new Date("2026-03-09T04:00:00.000Z"), NY)).toBe("2026-03-09")
+  })
+
+  it("addDaysToDateOnly walks the window boundary without touching a timezone", () => {
+    // The read windows in investments.ts are built as getDateOnlyInTZ + this,
+    // so the boundary lands on a real calendar day rather than a UTC instant.
+    const today = getDateOnlyInTZ(new Date("2026-09-22T01:30:00.000Z"), "America/Argentina/Buenos_Aires")
+    expect(today).toBe("2026-09-21")
+    expect(addDaysToDateOnly(today, -90)).toBe("2026-06-23")
+    expect(addDaysToDateOnly(today, -1)).toBe("2026-09-20")
+    // Month and leap boundaries.
+    expect(addDaysToDateOnly("2026-03-01", -1)).toBe("2026-02-28")
+    expect(addDaysToDateOnly("2024-03-01", -1)).toBe("2024-02-29")
+  })
 })

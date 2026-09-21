@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
-import { toLocalDateString } from "@/lib/utils"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -78,7 +79,7 @@ export async function syncMarketPricesFromAPI(
   try {
     const supabase = options?.useAdmin ? createAdminClient() : await createClient()
     const admin = createAdminClient()
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
 
     const rowsToInsert: MarketPriceRow[] = []
     const errors: string[] = []
@@ -143,7 +144,7 @@ export async function syncFciPricesFromAPI(
   try {
     const supabase = options?.useAdmin ? createAdminClient() : await createClient()
     const admin = createAdminClient()
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
 
     const heldNames = await getHeldFciNames(admin)
     if (heldNames.length === 0) return { success: true, prices: [] }

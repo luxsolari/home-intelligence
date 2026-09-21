@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { Setting } from "@/lib/types"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
+import { TIMEZONE_KEY } from "@/lib/constants"
 
 export async function getSetting(key: string): Promise<string | null> {
   const supabase = await createClient()
@@ -121,6 +123,22 @@ export async function getGlobalSetting(key: string): Promise<string | null> {
   const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
   if (error) return null
   return data?.value || null
+}
+
+/**
+ * The timezone that date-only values are resolved in.
+ *
+ * Reads the GLOBAL setting deliberately, not the user-override-merged view that
+ * getSetting() returns. Rates, crypto and market prices are household-global
+ * rows: two members in different timezones must not stamp the same price with
+ * two different dates. Falls back to DEFAULT_TIMEZONE when the setting is
+ * absent or unreadable, which includes the unauthenticated sync path.
+ *
+ * Never derive a date-only value from the runtime's timezone instead of this —
+ * see docs/TECHNICAL_DEBT.md TD-002 for what that cost.
+ */
+export async function getHouseholdTimezone(): Promise<string> {
+  return (await getGlobalSetting(TIMEZONE_KEY)) || DEFAULT_TIMEZONE
 }
 
 export async function upsertGlobalSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {

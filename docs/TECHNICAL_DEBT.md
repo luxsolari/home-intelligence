@@ -55,74 +55,127 @@ Upgrade when any of these become true:
 
 ---
 
-## TD-002 — `toLocalDateString()` reads the server's timezone, not the household's
+## TD-002 — `toLocalDateString()` read the server's timezone, not the household's — **RESOLVED**
 
 **Area:** Date handling / price and rate ingestion
 **Added:** 2026-09-21
-**Current version:** 0.33.0
+**Resolved:** 2026-09-21
+**Current version:** 0.33.0+
 
-### The problem
+### What it was
 
-`toLocalDateString()` in `lib/utils.ts` builds a `YYYY-MM-DD` string from `getFullYear()`,
-`getMonth()` and `getDate()`:
+`toLocalDateString()` in `lib/utils.ts` composed `YYYY-MM-DD` from `getFullYear()`,
+`getMonth()` and `getDate()`. Those getters read the **runtime's** timezone, not the
+configured `user_timezone`. On a developer's machine in Argentina the result was correct;
+on Vercel, where Node runs in UTC — no `vercel.json`, no `TZ` anywhere in the repository —
+it returned tomorrow's date between 21:00 and midnight Argentine time.
 
-```ts
-export function toLocalDateString(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-}
-```
+Demonstrated with one instant, `2026-09-22T01:30:00Z`, which is 22:30 on 2026-09-21 in
+Buenos Aires:
 
-Those getters read the **runtime's** timezone, not the configured `user_timezone`. On a
-developer's machine in Argentina that is `America/Argentina/Buenos_Aires` and the result is
-correct. On Vercel, Node runs in UTC — there is no `vercel.json` and no `TZ` variable anywhere
-in the repository — so between 21:00 and midnight Argentine time the helper returns **tomorrow's
-date**.
-
-Demonstrated with one instant, `2026-09-22T01:30:00Z`, which is 22:30 on 2026-09-21 in Buenos Aires:
-
-| Runtime | `toLocalDateString()` returns |
+| Runtime | Returned |
 |---|---|
 | `TZ=America/Argentina/Buenos_Aires` (a dev laptop) | `2026-09-21` — correct |
 | `TZ=UTC` (a Vercel server) | `2026-09-22` — tomorrow |
 
-This is the same off-by-one the helper was written to fix. The fix worked where it was tested
-and not where it runs.
+Every affected column is `DATE NOT NULL`, so nothing in the stored value could recover the
+truth afterwards. `supabase/migrations/20230101000018_cleanup_future_dated_rates.sql` already
+deleted rows `WHERE recorded_at > CURRENT_DATE`, describing itself as "timezone bug cleanup" —
+a cleanup existed for the rows this helper produced.
 
-### Why it matters
+### What was done
 
-Every affected column is `DATE NOT NULL` — date-only, so there is no timezone to recover the
-truth from afterwards. 8 call sites across 5 modules:
+- `toLocalDateString()` deleted. All 8 call sites now use `getDateOnlyInTZ(date, timezone)`
+  from `lib/date-utils.ts`, which resolves through `Intl.DateTimeFormat.formatToParts` and
+  takes the zone as an argument rather than reading ambient state.
+- `getHouseholdTimezone()` added to `lib/actions/settings.ts`, replacing what would have been
+  a fifth ad-hoc way of reading the setting. It reads the **global** value deliberately: rates,
+  crypto and market prices are household-global rows, so two members in different timezones
+  must not stamp the same price with two different dates. Falls back to `DEFAULT_TIMEZONE`
+  when the setting is absent or unreadable, which covers the unauthenticated sync path.
+- The two `investment_valuation_snapshots` read windows in `lib/actions/investments.ts` were
+  rebuilt in date-only space — `addDaysToDateOnly(getDateOnlyInTZ(now, tz), -days)` — instead
+  of `new Date()` plus `setDate()`. Formatting the boundary correctly while still computing it
+  from runtime-local arithmetic would have been half a fix.
+- `lib/date-utils.ts` carried a byte-identical duplicate, `toDateOnlyStringFromDate()`. It is
+  kept, because it has one legitimate caller: it is the inverse of `parseDateOnlyToLocalDate`
+  inside `addDaysToDateOnly`, a local round trip that never crosses a zone — verified correct
+  across UTC, Buenos Aires, New York, Lord Howe and Chatham, including DST-transition dates.
+  It now carries a warning and a `date-contract-allow:` marker.
+- Rule 8 added to `docs/14-date-handling-contract.md`; `pnpm lint:dates` now fails on the
+  pattern, exempting `"use client"` files. Verified by reintroducing both shapes of the bug
+  and watching the linter reject each.
+- Four regression tests in `lib/date-utils.test.ts` pin the 21:00–midnight rollover, runtime
+  independence, a DST-observing zone across a transition where the zone's midnight moves from
+  05:00Z to 04:00Z, and the window-boundary arithmetic.
 
-- `lib/actions/exchange-rates.ts` (2) — `exchange_rates.recorded_at`
-- `lib/actions/crypto-prices.ts` (1) — `crypto_prices.recorded_at`
-- `lib/actions/market-prices.ts` (2) — `market_prices.recorded_at`
-- `lib/actions/investments.ts` (3) — a snapshot `recorded_at` plus two `.gte("recorded_at", …)`
-  window boundaries, so reads shift as well as writes
-- `app/api/export/route.ts` (1) — export filename only, cosmetic
+### Corrections to the original entry
 
-`supabase/migrations/20230101000018_cleanup_future_dated_rates.sql` already deletes rows
-`WHERE recorded_at > CURRENT_DATE`, described in its own comment as "timezone bug cleanup".
-A migration exists to clean up the rows this helper produces, which is the strongest available
-evidence that it produces them in this deployment.
+- **DST was overstated.** Buenos Aires has had no DST since 2009 — verified against Node's
+  tzdata as a fixed UTC−03:00 in both January and July. DST matters here only because
+  `user_timezone` is configurable, which is why the regression test uses New York.
+- **The scope was understated.** The original entry missed the duplicate helper in
+  `date-utils.ts`, and missed that `since` was computed with runtime-local `setDate()` before
+  it ever reached the formatter.
+- **Exposure was narrower than implied.** There is no cron. Sync fires only from
+  `components/sync/auto-sync-on-load.tsx` on dashboard mount, so producing a bad row required
+  someone opening the dashboard between 21:00 and midnight — which is, unhelpfully, exactly
+  when a household checks its finances.
 
-Neither `pnpm lint:dates` nor `docs/14-date-handling-contract.md` covers the pattern: the linter
-looks for bare `new Date()` on date-only fields and does not inspect `getFullYear()`/`getMonth()`/
-`getDate()` composition, and the contract does not mention this helper at all.
+### Left undone, deliberately
+
+Existing future-dated rows are **not** corrected. Migration 018 blind-`DELETE`d them and that
+destroyed real rate data; shifting a date that cannot be verified against its source is
+guessing. New rows are correct from here; the old ones stand as known-noisy history.
+
+---
+
+## TD-003 — Year- and month-granularity server reads still use the runtime timezone
+
+**Area:** Date handling / dashboard and notification windows
+**Added:** 2026-09-21
+**Current version:** 0.33.0+
+
+### The problem
+
+TD-002 fixed the date-only *writes*. The same root cause survives at coarser granularity in
+server-side code, where `new Date().getFullYear()` / `.getMonth()` read the runtime's zone:
+
+| Location | Granularity | Wrong for |
+|---|---|---|
+| `app/(dashboard)/proyecciones/page.tsx:22` | month (`now.getMonth() === 11`) | last 3 hours of any month |
+| `app/(dashboard)/suscripciones/page.tsx` | year | last 3 hours of Dec 31 |
+| `app/(dashboard)/balances/page.tsx` | year | last 3 hours of Dec 31 |
+| `app/api/dashboard/top-transactions/route.ts` | year | last 3 hours of Dec 31 |
+| `lib/actions/notifications.ts` | year | last 3 hours of Dec 31 |
+| `lib/subscription-utils.ts` | year/month | month and year boundaries |
+
+Separately, `daysUntilDateOnly()` calls `startOfTodayLocal()`, which is runtime-local. That is
+correct in the client components that dominate its callers (`components/suscripciones/*`), but
+`lib/actions/notifications.ts` calls it **server-side** at three sites, where "today" becomes
+the UTC day for three hours each evening — shifting notification thresholds by one day.
+
+The `pnpm lint:dates` pattern added for TD-002 does not catch these: it is anchored on the
+`YYYY-MM-DD` composition shape, and a bare `.getFullYear()` for a year number is legitimate
+in far too many places to flag safely.
+
+### Why it is separate from TD-002
+
+Different files, different blast radius. TD-002 changed what is written into four financial
+tables; these shift a default year or a notification threshold for three hours a day, and at
+year granularity only on December 31st. Bundling six more files plus a shared helper with
+mixed client/server callers into the financial-write fix would have made the part that
+actually matters harder to review.
 
 ### Preferred approach
 
-Resolve the date in the household's configured timezone rather than the runtime's, via
-`lib/date-utils.ts` and the `user_timezone` setting, the way the rest of the codebase already
-does. The date contract should then name the `getFullYear()`/`getMonth()`/`getDate()` composition
-as a violation, and `scripts/validate-date-contract.mjs` should fail on it so it cannot come back.
-
-### Why it is deferred
-
-It changes what gets written to four financial tables and shifts two read windows, which is more
-than a drive-by. It wants its own change with focused regression tests around the 21:00–midnight
-boundary and DST, plus a decision on whether existing future-dated rows are corrected or left.
+Resolve "now" once per request against `getHouseholdTimezone()` and derive the year, month
+and today-boundary from that, rather than from ambient runtime state. For
+`daysUntilDateOnly()`, add an optional timezone parameter so server callers can pass the
+household zone while client callers keep the browser default.
 
 ### Triggers for doing it
 
-Any of: a household member reports a rate or price dated tomorrow; work touches the sync actions
-for another reason; or the date contract gets a review pass.
+Any of: a projection or balance page defaults to the wrong year around New Year; a
+notification fires a day early or late; or someone configures `user_timezone` to a zone far
+from the server's.

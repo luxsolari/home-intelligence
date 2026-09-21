@@ -5,8 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { CryptoPrice } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
-import { toLocalDateString } from "@/lib/utils"
-import { getSettingsMap, upsertSetting } from "@/lib/actions/settings"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { getSettingsMap, upsertSetting, getHouseholdTimezone } from "@/lib/actions/settings"
 
 interface CoinGeckoPrice {
   usd: number
@@ -73,7 +73,7 @@ export async function syncCryptoPricesFromAPI(
 }> {
   try {
     const supabase = options?.useAdmin ? createAdminClient() : await createClient()
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
     const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
     const coins = coinIds || defaultCoins
 
