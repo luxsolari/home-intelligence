@@ -13,7 +13,7 @@
     "icons": "node scripts/generate-icons.mjs",
     "lint": "eslint . && pnpm lint:dates && pnpm lint:agents",
     "lint:dates": "node scripts/validate-date-contract.mjs",
-    "lint:agents": "node scripts/validate-agent-parity.mjs",
+    "lint:agents": "node scripts/validate-agent-map.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

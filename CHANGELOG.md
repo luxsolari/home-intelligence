@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- `CLAUDE.md`. It was a byte-identical copy of `AGENTS.md` — 485 lines carried twice so that Claude would load one and every other agent the other. Claude Code 2.1.277 falls back to `AGENTS.md` when a folder has no `CLAUDE.md`, which removed the only reason the copy existed. `AGENTS.md` is now the single entry point; `git show <commit>^:CLAUDE.md` recovers the file, though it holds nothing `AGENTS.md` does not.
+
+### Changed
+- `scripts/validate-agent-parity.mjs` is now `scripts/validate-agent-map.mjs`, still run by `pnpm lint` and `pnpm lint:agents`. Half its job went with the second file; the half that survives is the one worth keeping — it fails when the `## Project Structure` block names a file that no longer exists on disk, which is how `csv-parser.ts` came to survive its own deletion in 0.31.1.
+- `AGENTS.md` records where Claude Code's fallback is toggled (`/config`), since an agent that starts with no project instructions loaded will have hit that switch.
+
 ## [0.33.0] - 2026-09-21
 
 The application presents one mark everywhere. Minor rather than patch: the favicon

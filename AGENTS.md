@@ -25,15 +25,18 @@ Read JOURNAL.md before starting repository work. Inspect the working tree and
 preserve existing user changes. Read the relevant code before trusting older
 documentation: README.md contains older version and setup information.
 
-AGENTS.md and CLAUDE.md are equivalent entry points for non-Claude and Claude
-agents. Both carry the same instructions and detailed architecture map; their
-bodies are byte-identical and only the filename in the title differs. Edit one,
-copy it to the other in the same task. Neither file should require reading the
-other to obtain missing guidance.
+AGENTS.md is the only entry point, for every agent. Claude Code reads it since
+2.1.277: with no CLAUDE.md in a folder it falls back to AGENTS.md, and the
+behaviour is toggleable in `/config`. Other agents read it as the cross-vendor
+convention. There was a CLAUDE.md, byte-identical to this file and held that way
+by a lint check; the fallback removed the reason for it, so it is gone. Do not
+reintroduce it — a second copy is how the two disagree. If an agent starts with
+no project instructions loaded, check that toggle first.
 
-`pnpm lint` enforces this — `scripts/validate-agent-parity.mjs` fails on any
-divergence and names the first line that differs, so the two cannot drift apart
-in a merge. Run `pnpm lint:agents` to check just this.
+`pnpm lint` still checks one thing here, and it is not parity: the Project
+Structure map below must name files that exist. `scripts/validate-agent-map.mjs`
+fails when one of them does not, because a map that sends a reader to a deleted
+file is worse than no map. Run `pnpm lint:agents` to check just that.
 
 Use the detailed architecture map below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
@@ -409,7 +412,7 @@ Root-level files:
 - `CHANGELOG.md` - Developer-facing changelog (Keep a Changelog format); update alongside `lib/changelog.ts` on every PR
 
 **Documentation rules:**
-- All docs live in `docs/`. Root-level exceptions are `README.md`, `AGENTS.md`, `CLAUDE.md`, `JOURNAL.md`, and `CHANGELOG.md`.
+- All docs live in `docs/`. Root-level exceptions are `README.md`, `AGENTS.md`, `JOURNAL.md`, and `CHANGELOG.md`.
 - When working on a feature or refactor, update existing docs first before creating new ones. Only create a new doc file if no existing doc covers the topic.
 
 ## AI Agent Guidelines

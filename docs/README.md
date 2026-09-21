@@ -28,7 +28,7 @@ git, que es donde vive un documento cuyo valor es histórico.
 | `13-sync-history-rework-plan.md` | Plan de ejecución de una rama que ya no existe |
 | `15-multi-account-completion-plan.md` | "Plan de finalización v0.9.0". Estamos en 0.31.1 |
 | `16-investments-module-design.md` | Diseño del módulo de inversiones, marcado "Draft for review", objetivo v0.15.0+. Se implementó |
-| `08-ai-instructions.md` | Tercera copia de las instrucciones para agentes, en español. `CLAUDE.md` y `AGENTS.md` son las que un agente carga |
+| `08-ai-instructions.md` | Tercera copia de las instrucciones para agentes, en español. `AGENTS.md` es la que un agente carga |
 
 ### Y en 0.33.0, dos árboles enteros
 
