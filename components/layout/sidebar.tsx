@@ -79,25 +79,54 @@ function NavigationLink({ item, pathname, onNavigate, active: activeOverride }: 
   )
 }
 
+/**
+ * The footer's two chips — build and environment — share this shape.
+ *
+ * They live at the foot of the sidebar rather than beside the wordmark, where
+ * the badge used to sit: the masthead's two-line wordmark left no width for a
+ * label of any length, so the badge crowded it. Down here it has its own row,
+ * next to the version, which is the other answer to "which instance is this".
+ */
+const BADGE_BASE = "shrink-0 border px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em]"
+
+/** The quiet chip: the build number is information, not a warning. */
+const VERSION_BADGE = "border-border text-muted-foreground dark:border-border/70"
+
+/**
+ * One shape for every environment, differing only in fill, and fill is the
+ * warning.
+ *
+ * **Local** is the only one where nothing is at stake, so it is the only quiet
+ * one. **Preview** is loud on purpose and not as a matter of taste: on the
+ * Supabase hobby plan a preview deployment points at the *production* project,
+ * so a throwaway branch build is reading and writing the household's real rows.
+ * **Live** is solid but neutral — real data, and expected. **Demo** keeps the
+ * darker red of its banner: invented data, on a public URL.
+ *
+ * The labels are deliberately short English words, the one place in this
+ * Spanish UI where that holds: they are operational markers for whoever runs
+ * the instance rather than household copy.
+ */
+const ENVIRONMENT_BADGES = {
+  demo: { label: "Demo", className: "border-[#8a0303] bg-[#8a0303] font-bold text-white" },
+  live: { label: "Live", className: "border-foreground bg-foreground font-bold text-background" },
+  preview: { label: "Preview", className: "border-primary bg-primary font-bold text-primary-foreground" },
+  local: { label: "Local", className: "border-dashed border-foreground/40 text-muted-foreground" },
+} as const
+
 function EnvironmentBadge({ env }: { env: AppEnvironment }) {
   // The demo deploys as a production Vercel environment, so without this it
-  // labels itself "Producción" — true of the deployment, misleading about the
-  // data. Demo wins, and it is the one label worth shouting.
-  if (isDemoMode()) {
-    return (
-      <span className="border border-[#8a0303] bg-[#8a0303] px-2 py-1 font-mono text-[0.6rem] font-bold tracking-[0.16em] text-white uppercase">
-        Demo
-      </span>
-    )
-  }
+  // labels itself "Live" — true of the deployment, misleading about the data.
+  // Demo wins, and it is the one label worth shouting.
+  const variant = isDemoMode()
+    ? ENVIRONMENT_BADGES.demo
+    : env === "production"
+      ? ENVIRONMENT_BADGES.live
+      : env === "preview"
+        ? ENVIRONMENT_BADGES.preview
+        : ENVIRONMENT_BADGES.local
 
-  const label = env === "production" ? "Producción" : env === "preview" ? "Previa" : "Local"
-
-  return (
-    <span className="border border-dashed border-foreground/40 px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-muted-foreground">
-      {label}
-    </span>
-  )
+  return <span className={cn(BADGE_BASE, variant.className)}>{variant.label}</span>
 }
 
 export function SidebarNavigation({
@@ -113,16 +142,13 @@ export function SidebarNavigation({
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <div className={cn("border-b border-foreground px-5 py-5 dark:border-border/70", onNavigate && "pr-12")}>
-        <div className="flex items-start justify-between gap-3">
-          <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-3">
-            <HomeIntelligenceMark className="h-11 w-11 shrink-0" />
-            <span className="min-w-0 font-display text-[1.05rem] font-bold uppercase leading-[0.9] tracking-[-0.04em]">
-              Home<br />
-              <span className="text-primary">Intelligence</span>
-            </span>
-          </Link>
-          <EnvironmentBadge env={env} />
-        </div>
+        <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-3">
+          <HomeIntelligenceMark className="h-11 w-11 shrink-0" />
+          <span className="min-w-0 font-display text-[1.05rem] font-bold uppercase leading-[0.9] tracking-[-0.04em]">
+            Home<br />
+            <span className="text-primary">Intelligence</span>
+          </span>
+        </Link>
         <div className="mt-5 flex items-center gap-2" aria-hidden="true">
           <span className="h-px flex-1 bg-foreground/25" />
           <span className="h-1.5 w-8 bg-primary" />
@@ -169,10 +195,16 @@ export function SidebarNavigation({
         </nav>
       </div>
 
-      <div className="border-t border-border px-5 py-3 dark:border-border/55">
-        <div className="flex items-center justify-between gap-3 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted-foreground">
-          <span className="min-w-0 truncate">{householdName ?? APP_NAME}</span>
-          <span className="shrink-0">v{APP_VERSION}</span>
+      <div className="space-y-2 border-t border-border px-5 py-3 dark:border-border/55">
+        <p className="truncate font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted-foreground">
+          {householdName ?? APP_NAME}
+        </p>
+        <div className="flex items-center gap-1.5">
+          <span className={cn(BADGE_BASE, VERSION_BADGE)}>v{APP_VERSION}</span>
+          <span className="font-mono text-[0.6rem] text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <EnvironmentBadge env={env} />
         </div>
       </div>
 

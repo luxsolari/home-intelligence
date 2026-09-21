@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-09-21
+
+Label work in the sidebar. Nothing about what the app does changes; what changes is
+how plainly it tells you which instance you are looking at.
+
+### Changed
+- Dropped "El hogar que vas a ver no existe" from the login page's demo block. The banner directly above it already reads "datos ficticios", so the same screen said it twice.
+- Moved the sidebar's environment badge out of the masthead and down to the footer, and renamed it: **Producción → Live**, **Previa → Preview**, **Local** unchanged, **Demo** as it was. Beside the wordmark it had nowhere to go — the two-line wordmark leaves no width for a label of any length, and `Producción` sat 16px *inside* the wordmark's painted column on an `xl` sidebar. The footer now carries the household name on its own line and `vVERSION · ENVIRONMENT` below it, as two chips: which build, which instance, in one place. The wordmark gets the full width back.
+- Recoloured the environment badge so fill is the warning rather than decoration. **Preview** is now solid brand red, because on the Supabase hobby plan a preview deployment points at the **production** project — a throwaway branch build reading and writing the household's real rows is the most dangerous of the four, and it used to be the quietest. **Local** stays dashed and muted as the only environment where nothing is at stake. **Live** is solid neutral-dark, **Demo** keeps the darker red of its banner.
+
 ## [0.31.0] - 2026-09-21
 
 The release that makes the project public: a demo anyone can open, a seed that
