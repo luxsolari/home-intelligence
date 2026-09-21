@@ -12,6 +12,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-09-21
+
+A cleanup release. 10,648 lines left the repository and 540 arrived. Minor rather
+than patch: an admin route and a feature were removed, and 22 dependencies left the
+install surface — more than a patch implies, even though none of it changes what a
+household does with the app.
+
+### Removed
+- 39 unreachable modules found by walking the import graph from Next.js's entry points — 33 under `components/ui/` including the unused Recharts wrapper, two byte-identical duplicates of the `hooks/` versions, `lib/supabase/proxy.ts` (no caller since the root proxy became a pass-through), two orphaned util modules with their tests, and `styles/globals.css`.
+- 22 dependencies whose only consumers were those files, among them every Radix package behind a deleted component, `react-hook-form` (imported by nothing), and `tailwindcss-animate` (a v3-era leftover; the CSS imports `tw-animate-css`).
+- 490 lines of documentation teaching patterns the project rejected: a React Hook Form tutorial using packages that no longer install, and a state-management example recommending Zustand, which the architecture doc separately explains the project does not use.
+- 25 troubleshooting entries that were generic programming advice, and two that had stopped being true.
+- `/admin/sistema/tri-swiss`, the live component sample. It served development only but shipped to every household instance and to the public demo. What it demonstrated moved to the design reference.
+- Five documents from `docs/`, 2168 lines, all finished plans or duplicated guidance — including a 693-line third copy of the agent instructions that nothing loads. `docs/README.md` indexes what remains and names each removal with the commands to restore it from git history.
+- The README footer version line. It was the fourth place the version lived and the one that went stale, sitting on 0.30.0 while the app reported 0.31.0. Three places beat four and a checklist.
+- `NEXT_PUBLIC_SITE_URL`, documented in five places and read by none since `getRedirectUrl` went with email confirmation in 0.30.0.
+- Four superseded components (`settings-general`, `settings-transactions`, `veraz-alert`, `creator-badge`) and five v0 placeholder assets, each confirmed to have a live replacement.
+- The CSV **import** feature — `lib/actions/import.ts` and `lib/csv-parser.ts` — and its README bullet. The code was intact and had been maintained as recently as PR #96, but its UI entry point had gone missing and nothing could reach it. Lux confirmed there are no plans to bring it back, so it goes rather than lingering as working code nobody can run. CSV **export** is unaffected: `app/api/export/route.ts` builds its own output and never used the parser.
+
+### Added
+- `scripts/validate-agent-parity.mjs`, run by `pnpm lint`: `CLAUDE.md` and `AGENTS.md` can no longer diverge in a merge. It names the first differing line.
+- `docs/README.md`, an index of the documentation.
+
+### Fixed
+- Both agent files claimed no `.env.example` exists. It does, and the README tells you to copy it.
+- The release checklist named two of the version's locations.
+- `docs/02-architecture.md` and `docs/03-database-schema.md` both linked an `05-api-reference.md` that was never written. Every relative markdown link in the repository now resolves.
+
+
 ## [0.31.1] - 2026-09-21
 
 Label work in the sidebar. Nothing about what the app does changes; what changes is
@@ -204,7 +233,7 @@ release changes what a household instance does.
 ## [0.23.0] "El Doble Filo" - 2026-07-31
 
 ### New
-- **Inversiones duales (Dual Investments)** — Nuevo producto estructurado estilo Binance en `/activos`: bloqueá una porción de una posición cripto en un contrato Sell High/Buy Low con precio strike, APY y fecha de liquidación (`dual_investments`, migraciones `20260731000001`/`20260731000002`). La liquidación es siempre una carga manual — no existe una fuente de precio de liquidación automática — e indica si el contrato se ejecutó (convirtió a la contraparte al precio strike) o no (se mantuvo en la moneda original), con la opción de auto-compound para reinvertir directamente en un nuevo ciclo del mismo par. Las tres RPCs nuevas (`apply_dual_investment_open/settle/cancel`) se apartan deliberadamente del patrón de "valor absoluto precomputado" que usa el resto del módulo: calculan el delta contra la fila recién bloqueada con `SELECT ... FOR UPDATE`, en vez de contra un valor leído antes de tomar el lock, eliminando la ventana de "lost update" que un diseño de comparar-y-canjear hubiera dejado abierta. El valor bloqueado se pliega simétricamente (costo y valor) en `deriveInvestmentData()`, por lo que el snapshot diario, el resumen de cartera y el detalle nunca pueden divergir entre sí, y se expone por separado como "Bloqueado en inversiones duales" sin duplicarse en el total general. Ver `docs/16-investments-module-design.md` §15.
+- **Inversiones duales (Dual Investments)** — Nuevo producto estructurado estilo Binance en `/activos`: bloqueá una porción de una posición cripto en un contrato Sell High/Buy Low con precio strike, APY y fecha de liquidación (`dual_investments`, migraciones `20260731000001`/`20260731000002`). La liquidación es siempre una carga manual — no existe una fuente de precio de liquidación automática — e indica si el contrato se ejecutó (convirtió a la contraparte al precio strike) o no (se mantuvo en la moneda original), con la opción de auto-compound para reinvertir directamente en un nuevo ciclo del mismo par. Las tres RPCs nuevas (`apply_dual_investment_open/settle/cancel`) se apartan deliberadamente del patrón de "valor absoluto precomputado" que usa el resto del módulo: calculan el delta contra la fila recién bloqueada con `SELECT ... FOR UPDATE`, en vez de contra un valor leído antes de tomar el lock, eliminando la ventana de "lost update" que un diseño de comparar-y-canjear hubiera dejado abierta. El valor bloqueado se pliega simétricamente (costo y valor) en `deriveInvestmentData()`, por lo que el snapshot diario, el resumen de cartera y el detalle nunca pueden divergir entre sí, y se expone por separado como "Bloqueado en inversiones duales" sin duplicarse en el total general. Ver `docs/16-investments-module-design.md` §15 (retirado en 0.31.1; está en el historial de git).
 
 ## [0.22.0] "Cuentas Claras" - 2026-07-30
 
@@ -326,7 +355,7 @@ Limpieza profunda de la interfaz: campos sin uso eliminados en transacciones y c
 
 Ground-up rebuild of the Activos (investments) module on a "derive, never store"
 architecture — no state-maintaining triggers; all balances computed in server
-actions. See `docs/16-investments-module-design.md`.
+actions. See `docs/16-investments-module-design.md` (removed in 0.31.1; it is in git history).
 
 ### Added
 - **Carteras de inversión multi-moneda** — investment account type re-added; each cartera holds ARS and USD cash simultaneously (derived from transfers + movements). Create with opening cash, edit, delete (cascades positions/movements; deposit/withdraw transfers nulled via `ON DELETE SET NULL`). Excluded from the global balance and the `/cuentas` list.
