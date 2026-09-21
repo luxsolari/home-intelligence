@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
-import { toLocalDateString } from "@/lib/utils"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { NextRequest } from "next/server"
 
@@ -140,7 +141,7 @@ export async function GET(request: NextRequest) {
   }
 
   const type = request.nextUrl.searchParams.get("type") ?? "transactions"
-  const date = toLocalDateString(new Date())
+  const date = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
 
   try {
     let csv: string
