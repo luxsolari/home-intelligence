@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Dropped "El hogar que vas a ver no existe" from the login page's demo block. The banner directly above it already reads "datos ficticios", so the same screen said it twice.
+- Renamed the sidebar's environment badge: **Producción → Live**, **Previa → Preview**, **Local** unchanged. All four badges (including **Demo**) now share one shape, height and typographic treatment, and differ only in fill: solid for the two where the figures are not the reader's own (red for demo, dark for live), outlined for preview and local. The badge also gained `shrink-0`, so it is never the flex item that gives way. `Producción` was the widest label by a distance and left the badge sitting 16px *inside* the wordmark's column on an `xl` sidebar; `Live` puts it 28px clear. Nothing was ever clipped — the crowding was the complaint, and it is measured rather than eyeballed.
 
 ## [0.31.0] - 2026-09-21
 

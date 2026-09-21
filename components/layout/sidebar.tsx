@@ -79,23 +79,46 @@ function NavigationLink({ item, pathname, onNavigate, active: activeOverride }: 
   )
 }
 
+/**
+ * One shape for every environment, so the badge occupies the same corner of the
+ * masthead whichever instance you are looking at. The labels are deliberately
+ * short English words — the one place in this Spanish UI where that holds —
+ * because they are developer-facing operational markers, and because a long
+ * label ("Producción") was wide enough to crowd the wordmark beside it.
+ *
+ * Fill carries the warning: solid means the figures are not yours to trust —
+ * red because they are invented, dark because they are someone's real money.
+ * The outlined pair are the environments where nothing is at stake.
+ */
+const ENVIRONMENT_BADGES = {
+  demo: { label: "Demo", className: "border-[#8a0303] bg-[#8a0303] font-bold text-white" },
+  live: { label: "Live", className: "border-foreground bg-foreground font-bold text-background" },
+  preview: { label: "Preview", className: "border-dashed border-foreground/40 text-muted-foreground" },
+  local: { label: "Local", className: "border-dashed border-foreground/40 text-muted-foreground" },
+} as const
+
 function EnvironmentBadge({ env }: { env: AppEnvironment }) {
   // The demo deploys as a production Vercel environment, so without this it
-  // labels itself "Producción" — true of the deployment, misleading about the
-  // data. Demo wins, and it is the one label worth shouting.
-  if (isDemoMode()) {
-    return (
-      <span className="border border-[#8a0303] bg-[#8a0303] px-2 py-1 font-mono text-[0.6rem] font-bold tracking-[0.16em] text-white uppercase">
-        Demo
-      </span>
-    )
-  }
-
-  const label = env === "production" ? "Producción" : env === "preview" ? "Previa" : "Local"
+  // labels itself "Live" — true of the deployment, misleading about the data.
+  // Demo wins, and it is the one label worth shouting.
+  const variant = isDemoMode()
+    ? ENVIRONMENT_BADGES.demo
+    : env === "production"
+      ? ENVIRONMENT_BADGES.live
+      : env === "preview"
+        ? ENVIRONMENT_BADGES.preview
+        : ENVIRONMENT_BADGES.local
 
   return (
-    <span className="border border-dashed border-foreground/40 px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-muted-foreground">
-      {label}
+    <span
+      className={cn(
+        // shrink-0 matches the version span in the footer below: the badge is a
+        // flex sibling of the wordmark, and it should not be the one that gives.
+        "shrink-0 border px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em]",
+        variant.className,
+      )}
+    >
+      {variant.label}
     </span>
   )
 }

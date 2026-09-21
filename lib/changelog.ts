@@ -34,7 +34,7 @@ export const CHANGELOG: ChangelogVersion[] = [
         type: "improved",
         title: "La demo se anuncia desde la primera pantalla",
         description:
-          "Antes el cartel de demo aparecía recién después de entrar, así que la pantalla de login no decía nada y tampoco daba la cuenta con la que se entra. Ahora hay una banda roja en todas las pantallas de acceso, el login muestra la cuenta y la clave, y el sidebar dice DEMO donde una instancia normal dice Producción.",
+          "Antes el cartel de demo aparecía recién después de entrar, así que la pantalla de login no decía nada y tampoco daba la cuenta con la que se entra. Ahora hay una banda roja en todas las pantallas de acceso, el login muestra la cuenta y la clave, y el sidebar dice DEMO donde una instancia normal dice en qué entorno corre.",
       },
       {
         type: "improved",
