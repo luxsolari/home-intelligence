@@ -1,5 +1,27 @@
 # Journal
 
+## 2026-09-21 — 0.33.0, "Una Sola Cara"
+
+- Changed: version bumped to **0.33.0** in the three places — `package.json`, `APP_VERSION` plus a new entry in `lib/changelog.ts`, and the `CHANGELOG.md` heading.
+- **Minor rather than patch, and the commit carrying it is typed `fix:`.** The literal mapping in CLAUDE.md would make this 0.32.1. Taking the minor anyway: the favicon changes for every user — browser tab, bookmark, phone home screen — and `pnpm icons` is a new command. Lux named 0.33.0 when asking for the release, which settles it, but the reasoning is recorded because the commit type and the version disagree and the next reader deserves to know that was deliberate.
+- **The bump does real work here rather than being bookkeeping.** `lib/favicon.ts` cache-busts every icon URL with `?v=${APP_VERSION}`, so shipping the new mark without bumping would leave browsers serving the house pictogram from cache. This is the one release where forgetting the version would have silently undone the change it ships.
+- The in-app entry warns that a saved bookmark may keep the old icon until the browser re-requests it, which is true and is the one thing a household user might notice and wonder about.
+- No migrations in the range, verified against `supabase/migrations/`.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md.
+
+## 2026-09-21 — One logo, and a docs tree I had walked straight past
+
+- Closed the logo divergence. The sidebar showed the `HI` ledger monogram; the favicon — the browser tab, the bookmark, the phone home screen — showed an unrelated house-with-bars pictogram in `#8b2e2e`, a red found nowhere in the palette. They diverged because **nothing generated one from the other**, so `scripts/generate-icons.mjs` (`pnpm icons`) is now that missing link: one block of geometry, four files out.
+- **The favicon is a reduced mark, and rendering decided that rather than taste.** I built three candidates and looked at them at 64, 32 and 16. The full monogram — frame, crosshair, register tick — is unreadable at 16px, which is the size a favicon is actually seen at. A stripped version with the `I`'s serifs kept reads cleanly; a further-stripped one with the `I` as a plain bar reads marginally better still but stops being the mark. Took the middle one.
+- Colour inverts against the **browser chrome**, not the app's theme: light chrome gets a dark plate. That is what the old favicon did and it is right — a favicon lives in someone else's furniture. `apple-icon.png` is now a full-bleed square, because iOS masks its own corners and the old file baked rounded ones in, getting rounded twice.
+- **Corrected the kit I had already handed over.** `Brand/icon-app.svg` shipped as the framed version, which is the one that fails at 16px. Regenerated, and its README now states the reduction as a rule rather than leaving the next person to rediscover it.
+- **Found by accident, and it is the second time today I made the same class of mistake.** `docs/superpowers/` holds 30 files and **16,052 lines** of implementation plans and design specs for features that all shipped — member permissions, request notifications, the Activos redesign, projection KPIs, the dashboard KPI row, the environment badge, the very favicon I was replacing. My 0.32.0 prune claimed to have swept the documentation and never saw them, because it ran `ls docs/*.md` and did not recurse. Earlier the same day I checked the architecture map against *directories* and missed a stale *file*. Both times the check was narrower than the claim I made from it.
+- **Ruled out keeping any of it.** These are brainstorm-plan-implement artifacts. Once the feature exists the code is the truth and the plan is history, which is what git is for. `docs/README.md` records the removal with the command that brings any of them back. `docs/` is now 11 files and an images folder.
+- The 29 remaining `components/ui/` files: **all reachable, nothing left to remove**, and nothing else in the tree is unreachable either. The shadcn surface went 62 → 29 in 0.32.0 and every survivor is used.
+- **A bug in my own analysis, caught because the output was implausible.** The first reachability run reported `app/layout.tsx` as unreachable, which cannot be true. My entry-point regex required a directory segment between `app/` and the filename, so the root layout and everything it imports were never walked. The 0.32.0 run had it as an explicit entry and was sound; this run had dropped it. Fixed, re-run, and the answer changed from "2 dead" to "0 dead".
+- Verified: typecheck, lint with both guards, 233 tests, a full build, every relative markdown link resolving, and the icons inspected at 16, 32 and 180 rather than assumed from the generator's log.
+- Files that matter: scripts/generate-icons.mjs, public/icon.svg, public/*.png, docs/README.md, package.json.
+
 ## 2026-09-21 — 0.32.0, "Limpieza de Primavera"
 
 - Changed: version bumped to **0.32.0** in the three places it now lives — `package.json`, `APP_VERSION` and a new entry in `lib/changelog.ts`, and the `CHANGELOG.md` heading. The fourth place, the README footer, was removed earlier today precisely so this would be a three-step job.

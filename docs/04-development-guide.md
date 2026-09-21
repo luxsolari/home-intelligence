@@ -568,8 +568,7 @@ await supabase.from('profiles').delete()  // Mejor, usa RLS
 
 Configuración global (tabla `settings`, admin-only vía `upsertGlobalSetting`/`getGlobalSetting`).
 Un único modelo aplica a ingresos y gastos: Ahorro estimado y Gasto estimado son
-dos vistas de la misma proyección, no configuraciones independientes. Ver
-`docs/superpowers/specs/2026-08-07-projection-kpis-rework-design.md`.
+dos vistas de la misma proyección, no configuraciones independientes.
 
 - `projection_model`: `prorated_current` | `actual_to_date` | `last_month` (default `prorated_current`)
 - `projection_sensitivity`: `conservative` | `normal` | `aggressive` (default `normal`)
