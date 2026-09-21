@@ -1,5 +1,17 @@
 # Journal
 
+## 2026-09-21 — The architecture map cut to orientation
+
+- Changed: `AGENTS.md`'s `## Project Structure` block goes from a 61-line transcription of the tree to 11 lines naming the eight top-level directories, `proxy.ts`, and what each is for. `AGENTS.md` is 443 lines, down 70 and up 19 in this commit. Lux asked for top-level orientation only, after the guard on it was pruned in the previous commit.
+- **The long map had already drifted, which retires the last argument for it.** It omitted `app/about/` — a real route, the in-app changelog — and the entire `public/` directory, where the icons and the backdrop images live. Two omissions in a block whose stated value was that it had been "tested against the real tree", and the pruned filename check could not have caught either, because both are directories. That is the third distinct way this map has been wrong while claiming otherwise.
+- **What was actually lost is filenames, and that was the right thing to lose.** Audited each name the old block carried against the rest of the file: the three Supabase clients, `date-utils.ts`, `types.ts`, `validate-date-contract.mjs`, `timezone-context.tsx`, `auto-sync-on-load.tsx`, `privacy-toggle.tsx`, `settings.ts` and `data-scope.ts` are all still named in their own sections. `projections.ts`, `server-error-utils.ts`, `config.toml` and `use-toast.ts` lost their filename but kept their guidance — `logServerError()`/`logClientError()` and `toast()` are still prescribed in Conventions, which is what an agent needs; the file is one grep away.
+- **One thing genuinely lost its last mention and was restored properly.** `cn()` from `lib/utils.ts` appeared nowhere else — the two surviving `utils.ts` hits are both `date-utils.ts`. It went back as a bullet in `### Styling`, next to the Tailwind and cva guidance, rather than as a line in a map. Guidance belongs in the conventions; only orientation belongs in the block.
+- **Also trimmed the prose above the block.** The previous commit left a paragraph reciting the pruned check's coverage numbers. Forensics belong in this log and the changelog, not in the file every agent loads on every task, so it is now two sentences: the block is orientation, glob the tree when a path matters, the reasoning is in `CHANGELOG.md` and here.
+- **Verified:** every one of the 16 paths the new block names checked against disk, all present. `pnpm lint` green, `pnpm typecheck` 0, `pnpm test` 233/233. My first verification script was wrong — it matched relative path fragments without their parents and flagged `shadcn/` from "shadcn/ui" as a directory — so the check was redone explicitly. Worth recording: with the lint check gone, verifying this block is a manual step, and a sloppy manual step is how the drift got in.
+- **Noticed, not touched:** `lib/12-auto-sync-fixes.md` is a stray document sitting in `lib/`, against this file's own rule that all docs live in `docs/`. Its `12-` prefix matches the `docs/NN-` convention, so it looks like an orphan from the docs tree. Raised with Lux rather than pruned unasked.
+- Open: the stray `lib/` document. Rides PR #136.
+- Files that matter: AGENTS.md, CHANGELOG.md.
+
 ## 2026-09-21 — The map check audited, and pruned
 
 - Changed: `scripts/validate-agent-map.mjs` is gone, with the `pnpm lint:agents` step. `pnpm lint` is `eslint . && pnpm lint:dates` again. `AGENTS.md` now states that the Project Structure map has no guard on purpose, and that a reader who needs a specific path should glob the tree rather than trust the map.

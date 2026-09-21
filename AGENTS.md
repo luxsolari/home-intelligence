@@ -33,16 +33,14 @@ by a lint check; the fallback removed the reason for it, so it is gone. Do not
 reintroduce it — a second copy is how the two disagree. If an agent starts with
 no project instructions loaded, check that toggle first.
 
-The Project Structure map below has no automated guard, deliberately. There was
-one, and it was pruned: it validated 13 filenames out of a 61-line map, eight of
-them framework names like `layout.tsx` that cannot disappear, while the 55
-directory lines went unchecked — and with no CI in this repository it only ran
-when someone typed `pnpm lint`. It never caught anything, and it printed "project
-map matches the tree", which was a broader claim than it checked. So treat the
-map as orientation, not as a verified index: when a specific path matters, run
-`ls` or a glob against the tree, which costs seconds and is always right.
+The Project Structure block below is top-level orientation and nothing more —
+which way is up, not an index. It was a 61-line transcription of the tree with a
+lint check guarding it; both are gone, because the transcription had drifted
+(`app/about/` and all of `public/` were missing) and the check could not see that
+kind of drift. When a specific path matters, glob the tree. It costs seconds and
+it is always right. `CHANGELOG.md` and `JOURNAL.md` carry the reasoning.
 
-Use the detailed architecture map below, docs/14-date-handling-contract.md for
+Use the architecture sections below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
 for actual commands and dependencies. Treat old plans as historical context,
 not authorization to add features. When current personal priorities matter,
@@ -86,67 +84,18 @@ pnpm test:watch     # Watch mode tests
 ## Project Structure
 
 ```
-app/                          # Next.js App Router
-  (dashboard)/                # Route group - all protected pages
-    layout.tsx                # Dashboard layout (sidebar, header, auth check)
-    page.tsx                  # Home dashboard (/)
-    activos/                  # Investment carteras (/activos, /activos/[id])
-    admin/                    # Admin section with own layout
-      permisos/               # Member permissions (/admin/permisos)
-      sistema/                # System settings incl. projections (/admin/sistema)
-      solicitudes/            # Pending deletion requests (/admin/solicitudes)
-      usuarios/               # User management (/admin/usuarios)
-    balance-anual/            # Annual balance (/balance-anual)
-    balance-mensual/          # Monthly balance (/balance-mensual)
-    balances/                 # Balances overview (/balances)
-    configuracion/            # Settings (/configuracion)
-    cotizaciones/             # Exchange rates (/cotizaciones)
-    cuentas/                  # Accounts (/cuentas, /cuentas/[id])
-    perfil/                   # User profile (/perfil)
-    proyecciones/             # Projections (/proyecciones)
-    solicitudes/              # Member-facing deletion requests (/solicitudes)
-    suscripciones/            # Subscriptions (/suscripciones)
-    transacciones/            # Transactions (/transacciones)
-  api/                        # API routes
-    cotizaciones/             # Exchange rate endpoints (+ crypto/ sub-routes)
-    dashboard/top-transactions/
-    export/                   # Data export (POST)
-    notifications/
-    sync/                     # Price sync endpoints (all-prices, crypto-prices, exchange-rates)
-    transactions/[id]/        # Single transaction CRUD
-  auth/                       # Auth pages (login, sign-up, setup, callback, error)
-components/
-  ui/                         # shadcn/ui components (copy-paste, not npm)
-  activos/                    # Investment cartera + asset components
-  admin/                      # Admin components
-  balance/                    # Balance tables/selectors
-  configuracion/              # Settings tabs
-  cotizaciones/               # Exchange rate components
-  cuentas/                    # Account form/list components
-  dashboard/                  # Dashboard widgets
-  financial/                  # Shared financial display components
-  layout/                     # Sidebar, header, notifications
-  perfil/                     # Profile form, avatar cropper
-  providers/                  # TimezoneProvider, theme, time-format contexts
-  proyecciones/               # Projection components
-  solicitudes/                # Deletion-request components
-  suscripciones/              # Subscription components
-  sync/                       # Auto-sync on load
-  transactions/               # Transaction form, table, filters
-lib/
-  actions/                    # Server Action modules (the main business logic layer)
-  supabase/                   # 3 Supabase clients: server.ts, client.ts, admin.ts
-  types.ts                    # All TypeScript interfaces
-  date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
-  projections.ts              # Financial projection calculations
-  server-error-utils.ts       # Error logging utilities
-  utils.ts                    # cn() function + badge/color style utilities
-hooks/                        # use-toast.ts
-scripts/                      # Dev tooling scripts (e.g. validate-date-contract.mjs)
-supabase/                     # Supabase CLI config and migrations
-  config.toml                 # Local stack configuration
-  migrations/                 # SQL migration files (Supabase CLI format, timestamp-named)
-docs/                         # Comprehensive documentation (see below)
+app/            # Next.js App Router. (dashboard)/ is the protected route group,
+                # authenticated at the layout level; api/ the route handlers;
+                # auth/ login, sign-up and first-run; about/ the in-app changelog
+components/     # One directory per feature area, plus ui/ for the shadcn/ui copies
+lib/            # The business-logic layer. actions/ holds the Server Actions;
+                # alongside it, helper modules each with their *.test.ts beside them
+hooks/          # React hooks
+public/         # Static assets served from the root (icons, backdrops)
+scripts/        # Dev tooling, invoked through package.json
+supabase/       # CLI config and timestamp-named migrations
+docs/           # Documentation — docs/README.md indexes it
+proxy.ts        # Next.js 16's middleware. Deliberately a pass-through; see Auth Guards
 ```
 
 ## Architecture Patterns
@@ -318,7 +267,7 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 
 ### Styling
 - **Responsive-first**: Design adapts gracefully across the full screen-size spectrum — large desktop monitors, laptops, small notebooks, tablets, and mobile phones. No layout should be designed exclusively for one screen size.
-- Use Tailwind utility classes
+- Use Tailwind utility classes, merged with `cn()` from `lib/utils.ts`, which also holds the badge and colour style helpers
 - Semantic tokens: `bg-card`, `text-foreground`, `border-border`
 - Use `class-variance-authority` (cva) for component variants
 - shadcn/ui components are copy-pasted (not npm installed) in `components/ui/`
