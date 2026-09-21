@@ -33,10 +33,14 @@ by a lint check; the fallback removed the reason for it, so it is gone. Do not
 reintroduce it — a second copy is how the two disagree. If an agent starts with
 no project instructions loaded, check that toggle first.
 
-`pnpm lint` still checks one thing here, and it is not parity: the Project
-Structure map below must name files that exist. `scripts/validate-agent-map.mjs`
-fails when one of them does not, because a map that sends a reader to a deleted
-file is worse than no map. Run `pnpm lint:agents` to check just that.
+The Project Structure map below has no automated guard, deliberately. There was
+one, and it was pruned: it validated 13 filenames out of a 61-line map, eight of
+them framework names like `layout.tsx` that cannot disappear, while the 55
+directory lines went unchecked — and with no CI in this repository it only ran
+when someone typed `pnpm lint`. It never caught anything, and it printed "project
+map matches the tree", which was a broader claim than it checked. So treat the
+map as orientation, not as a verified index: when a specific path matters, run
+`ls` or a glob against the tree, which costs seconds and is always right.
 
 Use the detailed architecture map below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
@@ -75,7 +79,7 @@ pnpm test           # Run vitest tests
 pnpm test:watch     # Watch mode tests
 ```
 
-> **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates && pnpm lint:agents`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
+> **`pnpm lint` does not type check.** It is `eslint . && pnpm lint:dates`. Type errors are caught by `pnpm typecheck` (fast) or `pnpm build` (slow). Run `pnpm typecheck` before every commit that touches a `.ts`/`.tsx` file — a passing lint proves nothing about types.
 
 > **`pnpm typecheck` runs `next typegen` first, and that is not optional.** `next-env.d.ts` is what declares the `*.webp`/`*.png` modules that `next/image` static imports rely on, plus the generated route types. Next writes it, `.gitignore` ignores it, and `tsconfig.json` includes it — so on a fresh clone it does not exist and a bare `tsc --noEmit` fails with `TS2307` on image imports that are perfectly correct. `next typegen` regenerates it in under a second without a full build. If you ever see that error, the types were not generated; do not go looking for a bug in the component.
 
