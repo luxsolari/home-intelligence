@@ -1,5 +1,15 @@
 # Journal
 
+## 2026-09-21 — The badge had no business beside the wordmark
+
+- Lux, on the badge I had just renamed and re-shaped: *"the placing is still a bit off"*. He was right and the earlier fix was addressing the wrong thing — I had bought clearance by shortening the labels, which treats the symptom. The masthead's wordmark is two lines with an unbreakable `INTELLIGENCE` on the second; at `w-64` that leaves no width for any label, so every label length is a compromise and a longer one would reopen it.
+- Rendered four placements against the real component rather than describing them — beside the wordmark (today), on the decorative rule below it, a full-width band, and in the footer — across Live/Preview/Demo, light and dark. He picked the footer, restructured: household name on its own line, then `v0.31.0 · ENVIRONMENT` as two chips.
+- Changed: `EnvironmentBadge` moved to the footer and the masthead row collapsed back to just the wordmark link. The version, which was a bare span, is now a chip sharing `BADGE_BASE` with the environment. Two answers to "which instance is this" sitting together is better than having them at opposite ends of the sidebar.
+- Then, from him: **Preview red and noticeable, Local neutral.** This is the better semantics and it is not a matter of taste — CLAUDE.md records that on the Supabase hobby plan *preview deployments use the production project*, so a throwaway branch build is reading and writing the household's real rows. Preview was the most dangerous of the four and the quietest-looking. It is now solid `--primary`; `Demo` keeps the darker `#8a0303` so the two reds stay distinguishable; `Local` alone stays dashed and muted, as the only environment where nothing is at stake.
+- Verified against Chromium at `w-64` and `xl:w-72`, all four variants, light and dark: both chips fit their row with no overflow (`scrollWidth === clientWidth`), the wordmark has 43.8px of clearance where the badge used to sit, and the demo variant renders with `NEXT_PUBLIC_DEMO_MODE=true`. Then `pnpm typecheck`, `pnpm lint` with the date guard, 246 tests.
+- Worth recording about the tooling, not the design: the throwaway preview route 404'd after I deleted and re-created it under a running dev server — Turbopack's route manifest went stale and `.next/dev/types/routes.d.ts` was left syntactically invalid, which also broke `pnpm typecheck` in a way that had nothing to do with the source. `rm -rf .next` fixes both. Also: a folder whose name starts with `_` is a Next.js **private folder** and is never routed, which is why the first attempt at `app/(x)/__badge/` 404'd.
+- Files that matter: components/layout/sidebar.tsx, CHANGELOG.md.
+
 ## 2026-09-21 — The environment badge, measured rather than eyeballed
 
 - Asked by Lux: give the environment badges the same placement treatment as the demo one, and rename **Production → Live**, **Preview → Preview**, **Local development instance → Local**.
