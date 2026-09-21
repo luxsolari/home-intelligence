@@ -248,43 +248,56 @@ The write guard was verified as a mechanism rather than observed green: removing
 
 ---
 
-## TD-005 — The household timezone cannot be changed after first-run setup
+## TD-005 — The household timezone could not be changed after first-run setup — **RESOLVED**
 
 **Area:** Settings UI
 **Added:** 2026-09-21
+**Resolved:** 2026-09-21
 **Current version:** 0.33.0+
 
-### The problem
+### What it was
 
-`components/setup/setup-wizard.tsx` is the **only** component in the codebase that touches
+`components/setup/setup-wizard.tsx` was the only component in the codebase that touched
 `user_timezone` — confirmed by grepping `components/` for `COMMON_TIMEZONES`, `TIMEZONE_KEY` and
-`user_timezone`. The setting is written once, during first run, and there is no control anywhere in
-Configuración or the admin section to change it afterwards.
+`user_timezone`. The setting was written once, during first run, with no control anywhere to change
+it afterwards. `docs/14-date-handling-contract.md` claimed it was "Set via Configuración → General",
+which was not true and has been corrected.
 
-`docs/14-date-handling-contract.md` claimed it was "Set via Configuración → General", which was not
-true and has been corrected.
+After TD-002 and TD-003 that setting decides the date on every rate, price and valuation snapshot,
+so picking wrong at first run mattered more than it used to.
 
-So a household that picks the wrong zone in the wizard is stuck with it. After TD-002 and TD-003
-that setting now decides the date on every rate, price and valuation snapshot, which makes getting
-it wrong more consequential than it used to be.
+### What was done
 
-### Preferred approach
+A timezone `<Select>` over `COMMON_TIMEZONES` in **Admin → Sistema → General**, beside the
+household name, writing through `upsertGlobalSetting(TIMEZONE_KEY, …)` — which validates the value
+as a real IANA zone as of TD-004, so a bad one returns an error rather than being stored. Admin-only
+by virtue of living behind `app/(dashboard)/admin/layout.tsx`'s role check and
+`upsertGlobalSetting`'s own admin guard.
 
-A timezone `<Select>` over `COMMON_TIMEZONES` in the admin settings area, next to the household
-name in `components/admin/settings-sistema.tsx`, writing through `upsertGlobalSetting(TIMEZONE_KEY,
-…)` — which validates the value as of TD-004. Admin-only, to match the household-global nature of
-the setting.
+Three details that were not obvious from the entry:
 
-Worth deciding at the same time: whether changing the zone should offer to re-date existing
-date-only rows, or leave history as it was recorded. Leaving it is probably right, for the same
-reason TD-002 left its future-dated rows alone.
+- **The page passes the GLOBAL value, not `settings.user_timezone`.** `getSettingsMap()` layers a
+  per-user override on top, and this control edits the household setting that date-only values are
+  recorded against. Showing the merged value would let an admin with an override edit a number they
+  could not see. The page reads `getGlobalSetting(TIMEZONE_KEY)` explicitly, matching how
+  `householdName` is already handled.
+- **`router.refresh()` after a successful save.** `app/(dashboard)/layout.tsx` reads the timezone
+  server-side and feeds `TimezoneProvider`, so without a refresh the UI would keep formatting in the
+  old zone until the next navigation. Same reasoning as the household-name control's existing
+  comment.
+- **A valid zone outside the curated list renders honestly.** TD-004 validates against `Intl`, not
+  against `COMMON_TIMEZONES`, so the API accepts any real zone. If the stored value is not on the
+  list the control appends it as an explicit "configurada fuera de la lista" option rather than
+  rendering blank, which would have left an admin unable to see what was actually set.
 
-### Why it is deferred
+### Decided: existing rows are not re-dated
 
-It is a feature, not a defect in existing behaviour, and it was found while fixing the validation
-rather than requested. Nothing is broken today for a household that picked correctly.
+The entry flagged this as an open question. Changing the zone leaves every stored date-only value
+as it was recorded, and the confirmation toast says so. Same reasoning as TD-002's decision not to
+touch its future-dated rows: a date that cannot be verified against its source is not worth
+rewriting, and the history is a record of what the application believed at the time.
 
-### Triggers for doing it
+### Not covered
 
-Any of: a household picks the wrong zone at first run; the app is offered to anyone outside
-Argentina; or the admin settings area gets worked on for another reason.
+Display still follows the per-user override while recording follows the global — see the date
+contract's Timezone Architecture section. That asymmetry is deliberate and predates this work.
