@@ -47,7 +47,6 @@ reinicia sola cada hora.
 - 📈 **Cotizaciones en Tiempo Real** - Integración con APIs de tipos de cambio
 - 💳 **Seguimiento de Suscripciones** - Control de servicios recurrentes
 - 🏦 **Gestión de Activos** - Inversiones, cripto, ahorros
-- 📥 **Importación de Datos** - Carga masiva desde CSV
 - 👥 **Multi-Usuario** - Roles de administrador, miembro y espectador, con alta sólo por invitación
 - 🔐 **Autenticación Segura** - Powered by Supabase Auth
 - 🎨 **Temas Personalizables** - Modo claro/oscuro
@@ -59,33 +58,13 @@ reinicia sola cada hora.
 - **Backend**: Supabase (PostgreSQL + Auth + RLS)
 - **Deployment**: Vercel
 - **State Management**: SWR para data fetching
-- **Forms**: React Hook Form + Zod
+- **Formularios**: estado de React + Server Actions; Zod valida del lado del servidor
 - **Charts**: Recharts
 
 ## 📚 Documentación
 
-Documentación completa disponible en [`/docs`](./docs):
-
-### Para Desarrolladores
-
-- [Guía de Inicio Rápido](./docs/01-getting-started.md)
-- [Arquitectura del Sistema](./docs/02-architecture.md)
-- [Esquema de Base de Datos](./docs/03-database-schema.md)
-- [Guía de Desarrollo](./docs/04-development-guide.md)
-- [Migraciones de Base de Datos](./docs/05-database-migrations.md)
-- [Migración 006 - Savings Transfers](./docs/06-migration-006-savings-transfers.md)
-- [Contrato de Manejo de Fechas](./docs/14-date-handling-contract.md)
-- [Plan de Rework de Historial de Sync](./docs/13-sync-history-rework-plan.md)
-
-### Para Agentes de IA
-
-- [Instrucciones para IA](./docs/08-ai-instructions.md)
-- [Contexto del Proyecto](./docs/09-project-context.md)
-
-### Recursos Adicionales
-
-- [Notas de Versión](./docs/11-release-notes.md)
-- [Troubleshooting](./docs/10-troubleshooting.md)
+Índice completo en [`docs/`](./docs/README.md) — inicio rápido, arquitectura,
+esquema, migraciones, contrato de fechas y troubleshooting.
 
 ## 🚀 Inicio Rápido
 
@@ -191,74 +170,6 @@ no el estado vacío. Después entrás con cualquiera de estas cuentas
 > aleatoria que no se imprime en ningún lado: en una demo pública la única
 > credencial publicable es la del `viewer`.
 
-### Capturas
-
-Las capturas de `docs/images/` se generan con un script, no a mano: se pudren en
-cuanto la interfaz se mueve, y regenerarlas tiene que ser un comando o no pasa.
-
-```bash
-npx playwright install chromium   # una sola vez
-pnpm dev                          # en otra terminal
-pnpm screenshots
-```
-
-Recorre las pantallas principales en dos tamaños (1440×960 y 390×844) y en tema
-claro y oscuro, con locale `es-AR` y la zona horaria de Buenos Aires fijos para
-que las tandas sean comparables entre sí. Desactiva el modo privacidad antes del
-primer pintado — si no, sale todo borroso.
-
-Acepta `--theme`, `--viewport`, `--only`, `--url`, `--email`, `--password` y
-`--scale`; por ejemplo `pnpm screenshots --only=dashboard,activos --theme=dark`.
-El `--scale` es el device pixel ratio y viene en 1: a 1440 de ancho ya alcanza
-para un README, y el 2 cuadruplica los bytes que quedan en el historial de git
-en cada regeneración. Para impresión o zoom, `--scale=2`.
-
-`docs/images/` no guarda las 44 capturas que produce una corrida completa, sino
-las que el README usa. El resto se regenera con el mismo comando cuando hagan
-falta; que `git status` las muestre como sin seguimiento es lo esperado.
-
-> En imágenes de CI o sandboxes que ya traen Chromium con otro número de build,
-> `PLAYWRIGHT_CHROMIUM_EXECUTABLE` apunta el script a ese binario en vez de al
-> que administra Playwright.
-
-## 🏗️ Estructura del Proyecto
-
-```
-home-intelligence/
-├── app/                 # Next.js App Router
-│   ├── (dashboard)/    # Rutas protegidas
-│   └── auth/           # Autenticación
-├── components/         # Componentes React
-│   ├── ui/            # shadcn/ui components
-│   └── [feature]/     # Feature components
-├── lib/               # Lógica de negocio
-│   ├── actions/       # Server Actions
-│   ├── supabase/      # Clientes Supabase
-│   └── types.ts       # TypeScript types
-├── scripts/           # Herramientas de desarrollo
-├── supabase/
-│   └── migrations/    # Migraciones SQL (fuente de verdad del esquema)
-└── docs/              # Documentación
-```
-
-## 🔧 Comandos Disponibles
-
-```bash
-pnpm dev          # Servidor de desarrollo
-pnpm seed:demo    # Llena un stack LOCAL con un hogar de ejemplo
-pnpm screenshots  # Captura las pantallas a docs/images/ (requiere la app corriendo)
-pnpm build        # Build de producción
-pnpm start        # Servidor de producción
-pnpm typecheck    # Chequeo de tipos
-pnpm lint         # ESLint + validación del contrato de fechas
-pnpm lint:dates   # Sólo la validación del contrato de fechas
-pnpm test         # Tests (vitest)
-pnpm test:watch   # Tests en modo watch
-```
-
-> `pnpm lint` **no** chequea tipos: es `eslint . && pnpm lint:dates`. Para tipos,
-> `pnpm typecheck`. Un lint en verde no dice nada sobre si el proyecto compila.
-
 ## 🤝 Contribuir
 
 1. Fork el proyecto
@@ -271,17 +182,6 @@ pnpm test:watch   # Tests en modo watch
 branch de release, y es la que siguen tanto el deploy del hogar como la demo.
 
 Ver [Guía de Desarrollo](./docs/04-development-guide.md) para convenciones y mejores prácticas.
-
-## 🐛 Reportar Issues
-
-Si encuentras un bug o tienes una sugerencia:
-
-1. Busca en [Issues](https://github.com/luxsolari/home-intelligence/issues) existentes
-2. Si no existe, crea uno nuevo con:
-   - Descripción clara del problema
-   - Pasos para reproducir
-   - Comportamiento esperado vs actual
-   - Screenshots si aplica
 
 ## 📝 Licencia
 
@@ -302,16 +202,6 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 - **Luciano Laje (Lux Solari)** - Desarrollo inicial
 
-## 🙏 Agradecimientos
-
-- [v0.app](https://v0.app) por la plataforma de desarrollo
-- [Vercel](https://vercel.com) por el hosting
-- [Supabase](https://supabase.com) por el backend
-- [shadcn](https://ui.shadcn.com) por los componentes UI
-
----
-
-**Última actualización**: Septiembre 2026  
-**Versión**: 0.31.1
-
-*Automatically synced with [v0.app](https://v0.app) deployments*
+Construido con [v0.app](https://v0.app), desplegado en
+[Vercel](https://vercel.com), con [Supabase](https://supabase.com) detrás y
+componentes de [shadcn/ui](https://ui.shadcn.com).

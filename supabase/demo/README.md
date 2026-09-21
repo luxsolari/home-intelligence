@@ -144,7 +144,6 @@ Environment variables, on **Production** only:
 | `NEXT_PUBLIC_SUPABASE_URL` | the demo project's URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | its publishable key — RLS-bound, safe in a browser |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` |
-| `NEXT_PUBLIC_SITE_URL` | the demo's own URL, once Vercel has assigned it |
 
 All three are **Config**, not Secret. Vercel refuses to save a `NEXT_PUBLIC_*`
 variable as a secret, and it is right to: secrets are write-only, while a

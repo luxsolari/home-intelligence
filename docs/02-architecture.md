@@ -392,28 +392,11 @@ export function LiveExchangeRates() {
 }
 ```
 
-### Form Handling Pattern
+### Formularios
 
-```typescript
-"use client"
-
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
-
-const schema = z.object({
-  amount: z.number().positive(),
-  description: z.string().min(3)
-})
-
-export function FormExample() {
-  const form = useForm({
-    resolver: zodResolver(schema)
-  })
-  
-  return <form onSubmit={form.handleSubmit(onSubmit)}>...</form>
-}
-```
+Estado de React y un Server Action; sin librería de formularios. La validación
+con Zod corre dentro del action, del lado del servidor. El ejemplo completo
+está en la [Guía de desarrollo](./04-development-guide.md#formularios).
 
 ## Decisiones Arquitectónicas
 
@@ -505,5 +488,5 @@ export function FormExample() {
 ## Próximos Pasos
 
 1. Revisar [Database Schema](./03-database-schema.md) para detalles de datos
-2. Consultar [API Reference](./05-api-reference.md) para usar Server Actions
+2. Leer los módulos de `lib/actions/` para ver los Server Actions en uso
 3. Leer [Development Guide](./04-development-guide.md) para convenciones

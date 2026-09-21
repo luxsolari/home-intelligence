@@ -26,10 +26,14 @@ preserve existing user changes. Read the relevant code before trusting older
 documentation: README.md contains older version and setup information.
 
 AGENTS.md and CLAUDE.md are equivalent entry points for non-Claude and Claude
-agents. Both must contain the same instructions and detailed architecture map;
-keep their bodies identical, with only the filename in the title differing.
-Whenever either file changes, update the other in the same task and verify body
-parity. Neither file should require reading the other to obtain missing guidance.
+agents. Both carry the same instructions and detailed architecture map; their
+bodies are byte-identical and only the filename in the title differs. Edit one,
+copy it to the other in the same task. Neither file should require reading the
+other to obtain missing guidance.
+
+`pnpm lint` enforces this — `scripts/validate-agent-parity.mjs` fails on any
+divergence and names the first line that differs, so the two cannot drift apart
+in a merge. Run `pnpm lint:agents` to check just this.
 
 Use the detailed architecture map below, docs/14-date-handling-contract.md for
 date rules, and docs/TECHNICAL_DEBT.md for known gaps. Consult package.json
@@ -45,7 +49,7 @@ Family finance management web app for the Argentine market with multi-currency s
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss` plugin), shadcn/ui ("new-york" style, copy-paste components)
 - **Backend**: Supabase (PostgreSQL + Auth + RLS)
 - **Data Fetching**: SWR for client-side caching
-- **Forms**: React Hook Form + Zod validation
+- **Forms**: React state and Server Actions; Zod validates server-side
 - **Charts**: Recharts
 - **Fonts**: Space Grotesk (sans-serif) + Space Mono (monospace) via Google Fonts
 - **Icons**: Lucide React
@@ -122,14 +126,13 @@ components/
   transactions/               # Transaction form, table, filters
 lib/
   actions/                    # Server Action modules (the main business logic layer)
-  supabase/                   # 4 Supabase clients: server.ts, client.ts, admin.ts, proxy.ts
+  supabase/                   # 3 Supabase clients: server.ts, client.ts, admin.ts
   types.ts                    # All TypeScript interfaces
   date-utils.ts               # Timezone-aware date helpers (critical - see Date Handling)
-  csv-parser.ts               # CSV import parsing
   projections.ts              # Financial projection calculations
   server-error-utils.ts       # Error logging utilities
   utils.ts                    # cn() function + badge/color style utilities
-hooks/                        # use-mobile.ts, use-toast.ts
+hooks/                        # use-toast.ts
 scripts/                      # Dev tooling scripts (e.g. validate-date-contract.mjs)
 supabase/                     # Supabase CLI config and migrations
   config.toml                 # Local stack configuration
@@ -164,7 +167,6 @@ Key-value store in `settings` table. Access via `lib/actions/settings.ts`:
 - `lib/supabase/server.ts` - Server-side client (uses cookies, respects RLS). **Use this by default.**
 - `lib/supabase/client.ts` - Browser client (singleton). For client components only.
 - `lib/supabase/admin.ts` - Service role client (bypasses RLS). **Admin operations only. Never expose to client.**
-- `lib/supabase/proxy.ts` - Proxy variant.
 
 ### State Management
 No Redux/Zustand. Use:
@@ -328,9 +330,15 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 > that split exists; if a change feels breaking enough to want the major, raise
 > it rather than taking it. A user-visible behaviour change in an app with no
 > API consumers is a `feat`, not a `feat!`.
-- **Before every PR**:
-  1. Update `lib/changelog.ts` (bump `APP_VERSION`, add entry to top of `CHANGELOG`) and sync `package.json` version to match
-  2. Update `CHANGELOG.md` (project root) following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions — add entry under `[Unreleased]` or a new version heading
+- **Before every PR**: add an entry to `CHANGELOG.md` under `[Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+- **When cutting a release**, the version lives in **three** places and all three must agree:
+  1. `version` in `package.json`
+  2. `APP_VERSION` in `lib/changelog.ts`, plus a new entry at the top of that file's `CHANGELOG` array
+  3. The `## [Unreleased]` heading in `CHANGELOG.md`, closed as `## [x.y.z] - YYYY-MM-DD` with a fresh empty `[Unreleased]` above it
+
+  There used to be a fourth — a `**Versión**:` line in the README footer — and it is the one that went stale, sitting on 0.30.0 while the app reported 0.31.0. It was removed in 0.31.1 rather than documented: a version a reader can get from `/about`, the changelog or `package.json` is not worth a fourth place to forget. Do not reintroduce it.
+
+  `pnpm typecheck` prints the `package.json` version, which is a free check that at least that one took. `docs/11-release-notes.md` has the full procedure.
 - **Branching**: `develop` is the default branch and where work lands. Feature
   branches start from it, PRs target it, and its Vercel previews are where
   changes get tested. `main` is the release branch: `develop` merges into it
@@ -351,16 +359,15 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - Use `createClient()` (server) by default, `createAdminClient()` only for auth/admin ops
 
 ## Environment Variables
-No `.env.example` file exists. `.env.local` is gitignored and must be created manually on each machine.
+`.env.example` is the reference — it documents every variable and why it exists. Copy it: `cp .env.example .env.local`. `.env.local` is gitignored and must be created on each machine.
 
 > **Variable names:** the code reads `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` — **not** the `ANON_KEY`/`SERVICE_ROLE_KEY` names used in Supabase's own docs. See `lib/supabase/client.ts`, `server.ts`, `proxy.ts` and `admin.ts`. Using the Supabase-documented names produces a confusing runtime failure, because the client is constructed with `undefined` as its key.
 
-**For local development** — get values from `supabase status --output env` after starting the local stack:
+**For local development** — fill the two keys from `supabase status --output env` after starting the local stack:
 ```
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<ANON_KEY from supabase status --output env>
 SUPABASE_SECRET_KEY=<SERVICE_ROLE_KEY from supabase status --output env>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 > **JWT keys — verified working as of CLI v2.116.0:** the local stack sets `GOTRUE_JWT_VALIDMETHODS=HS256,RS256,ES256`, so the values from `supabase status -o env` work as-is — both the HS256 JWTs and the opaque `sb_publishable_`/`sb_secret_` keys, at anon and service_role privilege levels. Use them directly.
@@ -375,57 +382,25 @@ SUPABASE_SECRET_KEY                  # Secret/service-role key (server-only, byp
 ```
 
 ## Local Development Setup
-The project uses the Supabase CLI with a local Docker-based stack.
+**[`docs/01-getting-started.md`](docs/01-getting-started.md) is the single path
+to a running local stack** — prerequisites, the per-platform `DOCKER_HOST`
+table, environment variables, first run and demo data. It is one sequence, it
+is kept current, and it is what a developer and an agent should both follow.
+Do not restate it here; a second copy is how the two disagree.
 
-**macOS with Colima** — requires `DOCKER_HOST` prefix:
-```bash
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase start
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase migration up   # apply new migrations (preserves data)
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset       # wipe + replay all migrations (destroys data)
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase status
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase stop
-```
+The three facts worth carrying without opening it:
 
-**Linux with rootless Podman** — Podman's Docker-compatible socket works with the Supabase CLI:
-```bash
-systemctl --user enable --now podman.socket          # one-time, no sudo
-mkdir -p supabase/{snippets,functions,schemas}       # one-time: Podman won't auto-create bind-mount sources
-export DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"
-supabase start
-supabase status -o env
-```
-
-> Podman does not create a missing bind-mount source directory the way Docker does — it fails with `statfs ... no such file or directory` *after* applying every migration, then rolls back. The `mkdir -p` above is required, not optional. Those dirs are empty, so git ignores them.
-
-**Windows / macOS with Docker Desktop** — no prefix needed (socket auto-configured):
-```bash
-supabase start
-supabase migration up   # apply new migrations (preserves data)
-supabase db reset       # wipe + replay all migrations (destroys data)
-supabase status
-supabase stop
-```
-
-> Windows users: run these commands inside WSL2 with Docker Desktop's WSL integration enabled.
-
-**Migration files** live in `supabase/migrations/` (timestamp-named, Supabase CLI format). The legacy `scripts/` folder no longer exists — `supabase/migrations/` is the single source of truth.
-
-**Environment detection** — `lib/env.ts` exports `getAppEnvironment()` which reads `VERCEL_ENV`:
-- `"production"` — production Vercel deployment
-- `"preview"` — PR/branch Vercel deployment
-- `"development"` — local (`VERCEL_ENV` is undefined)
-
-**Environment constraints (Supabase hobby plan):**
-- Production → production Supabase project (managed via Vercel integration)
-- Preview → also uses production Supabase (no second free project available)
-- Development → local Supabase CLI stack (fully isolated)
+- **Node 20.9+.** Next.js 16 requires it; the `engines` field enforces it.
+- **`supabase start` applies every migration on a fresh checkout.** Never reach
+  for `supabase db reset` to set up — it wipes data. Use `supabase migration up`
+  to apply pending ones.
+- **The variable names are not Supabase's.** See Environment Variables below.
 
 ## Documentation
 Comprehensive docs in `docs/`:
 - `02-architecture.md` - System architecture
 - `03-database-schema.md` - Full DB schema reference
 - `04-development-guide.md` - Development conventions
-- `08-ai-instructions.md` - AI agent guidelines
 - `09-project-context.md` - Project history and decisions
 - `11-release-notes.md` - Release process and in-app changelog conventions
 - `14-date-handling-contract.md` - Timezone/date contract (critical)

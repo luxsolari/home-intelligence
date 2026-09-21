@@ -3,20 +3,20 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { Clock, Users, Lock, Settings2, Palette } from "lucide-react"
+import { Clock, Users, Lock, Settings2 } from "lucide-react"
 
 const ADMIN_TABS = [
   { key: "solicitudes", label: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
   { key: "usuarios",    label: "Usuarios",    href: "/admin/usuarios",    icon: Users },
   { key: "permisos",    label: "Permisos",    href: "/admin/permisos",    icon: Lock },
   { key: "sistema",     label: "Sistema",     href: "/admin/sistema",     icon: Settings2 },
-  { key: "diseno",      label: "Diseño",      href: "/admin/sistema/tri-swiss", icon: Palette },
 ] as const
 
 /**
- * La ruta activa es la coincidencia más larga, no la primera: `/admin/sistema`
- * es prefijo de `/admin/sistema/tri-swiss`, así que un `startsWith` suelto
- * marcaría las dos entradas a la vez.
+ * La ruta activa es la coincidencia más larga, no la primera. Hoy ninguna
+ * entrada es prefijo de otra, pero en cuanto una lo sea —una subruta de
+ * `/admin/sistema`, por ejemplo— un `startsWith` suelto marcaría las dos a la
+ * vez. Tres líneas que evitan ese error cuando reaparezca.
  */
 function getActiveHref(pathname: string): string | null {
   const matches = ADMIN_TABS.map((tab) => tab.href).filter(

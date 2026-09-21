@@ -1,14 +1,25 @@
 # Home Intelligence — Tri-Swiss Design System
 
-This is the product-specific visual contract and migration plan for Home Intelligence. It replaces the earlier Duotone Swiss notes. The source language is Lux Solari's Tri-Swiss house system, using its **Space** typography flavor.
+The product's visual contract: the rules that decide what a component looks
+like. The source language is Lux Solari's Tri-Swiss house system, using its
+**Space** typography flavour.
 
-The redesign ships through one long-lived pull request and one Vercel preview. Implementation proceeds in coherent commits and visual checkpoints so the application changes as one system without losing reviewable intermediate states.
+> **What used to be here.** Through 0.29.0 this document also carried the
+> migration that implemented the contract — a current-state inventory measured
+> against 0.28.0, seven phases with dated checkpoints, a planned commit
+> sequence, and verification gates. That redesign shipped and every checkpoint
+> passed, so the plan now describes work nobody can do again. It was removed in
+> 0.31.1 and lives in git history, which is where a record whose value is
+> historical belongs.
+>
+> `/admin/sistema/tri-swiss`, the live component sample, was removed in the
+> same change. It was worth having while the redesign was in flight, but it
+> shipped to every household instance and to the public demo to serve
+> development only. What it demonstrated is written down below.
 
 ## 1. Product direction
 
 Home Intelligence must speak one visual language across authentication, navigation, financial summaries, dense tables, forms, administration, and responsive layouts. The login identity introduced in `0.28.0` is the reference plate. Authenticated screens use the same grammar in a quieter, denser register.
-
-This is not a page-by-page polish pass. Shared tokens, typography, shell, and primitives change first; pages are then recomposed from those foundations.
 
 ### Governing principles
 
@@ -162,187 +173,7 @@ No protected route may depend on a fixed 256px sidebar or assume desktop width.
 - **Quotations and projections:** visible source/snapshot metadata, explicit assumptions, governed comparisons, and governed charts.
 - **Settings, profile, and administration:** indexed sections, household-global and personal settings distinguished, destructive actions isolated.
 
-## 8. Current-state inventory
-
-Baseline measured on `main` after the `0.28.0` login release:
-
-- 19 protected page routes.
-- 57 shared files under `components/ui`.
-- 108 application/component files importing Lucide.
-- 3 concrete Recharts consumers plus the shared Recharts wrapper.
-- 84 `font-serif` occurrences despite the current mapping to Space Mono.
-- 107 `rounded-md`, 68 `rounded-lg`, and 1 `rounded-xl` occurrences.
-- 44 shadow utility occurrences.
-- 69 raw red background/text utility occurrences.
-- 10 raw green/blue background/text utility occurrences.
-
-These are migration indicators, not instructions for blind replacement. Each occurrence must be classified by role; financial meaning and component behavior take precedence over mechanical cleanup.
-
-### Known structural mismatches
-
-- The login is a deliberate composition while the authenticated application largely remains stock component-library assembly.
-- The responsive shell migration completed Checkpoint 2 on 2026-09-15 after preview and authenticated responsive review.
-- Chart tooltips still retain generic rounded and shadowed geometry, deferred to Phase 5 with their chart semantics. Protected-route surfaces are squared; the remaining stock geometry sits in the public `/about` and `/auth/sign-up-success` routes and in the shell notifications popover, none of which belong to a Phase 4 route family.
-- Typography roles have collapsed together across headings, labels, and figures.
-- Finance colors and raw error colors compete with the house palette.
-- Pages commonly repeat `Header + padding + card grid` without editorial hierarchy.
-
-## 9. Single-PR execution plan
-
-The redesign lives on one branch and one draft pull request. Each phase ends in a coherent commit and Vercel preview checkpoint. The PR remains draft until the route set has been reviewed.
-
-### Phase 0 — Audit and contract
-
-- Maintain this document as the visual source of truth.
-- Complete component, route, state, icon, chart, and responsive inventories.
-- Map every legacy visual role to its Tri-Swiss replacement.
-
-**Checkpoint:** documentation and migration-map review.
-
-### Phase 1 — Foundation
-
-**Status:** approved at Checkpoint 1 on 2026-09-15 after token, typography, dark-border, icon, focus, and component-sample review.
-
-- Install exact tokens and Space typography roles.
-- Add `font-display`, correct `font-serif`, and enable tabular figures.
-- Establish border, radius, focus, icon, backdrop, and accent rules.
-- Build a representative component sample in both themes.
-
-**Checkpoint 1:** login and component sample in light and dark.
-
-### Phase 2 — Responsive shell
-
-**Status:** approved at Checkpoint 2 on 2026-09-15 after preview, authenticated route, and responsive review.
-
-- Redesign identity, sidebar, header, utilities, user controls, and mobile navigation as one composition.
-- Preserve the existing layout-level authentication architecture.
-
-**Checkpoint 2:** dashboard shell, one dense route, one form route, notebook width, and mobile navigation.
-
-### Phase 3 — Shared primitives
-
-**Status:** implementation, local review, and the shared-primitives closeout are complete. Lux directed work to proceed to Phase 4 after the Checkpoint 3 preview review.
-
-- Align surfaces, controls, dialogs, feedback, tables, menus, tabs, and badges.
-- Preserve Radix behavior and accessibility while replacing visible shadcn defaults.
-- Keep functional circles for switches, radios, sliders, avatars, and indicators; square structural surfaces and controls by default.
-- Defer chart-tooltip geometry to Phase 5 so chart semantics and presentation migrate together.
-
-**Checkpoint 3:** transaction, account, and settings flows.
-
-### Phase 4 — Page compositions
-
-**Status:** in progress on the same draft PR. The first route-family pass established indexed section hierarchy and removed page-local stock geometry from the page shells. A second pass squared the settings, administration, and quotation component interiors those shells render, and corrected four usability defects the authenticated review exposed: a viewport-height empty state stranded under an indexed heading, a self-clipping system select, and three `/cotizaciones` action clusters that overflowed the mobile viewport outside any scroll container. The tablet and notebook band was then swept across six route families at 768px and 1024px without page-level overflow, and both detail routes were reviewed: `/activos/[id]` gained the indexed section hierarchy every other route already had, and the account type label was moved out of a client module after a Server Component import left it resolving to the raw database value. Populated-data density is the last item before Checkpoint 4 approval, and needs real data rather than fixtures.
-
-- Recompose dashboard/balances, transactions/subscriptions, accounts/assets, quotations/projections, and settings/profile/admin.
-- Keep behavior unchanged unless visual migration exposes a usability defect that is explicitly recorded.
-
-**Checkpoint 4:** route-by-route hierarchy, density, responsive, and legacy-style inspection.
-
-### Phase 5 — Charts and finance semantics
-
-**Status:** complete, pending Checkpoint 5. The colour inventory below is resolved, the chart tooltip geometry held back from Phase 3 is migrated, and the sparkline is now hand-rolled accessible SVG. Recharts stays for the two charts that earn it.
-
-- State the question answered by each chart.
-- Replace simple Recharts views with accessible SVG; use Observable Plot only where warranted.
-- Replace color-dependent meaning with labels, signs, alignment, patterns, and summaries.
-- Migrate the chart tooltip geometry held back from Phase 3, in `components/ui/chart.tsx` and the two Recharts consumers, so presentation moves with the chart semantics it belongs to.
-
-#### Inherited colour inventory
-
-The audit after Phase 4 left the remaining raw colour concentrated in the sites below. They are listed because they are colour decisions, not geometry, and belong with the finance semantics rather than with page composition. They do not all resolve the same way: the first group encodes meaning and must express it through labels, signs, alignment, or ordering instead, while the second carries identity chosen by a person or owned by a third party, where removing the colour would discard real information rather than clarify it.
-
-Colour that carries meaning, and must stop being the only carrier:
-
-| Site | Sites | Encodes |
-|---|---:|---|
-| `lib/utils.ts` | 17 | Status, type, and account badge taxonomy |
-| `components/activos/constants.ts` | 6 | Asset-type badges |
-| `components/balance/annual-balance-table.tsx` | 7 | The expense block's red field |
-| `components/configuracion/settings-data.tsx` | 3 | Health indicators |
-| `components/proyecciones/projected-kpi-cards.tsx`, `components/transactions/transaction-form.tsx` | 2 | Unconfirmed projections |
-| `components/suscripciones/subscription-projection-chart.tsx` | 4 | Chart series and its legend |
-
-Colour that is data rather than design, and is expected to survive:
-
-| Site | Sites | Owns |
-|---|---:|---|
-| `components/perfil/profile-form.tsx`, `components/ui/user-avatar-badge.tsx` | ~30 | Avatar colours each member picks |
-| `app/(dashboard)/page.tsx` crypto map | 11 | Third-party coin brand identity |
-| `components/configuracion/settings-permissions.tsx`, `components/cuentas/account-form.tsx`, `components/activos/cartera-form.tsx` | 4 | Stored per-record colour |
-
-**Checkpoint 5:** chart-heavy routes in both themes and at narrow widths, plus the badge families that carried meaning through colour.
-
-### Phase 6 — Consistency and accessibility
-
-**Status:** complete, pending Checkpoint 6. The sweep is clean, the unauthenticated surfaces are migrated, and the component sample is now linked.
-
-- Sweep for shadows, unjustified radii, raw colors, old marks, incorrect font roles, missing tabular figures, semantic turquoise, inaccessible icon actions, English labels, and desktop-only widths. Every one of those now reports zero across `app` and `components`, the sample route aside.
-- Verify populated, empty, loading, error, disabled, and destructive states.
-- Migrate the unauthenticated surfaces — done. `/about` and `/auth/sign-up-success` sat outside every Phase 4 route family, which covers protected routes only, so no earlier phase owned them.
-- `/admin/sistema/tri-swiss` is kept and linked as **Diseño** in the administration navigation, rather than removed. A live sample of tokens, type roles and control states rendered on the real stack is worth more when adding or reviewing a component than the same thing in a screenshot, and linking it turns an unreachable route into something that earns its place. Its copy no longer frames it as pre-redesign scaffolding. Note that `/admin/sistema` is a prefix of its path, so the navigation resolves the active entry by longest match rather than by `startsWith`.
-
-Scanning for an unnamed icon button needs a real parse of the JSX tag, not a regular expression: an arrow function in an attribute contains `>`, which truncates a naive match before it reaches the `aria-label` and reports a false positive.
-
-**Checkpoint 6:** final light/dark/system and desktop/laptop/tablet/mobile preview review.
-
-### Phase 7 — Dashboard composition
-
-Opened after Checkpoint 6 on a review of the dashboard against real data, which the earlier phases never had.
-
-**Status:** the three cards and the milestones feed are done; Checkpoint 7 is a review against real data.
-
-- Rework the three cards under the net-worth plate so each answers one question and the figures carry weight proportional to how much they are used.
-- `Saldo actual` promotes the previous month's close and the USD figures, which sit at ten pixels today, and drops its `Mes actual` line. That line recomputes the same expression as `Balance del mes` — `income − expense − transfer_deducting`, read from the same `currentMonthTotals` — so the month net is printed twice on one screen, once as a hero and once as an aside. The previous month's close, by contrast, appears nowhere else and is the number that loses most from its current size.
-- Make the projection chips real controls rather than a read-out of the configuration. Toggling one recomputes the card, and the choice is **per user**: `getSetting` already resolves a personal override before the household value, so the administration tab keeps setting the household default while each member can depart from it. The dashboard currently calls `getGlobalSetting` for these keys, which is what bypasses that. `lib/projections.ts` is pure, so the recomputation needs no round-trip.
-- Section 03 now carries a real feed. `getUpcomingMilestones` gathers subscription renewals, programmed transactions, dual-investment settlements and the Veraz check into one date-ordered list, over `lib/upcoming-milestones.ts`, which holds the ordering, the window and the proximity buckets as pure functions. It is deliberately not the notification aggregator: notifications say what needs attention now, this says what is coming whether or not it needs anything. Sources store their dates in two shapes — date-only and timestamp — so each is reduced to its day in the reader's timezone before sorting, or a renewal at 22:00 lands on the wrong day. Overdue items stay in the list, since being overdue is the reason to show them.
-
-**Checkpoint 7:** the dashboard against real data, in both themes and across widths.
-
-## 10. Commit and release strategy
-
-Planned sequence inside the one PR:
-
-1. `docs: define the Home Intelligence Tri-Swiss contract`
-2. `feat: establish Tri-Swiss tokens and typography`
-3. `feat: redesign the responsive application shell`
-4. `refactor: align shared UI primitives with Tri-Swiss`
-5. `feat: recompose dashboard and balance views`
-6. `feat: recompose transaction and subscription views`
-7. `feat: recompose account and investment views`
-8. `feat: recompose quotation and projection views`
-9. `feat: recompose settings profile and admin views`
-10. `refactor: align financial charts with Tri-Swiss`
-11. `fix: resolve responsive and accessibility inconsistencies`
-12. `chore: prepare the 0.29.0 redesign release`
-
-The `0.29.0` metadata is prepared before opening the draft PR so the preview reports the intended feature version. Visual feedback remains within the same release and PR.
-
-## 11. Verification gates
-
-During implementation:
-
-- `pnpm typecheck` after every TypeScript component batch.
-- Focused tests after behavior-bearing changes.
-- `pnpm lint` regularly; it includes the date guard but does not type-check.
-- `pnpm build` before major preview checkpoints.
-- Browser-console and responsive inspection.
-
-Before marking the PR ready:
-
-- `pnpm typecheck`
-- `pnpm lint`
-- `pnpm test`
-- `pnpm build`
-- authenticated browser pass over every protected route;
-- keyboard and visible-focus pass;
-- light, dark, and system-theme inspection;
-- desktop, laptop, tablet, and mobile inspection;
-- `APP_VERSION`, `package.json`, both changelogs, and `JOURNAL.md` synchronized for `0.29.0`.
-
-Passing automated checks does not constitute visual approval. The preview and Lux's route-by-route review are the acceptance gate.
-
-## 12. Prohibited drift
+## 8. Prohibited drift
 
 - No success green or info blue.
 - No semantic turquoise.
