@@ -165,7 +165,7 @@ suscripciones, una cartera con tres activos y su curva de valuación, y la
 serie de cotizaciones. Además deja los compromisos fijos del mes que viene
 cargados como proyecciones, así `/proyecciones` muestra la pantalla con datos y
 no el estado vacío. Después entrás con cualquiera de estas cuentas
-(contraseña `demo-1234` en las tres):
+(contraseña `demo-1234` en las tres, **sólo en una instancia local**):
 
 | Cuenta | Rol | Qué puede hacer |
 | --- | --- | --- |
@@ -183,6 +183,13 @@ no el estado vacío. Después entrás con cualquiera de estas cuentas
 > eso dos pasos, no un flag — está en [`supabase/demo/README.md`](./supabase/demo/README.md).
 > `--demo` agrega la cuenta pública `demo@ejemplo.com` como `viewer`, última de
 > todas, para que el trigger de primer usuario no pueda convertirla en admin.
+
+> **`demo-1234` es una comodidad local, no una credencial de la demo pública.**
+> Ana es `admin` y Bruno es `member`, y el reset horario sólo borra lo que creó
+> la cuenta publicada — así que quien entrara como Ana podría vaciar el hogar y
+> nada lo repondría. Por eso `--demo` les pone a las tres una contraseña
+> aleatoria que no se imprime en ningún lado: en una demo pública la única
+> credencial publicable es la del `viewer`.
 
 ### Capturas
 

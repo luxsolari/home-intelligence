@@ -30,6 +30,24 @@ That is a display name and some preferences. `02-reset-job.sql` puts them back.
 The trade is honest: visitors can look but not try. Buying "try it out" costs a
 service-role key in a public deployment, which was judged too expensive.
 
+### The other three accounts are the part that is easy to get wrong
+
+The seed also creates `ana` (**admin**), `bruno` (**member**) and `clara`
+(viewer), because the household needs authors — the transaction list shows who
+recorded what. On a local stack all three share `demo-1234`, and the README
+publishes it.
+
+That password must not work on a public demo, and the reason is the reset job:
+`02-reset-job.sql` deletes rows `WHERE created_by = demo_id`, the published
+account and nothing else. A visitor signed in as `ana` could delete the entire
+household and the hourly job would not restore a single row — only a re-seed
+would. Being a viewer protects the published account; it does nothing for the
+two privileged ones sitting beside it.
+
+So `--demo` gives those three a random password, generated in-process, used once
+and never printed. Nothing needs to log in as them afterwards. If you do, re-run
+the seed.
+
 ## The files
 
 - `01-restrict-demo-account.sql` — **optional, and unnecessary as things stand.**

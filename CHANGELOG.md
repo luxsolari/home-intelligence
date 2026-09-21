@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `pnpm seed:demo --demo` now gives the three household accounts a random, unprinted password. They kept `demo-1234` — the password the README publishes — while `ana` is an **admin** and `bruno` a **member**, so anyone reading the documentation could have signed into a public demo as an administrator. The hourly reset in `supabase/demo/02-reset-job.sql` deletes rows `WHERE created_by = demo_id` and nothing else, so damage done as `ana` would not have been undone by it; only a re-seed would. Being a viewer protected the published account and did nothing for the two privileged accounts beside it. A local seed is unchanged: `demo-1234` stays, because that data never leaves the machine and the convenience is the point.
+
 ### Fixed
 - Removed the codebase's last `[v0]` debug log, in `lib/supabase/server.ts`. It was a `console.warn` immediately followed by a `throw` carrying the same information, so a misconfigured deployment logged it on every `createClient()` call — seven times per request in practice. Its diagnostic value moved into the thrown error, which now names both variables and points out that `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is not the `ANON_KEY` name Supabase's own documentation uses, since setting the documented names is the likeliest way to reach it.
 
