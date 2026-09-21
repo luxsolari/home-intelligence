@@ -6,6 +6,7 @@ import {
   formatDateOnlyCompactAR,
   formatDateTimeInTZ,
   getDateOnlyInTZ,
+  getDatePartsInTZ,
   getLocalTimeFromDateTime,
   isDateOnlyString,
   naiveLocalTimeToUTCISO,
@@ -208,5 +209,53 @@ describe("date-utils", () => {
     // Month and leap boundaries.
     expect(addDaysToDateOnly("2026-03-01", -1)).toBe("2026-02-28")
     expect(addDaysToDateOnly("2024-03-01", -1)).toBe("2024-02-29")
+  })
+  // --- TD-003 regression: "the current year/month" and "today" must come from
+  // --- the household zone, and day counts must survive a DST transition.
+
+  it("getDatePartsInTZ resolves the month boundary in the household zone", () => {
+    const AR = "America/Argentina/Buenos_Aires"
+    // 22:30 on 30 Sep in Buenos Aires is already 1 Oct in UTC. The projections
+    // page keys its default month off this, so a UTC read moved the default on
+    // for the last three hours of every month.
+    expect(getDatePartsInTZ(new Date("2026-10-01T01:30:00.000Z"), AR)).toEqual({ year: 2026, month: 9, day: 30 })
+    expect(getDatePartsInTZ(new Date("2026-10-01T01:30:00.000Z"), "UTC")).toEqual({ year: 2026, month: 10, day: 1 })
+  })
+
+  it("getDatePartsInTZ resolves the year boundary in the household zone", () => {
+    const AR = "America/Argentina/Buenos_Aires"
+    // 22:30 on 31 Dec 2026 in Buenos Aires is already 2027 in UTC.
+    expect(getDatePartsInTZ(new Date("2027-01-01T01:30:00.000Z"), AR)).toEqual({ year: 2026, month: 12, day: 31 })
+    expect(getDatePartsInTZ(new Date("2027-01-01T01:30:00.000Z"), "UTC")).toEqual({ year: 2027, month: 1, day: 1 })
+  })
+
+  it("getDatePartsInTZ reports month 1-indexed, unlike Date#getMonth", () => {
+    // The 1-indexing is the whole reason callers convert explicitly; pin it so
+    // nobody 'fixes' it into agreement with getMonth().
+    expect(getDatePartsInTZ(new Date("2026-01-15T12:00:00.000Z"), "UTC").month).toBe(1)
+    expect(getDatePartsInTZ(new Date("2026-12-15T12:00:00.000Z"), "UTC").month).toBe(12)
+  })
+
+  it("daysUntilDateOnly counts from today in the given zone", () => {
+    const AR = "America/Argentina/Buenos_Aires"
+    // 22:30 on 21 Sep in Buenos Aires, 22 Sep in UTC. Counting to the 22nd is
+    // one day away for the household and zero for the server.
+    const now = new Date("2026-09-22T01:30:00.000Z")
+    expect(daysUntilDateOnly("2026-09-22", now, AR)).toBe(1)
+    expect(daysUntilDateOnly("2026-09-21", now, AR)).toBe(0)
+    expect(daysUntilDateOnly("2026-09-22", now, "UTC")).toBe(0)
+  })
+
+  it("daysUntilDateOnly stays exact across a DST fall-back", () => {
+    // US DST ends 1 Nov 2026, making local midnight to local midnight 25 hours
+    // apart. The previous implementation subtracted two local midnights and
+    // took the ceiling, so 31 Oct -> 2 Nov measured 49h and reported 3 days.
+    // Anchoring both ends at UTC midnight keeps the difference a whole number.
+    const NY = "America/New_York"
+    const now = new Date("2026-10-31T16:00:00.000Z") // noon on 31 Oct in New York
+    expect(daysUntilDateOnly("2026-10-31", now, NY)).toBe(0)
+    expect(daysUntilDateOnly("2026-11-01", now, NY)).toBe(1)
+    expect(daysUntilDateOnly("2026-11-02", now, NY)).toBe(2)
+    expect(daysUntilDateOnly("2026-11-08", now, NY)).toBe(8)
   })
 })

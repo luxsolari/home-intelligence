@@ -38,6 +38,12 @@ Use one of these two categories for every date field:
 
    Cost of getting it wrong: every one of those columns is `DATE NOT NULL`, so there is no timezone left in the stored value to recover the truth from. See `docs/TECHNICAL_DEBT.md` TD-002.
 
+9. **Never read "the current year" or "the current month" off a bare `Date` server-side.** Same cause as rule 8 at coarser granularity: `new Date().getFullYear()` and `.getMonth()` read the runtime's zone, so in UTC the last three hours of every month already belong to the next one, and the last three hours of 31 December to the next year. Use `getDatePartsInTZ(date, ianaTimezone)`, whose `month` is **1-indexed** unlike `Date#getMonth()`.
+
+   `daysUntilDateOnly(target, now, ianaTimezone?)` takes the zone as an optional third argument. Server callers must pass it; client callers should omit it, since there the browser's zone is the viewer's own. Its day difference is taken between two UTC midnights, so it is exact — subtracting two *local* midnights is 23 or 25 hours across a DST transition, which made `daysUntilDateOnly` report 3 instead of 2 for 31 Oct → 2 Nov in New York.
+
+   `pnpm lint:dates` does **not** catch this pattern. A bare `.getFullYear()` for a year number is legitimate in about twenty places, so flagging it safely is not possible; rule 9 is a review rule, not a mechanical one. See `docs/TECHNICAL_DEBT.md` TD-003.
+
 ## Timezone Architecture
 
 - `settings.user_timezone`: IANA timezone string (e.g. `"America/Argentina/Buenos_Aires"`). Set via Configuración → General.

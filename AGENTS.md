@@ -224,13 +224,14 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - **NEVER** store naive local times as UTC
 - **NEVER** use `.getHours()` in components - use `formatDateTimeInTZ()`
 - **NEVER** build `YYYY-MM-DD` from `getFullYear()`/`getMonth()`/`getDate()` server-side - that reads the runtime's timezone (UTC on Vercel), not the household's. Use `getDateOnlyInTZ(date, tz)` with `getHouseholdTimezone()`. Client components are exempt; see rule 8 of the date contract and TD-002
+- **NEVER** read "the current year" or "the current month" off a bare `Date` server-side - same cause, coarser granularity: in UTC the last three hours of every month already belong to the next one. Use `getDatePartsInTZ(date, tz)`. See TD-003
 
 ### Two Field Types
 - **DateOnly** (`transaction_date`): `YYYY-MM-DD` string, no timezone conversion needed
 - **DateTime** (`transaction_occurred_at`, `created_at`, `renewal_at`, etc.): ISO timestamp with timezone
 
 ### Key Helpers (lib/date-utils.ts)
-19 exported functions using pure Intl API (no external date library for timezone ops). Key ones:
+Pure Intl API, no external date library for timezone ops. Run `grep -c "^export function" lib/date-utils.ts` for the count — the number used to be written here and had drifted by two. Key ones:
 - `normalizeDateOnly(value)` - Validate/coerce YYYY-MM-DD
 - `normalizeTimeHHmm(value)` - Validate HH:mm
 - `combineDateOnlyAndTimeToISOString(date, time, timezone)` - Form input to ISO string
@@ -238,7 +239,8 @@ This project has a strict date handling contract (see `docs/14-date-handling-con
 - `formatDateTimeInTZ(input, timezone, options)` - Display dates in user's timezone
 - `formatDateOnlyCompactAR(value)` - Format date-only for display (no TZ needed)
 - `parseFlexibleDateTime(value)` - Accepts YYYY-MM-DD or ISO strings
-- `daysUntilDateTime(value)` / `daysUntilDateOnly(value)` - Duration calculations
+- `getDatePartsInTZ(date, timezone)` - The year/month/day of an instant in a zone. **`month` is 1-indexed**, unlike `Date#getMonth()`. Use this for "the current year" or "the current month" server-side
+- `daysUntilDateTime(value)` / `daysUntilDateOnly(value, now, timezone?)` - Duration calculations. Pass the household timezone from a server caller; omit it in a client component, where the browser's zone is the viewer's
 
 ### Timezone Architecture
 - User timezone stored in `settings` table (key: `user_timezone`, default: `America/Argentina/Buenos_Aires`)

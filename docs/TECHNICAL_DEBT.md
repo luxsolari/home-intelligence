@@ -130,52 +130,118 @@ guessing. New rows are correct from here; the old ones stand as known-noisy hist
 
 ---
 
-## TD-003 — Year- and month-granularity server reads still use the runtime timezone
+## TD-003 — Year- and month-granularity server reads used the runtime timezone — **RESOLVED**
 
 **Area:** Date handling / dashboard and notification windows
+**Added:** 2026-09-21
+**Resolved:** 2026-09-21
+**Current version:** 0.33.0+
+
+### What it was
+
+TD-002 fixed the date-only *writes*. The same root cause survived at coarser granularity in
+server-side code, where `new Date().getFullYear()` / `.getMonth()` read the runtime's zone:
+
+| Location | Granularity | Was wrong for |
+|---|---|---|
+| `app/(dashboard)/proyecciones/page.tsx` | month | last 3 hours of any month |
+| `app/(dashboard)/suscripciones/page.tsx` | year + month | month and year boundaries |
+| `app/(dashboard)/balances/page.tsx` | year | last 3 hours of 31 Dec |
+| `app/api/dashboard/top-transactions/route.ts` | year + month | month and year boundaries |
+| `lib/actions/notifications.ts` | year + month, and "today" | boundaries, and 3h daily |
+| `lib/subscription-utils.ts` | year + month | month and year boundaries |
+
+Verified: at `2026-10-01T01:30:00Z` the household date is 30 September and UTC's is 1 October;
+at `2027-01-01T01:30:00Z` the household is still in 2026 and UTC is in 2027.
+
+### What was done
+
+- `getDatePartsInTZ(date, ianaTimezone)` added to `lib/date-utils.ts`, returning
+  `{ year, month, day }` with **`month` 1-indexed** — matching `parseDateOnly` and SQL rather
+  than `Date#getMonth()`. It returns non-nullable and throws on the unreachable parse failure:
+  a silent fallback to a wrong date is the bug class this helper exists to prevent.
+- All six locations resolve year, month and "today" through it with `getHouseholdTimezone()`.
+- `daysUntilDateOnly()` takes an optional third `ianaTimezone`. Optional is correct here, unlike
+  in `buildSubscriptionProjection`: its callers are dominated by client components, where the
+  browser's zone *is* the viewer's own. The three server-side callers in `notifications.ts` now
+  pass the household zone.
+- `buildSubscriptionProjection()` takes `ianaTimezone` as a **required** fourth argument. It has
+  exactly one production caller, so making every caller say which zone it means costs nothing —
+  and an optional zone that silently moves which month a projection starts in is the same
+  footgun as the original bug.
+- `startOfTodayLocal()` deleted; it existed only to serve the old `daysUntilDateOnly`.
+- Rule 9 in `docs/14-date-handling-contract.md`. Unlike rule 8 this is a **review rule, not a
+  lint rule**: a bare `.getFullYear()` for a year number is legitimate in about twenty places,
+  so no pattern flags it without drowning `pnpm lint:dates` in false positives.
+- Six regression tests pinning the month boundary, the year boundary, the 1-indexing, the
+  zone-aware day count, and the DST case below.
+
+### A latent bug found and fixed on the way
+
+`daysUntilDateOnly` subtracted two **local** midnights and took the ceiling. Local midnight to
+local midnight is 23 or 25 hours across a DST transition, so the quotient was not a whole
+number. Measured under `TZ=America/New_York` with "today" as 31 October 2026, the day US DST
+ends:
+
+| Target | Old (ceil of local midnights) | New (UTC anchors) |
+|---|---|---|
+| `2026-11-01` | 1 | 1 |
+| `2026-11-02` | **3** | 2 |
+
+The difference is now taken between two `Date.UTC` midnights, which is always an exact multiple
+of a day. Buenos Aires never hit this — it has no DST — but the function runs in client
+components, so any viewer in a DST-observing zone would have seen it.
+
+### Left undone
+
+Nothing from the original entry.
+
+---
+
+## TD-004 — `user_timezone` is not validated as an IANA zone on the way in
+
+**Area:** Date handling / first-run setup
 **Added:** 2026-09-21
 **Current version:** 0.33.0+
 
 ### The problem
 
-TD-002 fixed the date-only *writes*. The same root cause survives at coarser granularity in
-server-side code, where `new Date().getFullYear()` / `.getMonth()` read the runtime's zone:
+`completeSetup`'s Zod schema in `lib/actions/setup.ts` validates the timezone as
+`z.string().trim().min(1, "Elegí una zona horaria").max(64)`. Any non-empty string of 64
+characters or fewer is stored, including `"hello world"`.
 
-| Location | Granularity | Wrong for |
-|---|---|---|
-| `app/(dashboard)/proyecciones/page.tsx:22` | month (`now.getMonth() === 11`) | last 3 hours of any month |
-| `app/(dashboard)/suscripciones/page.tsx` | year | last 3 hours of Dec 31 |
-| `app/(dashboard)/balances/page.tsx` | year | last 3 hours of Dec 31 |
-| `app/api/dashboard/top-transactions/route.ts` | year | last 3 hours of Dec 31 |
-| `lib/actions/notifications.ts` | year | last 3 hours of Dec 31 |
-| `lib/subscription-utils.ts` | year/month | month and year boundaries |
+`Intl.DateTimeFormat` throws `RangeError: Invalid time zone specified` on a bad zone — verified
+for `"Not/AZone"`, `"hello world"` and `""`. Since TD-002 and TD-003, essentially every
+date-only value in the application resolves through the stored setting, so one bad value would
+throw across the whole app rather than in one place.
 
-Separately, `daysUntilDateOnly()` calls `startOfTodayLocal()`, which is runtime-local. That is
-correct in the client components that dominate its callers (`components/suscripciones/*`), but
-`lib/actions/notifications.ts` calls it **server-side** at three sites, where "today" becomes
-the UTC day for three hours each evening — shifting notification thresholds by one day.
+### What is already mitigated
 
-The `pnpm lint:dates` pattern added for TD-002 does not catch these: it is anchored on the
-`YYYY-MM-DD` composition shape, and a bare `.getFullYear()` for a year number is legitimate
-in far too many places to flag safely.
+`getHouseholdTimezone()` probes the stored value with `Intl.DateTimeFormat` and falls back to
+`DEFAULT_TIMEZONE` with a logged error if it is unusable. A household therefore sees Buenos
+Aires dates rather than an error page. That is a guard at the **read** boundary, deliberately
+added because that function is now the funnel every date-only value passes through.
 
-### Why it is separate from TD-002
-
-Different files, different blast radius. TD-002 changed what is written into four financial
-tables; these shift a default year or a notification threshold for three hours a day, and at
-year granularity only on December 31st. Bundling six more files plus a shared helper with
-mixed client/server callers into the financial-write fix would have made the part that
-actually matters harder to review.
+`lib/actions/setup.ts:132` still calls `getDateOnlyInTZ(new Date(), timezone)` with the
+unvalidated value directly, before it is ever stored, so the first-run flow itself would throw
+on a bad zone.
 
 ### Preferred approach
 
-Resolve "now" once per request against `getHouseholdTimezone()` and derive the year, month
-and today-boundary from that, rather than from ambient runtime state. For
-`daysUntilDateOnly()`, add an optional timezone parameter so server callers can pass the
-household zone while client callers keep the browser default.
+Validate in the schema, against `Intl.supportedValuesOf("timeZone")` or a `try`/`catch` probe
+in a Zod `refine`, so a bad zone is rejected with a message at the point of entry instead of
+being absorbed at every read. The read-side guard stays regardless — values already stored, and
+values written by any future path, are not covered by an input-side check.
+
+### Why it is deferred
+
+It is an input-validation change in the first-run flow, reachable only once per household and
+only by an admin typing a zone by hand, and the read-side guard already prevents the
+application-wide failure. It wants to be done alongside whatever UI change offers a proper zone
+picker rather than a free-text field.
 
 ### Triggers for doing it
 
-Any of: a projection or balance page defaults to the wrong year around New Year; a
-notification fires a day early or late; or someone configures `user_timezone` to a zone far
-from the server's.
+Any of: the first-run flow gains a timezone picker; a household reports dates in the wrong zone
+with `[settings] user_timezone is not a valid IANA zone` in the logs; or setup starts throwing
+on the timezone step.

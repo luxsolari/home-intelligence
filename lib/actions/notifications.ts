@@ -1,8 +1,8 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { getSettingsMap } from "@/lib/actions/settings"
-import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, normalizeDateOnly } from "@/lib/date-utils"
+import { getSettingsMap, getHouseholdTimezone } from "@/lib/actions/settings"
+import { addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime, getDatePartsInTZ, normalizeDateOnly } from "@/lib/date-utils"
 
 export interface AppNotification {
   id: string
@@ -113,6 +113,12 @@ export async function getNotifications(): Promise<AppNotification[]> {
   // Load all settings at once for efficiency
   const settings = await getSettingsMap()
 
+  // "Hoy" y "este mes" son los del hogar, no los del servidor: en UTC las
+  // últimas tres horas de cada día ya pertenecen al siguiente, lo que corría
+  // los umbrales de notificación un día. Ver TD-003.
+  const timezone = await getHouseholdTimezone()
+  const today = getDatePartsInTZ(now, timezone)
+
   // Check if specific notification types are disabled
   const verazEnabled = settings.notify_veraz !== "false"
   const subsEnabled = settings.notify_subscriptions !== "false"
@@ -132,7 +138,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
       const daysUntil = nextDateTime
         ? daysUntilDateTime(nextDateTime.toISOString(), now)
         : nextDateOnly
-          ? daysUntilDateOnly(nextDateOnly, now)
+          ? daysUntilDateOnly(nextDateOnly, now, timezone)
           : null
 
       if (daysUntil !== null && daysUntil <= 0) {
@@ -173,7 +179,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
         if (sub.is_trial && trialValue) {
           const daysLeft = trialValue.includes("T")
             ? daysUntilDateTime(trialValue, now)
-            : daysUntilDateOnly(normalizeDateOnly(trialValue), now)
+            : daysUntilDateOnly(normalizeDateOnly(trialValue), now, timezone)
           if (daysLeft !== null && daysLeft <= 3 && daysLeft >= 0) {
             notifications.push({
               id: `trial-${sub.id}`,
@@ -191,7 +197,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
         if (renewalValue) {
           const daysLeft = renewalValue.includes("T")
             ? daysUntilDateTime(renewalValue, now)
-            : daysUntilDateOnly(normalizeDateOnly(renewalValue), now)
+            : daysUntilDateOnly(normalizeDateOnly(renewalValue), now, timezone)
           if (daysLeft !== null && daysLeft <= subAlertDays && daysLeft >= 0) {
             notifications.push({
               id: `renewal-${sub.id}`,
@@ -247,8 +253,8 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   // 4. Check if current month has negative balance
   if (balanceEnabled) try {
-    const currentMonth = now.getMonth() + 1
-    const currentYear = now.getFullYear()
+    const currentMonth = today.month
+    const currentYear = today.year
     const balanceThreshold = parseInt(settings.notify_balance_threshold || "0")
 
     const { data: monthTransactions } = await supabase

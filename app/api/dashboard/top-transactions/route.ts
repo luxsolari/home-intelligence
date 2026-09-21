@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { getTopTransactionsByAmount } from "@/lib/actions/transactions"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
+import { getDatePartsInTZ } from "@/lib/date-utils"
 
 export const dynamic = "force-dynamic"
 
@@ -10,9 +12,10 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const scope = searchParams.get("scope") === "all" ? "all" : "month"
 
-    const now = new Date()
-    const currentYear = now.getFullYear()
-    const currentMonth = now.getMonth() + 1
+    // El mes y año del hogar, no los del servidor. Ver TD-003.
+    const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
+    const currentYear = today.year
+    const currentMonth = today.month
 
     const topTransactions = await getTopTransactionsByAmount({
       limit: 5,
