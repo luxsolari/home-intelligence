@@ -1,5 +1,15 @@
 # Journal
 
+## 2026-09-21 — The demo was 500ing, and the reason was in the runtime logs
+
+- Found: the demo deployment returned 500 on every request, on both the `develop` production build and the branch previews. Not a guess — Vercel's runtime logs said `Exception in getCurrentProfile: Error: Missing Supabase environment variables`. **The demo project has no Supabase environment variables set at all.** Flagged earlier as needed, but unverifiable from here because listing env vars is one of the things that 403s.
+- Changed: removed the codebase's last `[v0]` debug log (`lib/supabase/server.ts`). It was a `console.warn` immediately before a `throw` carrying the same information, so it fired seven times per request on the broken deployment while adding nothing the error did not. Its content moved into the thrown error, which now names both variables and warns that `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is not the `ANON_KEY` name Supabase's docs use — the trap CLAUDE.md already documents, and the likeliest way to hit this error with variables apparently set.
+- Verified: `pnpm typecheck`, `pnpm lint` with the date guard, 246 tests. A repo-wide grep confirms no `[v0]` string remains in any `.ts`, `.tsx` or `.mjs`.
+- Ruled out, and tested rather than assumed: setting the variables through the Vercel connector. `create_project_env` returns 403, and so does `filter_project_envs` — on the **old** project as well as the new one, which rules out the new project being outside a per-project grant. The connector has read scopes (project metadata, deployments, runtime logs all work) but no `projectEnvVars` scope and no project write. Four distinct calls now confirm the boundary. Re-authorizing the Vercel connector with write scopes would lift it; until then every Vercel setting is Lux's to click.
+- Noted, not changed: `client.ts`, `proxy.ts` and `admin.ts` all use `!` assertions with no guard, unlike `server.ts`. They still fail closed, because supabase-js itself throws `supabaseKey is required.` at construction — verified earlier — but the message is less useful. Left alone as out of scope.
+- Open: the three variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_DEMO_MODE`) still need setting, and then a **redeploy** — `NEXT_PUBLIC_*` is inlined at build time, so adding them to an existing deployment changes nothing, which is how this looks fixed while staying broken.
+- Files that matter: lib/supabase/server.ts, CHANGELOG.md.
+
 ## 2026-09-21 — The branching model is written down, and the unseeded demo fails closed
 
 - Changed: `CLAUDE.md`, `AGENTS.md` (bodies kept identical) and `docs/04-development-guide.md` now state the branching model Lux settled: `develop` is the default branch where work lands and where Vercel previews come from; `main` is the release branch that `develop` merges into when a version ships, and that both the household deployment and the demo project track. All three said "branch from `main`", which had been wrong since `develop` became the default.
