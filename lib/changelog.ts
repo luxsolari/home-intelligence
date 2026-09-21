@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.32.0";
+export const APP_VERSION = "0.33.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.33.0",
+    date: "2026-09-21",
+    title: "Una Sola Cara",
+    description:
+      "La aplicación tenía dos logos distintos: el monograma HI adentro, y un dibujo de una casa en la pestaña del navegador. Ahora es el mismo en todas partes.",
+    changes: [
+      {
+        type: "fixed",
+        title: "El ícono de la pestaña es el logo de la aplicación",
+        description:
+          "Hasta ahora, la pestaña del navegador, el favorito y el ícono en la pantalla del teléfono mostraban un dibujo de una casa que no aparecía en ningún otro lado, en un rojo que tampoco es el de la aplicación. Ahora muestran el mismo monograma HI que ves en el panel lateral. Si lo tenías guardado como favorito, el ícono viejo puede tardar en actualizarse hasta que el navegador lo vuelva a pedir.",
+      },
+    ],
+  },
   {
     version: "0.32.0",
     date: "2026-09-21",
