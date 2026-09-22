@@ -6,22 +6,32 @@
 -- database, where none of this belongs. Apply it by hand, to the demo project
 -- only, after the migrations have been replayed and the demo seeded.
 --
--- OPTIONAL. Not needed while the published account is a `viewer`.
+-- REQUIRED. This used to be optional and is not any more.
 --
--- `can_write()` returns true only for 'admin' and 'member', and all three avatar
--- storage policies already require it, so a viewer cannot upload and this file
--- adds nothing. It is kept because the demo was briefly designed around a member
--- account, and if that is ever revisited this is what closes the hole: without
--- it, a writable public account could put arbitrary images into a bucket in the
--- project that also hosts a personal blog.
+-- It was optional while the single published account was a `viewer`: can_write()
+-- is false for that role and all three avatar policies already require it, so
+-- there was nothing to close. The demo now publishes `bruno@ejemplo.com`, a
+-- **member**, for whom can_write() is true — so without this file a visitor can
+-- upload arbitrary images into a bucket in a project that also hosts a personal
+-- blog.
 --
--- Apply it only if the demo account is promoted to `member`. Note that doing so
--- also means the deployment needs a service-role key, since member writes are
--- routed through the admin client — see README.md.
+-- Storage is the one thing the hourly reset cannot undo. Supabase's
+-- storage.protect_delete() refuses a direct DELETE on storage.objects and pg_cron
+-- cannot reach the Storage API, so 04-baseline-reset.sql can only report leftover
+-- objects, never remove them. Prevention is the whole control, and this is it.
+--
+-- (The deployment does NOT need a service-role key for a member any more. Own-record
+-- writes pass RLS directly since migration 20260922000002 — that was the point of
+-- it. See README.md.)
 -- ═══════════════════════════════════════════════════════════════════════════
 
--- The demo account is identified by address rather than a hardcoded UUID, so
--- this survives a reseed.
+-- The demo accounts are identified by address rather than hardcoded UUIDs, so
+-- this survives a reseed. `ana@ejemplo.com` is deliberately absent: she is not
+-- published, and an admin who can reach the demo project is doing so from a
+-- credential that was never handed out.
+--
+-- 'demo@ejemplo.com' is kept in the list although the seed no longer creates it,
+-- so applying this to a project seeded before that change still closes the hole.
 CREATE OR REPLACE FUNCTION public.is_demo_account()
 RETURNS boolean
 LANGUAGE sql
@@ -31,7 +41,8 @@ SET search_path = public, auth
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM auth.users
-    WHERE id = auth.uid() AND email = 'demo@ejemplo.com'
+    WHERE id = auth.uid()
+      AND email IN ('bruno@ejemplo.com', 'clara@ejemplo.com', 'demo@ejemplo.com')
   )
 $$;
 

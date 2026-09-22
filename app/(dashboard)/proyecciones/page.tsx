@@ -4,6 +4,8 @@ import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
+import { getDatePartsInTZ } from "@/lib/date-utils"
 import { ProjectedMonthSelector } from "@/components/proyecciones/projected-month-selector"
 import { ProjectedKpiCards } from "@/components/proyecciones/projected-kpi-cards"
 import { ProjectedTransactionsTable } from "@/components/proyecciones/projected-transactions-table"
@@ -15,11 +17,14 @@ interface PageProps {
 
 export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const params = await searchParams
-  const now = new Date()
+  // El mes "actual" es el del hogar, no el del servidor: en UTC las últimas
+  // tres horas de cada mes ya pertenecen al siguiente. Ver TD-003.
+  const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
+  const isDecember = today.month === 12
 
   // Por defecto: el mes siguiente al actual
-  const defaultMonth = now.getMonth() === 11 ? 1 : now.getMonth() + 2
-  const defaultYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()
+  const defaultMonth = isDecember ? 1 : today.month + 1
+  const defaultYear = isDecember ? today.year + 1 : today.year
 
   const month = params.month ? Number.parseInt(params.month, 10) : defaultMonth
   const year = params.year ? Number.parseInt(params.year, 10) : defaultYear

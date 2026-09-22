@@ -9,7 +9,7 @@ import { isOnboardingComplete } from "@/lib/actions/user-count"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getGlobalSetting, upsertGlobalSetting } from "@/lib/actions/settings"
 import { createAccount } from "@/lib/actions/accounts"
-import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { isValidTimeZone, getDateOnlyInTZ } from "@/lib/date-utils"
 import { HOUSEHOLD_NAME_KEY, SETUP_COMPLETED_KEY, TIMEZONE_KEY } from "@/lib/constants"
 import { logServerError } from "@/lib/server-error-utils"
 
@@ -85,7 +85,15 @@ const completeSetupSchema = z.object({
     .trim()
     .min(1, "El hogar necesita un nombre")
     .max(80, "El nombre es demasiado largo"),
-  timezone: z.string().trim().min(1, "Elegí una zona horaria").max(64),
+  timezone: z
+    .string()
+    .trim()
+    .min(1, "Elegí una zona horaria")
+    .max(64)
+    // Validated against Intl rather than against COMMON_TIMEZONES: the schema's
+    // job is "can the application use this zone", not "is it on the UI's
+    // shortlist". Otherwise widening the picker would need a schema change too.
+    .refine(isValidTimeZone, "Esa zona horaria no es válida"),
   accounts: z.array(setupAccountSchema).max(10, "Demasiadas cuentas para el primer arranque"),
 })
 

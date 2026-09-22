@@ -1,7 +1,8 @@
 import { Header } from "@/components/layout/header"
 import { getSubscriptions, getSubscriptionCategories } from "@/lib/actions/subscriptions"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { getSetting } from "@/lib/actions/settings"
+import { getSetting, getHouseholdTimezone } from "@/lib/actions/settings"
+import { getDatePartsInTZ } from "@/lib/date-utils"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
@@ -59,10 +60,13 @@ export default async function SuscripcionesPage() {
     .filter((s) => s.period === "monthly")
     .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
-  // Suscripciones no-mensuales con vencimiento en el mes actual (año/mes del servidor)
+  // Suscripciones no-mensuales con vencimiento en el mes actual, resuelto en la
+  // zona del hogar y no en la del servidor. Ver TD-003.
   const now = new Date()
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth() // 0-indexed
+  const timezone = await getHouseholdTimezone()
+  const today = getDatePartsInTZ(now, timezone)
+  const currentYear = today.year
+  const currentMonth = today.month - 1 // 0-indexed, como Date#getMonth()
   const annualsDueThisMonthCost = activeSubs
     .filter((s) => s.period !== "monthly" && s.period !== "free")
     .filter((s) => {
@@ -80,7 +84,7 @@ export default async function SuscripcionesPage() {
 
   const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
-  const { data: projectionData, unprojectedCount } = buildSubscriptionProjection(activeSubs, now, tarjetaRate)
+  const { data: projectionData, unprojectedCount } = buildSubscriptionProjection(activeSubs, now, tarjetaRate, timezone)
 
   return (
     <div className="flex flex-1 flex-col">

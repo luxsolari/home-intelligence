@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { ExchangeRate } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
-import { toLocalDateString } from "@/lib/utils"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
+import { getHouseholdTimezone } from "@/lib/actions/settings"
 
 type ApiExchangeRate = {
   rate_type: string
@@ -86,7 +87,7 @@ export async function updateExchangeRate(
     // If sellRate not provided, use buyRate (simple update)
     const actualSellRate = sellRate ?? buyRate
     const spread = actualSellRate - buyRate
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
 
     const { error } = await supabase.from("exchange_rates").insert([
       {
@@ -120,7 +121,7 @@ export async function syncExchangeRatesFromAPI(options?: { syncRunId?: string; u
 }> {
   try {
     const supabase = options?.useAdmin ? createAdminClient() : await createClient()
-    const today = toLocalDateString(new Date())
+    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
 
     const response = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" })
     if (!response.ok) {

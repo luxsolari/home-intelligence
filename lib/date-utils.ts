@@ -11,7 +11,7 @@ export const DEFAULT_TIME_FORMAT = "24h"
 
 const AR_SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
-type DateOnlyParts = {
+export type DateOnlyParts = {
   year: number
   month: number
   day: number
@@ -47,7 +47,21 @@ export function parseDateOnly(value: string): DateOnlyParts | null {
   return { year, month, day }
 }
 
+/**
+ * Formats a Date's *runtime-local* calendar components as YYYY-MM-DD.
+ *
+ * Only valid as the inverse of parseDateOnlyToLocalDate — a round trip through
+ * local-midnight, which is internally consistent and DST-safe (verified across
+ * half-hour-offset zones). NEVER call it on `new Date()` or anything derived
+ * from "now": on a UTC server that yields the UTC date, not the household's.
+ * Use getDateOnlyInTZ(date, timezone) for that. See TD-002.
+ */
 export function toDateOnlyStringFromDate(date: Date): string {
+  // The inverse of parseDateOnlyToLocalDate: both ends use the same
+  // runtime-local frame, so the round trip never crosses a zone. Its only
+  // production caller is addDaysToDateOnly, covered by tests across
+  // half-hour-offset DST zones.
+  // date-contract-allow: local round trip, never applied to "now".
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
 
@@ -218,6 +232,43 @@ export function getDateOnlyInTZ(date: Date, ianaTimezone: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`
 }
 
+/**
+ * Whether a string is a timezone Intl will accept.
+ *
+ * Intl throws RangeError on an unknown zone rather than returning a flag, so
+ * probing is the only check available. Used at three boundaries: the first-run
+ * schema, the generic settings writes, and getHouseholdTimezone's read. See
+ * TD-004.
+ */
+export function isValidTimeZone(value: string): boolean {
+  if (!value.trim()) return false
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The calendar year, month and day of an instant in a given zone.
+ *
+ * `month` is 1-indexed, matching parseDateOnly and SQL, NOT Date#getMonth().
+ *
+ * Use this wherever server-side code needs "the current year" or "the current
+ * month": reading them off a bare Date gives whatever zone the process runs in,
+ * which is UTC on Vercel. See TD-003.
+ */
+export function getDatePartsInTZ(date: Date, ianaTimezone: string): DateOnlyParts {
+  const dateOnly = getDateOnlyInTZ(date, ianaTimezone)
+  const parts = parseDateOnly(dateOnly)
+  // Unreachable for a valid zone: Intl throws on a bad one, and a good one
+  // always yields a well-formed YYYY-MM-DD. Throwing rather than falling back
+  // is deliberate — a silent wrong date is the bug this helper exists to stop.
+  if (!parts) throw new Error(`getDatePartsInTZ: could not parse ${dateOnly} for timezone ${ianaTimezone}`)
+  return parts
+}
+
 export function getTimeHHmmInTZ(date: Date, ianaTimezone: string): string {
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone: ianaTimezone,
@@ -314,15 +365,35 @@ export function addDaysToDateOnly(value: string, days: number): string | null {
   return toDateOnlyStringFromDate(date)
 }
 
-export function startOfTodayLocal(now = new Date()): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-}
 
-export function daysUntilDateOnly(targetDateOnly: string, now = new Date()): number | null {
-  const target = parseDateOnlyToLocalDate(targetDateOnly)
+/**
+ * Whole calendar days from today until a date-only value.
+ *
+ * `ianaTimezone` decides which day counts as "today". Server callers must pass
+ * the household zone (TD-003); client callers can omit it, because there the
+ * runtime zone is the viewer's own.
+ *
+ * The difference is taken between two UTC midnights, so it is always an exact
+ * multiple of a day. The previous implementation subtracted two *local*
+ * midnights, which are 23 or 25 hours apart across a DST transition and could
+ * therefore land a day out in a DST-observing zone.
+ */
+export function daysUntilDateOnly(
+  targetDateOnly: string,
+  now = new Date(),
+  ianaTimezone?: string,
+): number | null {
+  const target = parseDateOnly(targetDateOnly)
   if (!target) return null
 
-  const today = startOfTodayLocal(now)
+  const today = ianaTimezone
+    ? getDatePartsInTZ(now, ianaTimezone)
+    // No zone given: the runtime's calendar day, which is the right default in
+    // a client component and wrong on a server. Hence the parameter.
+    : { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() }
+
   const msPerDay = 24 * 60 * 60 * 1000
-  return Math.ceil((target.getTime() - today.getTime()) / msPerDay)
+  const targetUTC = Date.UTC(target.year, target.month - 1, target.day)
+  const todayUTC = Date.UTC(today.year, today.month - 1, today.day)
+  return Math.round((targetUTC - todayUTC) / msPerDay)
 }

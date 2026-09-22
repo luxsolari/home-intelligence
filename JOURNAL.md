@@ -1,5 +1,376 @@
 # Journal
 
+## 2026-09-22 — Route B, the demo becomes usable, and the blog's admin gets a real check
+
+Lux asked to work unattended from here; this entry is the record of what was decided without him.
+
+- **Route B is bigger than I told him, and I said so before writing code.** I had scoped it as
+  "loosen `transactions` RLS and drop the escalation". `createAdminClient()` turned out to appear in
+  **11 action files**, with two distinct kinds of use: a legitimate `if (!isOwn)` escalation for
+  cross-user grants RLS should refuse, and an own-record escalation that only existed because RLS was
+  `is_admin()`. Only the second is Route B's business.
+- **RLS had to consult `member_permissions`, not just ownership.** Granting own-record writes by
+  ownership alone would have given every member in every household direct delete, contradicting the
+  documented design ("members request deletions"). So `can_modify_own(resource)` mirrors
+  `resolveEditMode(scope='own')`, including its `request` default. The duplication between SQL and
+  TypeScript is deliberate: RLS is authoritative, the TypeScript decides which flow to offer, and a
+  disagreement surfaces as an error rather than a silent over-permission.
+- **Two regressions caught by reading the code rather than trusting the pattern.**
+  Projected transactions do **not** consult `member_permissions` — `projected-transactions.ts`
+  checks ownership and nothing else — so requiring a grant would have removed a capability every
+  household has today. The policies carry `(is_projected = true or can_modify_own('transaction'))`
+  to preserve both tiers. And `categories.ts` defaults to **`allow`**, not `request`, and checks no
+  ownership at all, so a member can currently delete any non-system category including the 28 the
+  migrations create with `created_by = NULL`. A uniform policy would have narrowed that twice over,
+  so categories were dropped from the migration entirely and the reasoning recorded in its header.
+  Assets were dropped too: their writes go through SECURITY DEFINER RPCs, so a policy there would
+  have enabled nothing this change touches.
+- **My migration header claimed `member_permissions` is empty in every household. It is not.**
+  Production holds 7 rows: two global `own = 'request'`, and one member with `own = 'allow'` across
+  five resources. Behaviour is still preserved — that member's writes went through the admin client
+  and now pass RLS on the same rows — but the claim was wrong and is corrected against the live
+  configuration.
+- **Verified functionally, by impersonating JWTs against the demo project.** As Bruno (member,
+  `own = allow`): own UPDATE **1 row**, Ana's UPDATE **0 rows**, own DELETE **1 row**. As Clara
+  (viewer): UPDATE **0**, DELETE **0** — `can_write()` is false, which is why every policy branch
+  includes it even though `can_modify_own()` returns true for her. All without a service-role key,
+  which was the entire point. Then one `demo.reset_demo_data()` returned all 13 tables to byte-exact.
+- **Applied to both remotes, with the history row written by hand.** `execute_sql` plus an explicit
+  `insert into supabase_migrations.schema_migrations (version, name) values ('20260922000002', ...)`,
+  so the recorded version matches the filename. `apply_migration` would have generated its own
+  timestamp and left production with a remote version no local file explains — which is exactly the
+  trap that cost an hour earlier tonight.
+- **The demo's endgame is in place.** `demo@ejemplo.com` deleted; Bruno and Clara published on
+  `demo-1234`; `member_permissions` seeded (own `allow`, others `request`, categories `block`);
+  Ana banned until 2126 (`banned_until`), which unlike an unrecorded password does not depend on a
+  secret staying secret and survives every reset since the restore does not touch `auth.users`;
+  baseline recaptured afterwards, 0 drift across 13 tables.
+- **`01-restrict-demo-account.sql` went from optional to required** and its header said the opposite.
+  Bruno is a member, so `can_write()` is true and he could upload avatars — the one thing the reset
+  cannot undo, since `storage.protect_delete()` refuses SQL deletes and `pg_cron` cannot reach the
+  Storage API. Applied, with `is_demo_account()` now covering Bruno and Clara (and the retired
+  address, so applying it to an older seed still closes the hole).
+- **The blog's `/admin` now checks the owner, not merely authentication** —
+  `luxsolari/luxsolari-is-a-dev` PR #58: `middleware.ts` for all nine routes plus a new
+  `app/admin/layout.tsx`, because a middleware matcher is easy to narrow by accident. The allowlist
+  defaults to the owner's uid rather than empty, since failing closed on an unset env var would lock
+  the only author out of his own admin on deploy; the already-applied RLS is what makes that
+  affordable. **Not verified by a build** — that repo has no `node_modules` here, so it was checked
+  by inspection (alias resolution, `await createClient()`, the `import type React` convention).
+  Worth a local `pnpm build` before merging.
+- **Documentation corrected rather than appended to.** AGENTS.md's RLS pattern was wrong in both
+  halves and its member role description overstated what a member can do; README.md advertised the
+  retired demo account in three places; `supabase/demo/README.md`'s central claim ("the published
+  account is a viewer, and that is the whole design") was the design's rationale and is now history,
+  so it is rewritten as history rather than left standing; TD-001 still said the remote had not had
+  its migration applied; TD-006's fix is now recorded as applied.
+- Verified: `pnpm typecheck`, `pnpm lint` and `pnpm test` (247 passing) all pass. **Not verified:**
+  nothing was exercised through the running application — no local stack in this container — so the
+  member edit/delete UI path and the demo login page are checked at the database and type level only.
+  TD-001's deactivation flow also remains unexercised.
+- Files that matter: supabase/migrations/20260922000002_own_record_writes_under_rls.sql,
+  lib/actions/{transactions,projected-transactions,subscriptions,accounts}.ts, lib/demo.ts,
+  app/auth/login/page.tsx, scripts/seed-demo.mjs, supabase/demo/{01,04,README}, AGENTS.md, README.md,
+  docs/TECHNICAL_DEBT.md.
+
+## 2026-09-22 — The demo's reset had been dead for two days, and the replacement restores a baseline
+
+- **Lux's design was right and I misread it twice before getting there.** He wants Bruno and Clara to *be*
+  the visitor accounts, with seeded data, and an hourly job that reverts everything to the pre-seeded
+  state. I first objected that Bruno owns 128 of the 287 seeded transactions — correct as a fact, and
+  irrelevant to his design, because I was applying the old reset's delete-by-creator logic to a model
+  that restores instead. Recorded because the objection reads sensible and was wrong.
+- **What actually blocks publishing Bruno is the service-role key, and the repo already said so.**
+  `supabase/demo/README.md` had worked it out: member writes route through `createAdminClient()`
+  (`lib/actions/transactions.ts`), so a writable public account needs a key that bypasses RLS entirely —
+  and its own parenthetical, "including, if the demo is co-located, someone else's", is now live, since
+  the demo shares a project with the blog. Confirmed worse than that: `deleteTransaction` uses the admin
+  client **unconditionally**, for admins too. So Route B was agreed — loosen `transactions` RLS to
+  own-record UPDATE/DELETE (matching `subscriptions` and `assets`, which already allow it) and drop the
+  member escalation, so no key is needed. Not built yet; Lux asked for the reset first.
+- **The reset job had failed 28 of its 29 runs.** `cron.job_run_details` shows every run since
+  2026-09-21 00:00 erroring on `DELETE FROM storage.objects` — Supabase installs
+  `storage.protect_delete()`, which rejects direct deletes on storage tables. One statement took the
+  whole hourly reset down, silently, for two days. The demo's stated anti-vandalism mechanism was not
+  running. This is the map-vs-territory case worth remembering: everyone including the README believed
+  it worked.
+- **Built `supabase/demo/04-baseline-reset.sql`.** Snapshot in `demo.baseline` (surrogate key on
+  purpose: `user_settings` is `(user_id, key)` and `investment_valuation_snapshots` is a bigint, so the
+  managed tables share no key shape), `demo.capture_baseline()`, a restoring `demo.reset_demo_data()`,
+  and `demo.baseline_drift()`.
+- **Four things made it non-obvious, all found by checking rather than assuming.**
+  `session_replication_role = replica` is the usual way to suppress triggers and **Supabase denies it**
+  ("permission denied to set parameter"), so it disables triggers per table — which works because the
+  tables are `postgres`-owned and the functions are SECURITY DEFINER. `DISABLE TRIGGER USER` leaves FK
+  triggers alone, so order is real: **all 51 FKs are NOT DEFERRABLE**, and the RESTRICT edges from
+  `dual_investments` to `assets` force dual_investments to be emptied first.
+  `dual_investments.rolled_from_id` references its own table under RESTRICT, so it is nulled before the
+  delete pass. And `investment_valuation_snapshots.id` is a bigint identity, so its sequence is reset
+  after the insert pass — generically, via `pg_get_serial_sequence` over every column.
+- **A near-miss worth recording: I almost concluded there were no foreign keys at all.** Two
+  `pg_constraint` queries returned empty and I was about to design the restore on "ordering is free".
+  The cause was mine — `contype` for a foreign key is lowercase `'f'` and I had filtered on `'F'`.
+  `information_schema` reporting 51 FKs against `pg_constraint` reporting 0 is what caught it. Checking
+  a surprising result against a second source is what saved the design.
+- **Verified by fingerprint, not by eye.** `demo.baseline_drift()` compares a per-table `md5` of
+  `to_jsonb(row)` against the snapshot. Zero drift immediately after capture; then a simulated visitor
+  session — two added transactions, five edited, twenty deleted, a whole investment account deleted
+  (cascading its assets, movements and snapshots), a profile renamed and escalated to admin — took 6
+  tables out of 13 to drift, and one reset returned **all 13 to byte-exact**.
+- **One real bug caught by that check.** The first restore left `profiles` drifting forever: the
+  `profiles_updated_at` trigger calls `handle_updated_at`, which stamped `now()` over the restored
+  `updated_at`. Fixed by including `profiles` in the trigger-disable set and restoring every column but
+  the primary key. Without the fingerprint I would have called it done — the visible mutations were all
+  correctly reverted.
+- **Ruled out: deleting avatar objects from the reset.** `storage.protect_delete()` forbids it and
+  `pg_cron` cannot call the Storage API, so prevention is the control and the reset only reports.
+  **Ruled out: removing a profile the baseline does not know about**, since that means deleting an
+  `auth.users` row — `03-clear-seed.sql`'s job, not an unattended hourly one's. Both reported as
+  WARNINGs so a gap is visible.
+- **Guarded the old file.** `02-reset-job.sql` now raises if `demo.baseline` exists, so re-applying it
+  cannot quietly swap a working restore for the broken delete. Verified the guard fires.
+- Open: Route B (the RLS and app change), then the `member_permissions` global row
+  (`own → allow`, `others_member → request`, `others_admin → block`), then publishing Bruno and Clara,
+  removing `Visitante`, and re-capturing the baseline afterwards. Also still open from earlier:
+  TD-001's deactivation flow has never been exercised.
+- Files that matter: supabase/demo/04-baseline-reset.sql (new), supabase/demo/02-reset-job.sql
+  (superseded, guarded), supabase/demo/README.md, CHANGELOG.md.
+
+## 2026-09-22 — TD-001 merged, both remotes applied, and the CLI was linked to the wrong project
+
+- **#141 is merged to `develop` (`9e3401b`).** The gate on it did not close, it moved: the two
+  functional checks are now owed **before `develop` merges into `main`**, because neither the
+  household's production deployment nor the public demo tracks `develop`. Merging shipped nothing;
+  cutting a release without those checks would.
+- **`supabase db push` against production applied `20260922000001` and only it.** Verified by
+  querying the remote schema rather than trusting the CLI's output: both columns present,
+  `profiles_active_idx` present, `profiles_deleted_by_fkey` = `n` (SET NULL),
+  `profiles_id_fkey` = `c` (CASCADE, untouched), `handle_new_user` carrying `and deleted_at is
+  null`, `profiles_update_own` reading `((auth.uid() = id) AND (deleted_at IS NULL))`, the history
+  row recorded, zero deactivated rows.
+- **The push failed first, and the CLI's suggested fix would have destroyed data.**
+  `db push` reported 15 remote versions absent locally and offered
+  `migration repair --status reverted` for each, plus `db pull`. Diagnosed by querying both projects
+  directly: those 15 versions are the *photography blog* project's entire migration history
+  (`add_photo_display_settings`, `add_gallery_gear`, `add_image_assets`, …), and none of them exist
+  in the home-intelligence project. The local CLI was linked to the blog project —
+  `supabase/.temp/project-ref`, which is gitignored and so drifts invisibly. Running the repair would
+  have deleted the blog's whole history while its schema stayed applied; `db pull` would have
+  overwritten this repo's migrations with the blog's schema. **The refusal was the guardrail working.**
+  Fixed with `supabase link --project-ref …`. Written up in `docs/10-troubleshooting.md`.
+- **Lux was right that the demo needed the migration too, and right about why I had missed it.** The
+  blog project's `public` schema holds *both* applications' tables — 19 home-intelligence and 10
+  blog, one namespace. Checked for drift before touching it: that project's `handle_new_user` was
+  logically identical to production's pre-migration version and its `profiles_update_own` was exactly
+  `(auth.uid() = id)`, so the migration's `create or replace` and policy recreate were faithful
+  upgrades, not a clobber of something diverged.
+- **The demo's copy was applied out of band, deliberately without a history row.** That project's
+  `schema_migrations` tracks only the blog repo's 15 migrations; home-intelligence's 98 were never
+  recorded there. Recording `20260922000001` would have given the project a remote version with no
+  file in the blog repo, breaking *that* repository's `db push` with the mirror-image error. Verified
+  afterwards: same seven checks pass, history still 15 rows, our version absent from it, demo data
+  untouched (5 profiles, 287 transactions).
+- **Two of my own errors, both caught by Lux pushing back.** First, I quoted Pro at **$10/month**; it
+  is **$25** entry, with $10 for *additional* projects beyond that — which is what makes "not worth
+  it yet" the right call rather than a close one. Second, and worse: I correctly argued that
+  `demo_`-prefixed tables inside the production project provide no isolation, because PostgREST
+  serves whatever the caller names regardless of what the app requests — and then recommended a
+  separate `demo` schema, **which fails identically**, since exposed schemas are project-level and
+  the client picks among them via `Accept-Profile`. I recommended the twin of the thing I had just
+  ruled out. Recorded in TD-006 so the reasoning survives the session.
+- **Ruled out: moving the demo's tables into a `demo` schema.** Not on the table moves — those are
+  cheap, since `ALTER TABLE … SET SCHEMA` carries indexes, constraints, triggers and policies along,
+  and no policy in that project qualifies `public.`. Ruled out because **all 23 functions hardcode
+  `public.`**, `reset_demo_data()` included, and because home-intelligence's migrations are written
+  against `public.*` — so every future migration would need hand-translating for the demo, forever.
+  A copy of identical SQL today; a translation after a move.
+- **Lux's actual goal for the schema split was awareness, and that was met at no cost.** All 29 tables
+  in the shared schema now carry an `OWNER:` comment naming the application that owns them, and both
+  schema comments state the arrangement, the JWT consequence and the two conditions that would make
+  it urgent. Verified: 19 labelled home-intelligence, 10 blog, none missed. Visible in Studio and to
+  any `obj_description()` query, which is what folklore-in-a-session is not.
+- **Half the risk is accepted; the other half turned out to be live.** One project is one auth realm
+  and one PostgREST, and every `SELECT` policy there is `auth.role() = 'authenticated'`, so any session
+  can read any exposed table. For the demo's own fabricated data that is fine — it exists to be looked
+  at. I wrote TD-006 on that basis, listing "handing out another credential" as a *hypothetical* thing
+  that would break the bound.
+- **Lux corrected that, and he was right: the condition is already met.** The demo publishes
+  `demo@ejemplo.com`'s credentials, and because both apps share `auth.users` that is a valid session
+  for the **blog**, whose `/admin` has no authorization check — only an unpublished path. Verified the
+  consequence in the policies rather than taking it on trust: `articles_insert_own` is
+  `with check (auth.uid() = author_id)` with **nothing constraining `published`**, and
+  `articles_select_published` is `using (published = true)` granted to `{public}`. So the published
+  credential can create `published = true` articles that render on luxsolari.is-a.dev; `photo_galleries`
+  and `photos` share the shape. It is **additive only** — every update/delete policy on the blog's
+  tables is own-rows, so existing content cannot be touched — and **unexploited**: zero demo-owned rows
+  across all ten blog tables. TD-006 rewritten to describe the actual state instead of a hypothetical.
+- **The fix has to be two layers, and the app-layer one is not the load-bearing half.** A login check on
+  the blog's `/admin` is correct and is the root-cause fix for who reaches the UI, but it does not bind
+  PostgREST: the published credential can `POST` to `/rest/v1/articles` directly, never touching the
+  blog app. That is the same lesson as the `demo_`-prefix and `demo`-schema proposals — an
+  application-layer control does not constrain the API. So RLS is what actually closes it: a
+  `RESTRICTIVE` owner-only policy per blog table, scoped `to authenticated` so `anon` reads and the
+  public site are unaffected, and an allowlist rather than a denylist so future signups are covered.
+  Not yet applied — awaiting Lux's go, since it is the blog project's authorization model.
+- Open: the deactivation flow has **still never been exercised** — the ban call, the PII scrub and the
+  partial-failure path. Best run on a local stack; a `develop` preview hits the production database on
+  the hobby plan, and there is no reactivate path in the UI. After that, the audit log design.
+- Also open and latent, not live: `demo.reset_demo_data()` does not clear `deleted_at`, so a
+  deactivated demo member would survive a reset. Unreachable while the visitor is a `viewer` and
+  `/admin` redirects non-admins; it goes live if the demo admin's credentials are ever published.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-001 status, new TD-006), docs/10-troubleshooting.md
+  (the wrong-link trap), AGENTS.md (`seed:demo` was documented as local-only; it has a
+  `--demo --remote` path with its own guards).
+
+## 2026-09-22 — TD-001's migration applied and schema-verified on Lux's machine
+
+- **Lux's correction, carried forward: that was the LOCAL stack. The remote database has not had the migration applied.** Recorded in TD-001 and in this session's standing context. Everything the previous entry verified is true of his laptop and of nothing else.
+- **The ordering is forced, and it is the opposite of the usual instinct.** `supabase db push` has to run against the remote project **before** #141 merges, not after: the new code filters on `profiles.deleted_at` in `getAllProfiles` and `getProfileById`, and against a schema without that column those queries fail — breaking user management and making permission checks fail closed.
+- **Applying it first is safe, and the reason is worth writing down per change** rather than asserting "it's additive": the two new columns are nullable and nothing existing selects them by name; the index is purely additive; `handle_new_user`'s new `and deleted_at is null` is behaviourally identical while every row is NULL; and `profiles_update_own`'s new `AND deleted_at IS NULL` is always true today for the same reason. So the currently-deployed code cannot notice the migration.
+- **A present-tense consequence worth naming:** the journal already records that on the Supabase hobby plan *preview deployments use the production project*. So the #141 preview is right now querying a schema without the column. The green Vercel check does not contradict that — those routes are dynamic (`ƒ`), so the build never runs the queries. A green build on a PR with pending migrations proves the app compiles, nothing more.
+- **Found a contradiction inside `docs/11-release-notes.md` while checking the procedure.** Its §4 is correct: a migration the new code references "debe aplicarse antes o al mismo tiempo que el deploy". But the release checklist said `supabase db push` could run "antes o **inmediatamente después** del deploy", which contradicts §4 and would have been wrong for exactly this migration. The checklist now agrees with the section, distinguishes backward-compatible migrations from ones needing a coordinated window, and records the hobby-plan preview caveat.
+
+- Changed: `docs/TECHNICAL_DEBT.md` TD-001 moves from **IMPLEMENTED, MIGRATION NOT YET APPLIED** to **MIGRATION APPLIED, FLOW NOT YET EXERCISED**, with the verification evidence recorded and the remaining checks narrowed from three to two. Docs only; no code change.
+- **The migration applies cleanly.** Lux ran it locally (Supabase CLI 2.98.2, Colima on macOS): `Applying migration 20260922000001_soft_delete_profiles.sql...` then `Local database is up to date`, no errors. Worth noting his local stack was three migrations behind before this — `create_invites`, `gate_avatar_uploads` and `mark_existing_households_setup` applied in the same run.
+- **The schema was queried rather than eyeballed.** Six checks, all passing: both columns present and nullable with the right types; `profiles_active_idx` carrying its partial `WHERE (deleted_at IS NULL)`; `handle_new_user` containing the new `deleted_at is null` clause; and `profiles_update_own` reading `((auth.uid() = id) AND (deleted_at IS NULL))`.
+- **The FK check is the one that mattered and it came back exactly right.** Two rows: `profiles_id_fkey` with `confdeltype = c`, still CASCADE and untouched, confirming the claim that this migration does no FK surgery; and `profiles_deleted_by_fkey` with `confdeltype = n`, SET NULL as intended for the new nullable column. Those two rows together are the concrete demonstration of why TD-001's original plan was impossible: the same `ON DELETE SET NULL` clause is fine on `deleted_by` because it is nullable and fails on `id` because it is the primary key. Recorded in the entry, since it is better evidence than the argument I made from reading the DDL.
+- **Two environment notes worth keeping.** `supabase migration up` connects to an already-running database and does not start one, so a stopped stack surfaces as `dial tcp 127.0.0.1:54322: connect: connection refused` — and the CLI's accompanying hint about "Network Restrictions and Network Bans" is aimed at remote projects and is a red herring for a local stack. Separately, `psql` is not installed on his machine; `docker exec -i supabase_db_home-intelligence psql -U postgres -d postgres` runs it inside the Postgres container and needs nothing installed. `docs/01-getting-started.md` already covers `supabase start` and the Colima `DOCKER_HOST` export, which is what unblocked it.
+- **Still not verified, and the entry says so:** no member has actually been deactivated. The ban call goes through GoTrue, and the PII scrub and the partial-failure path live in `deactivateUser` — none of which the schema query touches. Two checks remain: deactivate a member and confirm access is gone while their records stay attributed under the anonymised label with "all"-scope totals unmoved; and confirm a fresh signup is not promoted to admin with a deactivated profile present.
+- Open: those two functional checks, then the audit log design if Lux wants it.
+- Files that matter: docs/TECHNICAL_DEBT.md.
+
+## 2026-09-22 — TD-001 implemented, and the entry's own plan was wrong twice
+
+- Changed: hard-deleting a member became deactivating one. `deactivateUser` bans the auth user, marks `profiles.deleted_at`/`deleted_by`, scrubs the name to `Miembro <first 4 hex of id>`, and reassigns nothing — so `created_by` keeps pointing at the real person. PR #140 (TD-005) merged as `39da8c0` first; fresh branch off `develop`. Lux's context changed the stakes: he is heading for a public release and an admin audit panel is planned, so attribution surviving a departure is load-bearing rather than theoretical.
+- **⚠️ The migration has never been applied and the flow has never been run.** No Docker daemon and no Supabase CLI in this container, so nothing below the TypeScript layer could execute. Everything else in this session was verified; this is not. `docs/TECHNICAL_DEBT.md` TD-001 is marked **IMPLEMENTED, MIGRATION NOT YET APPLIED** with the three checks needed to close it, and the entry is deliberately not marked RESOLVED.
+- **TD-001's proposed SQL was impossible.** It said to change `profiles_id_fkey` to `ON DELETE SET NULL`. But `profiles.id` is `uuid primary key references auth.users(id) on delete cascade` — the same column is the PK, so it is NOT NULL and the cascade would fail the moment it fired. Deferring changes nothing. Had I followed the entry I would have written a migration that passes review and breaks on the first deletion.
+- **And its step 5 would have broken built-in categories.** "Remove the `is_system` column" — `is_system` exists on **two unrelated tables**: `public.profiles` (the placeholder guard) and `public.categories` (built-in categories). Every application-code reference is to *categories*; `profiles.is_system` is only touched inside SQL. Verified by grepping both.
+- **Chose the mechanism that needs no unverifiable promise, precisely because nothing could be tested.** `auth.admin.deleteUser(id, shouldSoftDelete)` exists in auth-js 2.98.0 and looked like the obvious answer. Its own documentation says soft deletion "allows user identification from the hashed user ID" — which does not promise the row or its id survive intact, and that is the single thing the design depends on. Banning instead (`updateUserById(id, { ban_duration: "876000h" })`) leaves `auth.users` completely untouched, so the cascade never fires. That is reasoning I can defend without a stack; `shouldSoftDelete` would have been a guess.
+- **The read split is the part the entry got most wrong.** Step 4 said to add `WHERE deleted_at IS NULL` to every query reading `profiles`. That would break the attribution the change exists to preserve. Classified all ten reads: membership and permission reads filter (`getAllProfiles`, `getProfileById`, `getCurrentProfile`); attribution and display reads must not (creator-name search in `transactions.ts`, and the requester/resolver name lookups in `solicitudes.ts`, `pending-deletions.ts`, `pending-edits.ts`).
+- **The UI copy was already lying before this change.** The dialog said deletion "eliminará permanentemente … y todos sus datos" and the toast said "el usuario y todos sus datos fueron eliminados". Neither was true — the data was reassigned, not deleted. Rewritten in Spanish to describe what actually happens: access lost, name erased, records kept in the historial under an anonymous identifier so totals and auditing stay correct.
+- **Partial-failure path is explicit.** If the ban succeeds but the profile update fails, the action returns failure rather than success. Access is revoked either way, but the row still holds the member's name — which is exactly what matters for an erasure request.
+- **Ruled out** backfilling previously-orphaned rows. `created_by` was overwritten in place and there is no log to recover the original author, so they are permanently unattributable. The placeholder and `profiles.is_system` therefore stay, and the admin "mine" scope filters still include the placeholder so those rows remain visible. Corrected the now-stale comment in `lib/constants.ts` that described the reassignment logic.
+- **Said plainly in TD-001: this does not give an audit panel.** It is the foundation. There is no record of actions over time — `created_by`/`updated_by` carry current attribution only, and `pending_edits` holds a real before/after JSONB trail but only for member-initiated requests needing approval, only for transactions and subscriptions. Admin actions, edits by members with direct `member_permissions`, and anything touching accounts, assets, movements, categories or settings leave no trace. An audit log table is separate and undiscussed.
+- **Verified, at the level that was possible:** `pnpm typecheck` 0, `pnpm lint` green, `pnpm test` 247/247, `pnpm build` succeeds with `/admin/usuarios` compiling. The `Profile` type gained `deleted_at`/`deleted_by`, which the typechecker used to find the one stale test fixture. **Not verified:** the migration, the ban call, the RLS policy change, the trigger change, and the whole deactivation flow.
+- Open: applying and testing the migration; then the audit log design if Lux wants it.
+- Files that matter: supabase/migrations/20260922000001_soft_delete_profiles.sql, lib/actions/profiles.ts, components/admin/users-management.tsx, lib/constants.ts, lib/actions/settings.test.ts, docs/TECHNICAL_DEBT.md.
+
+## 2026-09-21 — TD-005: the household timezone is changeable again
+
+- Changed: a timezone `<Select>` over `COMMON_TIMEZONES` in Admin → Sistema → General, beside the household name, writing through `upsertGlobalSetting(TIMEZONE_KEY, …)` — which validates the value as a real IANA zone as of TD-004. PR #139 merged as `943598f` first; fresh branch off `develop`. This is the first genuinely user-facing change in the TD-002→005 chain; the other four were internal.
+- **The page passes the GLOBAL value, not `settings.user_timezone`.** The component already receives a merged `settings` map from `getSettingsMap()`, which would have been the lazy source. But that map layers a per-user override over the global, and this control edits the household setting date-only values are recorded against — so an admin with an override would have been editing a number they could not see. The page reads `getGlobalSetting(TIMEZONE_KEY)` explicitly, matching how `householdName` is already handled on the same page.
+- **`router.refresh()` after a successful save, for a reason the existing code already documents.** `app/(dashboard)/layout.tsx` reads the timezone server-side and feeds `TimezoneProvider`, so without a refresh the UI keeps formatting in the old zone until the next navigation. The household-name control has a comment saying exactly this about the sidebar; the same applies here and more visibly.
+- **Handled an edge case my own change would otherwise have shown badly.** TD-004 validates against `Intl`, not against `COMMON_TIMEZONES`, so the API accepts any real zone — and a stored zone outside the curated 13 would have rendered the `<Select>` blank, leaving an admin unable to see what was configured. The control now appends the stored value as an explicit "configurada fuera de la lista" option in that case. Found by asking what happens when the stored value is valid but unlisted, not by hitting it.
+- **Settled the open question from the entry: existing rows are not re-dated.** Changing the zone leaves every stored date-only value as recorded, and the confirmation toast says so in Spanish. Same reasoning as TD-002's decision on its future-dated rows — a date that cannot be verified against its source is not worth rewriting, and the history records what the application believed at the time.
+- **Noted in the date contract rather than changed: display and recording read the setting differently.** The layout feeds `TimezoneProvider` from the override-merged `getSetting`, while writes use `getHouseholdTimezone()`'s global-only read. That looked like an inconsistency worth fixing until I thought about it: each member seeing timestamps in their own zone while a household-global price carries one household date is coherent, and it predates this work. Documented in the Timezone Architecture section instead of quietly altering display behaviour.
+- **Verified:** `pnpm typecheck` 0, `pnpm lint` green, `pnpm test` 247/247 (unchanged — this is UI, and vitest is scoped to `lib/**/*.test.ts`, so there are no component tests in this project to add to), `pnpm build` succeeds with `/admin/sistema` compiling. The server side of this path was already covered by TD-004's tests on `upsertGlobalSetting`.
+- **Not verified:** the control has not been exercised in a running app. There is no local Supabase stack in this container, so the save path, the toast and the `router.refresh()` behaviour are reasoned from the existing household-name control rather than observed. That is the honest limit of what this session can claim.
+- **Ruled out** an explicit save button. The other `<Select>` in the same tab (refresh interval) saves on change, and a discrete choice does not need a second confirmation step the way a free-text field does. The toast plus the optimistic-then-reverted local state covers the failure case.
+- Open: TD-001, which is the only entry on the board that predates today. Nothing blocking.
+- Files that matter: components/admin/settings-sistema.tsx, app/(dashboard)/admin/sistema/page.tsx, docs/TECHNICAL_DEBT.md, docs/14-date-handling-contract.md.
+
+## 2026-09-21 — TD-004, and the premise I got wrong writing it
+
+- Changed: `isValidTimeZone()` added to `lib/date-utils.ts` and applied at three boundaries — the first-run Zod schema, all four generic `upsert*` actions in `lib/actions/settings.ts`, and `getHouseholdTimezone()`'s read. PR #138 (TD-003) merged as `0f562c5` first; fresh branch off `develop`.
+- **TD-004's own premise was wrong, and checking it changed the fix.** I wrote that it "wants to be done alongside whatever UI change offers a proper zone picker rather than a free-text field." The picker already exists: `components/setup/setup-wizard.tsx` renders a `<Select>` over the 13 curated zones in `lib/timezones.ts`. So the scenario I had in mind — an admin fat-fingering a zone name — was never the exposure.
+- **The real gap was worse than the one I recorded.** The four `upsert*` actions take an arbitrary `(key, value)`, and Server Actions are network-callable endpoints. Validating only the first-run schema would have left `upsertSetting("user_timezone", "hello world")` open to any authenticated caller. That is the boundary that actually needed closing, and I would have missed it if I had implemented my own entry as written.
+- **Validated against `Intl`, not against `COMMON_TIMEZONES`.** The schema's job is "can the application use this zone", not "is it on the UI's shortlist" — otherwise widening the picker would need a schema change too. The one place the curated list *is* the right reference is a test asserting every entry in it is usable, which closes the loop the other way: a typo in the picker can no longer offer a household a zone that throws.
+- **Kept the read guard rather than replacing it with the write validation.** Rows stored before the validation existed are not covered by an input-side check, and that function is the funnel every date-only value passes through. Belt and braces is right when the failure mode is an error page for the whole app.
+- **Verified as a mechanism, not observed green.** Removing the guard from `upsertMultipleGlobalSettings` makes the new test fail by name; restoring it makes all 247 pass. `pnpm lint` green, `pnpm typecheck` 0, `pnpm test` **247/247** (was 243, +4).
+- **Found while grepping the write paths: there is no way to change the timezone after first run.** `setup-wizard.tsx` is the only component that touches it — no control in Configuración, none in the admin area. `docs/14-date-handling-contract.md` claimed "Set via Configuración → General", which was simply untrue; corrected. After TD-002 and TD-003 that setting decides the date on every rate, price and valuation snapshot, so picking wrong at first run matters more than it used to. **Ruled out** building the control here: it is a feature, it was not asked for, and nothing is broken for a household that picked correctly. Recorded as TD-005 with the preferred shape (admin settings, `<Select>` over `COMMON_TIMEZONES`, writing through the now-validating `upsertGlobalSetting`) and the open question of whether a change should re-date existing rows — probably not, for the same reason TD-002 left its future-dated rows alone.
+- Open: TD-005. Nothing blocking.
+- Files that matter: lib/date-utils.ts, lib/date-utils.test.ts, lib/actions/settings.ts, lib/actions/settings.test.ts, lib/actions/setup.ts, docs/14-date-handling-contract.md, docs/TECHNICAL_DEBT.md.
+
+## 2026-09-21 — TD-003: year, month and "today" now come from the household too
+
+- Changed: the six server-side locations that read year/month off a bare `Date` now resolve through a new `getDatePartsInTZ(date, timezone)` and `getHouseholdTimezone()` — `proyecciones`, `suscripciones` and `balances` pages, the `top-transactions` route, `notifications.ts`, and `subscription-utils.ts`. PR #137 (TD-002) merged as `3e46841` first, so this is a fresh branch off `develop`.
+- **`getDatePartsInTZ` returns month 1-indexed and is non-nullable.** 1-indexed to match `parseDateOnly` and SQL rather than `Date#getMonth()` — pinned by a test so nobody "fixes" it into agreement with `getMonth()`, since every call site converts explicitly. Non-nullable because the only way it could fail is an unparseable date-only string from a valid zone, which cannot happen; it throws instead. A silent fallback to a wrong date is precisely the bug class these two TDs are about.
+- **Required vs optional timezone, and the asymmetry is deliberate.** `buildSubscriptionProjection()` takes it as required: there is exactly one production caller, so making every caller say which zone it means costs nothing, and an optional zone that silently moves which month a twelve-month projection starts in is the same footgun as the original bug. `daysUntilDateOnly()` takes it as optional: its callers are dominated by client components, where the browser's zone genuinely *is* the viewer's own, so a default is correct rather than lazy. The three server-side callers in `notifications.ts` pass it.
+- **Found and fixed a latent bug that was not in TD-003.** `daysUntilDateOnly` subtracted two *local* midnights and took the ceiling. Local midnight to local midnight is 23 or 25 hours across a DST transition, so the quotient was not a whole number. Measured under `TZ=America/New_York` with today as 31 Oct 2026, the day US DST ends: `daysUntil("2026-11-02")` returned **3** instead of 2. Now anchored at two `Date.UTC` midnights, which is always an exact multiple of a day. Buenos Aires never hit it — no DST since 2009 — but the function runs in client components, so a viewer in a DST zone would have.
+- **Found a third thing, and hardened the one place that made it dangerous.** `completeSetup`'s Zod schema validates the timezone as `z.string().trim().min(1).max(64)`, so `"hello world"` is storable, and `Intl.DateTimeFormat` throws `RangeError` on a bad zone (verified for `"Not/AZone"`, `"hello world"` and `""`). Since TD-002 and TD-003, nearly every date-only value in the app resolves through that setting, so my own work is what made a bad value app-wide rather than local. `getHouseholdTimezone()` now probes the stored value and falls back to `DEFAULT_TIMEZONE` with a logged error. **Ruled out** fixing the input side here: that is a change to the first-run flow, reachable once per household by an admin typing a zone by hand, and it wants to land with whatever UI gives a proper picker. Recorded as TD-004 with the mitigation and the remaining gap spelled out, including that `setup.ts:132` still passes the unvalidated value to `getDateOnlyInTZ` before storing it.
+- **Rule 9 is a review rule and the doc says so.** Unlike rule 8 there is no lint pattern: a bare `.getFullYear()` for a year number is legitimate in about twenty places, so anything that flags it drowns `pnpm lint:dates` in false positives. Claiming a mechanical guard here would be the "guardrail that overstates its coverage" problem this session already ran into twice.
+- **A stale count fixed on the way past.** `AGENTS.md` said `lib/date-utils.ts` has "19 exported functions"; it has **21**, and it had 21 before this change too — my edits netted zero (added `getDatePartsInTZ`, deleted `startOfTodayLocal`). Replaced with the `grep -c` that answers it, rather than writing 21 and queueing the next drift. The migrations section of the same file already warns against exactly this.
+- **Verified:** `pnpm lint` green, `pnpm typecheck` 0, `pnpm test` **243/243** (was 237, +6), `pnpm build` succeeds. The DST regression was demonstrated against the old implementation before the fix — old 3, new 2 — rather than asserted. The month and year boundary instants were confirmed against `Intl` first: `2026-10-01T01:30:00Z` is 30 September in Buenos Aires and 1 October in UTC; `2027-01-01T01:30:00Z` is still 2026 in Buenos Aires.
+- **Ruled out** extending `pnpm lint:dates` to cover rule 9, per the false-positive count above. **Ruled out** changing `buildSubscriptionProjection` to take `(year, month)` instead of `(now, timezone)`: it would be marginally purer but churns the signature further for no correctness gain, since the zone has to reach it either way.
+- Open: TD-004. Nothing blocking.
+- Files that matter: lib/date-utils.ts, lib/date-utils.test.ts, lib/subscription-utils.ts, lib/subscription-utils.test.ts, lib/actions/settings.ts, lib/actions/notifications.ts, app/(dashboard)/{proyecciones,suscripciones,balances}/page.tsx, app/api/dashboard/top-transactions/route.ts, docs/14-date-handling-contract.md, docs/TECHNICAL_DEBT.md, AGENTS.md.
+
+## 2026-09-21 — TD-002 fixed: date-only values follow the household, not the server
+
+- Changed: `toLocalDateString()` is deleted and all 8 call sites across 5 modules now resolve date-only values with `getDateOnlyInTZ(date, timezone)` and a new `getHouseholdTimezone()` in `lib/actions/settings.ts`. Lux approved all four recommendations from the plan, so: read windows fixed too, existing rows left alone, year/month-granularity reads split into TD-003, one shared helper rather than a fifth ad-hoc read.
+- **`getHouseholdTimezone()` reads the GLOBAL setting, not the merged user-override view.** `getSetting()` layers `user_settings` over `settings`, which is right for display preferences and wrong here: rates, crypto and market prices are household-global rows, so two members in different timezones must not stamp one price with two different dates. It falls back to `DEFAULT_TIMEZONE` when the setting is absent or unreadable, which covers the unauthenticated sync path where the admin client is in use.
+- **The read windows needed more than a formatter swap.** `since` was `new Date()` then `setDate(getDate() - days)` — runtime-local arithmetic *before* the formatter ever saw it. Rebuilt in date-only space as `addDaysToDateOnly(getDateOnlyInTZ(now, tz), -days)`, which lands on a real calendar day. On the 21st at 22:30 ART the old code asked for 90 days back from Sept 22 (UTC); the new code asks from Sept 21.
+- **The duplicate in `date-utils.ts` was kept, on evidence.** `toDateOnlyStringFromDate()` is byte-identical to the deleted helper but has one legitimate caller: it is the inverse of `parseDateOnlyToLocalDate` inside `addDaysToDateOnly`, and that round trip never crosses a zone because both ends read the same runtime-local frame. Verified by probing `addDaysToDateOnly` across UTC, Buenos Aires, New York, and the half-hour-offset zones Lord Howe and Chatham, on DST-transition dates — identical correct output in all five. It now carries a warning and a `date-contract-allow:` marker.
+- **The linter is the real regression guard, and the tests are not.** The new tests exercise `getDateOnlyInTZ`, which was always correct — they prove the replacement behaves, they would not have caught the original bug. What catches the *pattern* is rule 8 in `pnpm lint:dates`. Verified as a mechanism, not assumed: reintroduced the inline `getFullYear()` composition in `exchange-rates.ts` and a `toDateOnlyStringFromDate(new Date())`, watched the linter reject both by file and line, then restored and confirmed green.
+- **Getting the linter precise took two corrections.** A naive `getFullYear()` pattern flags ~20 legitimate lines. Anchoring on `` getFullYear()}-${ `` matches the date-string composition and correctly skips `header.tsx:47`'s `Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())`, which is the standard ISO-week idiom. And `"use client"` files are exempt because there the browser's zone *is* the viewer's — the three component hits found in the sweep (`transactions-filters.tsx`, `year-selector.tsx`, `header.tsx`) are all client components and all correct. The allow marker also has to sit on the flagged line or the one directly above; my first attempt put it four lines up inside a comment block and the check rightly ignored it.
+- **I got a test expectation wrong and the code was right.** My first DST case asserted `2026-03-08T04:30:00Z` resolves to the 8th in New York. It resolves to the 7th: the US transition is at 07:00Z, so 04:30Z is still EST (−05:00) and reads 23:30 on the 7th. I had applied EDT before the jump. Rather than reason again I derived every expectation from `Intl` directly, which also produced a better test — the pair either side of the transition, where the zone's own midnight moves from 05:00Z to 04:00Z. A fixed-offset implementation fails exactly that pair.
+- **Corrections to TD-002's original text, now folded in.** Buenos Aires has had no DST since 2009 (verified against Node's tzdata — fixed UTC−03:00 in January and July), so the "regression tests around DST" framing was overcautious for the household's own zone; DST matters only because `user_timezone` is configurable, which is why the test uses New York. The original entry also missed the duplicate helper and the `since` computation. And exposure was narrower than implied: there is no cron, so a bad row required someone opening the dashboard between 21:00 and midnight.
+- **Verified:** `pnpm lint` green (eslint + date contract), `pnpm typecheck` 0, `pnpm test` 237/237 (was 233, +4), `pnpm build` succeeds with all routes compiling. Checked for a circular import through the new `settings` dependency, since a cycle yields `undefined` at runtime rather than failing the build: `settings` → `{profiles, date-utils, constants}`, none of which lead back, and `date-utils` and `constants` import nothing.
+- **Ruled out** correcting existing future-dated rows, per Lux's call on the plan: migration `20230101000018_cleanup_future_dated_rates.sql` blind-`DELETE`d them once and lost real rate data, and shifting a date that cannot be checked against its source is guessing. New rows are correct from here; the old ones stand as known-noisy history.
+- **Ruled out** threading the timezone through the sync call signatures to save queries. A full sync now does about four extra single-row indexed `settings` lookups, against three external HTTP fetches in the same path. Not worth changing four public signatures for.
+- Open: TD-003. Nothing blocking.
+- Files that matter: lib/actions/settings.ts, lib/actions/{exchange-rates,crypto-prices,market-prices,investments}.ts, app/api/export/route.ts, lib/utils.ts, lib/date-utils.ts, lib/date-utils.test.ts, scripts/validate-date-contract.mjs, docs/14-date-handling-contract.md, docs/TECHNICAL_DEBT.md, AGENTS.md.
+
+## 2026-09-21 — A stray doc deleted, and the live bug it was hiding
+
+- Changed: `lib/12-auto-sync-fixes.md` is gone — 103 lines of implementation write-up from 0.15.4 (PR #90), sitting in `lib/` against this repository's own rule that documentation lives in `docs/`. **Reference check before deleting, as Lux asked:** the only mention anywhere was my own journal entry from an hour earlier; nothing in the codebase imports `.md`; `.md` appears in no build config (`tsconfig.json`, `vitest.config.ts`, `eslint.config.mjs`). Safe, and recoverable from git history like the other pruned documents.
+- **Reading it before deleting it turned up a live bug, now recorded as TD-002.** The document prescribes `toLocalDateString()` as the fix for a timezone off-by-one. That helper is still in `lib/utils.ts` and still load-bearing at **8 call sites across 5 modules** — `exchange-rates.ts`, `crypto-prices.ts`, `market-prices.ts`, `investments.ts` and `app/api/export/route.ts`. It composes a date from `getFullYear()`/`getMonth()`/`getDate()`, which read the **runtime's** timezone, not the configured `user_timezone`.
+- **Demonstrated rather than argued.** One instant, `2026-09-22T01:30:00Z` — 22:30 on the 21st in Buenos Aires. Under `TZ=America/Argentina/Buenos_Aires` the helper returns `2026-09-21`, correct. Under `TZ=UTC`, which is how Node runs on Vercel, it returns `2026-09-22` — tomorrow. Verified there is no `vercel.json` and no `TZ` variable anywhere in the repository, so UTC is what production gets. The fix worked where it was tested and not where it runs.
+- **The corroborating evidence is already in the repository.** `supabase/migrations/20230101000018_cleanup_future_dated_rates.sql` deletes `WHERE recorded_at > CURRENT_DATE` and its own comment calls it "timezone bug cleanup". A migration exists to clean up the rows this helper produces, which is stronger evidence than any reasoning of mine that it produces them here. Every affected column is `DATE NOT NULL`, so there is no timezone left in the value to recover the truth from afterwards.
+- **Why the guardrails missed it.** `scripts/validate-date-contract.mjs` looks for bare `new Date()` on date-only fields and never inspects `getFullYear()`/`getMonth()`/`getDate()` composition. `docs/14-date-handling-contract.md` does not mention the helper at all. So the one pattern that is wrong in production sits outside both the linter and the contract.
+- **Ruled out fixing it in this pass.** It changes what gets written to four financial tables and shifts two `.gte("recorded_at", …)` read windows in `investments.ts`. AGENTS.md's own scope rule says a change of that size pauses for a plan, and it wants focused regression tests around the 21:00–midnight boundary and DST, plus a decision on whether existing future-dated rows get corrected. Recorded as TD-002 with the demonstration, the call sites and the triggers, so it survives this session whatever Lux decides.
+- **Verified:** `pnpm lint` green, `pnpm typecheck` 0, `pnpm test` 233/233. The deletion touches no code path — confirmed by reference check rather than assumed.
+- Open: TD-002 is a live production bug awaiting a decision, not a closed item. It is the one thing in this session's work that affects what a household member sees.
+- Files that matter: docs/TECHNICAL_DEBT.md, CHANGELOG.md; deleted lib/12-auto-sync-fixes.md.
+
+## 2026-09-21 — The architecture map cut to orientation
+
+- Changed: `AGENTS.md`'s `## Project Structure` block goes from a 61-line transcription of the tree to 11 lines naming the eight top-level directories, `proxy.ts`, and what each is for. `AGENTS.md` is 443 lines, down 70 and up 19 in this commit. Lux asked for top-level orientation only, after the guard on it was pruned in the previous commit.
+- **The long map had already drifted, which retires the last argument for it.** It omitted `app/about/` — a real route, the in-app changelog — and the entire `public/` directory, where the icons and the backdrop images live. Two omissions in a block whose stated value was that it had been "tested against the real tree", and the pruned filename check could not have caught either, because both are directories. That is the third distinct way this map has been wrong while claiming otherwise.
+- **What was actually lost is filenames, and that was the right thing to lose.** Audited each name the old block carried against the rest of the file: the three Supabase clients, `date-utils.ts`, `types.ts`, `validate-date-contract.mjs`, `timezone-context.tsx`, `auto-sync-on-load.tsx`, `privacy-toggle.tsx`, `settings.ts` and `data-scope.ts` are all still named in their own sections. `projections.ts`, `server-error-utils.ts`, `config.toml` and `use-toast.ts` lost their filename but kept their guidance — `logServerError()`/`logClientError()` and `toast()` are still prescribed in Conventions, which is what an agent needs; the file is one grep away.
+- **One thing genuinely lost its last mention and was restored properly.** `cn()` from `lib/utils.ts` appeared nowhere else — the two surviving `utils.ts` hits are both `date-utils.ts`. It went back as a bullet in `### Styling`, next to the Tailwind and cva guidance, rather than as a line in a map. Guidance belongs in the conventions; only orientation belongs in the block.
+- **Also trimmed the prose above the block.** The previous commit left a paragraph reciting the pruned check's coverage numbers. Forensics belong in this log and the changelog, not in the file every agent loads on every task, so it is now two sentences: the block is orientation, glob the tree when a path matters, the reasoning is in `CHANGELOG.md` and here.
+- **Verified:** every one of the 16 paths the new block names checked against disk, all present. `pnpm lint` green, `pnpm typecheck` 0, `pnpm test` 233/233. My first verification script was wrong — it matched relative path fragments without their parents and flagged `shadcn/` from "shadcn/ui" as a directory — so the check was redone explicitly. Worth recording: with the lint check gone, verifying this block is a manual step, and a sloppy manual step is how the drift got in.
+- **Noticed, not touched:** `lib/12-auto-sync-fixes.md` is a stray document sitting in `lib/`, against this file's own rule that all docs live in `docs/`. Its `12-` prefix matches the `docs/NN-` convention, so it looks like an orphan from the docs tree. Raised with Lux rather than pruned unasked.
+- Open: the stray `lib/` document. Rides PR #136.
+- Files that matter: AGENTS.md, CHANGELOG.md.
+
+## 2026-09-21 — The map check audited, and pruned
+
+- Changed: `scripts/validate-agent-map.mjs` is gone, with the `pnpm lint:agents` step. `pnpm lint` is `eslint . && pnpm lint:dates` again. `AGENTS.md` now states that the Project Structure map has no guard on purpose, and that a reader who needs a specific path should glob the tree rather than trust the map.
+- **I argued for keeping this an hour ago and the argument does not survive measurement.** Lux pushed on whether it was actually used. The numbers: it validated **13 filenames** out of a **61-line** map, and **55 of those lines name directories it never checked**. Eight of the 13 are framework conventions — `layout.tsx`, `page.tsx`, `types.ts`, `utils.ts`, `server.ts`, `client.ts`, `admin.ts`, `config.toml` — which cannot disappear while the framework is in use. Real coverage was five mutable filenames.
+- **The decisive fact is that this repository has no CI.** No `.github/`, no workflow files, no git hooks, no husky — all four verified absent. So `pnpm lint` fires only when a human or an agent types it. My whole case for keeping the script was "a mechanism, not a promise", which is the phrase the original script's own header used to justify itself. Without CI it was never a mechanism. An agent careless enough to leave a stale map is the same agent who does not run lint.
+- **It never caught anything.** Every mention across `JOURNAL.md` and `CHANGELOG.md` is either me describing the check or the `csv-parser.ts` incident that *predates* the file-level check. Zero recorded catches in the two releases it existed for.
+- **And it was the third instance of a pattern this log already names.** The 0.33.0 entry below records: "Earlier the same day I checked the architecture map against *directories* and missed a stale *file*. Both times the check was narrower than the claim I made from it." This check was narrower again, and worse, it *printed* the broad claim — "project map matches the tree" — on every lint run. A guardrail that overstates its coverage is not neutral; it manufactures the confidence that lets the real drift through.
+- **Kept, and why they are not the same case.** `validate-date-contract.mjs` stays: it guards an actual correctness contract on financial dates where a violation is a silent off-by-one on someone's money, and it inspects real source rather than prose about source. `gen-local-jwt.mjs` stays: unwired to `package.json` by design, it is the documented recovery path in `AGENTS.md` and `docs/10-troubleshooting.md` for a JWT failure that would block local signup entirely, and it costs nothing to keep. `capture-screenshots.mjs`, `generate-icons.mjs` and `seed-demo.mjs` are all wired to commands and were used as recently as 0.33.0.
+- **Ruled out** also trimming the 61-line Project Structure block, which is the deeper version of this problem — unguarded duplication of the tree. It is orientation that an agent reads before it knows enough to glob, so it earns its place differently from a check that asserted correctness. Raised with Lux rather than taken unilaterally.
+- **Verified:** `pnpm lint` passes as `eslint . && pnpm lint:dates`, `pnpm typecheck` 0, `pnpm test` 233/233, `package.json` re-parsed as JSON, and no dangling reference to `lint:agents` or `validate-agent` anywhere outside the historical log entries.
+- Open: whether to trim the Project Structure map itself. Rides PR #136.
+- Files that matter: package.json, AGENTS.md, CHANGELOG.md.
+
+## 2026-09-21 — `pnpm typecheck` works on a fresh clone
+
+- Changed: `pnpm typecheck` is `next typegen && tsc --noEmit`. It was the bare `tsc`, and on any tree where nothing had generated `next-env.d.ts` it failed with two `TS2307` errors on the `*.webp` static imports in `components/layout/site-backdrop.tsx` — imports that are correct, in a component nobody had touched.
+- **The chain, since it took a minute to see and will take the next reader the same minute.** `next-env.d.ts` carries `/// <reference types="next/image-types/global" />`, which is what declares `*.webp` and friends as modules. `tsconfig.json:32` includes the file, `.gitignore:35` ignores it, and Next writes it. So a fresh clone has a `tsconfig` pointing at a file that does not exist yet, and `tsc` alone cannot fix that. Nothing here was broken; the types had simply never been generated.
+- **Why `next typegen` and not the alternatives.** Next 16 ships `typegen` as a first-class command — "Generate TypeScript definitions for routes, pages, and layouts without running a full build". Measured: 0.33s warm, and 9.5s for `typegen && tsc` on a tree with no `.next/` at all, against 2.4s for warm bare `tsc`. So ~0.3s is the standing cost of making the command correct. Verified it needs no environment configuration — `next.config.mjs` reads no env, and there is no `.env.local` in this container, so it works on a clone with nothing set up.
+- **Ruled out** committing a hand-written `*.webp` module declaration: it would duplicate what `next/image-types/global` already declares and drift from it. **Ruled out** switching the component to string `src` paths — that discards the static-import benefits (intrinsic dimensions, and `next/image` typing) to work around a missing generated file. **Ruled out** un-ignoring `next-env.d.ts` and committing it: Next's own header says the file should not be edited, and it now imports `./.next/types/routes.d.ts`, which is build output and genuinely does not belong in git.
+- **Verified:** `pnpm typecheck` from simulated fresh-clone conditions (`rm -rf .next next-env.d.ts`) exits 0 — this is the case that used to fail, and it was reproduced failing first. `pnpm lint` green, `pnpm test` 233/233. `package.json` re-parsed as JSON after the edit. The pnpm banner still prints the version, so the release checklist's free-version-check note at AGENTS.md:344 still holds.
+- Also settled a question from Lux worth recording because the name invited it: `scripts/validate-agent-parity.mjs` no longer exists — it became `validate-agent-map.mjs` in the previous commit. It never had anything to do with the removed CSV feature. `csv-parser.ts` appears in it once, in a comment, as the *example* that motivated the check: the file was deleted in 0.31.1 while the Project Structure block kept advertising it, because the check then compared directories rather than filenames. The removed feature is the reason the guardrail exists, not a thing it depends on. No live reference to `csv-parser` remains anywhere outside that comment and the historical log entries.
+- Open: nothing. Both changes ride PR #136.
+- Files that matter: package.json, AGENTS.md, CHANGELOG.md.
+
+## 2026-09-21 — One agent file
+
+- Changed: `CLAUDE.md` is gone and `AGENTS.md` is the single entry point. The two were byte-identical below the H1 — 485 lines carried twice, with `scripts/validate-agent-parity.mjs` in `pnpm lint` to stop them drifting. Claude Code 2.1.277 falls back to `AGENTS.md` when a folder has no `CLAUDE.md`, which removes the reason the copy existed.
+- **The parity script was not deleted, because parity was only half its job.** The other half checks that the `## Project Structure` block names files that are actually on disk — the check that exists because `csv-parser.ts` survived its own deletion in 0.31.1, when the validation looked at directories and not files. It is now `scripts/validate-agent-map.mjs`, still wired to `pnpm lint` and `pnpm lint:agents`, with the parity and title-pair logic removed and the missing-`AGENTS.md` guard kept. Deleting the whole script would have thrown away a working guardrail to celebrate removing a file.
+- **Verified:** `pnpm lint` passes end to end (eslint, date contract, agent map). `pnpm test` — 233 tests, 22 files, all passing. The map check was verified as a *mechanism*, not just observed green: renaming `date-utils.ts` to `date-utils-GONE.ts` in the structure block made it exit 1 naming that file, and `AGENTS.md` was then confirmed restored byte-for-byte.
+- **`pnpm typecheck` passes — but it failed first, for a reason worth recording.** On a cold container it reported two `TS2307` errors on `.webp` imports in `components/layout/site-backdrop.tsx`. Reproduced on a stashed, pristine tree, so it predated the change; no `.ts`/`.tsx` file was touched here. Cause: `next-env.d.ts` supplies the image-module declarations, `tsconfig.json:32` includes it, `.gitignore:35` ignores it, and Next generates it on first `dev`/`build`. This container had never installed dependencies or built, so it did not exist. `pnpm build` then succeeded (all routes compiled, `ƒ Proxy (Middleware)` as expected), wrote the file, and `pnpm typecheck` went green. For any future session that starts cold and sees a red typecheck: run a build first rather than hunting a type error that is not there.
+- **Ruled out** keeping a two-line `CLAUDE.md` that `@`-imports `AGENTS.md`. It would survive an older CLI and a `/config` toggle turned off, where the bare fallback does not, and it is not really duplication. Rejected because Lux asked to consolidate, the version here is already past 2.1.277, and a pointer file is a third state to reason about — but it is the mitigation to reach for if an agent ever shows up with no instructions loaded, so it is recorded rather than dropped.
+- **Ruled out** touching `lib/changelog.ts` or bumping the version. The in-app changelog is Spanish, household-facing, and about what the app does; repository tooling has no place in it. No release is being cut, so `CHANGELOG.md`'s `[Unreleased]` is the whole obligation.
+- Left alone deliberately: every historical `CLAUDE.md` mention in the older journal entries below and in `CHANGELOG.md`'s shipped releases. Those record what was true when they were written. `docs/README.md`'s removal table had a live clause ("`CLAUDE.md` y `AGENTS.md` son las que un agente carga") and that one was corrected; "Tercera copia" stays, because it was the third copy on the day it was removed.
+- Open: nothing blocking. The one thing not verifiable from inside this session is the fallback itself — instruction loading happens at session start, and this session started with `CLAUDE.md` still present. The CLI version was confirmed directly as 2.1.278, past the 2.1.277 that introduced it; the binary at `/opt/claude-code/bin/claude` is packed and could not be inspected for the string. First cold session on this branch is the real test.
+- Files that matter: AGENTS.md, scripts/validate-agent-map.mjs, package.json, CHANGELOG.md, docs/README.md.
+
 ## 2026-09-21 — 0.33.0, "Una Sola Cara"
 
 - Changed: version bumped to **0.33.0** in the three places — `package.json`, `APP_VERSION` plus a new entry in `lib/changelog.ts`, and the `CHANGELOG.md` heading.

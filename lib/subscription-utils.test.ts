@@ -53,7 +53,7 @@ describe("buildSubscriptionProjection", () => {
   it("prices ARS-only monthly subscriptions using the tarjeta rate", () => {
     const subs = [makeSubscription({ cost_ars: 19_760, cost_usd: 0, period: "monthly" })]
 
-    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 1_976)
+    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 1_976, "America/Argentina/Buenos_Aires")
 
     expect(data[0].base).toBeCloseTo(10, 6)
   })
@@ -61,8 +61,23 @@ describe("buildSubscriptionProjection", () => {
   it("does not silently fall back to the old /1000 approximation when the rate is missing", () => {
     const subs = [makeSubscription({ cost_ars: 19_760, cost_usd: 0, period: "monthly" })]
 
-    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 0)
+    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 0, "America/Argentina/Buenos_Aires")
 
     expect(data[0].base).toBe(0)
+  })
+  it("starts the projection in the household's month, not the server's", () => {
+    // 22:30 on 30 Sep in Buenos Aires is already 1 Oct in UTC, so a server-zone
+    // read would start the twelve-month window a month early. See TD-003.
+    const subs = [{ period: "monthly", cost_usd: 10, cost_ars: 0, status: "activa" }] as never
+    const instant = new Date("2026-10-01T01:30:00.000Z")
+
+    const ar = buildSubscriptionProjection(subs, instant, 1_976, "America/Argentina/Buenos_Aires")
+    expect(ar.data[0].label).toBe("sept")
+    expect(ar.data[0].year).toBe(2026)
+    expect(ar.data[0].month).toBe(8) // 0-indexed, September
+
+    const utc = buildSubscriptionProjection(subs, instant, 1_976, "UTC")
+    expect(utc.data[0].label).toBe("oct")
+    expect(utc.data[0].month).toBe(9)
   })
 })
