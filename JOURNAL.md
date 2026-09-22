@@ -1,5 +1,38 @@
 # Journal
 
+## 2026-09-22 — The demo login advertised credentials that did not exist
+
+- **Lux merged `develop` into `main` himself (#143) and the deploy is healthy**, but the demo login
+  failed with "credenciales incorrectas" against the exact pair printed on its own splash screen.
+- **Cause: a code-versus-data gap I created and did not close.** `lib/demo.ts` is what the login page
+  reads, so publishing Bruno and Clara there takes effect the instant the code deploys. The passwords
+  live in the database, and `scripts/seed-demo.mjs` only governs a **fresh** seed — the demo project
+  was seeded under the old script, where `demo@ejemplo.com` got `demo-1234` and the three personas got
+  the unguessable household password. I changed both halves in the same PR and shipped only one of
+  them, because the other half is data.
+- **Fixed on the demo project**, not in code: `encrypted_password = crypt('demo-1234', gen_salt('bf', 10))`
+  for Bruno and Clara. GoTrue stores bcrypt (`$2a$10$`, 60 chars) and pgcrypto is installed, so this is
+  the format it already uses rather than a substitution.
+- **Verified rather than assumed**, with the check GoTrue itself performs — re-hash the candidate using
+  the stored hash as the salt: `encrypted_password = crypt('demo-1234', encrypted_password)` returns
+  true for Bruno and Clara, **false for Ana**, who also remains banned. Ana staying closed was the
+  thing most worth confirming, since a blanket update would have reopened the admin account.
+- **`auth.users` is outside the managed baseline**, so the new passwords and Ana's ban survive every
+  hourly reset rather than being restored away. Confirmed afterwards: 0 drift across 13 tables.
+- **The general lesson, written into `supabase/demo/README.md`:** a change split between code and
+  seeded data only half-ships. The new "Migrating a demo that was already seeded" section carries the
+  whole in-place path — passwords, the admin ban, the `member_permissions` rows, retiring the old
+  viewer — and says to recapture the baseline **last**, since `capture_baseline()` snapshots
+  `profiles` and capturing before an account is removed is what leaves `baseline_drift()` dirty.
+- **Checked the branch state after his merge rather than assuming:** `origin/develop..origin/main` is
+  just the #143 merge commit, so `develop` holds all the content and AGENTS.md's backport rule does not
+  apply — nothing reached `main` without coming through `develop`.
+- Open, unchanged: TD-001's deactivation flow is still unexercised, and nothing in the demo has been
+  clicked through by hand — which is precisely how this got out, so that item is worth more than it
+  looked yesterday.
+- Files that matter: supabase/demo/README.md, CHANGELOG.md. The fix itself was data on the demo
+  project, with no code change needed.
+
 ## 2026-09-22 — Route B, the demo becomes usable, and the blog's admin gets a real check
 
 Lux asked to work unattended from here; this entry is the record of what was decided without him.
