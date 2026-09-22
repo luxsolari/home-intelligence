@@ -4,19 +4,18 @@ Tracked architectural decisions that were deferred in favor of a simpler short-t
 
 ---
 
-## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **IMPLEMENTED, MIGRATION NOT YET APPLIED**
+## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **MIGRATION APPLIED, FLOW NOT YET EXERCISED**
 
 **Area:** User management / data integrity
 **Added:** 2026-03-12
 **Implemented:** 2026-09-22
 **Current version:** 0.33.0+
 
-> **This entry is not closed.** The code and the migration are written, but the
-> migration has never been applied and the deactivation flow has never been run.
-> The container this was built in has no Docker daemon and no Supabase CLI, so
-> nothing below the TypeScript layer could be executed. Do not treat it as done
-> until `supabase migration up` has run against a local stack and a member has
-> actually been deactivated there.
+> **This entry is not closed.** The migration applies cleanly and the resulting
+> schema is verified (see below), but **no member has actually been deactivated
+> yet** — the ban call, the PII scrub, the RLS policy and the trigger change have
+> not been exercised against a running app. Do not treat it as done until the two
+> remaining checks at the bottom have been run.
 
 ### What it was
 
@@ -102,12 +101,37 @@ Admin-initiated changes, edits by members holding direct `member_permissions`, a
 accounts, assets, investment movements, categories or settings leave no trace at all. An audit log
 table is a separate, undiscussed piece of work.
 
+### Verified: the migration applies and the schema is correct
+
+Applied on 2026-09-21 against a local stack (Supabase CLI 2.98.2, Colima). `supabase migration up`
+reported `Applying migration 20260922000001_soft_delete_profiles.sql...` followed by
+`Local database is up to date`, with no errors. The resulting schema was then queried directly
+rather than eyeballed:
+
+| Check | Result |
+|---|---|
+| `profiles.deleted_at` | `timestamp with time zone`, nullable |
+| `profiles.deleted_by` | `uuid`, nullable |
+| `profiles_active_idx` | `CREATE INDEX ... USING btree (id) WHERE (deleted_at IS NULL)` |
+| `profiles_id_fkey` | `confdeltype = c` — **still CASCADE, untouched** |
+| `profiles_deleted_by_fkey` | `confdeltype = n` — SET NULL, as intended |
+| `handle_new_user` | contains `deleted_at is null` |
+| `profiles_update_own` | `((auth.uid() = id) AND (deleted_at IS NULL))` |
+
+Those last two FK rows are the concrete demonstration of why this entry's original plan could not
+work: `ON DELETE SET NULL` is fine on `deleted_by` *because that column is nullable*, and
+impossible on `id` *because it is the primary key*. Same clause, opposite outcomes.
+
 ### Before this can be closed
 
-1. `supabase migration up` against a local stack.
-2. Deactivate a member and confirm: they cannot log in; their transactions still list under their
-   records with the anonymised label; budget totals in "all" scope are unchanged.
-3. Confirm the first-user promotion check still behaves with a deactivated profile present.
+1. Deactivate a member against a running app and confirm: they cannot log in; their transactions
+   still list under their own records with the anonymised `Miembro xxxx` label; budget totals in
+   "all" scope are unchanged.
+2. With that deactivated profile present, confirm a fresh signup is **not** promoted to admin —
+   that is the `handle_new_user` change.
+
+Neither exercises anything the schema check above covers: the ban call goes through GoTrue, and the
+PII scrub and partial-failure path are in `deactivateUser`.
 
 ---
 
