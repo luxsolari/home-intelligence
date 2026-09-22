@@ -243,8 +243,9 @@ export async function deleteSubscription(id: string): Promise<{
       return { success: false, error: "Los espectadores no pueden eliminar datos" }
     }
 
+    const supabase = await createServerClient()
+
     if (currentProfile.role === "member") {
-      const supabase = await createServerClient()
       const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
       const permissionsResult = await getMemberPermissions()
       const permissions = permissionsResult.data ?? []
@@ -270,12 +271,13 @@ export async function deleteSubscription(id: string): Promise<{
         if (!result.success) return result
         return { success: true, pending: true }
       }
-      // mode === "allow" → caer al delete directo (admin client used below)
+      // mode === "allow" → cae al delete directo con el cliente de usuario
     }
 
-    // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
-    const adminClient = createAdminClient()
-    const { error } = await adminClient.from("subscriptions").delete().eq("id", id)
+    // Admin, or member with 'allow' on their own record. Both pass RLS directly:
+    // subscriptions_delete_own_or_admin is is_admin() OR the own-record branch
+    // gated on can_modify_own('subscription').
+    const { error } = await supabase.from("subscriptions").delete().eq("id", id)
     if (error) throw error
 
     revalidatePath("/suscripciones")

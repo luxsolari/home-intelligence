@@ -165,6 +165,56 @@ La migración 039 corrige `is_onboarding_complete()` para excluir perfiles con `
 
 ---
 
+### Error: "Remote migration versions not found in local migrations directory"
+
+`supabase db push` falla y lista versiones que no existen en `supabase/migrations/`:
+
+```
+Remote migration versions not found in local migrations directory.
+
+Make sure your local git repo is up-to-date. If the error persists, try repairing
+the migration history table:
+supabase migration repair --status reverted 20260708165043 20260708180422 ...
+```
+
+**No corras el `migration repair` que sugiere el CLI, ni `supabase db pull`.** Primero
+verificá a qué proyecto está apuntando el CLI:
+
+```bash
+cat supabase/.temp/project-ref
+```
+
+La causa habitual es que el repositorio quedó vinculado al proyecto equivocado — por
+ejemplo porque se corrió `supabase link` para otro proyecto desde este directorio. Ese
+archivo está ignorado (vía `supabase/.gitignore`), así que no viaja con el repositorio y
+puede quedar apuntando a cualquier lado sin que se note.
+
+Si es eso, las versiones "desconocidas" son la historia legítima del **otro** proyecto,
+y los dos comandos que sugiere el CLI son destructivos:
+
+- `migration repair --status reverted ...` **borra esas filas** de
+  `supabase_migrations.schema_migrations`. Si son toda la historia del otro proyecto,
+  ese repositorio queda sin historia mientras su esquema sigue aplicado, y su próximo
+  `db push` intenta reaplicar todo sobre tablas que ya existen.
+- `supabase db pull` sobrescribe `supabase/migrations/` de este repositorio con el
+  esquema del otro proyecto.
+
+La solución es volver a vincular:
+
+```bash
+supabase link --project-ref <ref-del-proyecto-correcto>
+supabase migration list    # solo lectura: confirma la comparación lado a lado
+supabase db push
+```
+
+`supabase migration list` conviene correrlo siempre antes de empujar: muestra Local y
+Remote en columnas, así que un desajuste se ve sin escribir nada.
+
+> El rechazo es la salvaguarda funcionando, no un bug. `db push` se niega justamente
+> porque no reconoce la historia remota. Si el proyecto vinculado es el equivocado y el
+> comando siguiera adelante, aplicaría las migraciones de esta aplicación sobre la base
+> de datos de otra.
+
 ## La aplicación
 
 ### Cotizaciones no actualizan

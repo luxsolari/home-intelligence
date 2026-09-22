@@ -1,4 +1,36 @@
 -- ═══════════════════════════════════════════════════════════════════════════
+-- SUPERSEDED by 04-baseline-reset.sql. Kept for history; do not apply.
+--
+-- Two things went wrong with this approach:
+--
+-- 1. It deletes by creator, which is only exact while the published account owns
+--    nothing at baseline. That stopped being true when the demo moved to seeded
+--    personas as visitor accounts -- bruno@ejemplo.com authors 128 of the 287
+--    seeded transactions, so "delete what the visitor created" would empty the
+--    demo. And it cannot restore anything a visitor deletes.
+--
+-- 2. Its avatar cleanup does a direct DELETE on storage.objects, which Supabase
+--    forbids via storage.protect_delete(). cron.job_run_details recorded 28
+--    failures out of 29 runs: this job had not actually reset anything since
+--    2026-09-21, and nothing surfaced that, because nobody reads a cron log.
+--
+-- The guard below refuses to run once 04 is installed, so re-applying this file
+-- cannot quietly replace a working reset with a broken one.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DO $guard$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+     WHERE table_schema = 'demo' AND table_name = 'baseline'
+  ) THEN
+    RAISE EXCEPTION
+      '02-reset-job.sql is superseded by 04-baseline-reset.sql, which is already installed. Applying this file would replace the baseline restore with a creator-based delete that cannot restore deletions and fails on storage.objects. Refusing.';
+  END IF;
+END
+$guard$;
+
+-- ═══════════════════════════════════════════════════════════════════════════
 -- Demo-only. NOT a migration. See 01-restrict-demo-account.sql.
 --
 -- Periodically removes whatever the published demo account created, leaving the

@@ -67,7 +67,7 @@ Family finance management web app for the Argentine market with multi-currency s
 
 ```bash
 pnpm dev            # Start dev server (localhost:3000)
-pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
+pnpm seed:demo      # Seed a fabricated demo household (local by default; --demo --remote for a hosted project)
 pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
 pnpm typecheck      # next typegen + tsc --noEmit — type errors only, much faster than a full build
@@ -196,11 +196,21 @@ A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financia
 - **subscription_categories** - Subscription category taxonomy
 
 ### RLS Policy Pattern
-All tables follow: SELECT (authenticated), INSERT (authenticated+admin), UPDATE (own records), DELETE (admin only). Members can request deletions via `pending_deletions`.
+SELECT is `authenticated` on every table. INSERT requires `can_write()` (admin or member) and, on most tables, `created_by = auth.uid()`.
+
+UPDATE and DELETE are **not** uniform, and the summary that used to be here ("UPDATE own records, DELETE admin only") was wrong in both halves. What actually holds:
+
+- An **admin** may always update and delete (`is_admin()`).
+- A **member** may update and delete their **own** records only where `member_permissions` grants it, which RLS checks via `can_modify_own(resource)` — added by migration `20260922000002`. That function mirrors `resolveEditMode(scope="own")` in `lib/permission-utils.ts`, defaulting to `request` when no row exists, so the database and the application resolve the same grant the same way. RLS is authoritative; the TypeScript decides which flow to offer (direct write, approval request, or nothing).
+- **Projected** transactions (`is_projected = true`) are editable by their author with no grant, matching `lib/actions/projected-transactions.ts`, which checks ownership and nothing else.
+- Members without the grant request changes via `pending_edits` and `pending_deletions`; an admin resolves them.
+- `createAdminClient()` is now used only for genuine **cross-user** writes — a member editing someone else's record, which RLS should and does refuse. It is no longer needed for own-record writes, which is what lets the public demo publish a `member` account with no service-role key.
+- **Categories are the exception.** `lib/actions/categories.ts` reads `member_permissions` directly, defaults to `allow` rather than `request`, checks no ownership, and still escalates through the admin client. That inconsistency is deliberate to leave alone for now — see migration `20260922000002`'s header — not a pattern to copy.
+- The investments module authorizes through SECURITY DEFINER RPCs (`_assert_can_mutate_asset` and friends) rather than table policies.
 
 ### Roles
 - **admin** - Full access; manages users, settings, all data
-- **member** - CRUD own records; requests deletions
+- **member** - Creates own records freely. Editing and deleting them directly needs a `member_permissions` grant (`edit_mode = 'allow'`); without it, changes go through the `pending_edits` / `pending_deletions` approval queue. Own projections are editable with no grant.
 - **viewer** - Read-only access
 
 ### Key Triggers
@@ -415,7 +425,7 @@ Commands declared in package.json:
 
 ```sh
 pnpm dev           # Development server
-pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
+pnpm seed:demo     # Seed demo data. Local by default; --demo --remote targets a hosted project that has no accounts yet
 pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
 pnpm typecheck     # TypeScript check (runs next typegen first — see the note above)
 pnpm lint          # ESLint plus date-contract validation

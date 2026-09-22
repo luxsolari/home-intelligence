@@ -1,5 +1,227 @@
 # Journal
 
+## 2026-09-22 — Route B, the demo becomes usable, and the blog's admin gets a real check
+
+Lux asked to work unattended from here; this entry is the record of what was decided without him.
+
+- **Route B is bigger than I told him, and I said so before writing code.** I had scoped it as
+  "loosen `transactions` RLS and drop the escalation". `createAdminClient()` turned out to appear in
+  **11 action files**, with two distinct kinds of use: a legitimate `if (!isOwn)` escalation for
+  cross-user grants RLS should refuse, and an own-record escalation that only existed because RLS was
+  `is_admin()`. Only the second is Route B's business.
+- **RLS had to consult `member_permissions`, not just ownership.** Granting own-record writes by
+  ownership alone would have given every member in every household direct delete, contradicting the
+  documented design ("members request deletions"). So `can_modify_own(resource)` mirrors
+  `resolveEditMode(scope='own')`, including its `request` default. The duplication between SQL and
+  TypeScript is deliberate: RLS is authoritative, the TypeScript decides which flow to offer, and a
+  disagreement surfaces as an error rather than a silent over-permission.
+- **Two regressions caught by reading the code rather than trusting the pattern.**
+  Projected transactions do **not** consult `member_permissions` — `projected-transactions.ts`
+  checks ownership and nothing else — so requiring a grant would have removed a capability every
+  household has today. The policies carry `(is_projected = true or can_modify_own('transaction'))`
+  to preserve both tiers. And `categories.ts` defaults to **`allow`**, not `request`, and checks no
+  ownership at all, so a member can currently delete any non-system category including the 28 the
+  migrations create with `created_by = NULL`. A uniform policy would have narrowed that twice over,
+  so categories were dropped from the migration entirely and the reasoning recorded in its header.
+  Assets were dropped too: their writes go through SECURITY DEFINER RPCs, so a policy there would
+  have enabled nothing this change touches.
+- **My migration header claimed `member_permissions` is empty in every household. It is not.**
+  Production holds 7 rows: two global `own = 'request'`, and one member with `own = 'allow'` across
+  five resources. Behaviour is still preserved — that member's writes went through the admin client
+  and now pass RLS on the same rows — but the claim was wrong and is corrected against the live
+  configuration.
+- **Verified functionally, by impersonating JWTs against the demo project.** As Bruno (member,
+  `own = allow`): own UPDATE **1 row**, Ana's UPDATE **0 rows**, own DELETE **1 row**. As Clara
+  (viewer): UPDATE **0**, DELETE **0** — `can_write()` is false, which is why every policy branch
+  includes it even though `can_modify_own()` returns true for her. All without a service-role key,
+  which was the entire point. Then one `demo.reset_demo_data()` returned all 13 tables to byte-exact.
+- **Applied to both remotes, with the history row written by hand.** `execute_sql` plus an explicit
+  `insert into supabase_migrations.schema_migrations (version, name) values ('20260922000002', ...)`,
+  so the recorded version matches the filename. `apply_migration` would have generated its own
+  timestamp and left production with a remote version no local file explains — which is exactly the
+  trap that cost an hour earlier tonight.
+- **The demo's endgame is in place.** `demo@ejemplo.com` deleted; Bruno and Clara published on
+  `demo-1234`; `member_permissions` seeded (own `allow`, others `request`, categories `block`);
+  Ana banned until 2126 (`banned_until`), which unlike an unrecorded password does not depend on a
+  secret staying secret and survives every reset since the restore does not touch `auth.users`;
+  baseline recaptured afterwards, 0 drift across 13 tables.
+- **`01-restrict-demo-account.sql` went from optional to required** and its header said the opposite.
+  Bruno is a member, so `can_write()` is true and he could upload avatars — the one thing the reset
+  cannot undo, since `storage.protect_delete()` refuses SQL deletes and `pg_cron` cannot reach the
+  Storage API. Applied, with `is_demo_account()` now covering Bruno and Clara (and the retired
+  address, so applying it to an older seed still closes the hole).
+- **The blog's `/admin` now checks the owner, not merely authentication** —
+  `luxsolari/luxsolari-is-a-dev` PR #58: `middleware.ts` for all nine routes plus a new
+  `app/admin/layout.tsx`, because a middleware matcher is easy to narrow by accident. The allowlist
+  defaults to the owner's uid rather than empty, since failing closed on an unset env var would lock
+  the only author out of his own admin on deploy; the already-applied RLS is what makes that
+  affordable. **Not verified by a build** — that repo has no `node_modules` here, so it was checked
+  by inspection (alias resolution, `await createClient()`, the `import type React` convention).
+  Worth a local `pnpm build` before merging.
+- **Documentation corrected rather than appended to.** AGENTS.md's RLS pattern was wrong in both
+  halves and its member role description overstated what a member can do; README.md advertised the
+  retired demo account in three places; `supabase/demo/README.md`'s central claim ("the published
+  account is a viewer, and that is the whole design") was the design's rationale and is now history,
+  so it is rewritten as history rather than left standing; TD-001 still said the remote had not had
+  its migration applied; TD-006's fix is now recorded as applied.
+- Verified: `pnpm typecheck`, `pnpm lint` and `pnpm test` (247 passing) all pass. **Not verified:**
+  nothing was exercised through the running application — no local stack in this container — so the
+  member edit/delete UI path and the demo login page are checked at the database and type level only.
+  TD-001's deactivation flow also remains unexercised.
+- Files that matter: supabase/migrations/20260922000002_own_record_writes_under_rls.sql,
+  lib/actions/{transactions,projected-transactions,subscriptions,accounts}.ts, lib/demo.ts,
+  app/auth/login/page.tsx, scripts/seed-demo.mjs, supabase/demo/{01,04,README}, AGENTS.md, README.md,
+  docs/TECHNICAL_DEBT.md.
+
+## 2026-09-22 — The demo's reset had been dead for two days, and the replacement restores a baseline
+
+- **Lux's design was right and I misread it twice before getting there.** He wants Bruno and Clara to *be*
+  the visitor accounts, with seeded data, and an hourly job that reverts everything to the pre-seeded
+  state. I first objected that Bruno owns 128 of the 287 seeded transactions — correct as a fact, and
+  irrelevant to his design, because I was applying the old reset's delete-by-creator logic to a model
+  that restores instead. Recorded because the objection reads sensible and was wrong.
+- **What actually blocks publishing Bruno is the service-role key, and the repo already said so.**
+  `supabase/demo/README.md` had worked it out: member writes route through `createAdminClient()`
+  (`lib/actions/transactions.ts`), so a writable public account needs a key that bypasses RLS entirely —
+  and its own parenthetical, "including, if the demo is co-located, someone else's", is now live, since
+  the demo shares a project with the blog. Confirmed worse than that: `deleteTransaction` uses the admin
+  client **unconditionally**, for admins too. So Route B was agreed — loosen `transactions` RLS to
+  own-record UPDATE/DELETE (matching `subscriptions` and `assets`, which already allow it) and drop the
+  member escalation, so no key is needed. Not built yet; Lux asked for the reset first.
+- **The reset job had failed 28 of its 29 runs.** `cron.job_run_details` shows every run since
+  2026-09-21 00:00 erroring on `DELETE FROM storage.objects` — Supabase installs
+  `storage.protect_delete()`, which rejects direct deletes on storage tables. One statement took the
+  whole hourly reset down, silently, for two days. The demo's stated anti-vandalism mechanism was not
+  running. This is the map-vs-territory case worth remembering: everyone including the README believed
+  it worked.
+- **Built `supabase/demo/04-baseline-reset.sql`.** Snapshot in `demo.baseline` (surrogate key on
+  purpose: `user_settings` is `(user_id, key)` and `investment_valuation_snapshots` is a bigint, so the
+  managed tables share no key shape), `demo.capture_baseline()`, a restoring `demo.reset_demo_data()`,
+  and `demo.baseline_drift()`.
+- **Four things made it non-obvious, all found by checking rather than assuming.**
+  `session_replication_role = replica` is the usual way to suppress triggers and **Supabase denies it**
+  ("permission denied to set parameter"), so it disables triggers per table — which works because the
+  tables are `postgres`-owned and the functions are SECURITY DEFINER. `DISABLE TRIGGER USER` leaves FK
+  triggers alone, so order is real: **all 51 FKs are NOT DEFERRABLE**, and the RESTRICT edges from
+  `dual_investments` to `assets` force dual_investments to be emptied first.
+  `dual_investments.rolled_from_id` references its own table under RESTRICT, so it is nulled before the
+  delete pass. And `investment_valuation_snapshots.id` is a bigint identity, so its sequence is reset
+  after the insert pass — generically, via `pg_get_serial_sequence` over every column.
+- **A near-miss worth recording: I almost concluded there were no foreign keys at all.** Two
+  `pg_constraint` queries returned empty and I was about to design the restore on "ordering is free".
+  The cause was mine — `contype` for a foreign key is lowercase `'f'` and I had filtered on `'F'`.
+  `information_schema` reporting 51 FKs against `pg_constraint` reporting 0 is what caught it. Checking
+  a surprising result against a second source is what saved the design.
+- **Verified by fingerprint, not by eye.** `demo.baseline_drift()` compares a per-table `md5` of
+  `to_jsonb(row)` against the snapshot. Zero drift immediately after capture; then a simulated visitor
+  session — two added transactions, five edited, twenty deleted, a whole investment account deleted
+  (cascading its assets, movements and snapshots), a profile renamed and escalated to admin — took 6
+  tables out of 13 to drift, and one reset returned **all 13 to byte-exact**.
+- **One real bug caught by that check.** The first restore left `profiles` drifting forever: the
+  `profiles_updated_at` trigger calls `handle_updated_at`, which stamped `now()` over the restored
+  `updated_at`. Fixed by including `profiles` in the trigger-disable set and restoring every column but
+  the primary key. Without the fingerprint I would have called it done — the visible mutations were all
+  correctly reverted.
+- **Ruled out: deleting avatar objects from the reset.** `storage.protect_delete()` forbids it and
+  `pg_cron` cannot call the Storage API, so prevention is the control and the reset only reports.
+  **Ruled out: removing a profile the baseline does not know about**, since that means deleting an
+  `auth.users` row — `03-clear-seed.sql`'s job, not an unattended hourly one's. Both reported as
+  WARNINGs so a gap is visible.
+- **Guarded the old file.** `02-reset-job.sql` now raises if `demo.baseline` exists, so re-applying it
+  cannot quietly swap a working restore for the broken delete. Verified the guard fires.
+- Open: Route B (the RLS and app change), then the `member_permissions` global row
+  (`own → allow`, `others_member → request`, `others_admin → block`), then publishing Bruno and Clara,
+  removing `Visitante`, and re-capturing the baseline afterwards. Also still open from earlier:
+  TD-001's deactivation flow has never been exercised.
+- Files that matter: supabase/demo/04-baseline-reset.sql (new), supabase/demo/02-reset-job.sql
+  (superseded, guarded), supabase/demo/README.md, CHANGELOG.md.
+
+## 2026-09-22 — TD-001 merged, both remotes applied, and the CLI was linked to the wrong project
+
+- **#141 is merged to `develop` (`9e3401b`).** The gate on it did not close, it moved: the two
+  functional checks are now owed **before `develop` merges into `main`**, because neither the
+  household's production deployment nor the public demo tracks `develop`. Merging shipped nothing;
+  cutting a release without those checks would.
+- **`supabase db push` against production applied `20260922000001` and only it.** Verified by
+  querying the remote schema rather than trusting the CLI's output: both columns present,
+  `profiles_active_idx` present, `profiles_deleted_by_fkey` = `n` (SET NULL),
+  `profiles_id_fkey` = `c` (CASCADE, untouched), `handle_new_user` carrying `and deleted_at is
+  null`, `profiles_update_own` reading `((auth.uid() = id) AND (deleted_at IS NULL))`, the history
+  row recorded, zero deactivated rows.
+- **The push failed first, and the CLI's suggested fix would have destroyed data.**
+  `db push` reported 15 remote versions absent locally and offered
+  `migration repair --status reverted` for each, plus `db pull`. Diagnosed by querying both projects
+  directly: those 15 versions are the *photography blog* project's entire migration history
+  (`add_photo_display_settings`, `add_gallery_gear`, `add_image_assets`, …), and none of them exist
+  in the home-intelligence project. The local CLI was linked to the blog project —
+  `supabase/.temp/project-ref`, which is gitignored and so drifts invisibly. Running the repair would
+  have deleted the blog's whole history while its schema stayed applied; `db pull` would have
+  overwritten this repo's migrations with the blog's schema. **The refusal was the guardrail working.**
+  Fixed with `supabase link --project-ref …`. Written up in `docs/10-troubleshooting.md`.
+- **Lux was right that the demo needed the migration too, and right about why I had missed it.** The
+  blog project's `public` schema holds *both* applications' tables — 19 home-intelligence and 10
+  blog, one namespace. Checked for drift before touching it: that project's `handle_new_user` was
+  logically identical to production's pre-migration version and its `profiles_update_own` was exactly
+  `(auth.uid() = id)`, so the migration's `create or replace` and policy recreate were faithful
+  upgrades, not a clobber of something diverged.
+- **The demo's copy was applied out of band, deliberately without a history row.** That project's
+  `schema_migrations` tracks only the blog repo's 15 migrations; home-intelligence's 98 were never
+  recorded there. Recording `20260922000001` would have given the project a remote version with no
+  file in the blog repo, breaking *that* repository's `db push` with the mirror-image error. Verified
+  afterwards: same seven checks pass, history still 15 rows, our version absent from it, demo data
+  untouched (5 profiles, 287 transactions).
+- **Two of my own errors, both caught by Lux pushing back.** First, I quoted Pro at **$10/month**; it
+  is **$25** entry, with $10 for *additional* projects beyond that — which is what makes "not worth
+  it yet" the right call rather than a close one. Second, and worse: I correctly argued that
+  `demo_`-prefixed tables inside the production project provide no isolation, because PostgREST
+  serves whatever the caller names regardless of what the app requests — and then recommended a
+  separate `demo` schema, **which fails identically**, since exposed schemas are project-level and
+  the client picks among them via `Accept-Profile`. I recommended the twin of the thing I had just
+  ruled out. Recorded in TD-006 so the reasoning survives the session.
+- **Ruled out: moving the demo's tables into a `demo` schema.** Not on the table moves — those are
+  cheap, since `ALTER TABLE … SET SCHEMA` carries indexes, constraints, triggers and policies along,
+  and no policy in that project qualifies `public.`. Ruled out because **all 23 functions hardcode
+  `public.`**, `reset_demo_data()` included, and because home-intelligence's migrations are written
+  against `public.*` — so every future migration would need hand-translating for the demo, forever.
+  A copy of identical SQL today; a translation after a move.
+- **Lux's actual goal for the schema split was awareness, and that was met at no cost.** All 29 tables
+  in the shared schema now carry an `OWNER:` comment naming the application that owns them, and both
+  schema comments state the arrangement, the JWT consequence and the two conditions that would make
+  it urgent. Verified: 19 labelled home-intelligence, 10 blog, none missed. Visible in Studio and to
+  any `obj_description()` query, which is what folklore-in-a-session is not.
+- **Half the risk is accepted; the other half turned out to be live.** One project is one auth realm
+  and one PostgREST, and every `SELECT` policy there is `auth.role() = 'authenticated'`, so any session
+  can read any exposed table. For the demo's own fabricated data that is fine — it exists to be looked
+  at. I wrote TD-006 on that basis, listing "handing out another credential" as a *hypothetical* thing
+  that would break the bound.
+- **Lux corrected that, and he was right: the condition is already met.** The demo publishes
+  `demo@ejemplo.com`'s credentials, and because both apps share `auth.users` that is a valid session
+  for the **blog**, whose `/admin` has no authorization check — only an unpublished path. Verified the
+  consequence in the policies rather than taking it on trust: `articles_insert_own` is
+  `with check (auth.uid() = author_id)` with **nothing constraining `published`**, and
+  `articles_select_published` is `using (published = true)` granted to `{public}`. So the published
+  credential can create `published = true` articles that render on luxsolari.is-a.dev; `photo_galleries`
+  and `photos` share the shape. It is **additive only** — every update/delete policy on the blog's
+  tables is own-rows, so existing content cannot be touched — and **unexploited**: zero demo-owned rows
+  across all ten blog tables. TD-006 rewritten to describe the actual state instead of a hypothetical.
+- **The fix has to be two layers, and the app-layer one is not the load-bearing half.** A login check on
+  the blog's `/admin` is correct and is the root-cause fix for who reaches the UI, but it does not bind
+  PostgREST: the published credential can `POST` to `/rest/v1/articles` directly, never touching the
+  blog app. That is the same lesson as the `demo_`-prefix and `demo`-schema proposals — an
+  application-layer control does not constrain the API. So RLS is what actually closes it: a
+  `RESTRICTIVE` owner-only policy per blog table, scoped `to authenticated` so `anon` reads and the
+  public site are unaffected, and an allowlist rather than a denylist so future signups are covered.
+  Not yet applied — awaiting Lux's go, since it is the blog project's authorization model.
+- Open: the deactivation flow has **still never been exercised** — the ban call, the PII scrub and the
+  partial-failure path. Best run on a local stack; a `develop` preview hits the production database on
+  the hobby plan, and there is no reactivate path in the UI. After that, the audit log design.
+- Also open and latent, not live: `demo.reset_demo_data()` does not clear `deleted_at`, so a
+  deactivated demo member would survive a reset. Unreachable while the visitor is a `viewer` and
+  `/admin` redirects non-admins; it goes live if the demo admin's credentials are ever published.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-001 status, new TD-006), docs/10-troubleshooting.md
+  (the wrong-link trap), AGENTS.md (`seed:demo` was documented as local-only; it has a
+  `--demo --remote` path with its own guards).
+
 ## 2026-09-22 — TD-001's migration applied and schema-verified on Lux's machine
 
 - **Lux's correction, carried forward: that was the LOCAL stack. The remote database has not had the migration applied.** Recorded in TD-001 and in this session's standing context. Everything the previous entry verified is true of his laptop and of nothing else.
