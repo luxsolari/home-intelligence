@@ -4,18 +4,25 @@ Tracked architectural decisions that were deferred in favor of a simpler short-t
 
 ---
 
-## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **MIGRATION APPLIED, FLOW NOT YET EXERCISED**
+## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **MERGED, BOTH REMOTES APPLIED, FLOW NOT YET EXERCISED**
 
 **Area:** User management / data integrity
 **Added:** 2026-03-12
 **Implemented:** 2026-09-22
 **Current version:** 0.33.0+
 
-> **This entry is not closed.** The migration applies cleanly and the resulting
-> schema is verified (see below), but **no member has actually been deactivated
-> yet** — the ban call, the PII scrub, the RLS policy and the trigger change have
-> not been exercised against a running app. Do not treat it as done until the two
-> remaining checks at the bottom have been run.
+> **This entry is not closed.** The code is merged to `develop` (#141, `9e3401b`)
+> and the schema is applied and verified on **both** Supabase projects, but **no
+> member has actually been deactivated yet** — the ban call, the PII scrub, the RLS
+> policy and the trigger change have not been exercised against a running app.
+>
+> **The gate moved rather than closing.** It used to read "before #141 merges". It is
+> now **before `develop` merges into `main`**, because neither the household's
+> production deployment nor the public demo tracks `develop` — merging shipped
+> nothing, but cutting a release without running the two checks at the bottom would.
+>
+> Run them on a local stack. A `develop` preview hits the production database on the
+> hobby plan, and there is no reactivate path in the UI.
 
 ### What it was
 
@@ -133,15 +140,24 @@ impossible on `id` *because it is the primary key*. Same clause, opposite outcom
 Neither exercises anything the schema check above covers: the ban call goes through GoTrue, and the
 PII scrub and partial-failure path are in `deactivateUser`.
 
-### And before the code reaches any remote environment
+### Applied where, and what it cost to get there
 
-`supabase db push` must run against the remote project **before** this PR merges, not after. The new
-code filters on `profiles.deleted_at` in `getAllProfiles` and `getProfileById`; against a schema
-without that column those queries fail, which breaks user management and makes permission checks
-fail closed.
+Both projects now carry the schema. Verified by query on each rather than assumed:
+both columns, the partial index, both FK delete rules, the policy expression, the
+trigger function body, and the history row — recorded on production, deliberately
+absent on the demo:
 
-Applying the migration first is safe, because it is backward-compatible with the code already
-deployed:
+| Project | Route | History row |
+|---|---|---|
+| `supabase-home-intelligence` (production) | `supabase db push` | Recorded as `20260922000001` |
+| `supabase-luxsolari-is-a-dev` (public demo) | DDL applied out of band | **Deliberately not recorded** |
+
+The ordering constraint that used to live here was real and was honoured: the
+migration went in **before** the merge. `getAllProfiles` and `getProfileById` filter
+on `profiles.deleted_at`, and against a schema without that column those queries
+fail — breaking user management and making permission checks fail closed. Applying
+it first was safe because every part is backward-compatible with already-deployed
+code:
 
 | Change | Why the old code does not care |
 |---|---|
@@ -150,9 +166,22 @@ deployed:
 | `handle_new_user` | Adds `and deleted_at is null`; every existing row is NULL, so behaviour is identical |
 | `profiles_update_own` | Adds `AND deleted_at IS NULL`; same reasoning, always true today |
 
-Note that on the hobby plan **preview deployments use the production Supabase project**, so a
-preview of this branch is already querying a schema that lacks the column. A green Vercel build
-does not contradict that: the affected routes are dynamic, so the queries only run per request.
+On the hobby plan **preview deployments use the production Supabase project**, so the
+#141 preview was querying a schema without the column until the push landed. The green
+Vercel build never contradicted that: the affected routes are dynamic, so the queries
+only run per request.
+
+**Why the demo's copy carries no history row.** That project's
+`supabase_migrations.schema_migrations` tracks only the blog repository's own 15
+migrations — home-intelligence's tables were always applied there out of band.
+Recording `20260922000001` would have given the project a remote version with no
+corresponding file in the blog repo, breaking *that* repository's `supabase db push`
+with the same mismatch error now documented in `docs/10-troubleshooting.md`. See TD-006.
+
+**Getting the production push to run took a detour worth knowing about.** The local
+CLI was linked to the wrong Supabase project, and the repair commands it suggested
+would have deleted the other project's entire migration history. Written up in
+`docs/10-troubleshooting.md`.
 
 ---
 
@@ -402,3 +431,122 @@ rewriting, and the history is a record of what the application believed at the t
 
 Display still follows the per-user override while recording follows the global — see the date
 contract's Timezone Architecture section. That asymmetry is deliberate and predates this work.
+
+---
+
+## TD-006 — The public demo shares a Supabase project, and a schema, with an unrelated app — **OPEN — one exposure accepted, one live and unmitigated**
+
+**Area:** Infrastructure / data isolation
+**Added:** 2026-09-22
+**Current version:** 0.33.0+
+
+### What it is
+
+The public demo has no Supabase project of its own. It runs off
+`supabase-luxsolari-is-a-dev`, whose `public` schema holds **both** applications'
+tables in one namespace — 19 belonging to home-intelligence and 10 to the photography
+blog. Every table in that schema now carries an `OWNER:` comment naming which app it
+belongs to, and the schema comment states the arrangement, so the sharing is visible
+to anyone who opens the database rather than being folklore.
+
+The demo is not a separate set of tables. It is a single account,
+`demo@ejemplo.com` with role `viewer`, and `demo.reset_demo_data()` cleans up by
+deleting the rows that account created.
+
+### Why it has not been fixed
+
+The Supabase organization is on the **free plan** — two active projects, both in use
+(production and the blog). A third needs the Pro plan at **$25/month** entry, with
+additional projects at $10 each beyond that. The isolation is not currently worth $25.
+
+### The shared-read exposure, which is accepted
+
+One Supabase project is one auth realm and one PostgREST. Every `SELECT` policy on
+home-intelligence's tables here is `auth.role() = 'authenticated'`, so **any** signed-in
+user of the project can read **any** of them over the REST API, whichever application
+issued their session. Table names and schema names do not constrain this — see below.
+
+For the demo's own data that is acceptable: what a visitor's JWT reaches is fabricated
+finances, and the demo exists to be looked at. Reading it with `curl` rather than through
+the UI discloses nothing that was not already on display.
+
+**Putting real household data in this project would turn the same arrangement into a
+breach rather than an untidiness. Never do it.**
+
+### The exposure that is NOT accepted: the demo credential is a write credential on the blog
+
+Found 2026-09-22, and the reason this entry is not simply "accepted and parked".
+
+The demo publishes `demo@ejemplo.com`'s credentials so visitors can sign in. Because both
+applications share `auth.users`, that is a valid session for the **blog** too — and the
+blog's `/admin` has no authorization check, only an unpublished path. Two RLS facts turn
+that into public vandalism:
+
+| Policy | Effect |
+|---|---|
+| `articles_insert_own` — `with check (auth.uid() = author_id)` | Any authenticated user may insert an article they author. **Nothing constrains `published`.** |
+| `articles_select_published` — `using (published = true)`, granted to `{public}` | `anon` reads any row with `published = true`, so it renders on the public site |
+
+So the published demo credential can create `published = true` articles that appear on
+luxsolari.is-a.dev. `photo_galleries` and `photos` have the same insert-own /
+select-published shape, so galleries and images as well.
+
+**What it cannot do:** every `UPDATE` and `DELETE` policy on the blog's tables is
+own-rows, so existing content cannot be altered or deleted. The vector is additive only.
+
+**Current state: unexploited** — zero demo-owned rows across all ten blog tables,
+checked 2026-09-22.
+
+**The fix, in two layers.** At the data layer, a `RESTRICTIVE` policy per blog table,
+scoped `to authenticated`, allowing only the owner's uid. Restrictive policies are AND-ed
+with the permissive ones, so they can only subtract permission, never grant it; scoping to
+`authenticated` leaves `anon` untouched, so the public site renders unchanged; and
+`service_role` bypasses RLS, so server-side paths are unaffected. An allowlist rather than
+a denylist on the demo uid, so a future signup is covered without anyone remembering to —
+it fails closed, at the cost of breaking writes if a second author is ever added. At the
+application layer, the blog's `/admin` needs a real authorization check: an unpublished
+path is not a control, and any authenticated user of the project reaches it. That second
+layer lives in the blog's repository, not this one.
+
+### Two approaches that look like isolation and are not
+
+Both were considered and rejected on analysis, not on cost:
+
+- **`demo_`-prefixed tables inside the production project.** Table names are an
+  application-layer convention. PostgREST serves whatever the caller asks for, so a
+  demo visitor holding a valid JWT reads `transactions` rather than
+  `demo_transactions` with one `curl`. The prefix changes what the app requests, never
+  what the API will serve.
+- **Moving the demo into a separate `demo` schema.** The same flaw: exposed schemas are
+  a project-level setting and the *client* picks among them via `Accept-Profile`
+  (which supabase-js sets from `db: { schema }`), so choosing a schema is exactly as
+  unenforceable as choosing a table name.
+
+  It is also more expensive than it looks, and in a way that does not end. The table
+  moves themselves are cheap — `ALTER TABLE … SET SCHEMA` carries indexes,
+  constraints, triggers and policies along, and no policy in that project qualifies
+  `public.` — but **all 23 functions hardcode `public.`**, `reset_demo_data()`
+  included, and would need rewriting. Worse, home-intelligence's migrations are all
+  written against `public.*`, so every future migration would need hand-translating
+  for the demo forever. Today it is a copy of identical SQL; after a move it becomes a
+  translation. Schema separation buys legibility, which the `OWNER:` comments already
+  deliver at no cost.
+
+### The fix, when it is worth $25
+
+A Supabase project of the demo's own. The prize is not only isolation: the existing
+migrations then apply to it unmodified, so `supabase db push` works and there is no
+second set of objects to keep in sync.
+
+### Consequences to live with until then
+
+- **Every home-intelligence migration must be applied to the demo out of band**, with
+  no history row, or the blog repository's `supabase db push` breaks. TD-001's was
+  applied this way.
+- **`handle_new_user` fires on any signup in the project.** A new blog signup mints a
+  home-intelligence demo profile with role `member`, and `reset_demo_data()` will not
+  remove it — it only touches rows belonging to `demo@ejemplo.com`.
+- **`reset_demo_data()` does not clear `deleted_at`.** If a demo household member is
+  ever deactivated, the reset will not restore them and the demo stays degraded. Not
+  reachable today — the visitor is a `viewer` and `/admin` redirects non-admins — but
+  it goes live the moment condition 1 above is met.

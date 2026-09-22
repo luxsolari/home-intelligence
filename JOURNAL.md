@@ -1,5 +1,91 @@
 # Journal
 
+## 2026-09-22 — TD-001 merged, both remotes applied, and the CLI was linked to the wrong project
+
+- **#141 is merged to `develop` (`9e3401b`).** The gate on it did not close, it moved: the two
+  functional checks are now owed **before `develop` merges into `main`**, because neither the
+  household's production deployment nor the public demo tracks `develop`. Merging shipped nothing;
+  cutting a release without those checks would.
+- **`supabase db push` against production applied `20260922000001` and only it.** Verified by
+  querying the remote schema rather than trusting the CLI's output: both columns present,
+  `profiles_active_idx` present, `profiles_deleted_by_fkey` = `n` (SET NULL),
+  `profiles_id_fkey` = `c` (CASCADE, untouched), `handle_new_user` carrying `and deleted_at is
+  null`, `profiles_update_own` reading `((auth.uid() = id) AND (deleted_at IS NULL))`, the history
+  row recorded, zero deactivated rows.
+- **The push failed first, and the CLI's suggested fix would have destroyed data.**
+  `db push` reported 15 remote versions absent locally and offered
+  `migration repair --status reverted` for each, plus `db pull`. Diagnosed by querying both projects
+  directly: those 15 versions are the *photography blog* project's entire migration history
+  (`add_photo_display_settings`, `add_gallery_gear`, `add_image_assets`, …), and none of them exist
+  in the home-intelligence project. The local CLI was linked to the blog project —
+  `supabase/.temp/project-ref`, which is gitignored and so drifts invisibly. Running the repair would
+  have deleted the blog's whole history while its schema stayed applied; `db pull` would have
+  overwritten this repo's migrations with the blog's schema. **The refusal was the guardrail working.**
+  Fixed with `supabase link --project-ref …`. Written up in `docs/10-troubleshooting.md`.
+- **Lux was right that the demo needed the migration too, and right about why I had missed it.** The
+  blog project's `public` schema holds *both* applications' tables — 19 home-intelligence and 10
+  blog, one namespace. Checked for drift before touching it: that project's `handle_new_user` was
+  logically identical to production's pre-migration version and its `profiles_update_own` was exactly
+  `(auth.uid() = id)`, so the migration's `create or replace` and policy recreate were faithful
+  upgrades, not a clobber of something diverged.
+- **The demo's copy was applied out of band, deliberately without a history row.** That project's
+  `schema_migrations` tracks only the blog repo's 15 migrations; home-intelligence's 98 were never
+  recorded there. Recording `20260922000001` would have given the project a remote version with no
+  file in the blog repo, breaking *that* repository's `db push` with the mirror-image error. Verified
+  afterwards: same seven checks pass, history still 15 rows, our version absent from it, demo data
+  untouched (5 profiles, 287 transactions).
+- **Two of my own errors, both caught by Lux pushing back.** First, I quoted Pro at **$10/month**; it
+  is **$25** entry, with $10 for *additional* projects beyond that — which is what makes "not worth
+  it yet" the right call rather than a close one. Second, and worse: I correctly argued that
+  `demo_`-prefixed tables inside the production project provide no isolation, because PostgREST
+  serves whatever the caller names regardless of what the app requests — and then recommended a
+  separate `demo` schema, **which fails identically**, since exposed schemas are project-level and
+  the client picks among them via `Accept-Profile`. I recommended the twin of the thing I had just
+  ruled out. Recorded in TD-006 so the reasoning survives the session.
+- **Ruled out: moving the demo's tables into a `demo` schema.** Not on the table moves — those are
+  cheap, since `ALTER TABLE … SET SCHEMA` carries indexes, constraints, triggers and policies along,
+  and no policy in that project qualifies `public.`. Ruled out because **all 23 functions hardcode
+  `public.`**, `reset_demo_data()` included, and because home-intelligence's migrations are written
+  against `public.*` — so every future migration would need hand-translating for the demo, forever.
+  A copy of identical SQL today; a translation after a move.
+- **Lux's actual goal for the schema split was awareness, and that was met at no cost.** All 29 tables
+  in the shared schema now carry an `OWNER:` comment naming the application that owns them, and both
+  schema comments state the arrangement, the JWT consequence and the two conditions that would make
+  it urgent. Verified: 19 labelled home-intelligence, 10 blog, none missed. Visible in Studio and to
+  any `obj_description()` query, which is what folklore-in-a-session is not.
+- **Half the risk is accepted; the other half turned out to be live.** One project is one auth realm
+  and one PostgREST, and every `SELECT` policy there is `auth.role() = 'authenticated'`, so any session
+  can read any exposed table. For the demo's own fabricated data that is fine — it exists to be looked
+  at. I wrote TD-006 on that basis, listing "handing out another credential" as a *hypothetical* thing
+  that would break the bound.
+- **Lux corrected that, and he was right: the condition is already met.** The demo publishes
+  `demo@ejemplo.com`'s credentials, and because both apps share `auth.users` that is a valid session
+  for the **blog**, whose `/admin` has no authorization check — only an unpublished path. Verified the
+  consequence in the policies rather than taking it on trust: `articles_insert_own` is
+  `with check (auth.uid() = author_id)` with **nothing constraining `published`**, and
+  `articles_select_published` is `using (published = true)` granted to `{public}`. So the published
+  credential can create `published = true` articles that render on luxsolari.is-a.dev; `photo_galleries`
+  and `photos` share the shape. It is **additive only** — every update/delete policy on the blog's
+  tables is own-rows, so existing content cannot be touched — and **unexploited**: zero demo-owned rows
+  across all ten blog tables. TD-006 rewritten to describe the actual state instead of a hypothetical.
+- **The fix has to be two layers, and the app-layer one is not the load-bearing half.** A login check on
+  the blog's `/admin` is correct and is the root-cause fix for who reaches the UI, but it does not bind
+  PostgREST: the published credential can `POST` to `/rest/v1/articles` directly, never touching the
+  blog app. That is the same lesson as the `demo_`-prefix and `demo`-schema proposals — an
+  application-layer control does not constrain the API. So RLS is what actually closes it: a
+  `RESTRICTIVE` owner-only policy per blog table, scoped `to authenticated` so `anon` reads and the
+  public site are unaffected, and an allowlist rather than a denylist so future signups are covered.
+  Not yet applied — awaiting Lux's go, since it is the blog project's authorization model.
+- Open: the deactivation flow has **still never been exercised** — the ban call, the PII scrub and the
+  partial-failure path. Best run on a local stack; a `develop` preview hits the production database on
+  the hobby plan, and there is no reactivate path in the UI. After that, the audit log design.
+- Also open and latent, not live: `demo.reset_demo_data()` does not clear `deleted_at`, so a
+  deactivated demo member would survive a reset. Unreachable while the visitor is a `viewer` and
+  `/admin` redirects non-admins; it goes live if the demo admin's credentials are ever published.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-001 status, new TD-006), docs/10-troubleshooting.md
+  (the wrong-link trap), AGENTS.md (`seed:demo` was documented as local-only; it has a
+  `--demo --remote` path with its own guards).
+
 ## 2026-09-22 — TD-001's migration applied and schema-verified on Lux's machine
 
 - **Lux's correction, carried forward: that was the LOCAL stack. The remote database has not had the migration applied.** Recorded in TD-001 and in this session's standing context. Everything the previous entry verified is true of his laptop and of nothing else.

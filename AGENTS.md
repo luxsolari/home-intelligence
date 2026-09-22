@@ -67,7 +67,7 @@ Family finance management web app for the Argentine market with multi-currency s
 
 ```bash
 pnpm dev            # Start dev server (localhost:3000)
-pnpm seed:demo      # Seed a LOCAL stack with a fabricated demo household
+pnpm seed:demo      # Seed a fabricated demo household (local by default; --demo --remote for a hosted project)
 pnpm screenshots    # Capture docs/images/ from a running local app
 pnpm build          # Production build (fails on TypeScript errors)
 pnpm typecheck      # next typegen + tsc --noEmit — type errors only, much faster than a full build
@@ -415,7 +415,7 @@ Commands declared in package.json:
 
 ```sh
 pnpm dev           # Development server
-pnpm seed:demo     # Seed a LOCAL stack with demo data (refuses non-localhost)
+pnpm seed:demo     # Seed demo data. Local by default; --demo --remote targets a hosted project that has no accounts yet
 pnpm screenshots   # Capture screenshots to docs/images/ (needs the app running)
 pnpm typecheck     # TypeScript check (runs next typegen first — see the note above)
 pnpm lint          # ESLint plus date-contract validation
