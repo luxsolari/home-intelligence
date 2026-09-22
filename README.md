@@ -9,10 +9,16 @@ Aplicación web moderna de gestión financiera familiar diseñada para el mercad
 
 ### ▶︎ [Probar la demo](https://home-intelligence-demo.vercel.app)
 
-Un hogar inventado, con trece meses de historia. Entrá con **`demo@ejemplo.com`**
-/ **`demo-1234`**. Es una cuenta de sólo lectura: se puede recorrer todo, no se
-puede escribir nada — y eso lo garantiza RLS, no la interfaz. La demo se
-reinicia sola cada hora.
+Un hogar inventado, con trece meses de historia. Dos cuentas para entrar, las
+dos con la clave **`demo-1234`**:
+
+- **`bruno@ejemplo.com`** — miembro: podés crear, editar y borrar tus propios
+  registros, y ver el circuito de aprobación para todo lo que sea de otro.
+- **`clara@ejemplo.com`** — espectadora: sólo lectura.
+
+Lo que cada una puede hacer lo decide RLS, no la interfaz. Y la demo vuelve a su
+estado original **cada hora**, así que se puede probar cualquier cosa sin
+romper nada.
 
 ![Panel principal](docs/images/dashboard-desktop-light.png)
 
@@ -160,15 +166,16 @@ no el estado vacío. Después entrás con cualquiera de estas cuentas
 > su propio proyecto: rechaza cualquier destino que ya tenga cuentas, y rechaza
 > `--reset` en la misma corrida. Volver a sembrar una demo ya sembrada es por
 > eso dos pasos, no un flag — está en [`supabase/demo/README.md`](./supabase/demo/README.md).
-> `--demo` agrega la cuenta pública `demo@ejemplo.com` como `viewer`, última de
-> todas, para que el trigger de primer usuario no pueda convertirla en admin.
+> `--demo` publica a Bruno y Clara con `demo-1234` y le deja a Ana una clave
+> aleatoria que no se imprime, además de sembrar `member_permissions`.
 
-> **`demo-1234` es una comodidad local, no una credencial de la demo pública.**
-> Ana es `admin` y Bruno es `member`, y el reset horario sólo borra lo que creó
-> la cuenta publicada — así que quien entrara como Ana podría vaciar el hogar y
-> nada lo repondría. Por eso `--demo` les pone a las tres una contraseña
-> aleatoria que no se imprime en ningún lado: en una demo pública la única
-> credencial publicable es la del `viewer`.
+> **En una demo pública, Ana queda afuera.** El reset horario restaura el hogar
+> completo a un estado capturado, así que ya no importa quién borre qué: se
+> repone igual. Lo que el reset no cubre es `settings`, y una invitación
+> canjeada dentro de la hora crea una cuenta que el reset reporta pero no
+> elimina — las dos cosas requieren ser `admin`. Por eso `--demo` le pone a Ana
+> una contraseña aleatoria que no se imprime, y además su cuenta queda baneada
+> en el proyecto de la demo. Bruno y Clara sí se publican.
 
 ## 🤝 Contribuir
 
@@ -189,7 +196,7 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 ## 🔗 Enlaces
 
-- **Demo pública**: [https://home-intelligence-demo.vercel.app](https://home-intelligence-demo.vercel.app) — `demo@ejemplo.com` / `demo-1234`
+- **Demo pública**: [https://home-intelligence-demo.vercel.app](https://home-intelligence-demo.vercel.app) — `bruno@ejemplo.com` (miembro) o `clara@ejemplo.com` (espectadora), clave `demo-1234`
 - **Chat de v0**: [https://v0.app/chat/gDqlN2TLmKe](https://v0.app/chat/gDqlN2TLmKe)
 - **Documentación Completa**: [/docs](./docs)
 

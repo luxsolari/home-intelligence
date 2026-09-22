@@ -110,7 +110,7 @@ table is a separate, undiscussed piece of work.
 
 ### Verified: the migration applies and the schema is correct
 
-Applied against a **local** stack only (Supabase CLI 2.98.2, Colima) — **the remote database has not had it applied**; see the closing checks. `supabase migration up`
+First applied against a local stack (Supabase CLI 2.98.2, Colima), and since applied and verified on **both** Supabase projects — see "Applied where" below. `supabase migration up`
 reported `Applying migration 20260922000001_soft_delete_profiles.sql...` followed by
 `Local database is up to date`, with no errors. The resulting schema was then queried directly
 rather than eyeballed:
@@ -449,9 +449,13 @@ blog. Every table in that schema now carries an `OWNER:` comment naming which ap
 belongs to, and the schema comment states the arrangement, so the sharing is visible
 to anyone who opens the database rather than being folklore.
 
-The demo is not a separate set of tables. It is a single account,
-`demo@ejemplo.com` with role `viewer`, and `demo.reset_demo_data()` cleans up by
-deleting the rows that account created.
+The demo is not a separate set of tables. It is a set of accounts inside the
+shared schema. Since 2026-09-22 it publishes two seeded personas —
+`bruno@ejemplo.com` (member) and `clara@ejemplo.com` (viewer) — and
+`demo.reset_demo_data()` restores the whole household to a captured baseline
+hourly rather than deleting rows by creator, which is what allows publishing an
+account that owns seeded data. The previous single `viewer`, `demo@ejemplo.com`,
+is gone.
 
 ### Why it has not been fixed
 
@@ -477,10 +481,11 @@ breach rather than an untidiness. Never do it.**
 
 Found 2026-09-22, and the reason this entry is not simply "accepted and parked".
 
-The demo publishes `demo@ejemplo.com`'s credentials so visitors can sign in. Because both
-applications share `auth.users`, that is a valid session for the **blog** too — and the
-blog's `/admin` has no authorization check, only an unpublished path. Two RLS facts turn
-that into public vandalism:
+The demo publishes credentials so visitors can sign in — `demo@ejemplo.com` at the time this
+was found, `bruno@ejemplo.com` and `clara@ejemplo.com` since. Because both applications share
+`auth.users`, any of them is a valid session for the **blog** too, and the blog's `/admin` had
+no authorization check, only an unpublished path. Two RLS facts turned that into public
+vandalism:
 
 | Policy | Effect |
 |---|---|
@@ -497,16 +502,29 @@ own-rows, so existing content cannot be altered or deleted. The vector is additi
 **Current state: unexploited** — zero demo-owned rows across all ten blog tables,
 checked 2026-09-22.
 
-**The fix, in two layers.** At the data layer, a `RESTRICTIVE` policy per blog table,
-scoped `to authenticated`, allowing only the owner's uid. Restrictive policies are AND-ed
-with the permissive ones, so they can only subtract permission, never grant it; scoping to
-`authenticated` leaves `anon` untouched, so the public site renders unchanged; and
-`service_role` bypasses RLS, so server-side paths are unaffected. An allowlist rather than
-a denylist on the demo uid, so a future signup is covered without anyone remembering to —
-it fails closed, at the cost of breaking writes if a second author is ever added. At the
-application layer, the blog's `/admin` needs a real authorization check: an unpublished
-path is not a control, and any authenticated user of the project reaches it. That second
-layer lives in the blog's repository, not this one.
+**Fixed, in three layers, 2026-09-22.** The first two were applied; the third was
+already there.
+
+1. **Data layer, applied.** A `RESTRICTIVE` `blog_owner_only` policy on all ten blog
+   tables, scoped `to authenticated`, allowing only the owner's uid. Restrictive
+   policies are AND-ed with the permissive ones, so they can only subtract permission,
+   never grant it; scoping to `authenticated` leaves `anon` untouched, so the public
+   site renders unchanged; and `service_role` bypasses RLS, so server-side paths are
+   unaffected. An allowlist rather than a denylist, so a future signup is covered
+   without anyone remembering to. Verified by impersonating each JWT: `anon` still
+   reads 9 published articles, 6 galleries and 106 photos; the published demo
+   credential reads 0; the owner reads all 10 articles including the draft.
+2. **Application layer**, in `luxsolari/luxsolari-is-a-dev`: `/admin` now checks that
+   the user is the owner rather than merely authenticated — in `middleware.ts` for all
+   nine routes, repeated in a new `app/admin/layout.tsx` so narrowing the matcher
+   cannot quietly reopen it.
+3. **Why it was additive-only all along:** every `UPDATE` and `DELETE` policy on the
+   blog's tables is own-rows, so existing content was never reachable.
+
+**The sharing itself is unchanged**, which is why this entry stays open: one project
+is still one auth realm, and a second credential handed out for it would be a second
+instance of this problem. What changed is that the exposure is bounded by the database
+now, rather than by a URL nobody links to.
 
 ### Two approaches that look like isolation and are not
 
@@ -544,9 +562,10 @@ second set of objects to keep in sync.
   no history row, or the blog repository's `supabase db push` breaks. TD-001's was
   applied this way.
 - **`handle_new_user` fires on any signup in the project.** A new blog signup mints a
-  home-intelligence demo profile with role `member`, and `reset_demo_data()` will not
-  remove it — it only touches rows belonging to `demo@ejemplo.com`.
-- **`reset_demo_data()` does not clear `deleted_at`.** If a demo household member is
-  ever deactivated, the reset will not restore them and the demo stays degraded. Not
-  reachable today — the visitor is a `viewer` and `/admin` redirects non-admins — but
-  it goes live the moment condition 1 above is met.
+  home-intelligence demo profile with role `member`. The baseline restore reports such a
+  profile rather than deleting it, because removing one means deleting an `auth.users` row —
+  `03-clear-seed.sql`'s job, not an unattended hourly one's.
+- **A deactivated member no longer outlives the hour.** The old creator-based reset could not
+  clear `deleted_at`; `04-baseline-reset.sql` restores every non-key column of `profiles`, so
+  it does. Reaching it would need the admin account anyway, which is banned on the demo
+  project.

@@ -1,7 +1,6 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import {
@@ -228,8 +227,10 @@ export async function updateProjectedTransaction(
     const result = await buildTransactionUpdateData(id, formData, user.id)
     if ("error" in result) return { success: false, error: result.error }
 
-    const mutationClient = profile.role === "member" ? createAdminClient() : supabase
-    const { error } = await mutationClient
+    // RLS permits this directly: transactions_update_own_or_admin allows an
+    // author to edit their own projection without a member_permissions grant,
+    // matching the ownership check above.
+    const { error } = await supabase
       .from("transactions")
       .update({ ...result.data, is_projected: true })
       .eq("id", id)
@@ -274,8 +275,9 @@ export async function deleteProjectedTransaction(
       return { success: false, error: "Sin permisos para eliminar esta proyección" }
     }
 
-    const adminClient = createAdminClient()
-    const { error } = await adminClient.from("transactions").delete().eq("id", id)
+    // RLS permits this directly: transactions_delete_own_or_admin allows an
+    // author to delete their own projection, matching the ownership check above.
+    const { error } = await supabase.from("transactions").delete().eq("id", id)
     if (error) {
       logServerError("Error deleting projected transaction:", error)
       return { success: false, error: error.message }
@@ -320,8 +322,10 @@ export async function confirmProjectedTransaction(
     const result = await buildTransactionUpdateData(id, formData, user.id)
     if ("error" in result) return { success: false, error: result.error }
 
-    const mutationClient = profile.role === "member" ? createAdminClient() : supabase
-    const { error } = await mutationClient
+    // RLS permits this directly: transactions_update_own_or_admin allows an
+    // author to edit their own projection without a member_permissions grant,
+    // matching the ownership check above.
+    const { error } = await supabase
       .from("transactions")
       .update({ ...result.data, is_projected: false })
       .eq("id", id)

@@ -326,7 +326,11 @@ export async function updateAccount(
         if (!request.success) return request
         return { success: true, pending: true }
       }
-      mutationClient = createAdminClient()
+      // Own records pass RLS directly now -- accounts_{update,delete}_own_or_admin
+      // consult can_modify_own('account'), which mirrors the resolveEditMode()
+      // call above. The admin client is kept only for a cross-user grant, which
+      // RLS should and does refuse.
+      if (scope !== "own") mutationClient = createAdminClient()
     }
 
     const { data, error } = await mutationClient
@@ -385,7 +389,11 @@ export async function deleteAccount(id: string): Promise<{
         if (!result.success) return result
         return { success: true, pending: true }
       }
-      mutationClient = createAdminClient()
+      // Own records pass RLS directly now -- accounts_{update,delete}_own_or_admin
+      // consult can_modify_own('account'), which mirrors the resolveEditMode()
+      // call above. The admin client is kept only for a cross-user grant, which
+      // RLS should and does refuse.
+      if (scope !== "own") mutationClient = createAdminClient()
     }
 
     const { error } = await mutationClient.from("accounts").delete().eq("id", id)

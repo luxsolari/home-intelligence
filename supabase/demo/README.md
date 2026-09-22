@@ -7,28 +7,48 @@ Nothing in this directory is a migration. `supabase/migrations/` runs against
 every instance including the household's production database, and none of this
 belongs there. These files are applied by hand, to the demo project only.
 
-## The published account is a viewer, and that is the whole design
+## Two published accounts, and no service-role key
 
-One account is published. It is a **`viewer`**, and that single fact is what
-makes the rest safe:
+`bruno@ejemplo.com` (**member**) and `clara@ejemplo.com` (**viewer**) are
+published, both on `demo-1234`. A visitor can actually try the application as
+Bruno — create, edit and delete their own records, and see the approval flow for
+anything belonging to someone else — and Clara is there for the read-only view.
 
-- `can_write()` returns true only for `admin` and `member`, and every write
-  policy in the schema requires it. A viewer cannot insert or update any table,
-  and cannot upload to storage.
-- **The deployment therefore needs no service-role key.** That is the point. A
-  `member` demo could not avoid one: `lib/actions/transactions.ts` routes member
-  writes through `createAdminClient()` on purpose, because RLS blocks the
-  cross-user edits `member_permissions` permits. So a writable public account
-  would mean an anonymous visitor's writes running with a key that can reach
-  every table in the project — including, if the demo is co-located, someone
-  else's.
+**The property to protect is that the deployment still needs no service-role
+key.** A key in a public deployment bypasses RLS on every table in the project,
+including the unrelated application this one is co-located with; no amount of
+application-level care compensates for that.
 
-What a viewer can still change is its own `profiles` row (`profiles_update_own`
-is `auth.uid() = id`, not gated on `can_write()`) and its own `user_settings`.
-That is a display name and some preferences. `04-baseline-reset.sql` puts them back.
+It used to be impossible to publish a member and keep that property. This
+README said so, and it was right at the time: `lib/actions/transactions.ts`
+routed member writes through `createAdminClient()` because RLS made UPDATE and
+DELETE `is_admin()`, and `deleteTransaction` used the admin client
+unconditionally, for admins too. Two things changed:
 
-The trade is honest: visitors can look but not try. Buying "try it out" costs a
-service-role key in a public deployment, which was judged too expensive.
+- **Migration `20260922000002`** lets a member's own-record UPDATE and DELETE
+  pass RLS directly, gated on `member_permissions` via `can_modify_own()`. The
+  admin client is now reached only for genuine cross-user writes.
+- **`04-baseline-reset.sql`** restores the whole household to a captured
+  baseline every hour, rather than deleting rows the published account created.
+  That is what makes it safe to publish a persona that *owns* seeded data —
+  Bruno authors 128 of the 287 seeded transactions.
+
+So the trade is no longer "look but do not try". What is still withheld is the
+admin account; see below.
+
+### What the demo's permissions allow
+
+Seeded by `--demo` as global rows (`user_id IS NULL`):
+
+| Resource | Own | Someone else's |
+|---|---|---|
+| transaction, subscription, account, asset | `allow` | `request` |
+| category | `block` | `block` |
+
+Categories are blocked rather than allowed for two reasons: they are
+admin-managed taxonomy, and `lib/actions/categories.ts` still escalates through
+the admin client — which a demo deployment has no key for. A visitor clearing the
+taxonomy would also spoil the demo until the next reset.
 
 ### The other three accounts are the part that is easy to get wrong
 
@@ -37,14 +57,17 @@ The seed also creates `ana` (**admin**), `bruno` (**member**) and `clara`
 recorded what. On a local stack all three share `demo-1234`, and the README
 publishes it.
 
-That password must not work on a public demo. The original reason was the reset
-job: it deleted rows `WHERE created_by = demo_id` and nothing else, so a visitor
-signed in as `ana` could delete the household and the hourly job would not
-restore a single row.
+Bruno and Clara keep it and are the published accounts. **Ana does not**, and
+that is the one credential still withheld.
+
+The original reason was the reset job: it deleted rows `WHERE created_by =
+demo_id` and nothing else, so a visitor signed in as `ana` could delete the
+household and the hourly job would not restore a single row.
 
 `04-baseline-reset.sql` removes that particular argument — a baseline restore
-*would* bring the household back, whoever deleted it. Three reasons to keep those
-passwords private survive it, and they are about what a restore does not cover:
+*would* bring the household back, whoever deleted it. Three reasons to keep
+**Ana's** password private survive it, and they are about what a restore does not
+cover:
 
 - **`settings` is not in the managed set.** It is admin-only, so no visitor can
   reach it while no admin account is published — which is exactly the property
@@ -58,15 +81,23 @@ passwords private survive it, and they are about what a restore does not cover:
 - **A restore is not a substitute for authorization.** Up to an hour of a
   defaced public demo is still a defaced public demo.
 
-So `--demo` gives those three a random password, generated in-process, used once
-and never printed. Nothing needs to log in as them afterwards. If you do, re-run
-the seed.
+So `--demo` gives **Ana** a random password, generated in-process, used once and
+never printed, and her `auth.users` row is additionally banned on the demo
+project (`banned_until` ~100 years out, the same convention `deactivateUser()`
+uses). The ban is the part that does not depend on the password having stayed
+secret, and the baseline restore does not touch `auth.users`, so it survives every
+reset. Nothing needs to log in as her; re-run the seed if you ever do.
 
 ## The files
 
-- `01-restrict-demo-account.sql` — **optional, and unnecessary as things stand.**
-  It denies the demo account storage writes, which `can_write()` already does for
-  a viewer. Kept for the case where the account is promoted to `member`.
+- `01-restrict-demo-account.sql` — **required.** It denies the published accounts
+  storage writes. This was optional while the only published account was a
+  viewer, for whom `can_write()` is false; Bruno is a member, so it is now the
+  only thing standing between a visitor and arbitrary uploads into a bucket in a
+  project that also hosts a personal blog. Storage is the one thing the hourly
+  reset cannot undo — `storage.protect_delete()` refuses a direct DELETE on
+  `storage.objects` and `pg_cron` cannot call the Storage API — so prevention is
+  the whole control.
 - `02-reset-job.sql` — **superseded by `04`; do not apply.** Kept for history,
   with a guard that refuses to run once `04` is installed. It deleted by creator,
   which only works while the published account owns nothing at baseline, and its
@@ -133,7 +164,8 @@ Then, with only the project reference needed:
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_cron;
-\i 04-baseline-reset.sql     -- and 01-… only if the account is ever a member
+\i 01-restrict-demo-account.sql   -- required: Bruno is a member and can upload
+\i 04-baseline-reset.sql
 ```
 
 Then, **against a freshly seeded demo and only then**, capture the baseline the
@@ -212,7 +244,10 @@ property, not an oversight. What that costs, precisely:
   there, and price syncing from a public page spends an external API's rate limit
   on every stranger's visit. Demo mode already disables the sync that runs on
   load.
-- Nothing a viewer can reach needs it. That was checked rather than assumed:
+- Nothing a published account can reach needs it. Own-record writes pass RLS
+  since migration `20260922000002`; only cross-user writes escalate, and the
+  demo's `member_permissions` leave those at `request`. That was checked rather
+  than assumed:
   `/api/cotizaciones/crypto` was the one read route that escalated, and it was
   changed to the cookie-aware client, since it only reads a setting that
   `settings_select_all` already grants to any authenticated caller.

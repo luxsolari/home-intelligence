@@ -682,11 +682,12 @@ export async function updateTransaction(id: string, formData: FormData): Promise
       revalidatePath("/transacciones")
       return { success: true }
     }
-    // Own allow: fall through to user client below
+    // Own allow: falls through to the user client below. RLS permits it --
+    // transactions_update_own_or_admin consults can_modify_own('transaction'),
+    // which mirrors the resolveEditMode() call above.
   }
 
-  const mutationClient = profile.role === "member" ? createAdminClient() : supabase
-  const { error } = await mutationClient.from("transactions").update(updateData).eq("id", id)
+  const { error } = await supabase.from("transactions").update(updateData).eq("id", id)
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/")
@@ -705,8 +706,8 @@ export async function deleteTransaction(id: string): Promise<{
     return { success: false, error: "Los espectadores no pueden eliminar datos" }
   }
 
-  const protectionClient = await createClient()
-  const { data: protectedTransaction } = await protectionClient
+  const supabase = await createClient()
+  const { data: protectedTransaction } = await supabase
     .from("transactions")
     .select("is_account_opening_balance, account_id, destination_account_id")
     .eq("id", id)
@@ -716,7 +717,6 @@ export async function deleteTransaction(id: string): Promise<{
   }
 
   if (currentProfile.role === "member") {
-    const supabase = await createClient()
     const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
     const permissionsResult = await getMemberPermissions()
     const permissions = permissionsResult.data ?? []
@@ -742,12 +742,13 @@ export async function deleteTransaction(id: string): Promise<{
       if (!result.success) return result
       return { success: true, pending: true }
     }
-    // mode === "allow" → caer al delete directo (admin client used below)
+    // mode === "allow" → cae al delete directo con el cliente de usuario
   }
 
-  // Admin o member con permiso allow: delete directly (admin client bypasses RLS)
-  const adminClient = createAdminClient()
-  const { error } = await adminClient.from("transactions").delete().eq("id", id)
+  // Admin, or member with 'allow' on their own record. Both pass RLS directly:
+  // transactions_delete_own_or_admin is is_admin() OR the own-record branch
+  // gated on can_modify_own('transaction').
+  const { error } = await supabase.from("transactions").delete().eq("id", id)
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/")

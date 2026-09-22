@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isOnboardingComplete } from "@/lib/actions/user-count"
-import { DEMO_ACCOUNT_EMAIL, DEMO_ACCOUNT_PASSWORD, isDemoMode } from "@/lib/demo"
+import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo"
 import { APP_VERSION } from "@/lib/changelog"
 import { login } from "./actions"
 
@@ -50,16 +50,27 @@ export default async function LoginPage() {
           {isDemoMode() ? (
             <div className="mb-6 border-2 border-[#8a0303] bg-[#8a0303]/5 p-4">
               <p className="font-mono text-[0.65rem] font-bold tracking-[0.2em] text-[#8a0303] uppercase">
-                Demo — entrá con esta cuenta
+                Demo — entrá con una de estas cuentas
               </p>
-              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-sm">
-                <dt className="text-muted-foreground">Email</dt>
-                <dd className="font-medium text-foreground">{DEMO_ACCOUNT_EMAIL}</dd>
-                <dt className="text-muted-foreground">Clave</dt>
-                <dd className="font-medium text-foreground">{DEMO_ACCOUNT_PASSWORD}</dd>
-              </dl>
+              <div className="mt-3 space-y-3">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <div key={account.email} className="border-l-2 border-[#8a0303]/40 pl-3">
+                    <p className="font-mono text-xs font-medium text-foreground">{account.name}</p>
+                    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 font-mono text-sm">
+                      <dt className="text-muted-foreground">Email</dt>
+                      <dd className="font-medium text-foreground break-all">{account.email}</dd>
+                      <dt className="text-muted-foreground">Clave</dt>
+                      <dd className="font-medium text-foreground">{account.password}</dd>
+                    </dl>
+                    <p className="mt-1 font-sans text-xs leading-relaxed text-muted-foreground">
+                      {account.blurb}
+                    </p>
+                  </div>
+                ))}
+              </div>
               <p className="mt-3 font-sans text-xs leading-relaxed text-muted-foreground">
-                Es de sólo lectura: se puede recorrer todo, no se puede modificar nada.
+                Los datos se restauran a su estado original cada hora, así que podés
+                probar lo que quieras.
               </p>
             </div>
           ) : null}

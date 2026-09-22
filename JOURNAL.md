@@ -1,5 +1,78 @@
 # Journal
 
+## 2026-09-22 — Route B, the demo becomes usable, and the blog's admin gets a real check
+
+Lux asked to work unattended from here; this entry is the record of what was decided without him.
+
+- **Route B is bigger than I told him, and I said so before writing code.** I had scoped it as
+  "loosen `transactions` RLS and drop the escalation". `createAdminClient()` turned out to appear in
+  **11 action files**, with two distinct kinds of use: a legitimate `if (!isOwn)` escalation for
+  cross-user grants RLS should refuse, and an own-record escalation that only existed because RLS was
+  `is_admin()`. Only the second is Route B's business.
+- **RLS had to consult `member_permissions`, not just ownership.** Granting own-record writes by
+  ownership alone would have given every member in every household direct delete, contradicting the
+  documented design ("members request deletions"). So `can_modify_own(resource)` mirrors
+  `resolveEditMode(scope='own')`, including its `request` default. The duplication between SQL and
+  TypeScript is deliberate: RLS is authoritative, the TypeScript decides which flow to offer, and a
+  disagreement surfaces as an error rather than a silent over-permission.
+- **Two regressions caught by reading the code rather than trusting the pattern.**
+  Projected transactions do **not** consult `member_permissions` — `projected-transactions.ts`
+  checks ownership and nothing else — so requiring a grant would have removed a capability every
+  household has today. The policies carry `(is_projected = true or can_modify_own('transaction'))`
+  to preserve both tiers. And `categories.ts` defaults to **`allow`**, not `request`, and checks no
+  ownership at all, so a member can currently delete any non-system category including the 28 the
+  migrations create with `created_by = NULL`. A uniform policy would have narrowed that twice over,
+  so categories were dropped from the migration entirely and the reasoning recorded in its header.
+  Assets were dropped too: their writes go through SECURITY DEFINER RPCs, so a policy there would
+  have enabled nothing this change touches.
+- **My migration header claimed `member_permissions` is empty in every household. It is not.**
+  Production holds 7 rows: two global `own = 'request'`, and one member with `own = 'allow'` across
+  five resources. Behaviour is still preserved — that member's writes went through the admin client
+  and now pass RLS on the same rows — but the claim was wrong and is corrected against the live
+  configuration.
+- **Verified functionally, by impersonating JWTs against the demo project.** As Bruno (member,
+  `own = allow`): own UPDATE **1 row**, Ana's UPDATE **0 rows**, own DELETE **1 row**. As Clara
+  (viewer): UPDATE **0**, DELETE **0** — `can_write()` is false, which is why every policy branch
+  includes it even though `can_modify_own()` returns true for her. All without a service-role key,
+  which was the entire point. Then one `demo.reset_demo_data()` returned all 13 tables to byte-exact.
+- **Applied to both remotes, with the history row written by hand.** `execute_sql` plus an explicit
+  `insert into supabase_migrations.schema_migrations (version, name) values ('20260922000002', ...)`,
+  so the recorded version matches the filename. `apply_migration` would have generated its own
+  timestamp and left production with a remote version no local file explains — which is exactly the
+  trap that cost an hour earlier tonight.
+- **The demo's endgame is in place.** `demo@ejemplo.com` deleted; Bruno and Clara published on
+  `demo-1234`; `member_permissions` seeded (own `allow`, others `request`, categories `block`);
+  Ana banned until 2126 (`banned_until`), which unlike an unrecorded password does not depend on a
+  secret staying secret and survives every reset since the restore does not touch `auth.users`;
+  baseline recaptured afterwards, 0 drift across 13 tables.
+- **`01-restrict-demo-account.sql` went from optional to required** and its header said the opposite.
+  Bruno is a member, so `can_write()` is true and he could upload avatars — the one thing the reset
+  cannot undo, since `storage.protect_delete()` refuses SQL deletes and `pg_cron` cannot reach the
+  Storage API. Applied, with `is_demo_account()` now covering Bruno and Clara (and the retired
+  address, so applying it to an older seed still closes the hole).
+- **The blog's `/admin` now checks the owner, not merely authentication** —
+  `luxsolari/luxsolari-is-a-dev` PR #58: `middleware.ts` for all nine routes plus a new
+  `app/admin/layout.tsx`, because a middleware matcher is easy to narrow by accident. The allowlist
+  defaults to the owner's uid rather than empty, since failing closed on an unset env var would lock
+  the only author out of his own admin on deploy; the already-applied RLS is what makes that
+  affordable. **Not verified by a build** — that repo has no `node_modules` here, so it was checked
+  by inspection (alias resolution, `await createClient()`, the `import type React` convention).
+  Worth a local `pnpm build` before merging.
+- **Documentation corrected rather than appended to.** AGENTS.md's RLS pattern was wrong in both
+  halves and its member role description overstated what a member can do; README.md advertised the
+  retired demo account in three places; `supabase/demo/README.md`'s central claim ("the published
+  account is a viewer, and that is the whole design") was the design's rationale and is now history,
+  so it is rewritten as history rather than left standing; TD-001 still said the remote had not had
+  its migration applied; TD-006's fix is now recorded as applied.
+- Verified: `pnpm typecheck`, `pnpm lint` and `pnpm test` (247 passing) all pass. **Not verified:**
+  nothing was exercised through the running application — no local stack in this container — so the
+  member edit/delete UI path and the demo login page are checked at the database and type level only.
+  TD-001's deactivation flow also remains unexercised.
+- Files that matter: supabase/migrations/20260922000002_own_record_writes_under_rls.sql,
+  lib/actions/{transactions,projected-transactions,subscriptions,accounts}.ts, lib/demo.ts,
+  app/auth/login/page.tsx, scripts/seed-demo.mjs, supabase/demo/{01,04,README}, AGENTS.md, README.md,
+  docs/TECHNICAL_DEBT.md.
+
 ## 2026-09-22 — The demo's reset had been dead for two days, and the replacement restores a baseline
 
 - **Lux's design was right and I misread it twice before getting there.** He wants Bruno and Clara to *be*

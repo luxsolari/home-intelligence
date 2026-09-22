@@ -25,25 +25,26 @@
  *   bruno@ejemplo.com   member   — own records, requests deletions
  *   clara@ejemplo.com   viewer   — read-only
  *
- * With --demo it also creates demo@ejemplo.com, the single account published on
- * the public demo. It is a **viewer**: can_write() is false for that role, so it
- * cannot write any table and cannot upload to storage. That is what lets the demo
- * deployment run without a service-role key at all — a member's writes are routed
- * through the admin client by design (lib/actions/transactions.ts), so a member
- * demo would have to carry one.
- *
- * It is still created last, so it never becomes the first-user admin, and it
- * authors none of the seeded rows.
- *
  * On a local stack all three share DEMO_PASSWORD, which is convenience: that
  * data never leaves the machine and the README publishes the password.
  *
- * Under --demo they do NOT. ana is an admin and bruno a member, and the hourly
- * reset in supabase/demo/02-reset-job.sql only sweeps rows created by the
- * published demo account — so a visitor who signed in as ana could delete the
- * household and nothing would put it back. Under --demo those three get a
- * random password that is generated, used once and never printed, so the only
- * publishable credential is the viewer's.
+ * Under --demo, bruno and clara keep it and become the accounts published on the
+ * public demo; ana does not. There used to be a fourth, demo@ejemplo.com, a
+ * viewer that owned nothing — necessary while the reset worked by deleting rows
+ * the published account had created, since publishing a persona that authors
+ * seeded data would have emptied the demo. supabase/demo/04-baseline-reset.sql
+ * restores a captured baseline instead, so that constraint is gone and the demo
+ * can publish a real member. It is not created any more.
+ *
+ * ana stays private under --demo, on a password that is generated, used once and
+ * never printed. Not because a restore could not undo her deletions — it can —
+ * but because an admin can change household `settings`, which the baseline does
+ * not cover, and can mint an invite, and a code redeemed inside the hour creates
+ * an auth.users row the reset reports rather than removes.
+ *
+ * --demo also seeds member_permissions: own records `allow`, anything belonging
+ * to someone else `request`, categories `block`. That is what makes bruno useful
+ * without letting a visitor touch ana's records or the shared taxonomy.
  *
  * ── Dates ────────────────────────────────────────────────────────────────────
  * Per docs/14-date-handling-contract.md, date-only values are built as
@@ -198,7 +199,6 @@ const round2 = (value) => Math.round(value * 100) / 100
 // ─── Fabricated household ────────────────────────────────────────────────────
 
 export /** The published demo account. Kept out of USERS so it authors nothing. */
-const DEMO_ACCOUNT = { email: "demo@ejemplo.com", name: "Visitante", role: "viewer" }
 
 const USERS = [
   { key: "admin", email: "ana@ejemplo.com", name: "Ana Duarte", role: "admin" },
@@ -587,14 +587,15 @@ async function main() {
   console.log(`\nSeeding "${HOUSEHOLD}" — ${MONTHS_OF_HISTORY} months of history\n`)
 
   // 1. Users. handle_new_user creates the profile and makes the first one admin.
-  // On a public demo these three keep an unguessable password — see
-  // unguessablePassword() for why the published one must not open them.
-  const householdPassword = demo ? unguessablePassword() : DEMO_PASSWORD
+  // Under --demo the admin alone gets an unguessable password; bruno and clara
+  // are the published accounts. See the header for why the admin is the only one
+  // held back.
+  const adminPassword = demo ? unguessablePassword() : DEMO_PASSWORD
   const authorIds = {}
   for (const user of USERS) {
     const { data, error } = await supabase.auth.admin.createUser({
       email: user.email,
-      password: householdPassword,
+      password: user.role === "admin" ? adminPassword : DEMO_PASSWORD,
       email_confirm: true,
       user_metadata: { full_name: user.name },
     })
@@ -700,31 +701,40 @@ async function main() {
     }),
   )
 
-  // Last, so the first-user-admin branch of handle_new_user cannot pick it, and
-  // after every insert above, so it owns none of it.
+  // The demo's permission defaults. Global rows (user_id null) so they apply to
+  // whoever is signed in, and so a re-seed cannot leave a stale per-user grant
+  // behind. Categories are blocked rather than allowed: they are admin-managed
+  // taxonomy, lib/actions/categories.ts still routes deletions through the admin
+  // client (which a demo deployment has no key for), and a visitor clearing the
+  // taxonomy would spoil the demo until the next reset.
   if (demo) {
-    const { data, error } = await supabase.auth.admin.createUser({
-      email: DEMO_ACCOUNT.email,
-      password: DEMO_PASSWORD,
-      email_confirm: true,
-      user_metadata: { full_name: DEMO_ACCOUNT.name },
-    })
-    if (error) fail(`Could not create ${DEMO_ACCOUNT.email}: ${error.message}`)
-    const { error: roleError } = await supabase
-      .from("profiles")
-      .update({ role: DEMO_ACCOUNT.role, full_name: DEMO_ACCOUNT.name })
-      .eq("id", data.user.id)
-    if (roleError) fail(`Could not set role for ${DEMO_ACCOUNT.email}: ${roleError.message}`)
-    console.log(`  ${DEMO_ACCOUNT.email.padEnd(32)} ${DEMO_ACCOUNT.role} (public demo account)`)
-
-    const owned = await supabase.from("transactions").select("id", { count: "exact", head: true }).eq("created_by", data.user.id)
-    if (owned.count) fail(`The demo account owns ${owned.count} seeded rows; it must own none.`)
+    const { error } = await supabase.from("member_permissions").insert(
+      [
+        { resource_type: "transaction", edit_mode: "allow" },
+        { resource_type: "subscription", edit_mode: "allow" },
+        { resource_type: "account", edit_mode: "allow" },
+        { resource_type: "asset", edit_mode: "allow" },
+        { resource_type: "category", edit_mode: "block", others_member_edit_mode: "block" },
+      ].map((row) => ({
+        user_id: null,
+        others_member_edit_mode: "request",
+        others_admin_edit_mode: "block",
+        ...row,
+      })),
+    )
+    if (error) fail(`Could not seed member_permissions: ${error.message}`)
+    console.log("  member_permissions            own=allow, others=request, categories=block")
   }
 
   if (demo) {
-    console.log(`\n✔ Done. The only publishable account is ${DEMO_ACCOUNT.email} / ${DEMO_PASSWORD} (viewer).\n`)
-    console.log(`    ${USERS.map((user) => user.email).join(", ")}`)
-    console.log("    got a random password that was not recorded — re-seed if you need them.\n")
+    const published = USERS.filter((user) => user.role !== "admin")
+    console.log("\n✔ Done. Publishable accounts:\n")
+    for (const user of published) {
+      console.log(`    ${user.email.padEnd(22)} ${DEMO_PASSWORD}   (${user.role})`)
+    }
+    const admin = USERS.find((user) => user.role === "admin")
+    console.log(`\n    ${admin.email} got a random password that was not recorded — re-seed if you need it.`)
+    console.log("    Then capture the reset baseline: SELECT demo.capture_baseline();\n")
   } else {
     console.log(`\n✔ Done. Sign in at http://localhost:3000/auth/login\n`)
     for (const user of USERS) {
