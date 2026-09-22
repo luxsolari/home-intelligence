@@ -4,54 +4,110 @@ Tracked architectural decisions that were deferred in favor of a simpler short-t
 
 ---
 
-## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete
+## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **IMPLEMENTED, MIGRATION NOT YET APPLIED**
 
 **Area:** User management / data integrity
 **Added:** 2026-03-12
-**Current version:** 0.5.5+
+**Implemented:** 2026-09-22
+**Current version:** 0.33.0+
 
-### Current approach (implemented)
+> **This entry is not closed.** The code and the migration are written, but the
+> migration has never been applied and the deactivation flow has never been run.
+> The container this was built in has no Docker daemon and no Supabase CLI, so
+> nothing below the TypeScript layer could be executed. Do not treat it as done
+> until `supabase migration up` has run against a local stack and a member has
+> actually been deactivated there.
 
-When a user is deleted, their records (`transactions`, `subscriptions`, `assets`) are reassigned to a system placeholder profile called **"Usuario Eliminado"** (`id = 00000000-0000-0000-0000-000000000001`, `is_system = true`).
+### What it was
 
-- Budget totals remain accurate in "all" scope — orphaned records are attributed to the placeholder and are always included.
-- Admins see these records in both "all" and "mine" scopes; the creator badge displays "Usuario Eliminado" as a visual indicator.
-- Non-admin members only see orphaned records in "all" scope (not in "mine").
-- The placeholder is protected from accidental deletion via an RLS policy that blocks deleting rows where `is_system = true`.
+A hard delete reassigned the departed member's records (`accounts`, `transactions`,
+`subscriptions`, `assets`, `dual_investments`) to a placeholder profile, "Usuario Eliminado", by
+overwriting `created_by` and `updated_by` **in place**. Every departed member collapsed into one
+identity and the original attribution was destroyed irreversibly.
 
-### Preferred long-term approach (Option C)
+### Two errors in this entry's own plan, found while implementing it
 
-**Soft-delete profiles.** Instead of hard-deleting from `auth.users`, revoke the user's session and mark their profile row as `deleted_at = now()`. The profile row remains as a valid FK target, so all `created_by`/`updated_by` references stay intact forever.
+**The proposed SQL cannot work.** It said to change the FK:
 
 ```sql
-ALTER TABLE public.profiles ADD COLUMN deleted_at TIMESTAMPTZ;
--- Remove the CASCADE FK so deleting from auth.users doesn't wipe the profile
-ALTER TABLE public.profiles DROP CONSTRAINT profiles_id_fkey;
 ALTER TABLE public.profiles ADD CONSTRAINT profiles_auth_user_id_fkey
   FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE SET NULL DEFERRABLE;
 ```
 
-Additional changes required:
-- Every query that reads `profiles` must add `WHERE deleted_at IS NULL` to exclude soft-deleted users from lists, pickers, and permission checks.
-- Auth revocation: call `supabase.auth.admin.deleteUser()` (removes login access) but keep the profile row by ensuring the FK no longer cascades.
-- The `handle_new_user` trigger must exclude soft-deleted profiles from the first-user admin promotion check.
-- User management UI must filter `deleted_at IS NULL` everywhere profiles are listed.
-- The `is_system` column and placeholder profile become unnecessary once soft-delete is in place.
+`profiles.id` is `uuid primary key references auth.users(id) on delete cascade` — the same column
+is the primary key. A primary key is NOT NULL, so `ON DELETE SET NULL` fails the moment the cascade
+fires. No amount of deferring changes that.
 
-### When to upgrade
+**"Remove the `is_system` column" would have broken categories.** `is_system` exists on **two
+unrelated tables**: `public.profiles` (the placeholder guard, migration 038) and `public.categories`
+(built-in categories, migration 20260617000007). Every reference in application code is to
+*categories*; `profiles.is_system` is only touched inside SQL. A blanket drop would have taken out
+the built-in category protections.
 
-Upgrade when any of these become true:
-- Audit requirements demand a full attribution trail (who created/edited each record, always).
-- The household grows large enough that placeholder-attributed records become hard to manage.
-- A compliance or legal reason requires knowing the original author of a record even after they leave.
+### What was done instead
 
-### Migration path
+**No FK surgery at all.** Access is revoked by **banning** the auth user
+(`updateUserById(id, { ban_duration: "876000h" })`), which leaves the `auth.users` row completely
+untouched, so the cascade never fires and the FK stays valid.
 
-1. Add `deleted_at` column to `profiles`.
-2. Change the FK constraint from CASCADE to SET NULL (deferrable).
-3. Migrate existing placeholder-owned records back to the original user if any audit log is available; otherwise leave them under the placeholder or reassign to admin.
-4. Update all `getAllProfiles()` calls, permission checks, and UI components to filter `deleted_at IS NULL`.
-5. Remove the `is_system` placeholder infrastructure (migration + constant + filter logic) once Step 4 is fully in place.
+`deleteUser(id, shouldSoftDelete)` was the obvious alternative and was rejected: its own
+documentation says soft deletion "allows user identification from the hashed user ID", which does
+not promise the row or its id survive intact — and that is the single thing this design depends on.
+Choosing the mechanism that needs no unverifiable promise mattered more than usual here, because
+nothing could be tested.
+
+- `profiles.deleted_at` and `profiles.deleted_by`, plus a partial index on the active-members path.
+- `deleteUser` became `deactivateUser`. It bans the auth user, marks the profile, and **does not
+  reassign any records** — `created_by` keeps pointing at the real person, which is the whole point.
+- **PII is scrubbed:** `full_name` becomes `Miembro <first 4 hex of the id>` and `avatar_url` is
+  cleared. The row is kept forever as an attribution target, so it must not keep holding a name.
+  The label is stable and distinct between departed members without storing anything personal.
+- If the ban succeeds but the profile update fails, the action reports failure rather than success.
+  Access is revoked either way, but the row still holds the member's name, which matters for an
+  erasure request.
+- `handle_new_user`'s first-user promotion check now excludes deactivated profiles as well as
+  system ones, so deactivating everyone cannot make the next signup an admin.
+- The `profiles_update_own` RLS policy now requires `deleted_at is null`, as defence in depth
+  against a session issued before deactivation.
+
+### The read split, which this entry got wrong
+
+Step 4 said to add `WHERE deleted_at IS NULL` to "every query that reads `profiles`". Doing that
+would break the attribution this change exists to preserve. The reads divide:
+
+| Read | Purpose | Filters? |
+|---|---|---|
+| `getAllProfiles` | Membership lists, pickers, user management | **Yes** |
+| `getProfileById` | Feeds permission checks | **Yes** |
+| `getCurrentProfile` | Own profile | **Yes** — returns null, so the layout redirects |
+| `transactions.ts` creator-name search | Finding a departed member's records | **No** |
+| `solicitudes.ts`, `pending-deletions.ts`, `pending-edits.ts` | Resolving requester/resolver names | **No** |
+
+### Not backfilled, and cannot be
+
+Rows orphaned before this change stay with the placeholder. `created_by` was overwritten in place
+and there is no log to recover the original author from, so they are permanently unattributable.
+This fixes attribution forward, never backward. The placeholder and `profiles.is_system` therefore
+stay, and the admin "mine" scope filters in `lib/actions/transactions.ts` still include the
+placeholder so those rows remain visible.
+
+### What this does NOT give you
+
+An audit panel. This is the foundation — attribution now survives a member's departure — but there
+is no record of *actions over time*. `created_by`/`updated_by` carry current attribution only: two
+edits look like one. `pending_edits` does hold a real before/after trail (`original_data` and
+`proposed_data` JSONB, requester, resolver, timestamps) and retains resolved rows, but only for
+member-initiated requests that needed approval, and only for transactions and subscriptions.
+Admin-initiated changes, edits by members holding direct `member_permissions`, and anything touching
+accounts, assets, investment movements, categories or settings leave no trace at all. An audit log
+table is a separate, undiscussed piece of work.
+
+### Before this can be closed
+
+1. `supabase migration up` against a local stack.
+2. Deactivate a member and confirm: they cannot log in; their transactions still list under their
+   records with the anonymised label; budget totals in "all" scope are unchanged.
+3. Confirm the first-user promotion check still behaves with a deactivated profile present.
 
 ---
 

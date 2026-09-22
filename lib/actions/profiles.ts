@@ -18,6 +18,10 @@ export interface Profile {
   avatar_url: string | null
   created_at: string
   updated_at: string
+  /** Set when the member was deactivated. The row is retained so
+   *  created_by/updated_by stay resolvable — see TD-001. */
+  deleted_at: string | null
+  deleted_by: string | null
 }
 
 // Memoized per-request (React.cache dedupes by call-tree, not across
@@ -50,6 +54,12 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 
     const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
+    // A deactivated member is treated as having no profile, so the dashboard
+    // layout redirects them to login. They cannot authenticate anyway — the
+    // auth user is banned — but a session issued before deactivation would
+    // otherwise still resolve. See TD-001.
+    if (data?.deleted_at) return null
+
     if (error) {
       logServerError("Error fetching current profile:", error)
       return null
@@ -67,7 +77,11 @@ export async function getAllProfiles(): Promise<Profile[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
+    // Membership list: deactivated members are excluded from pickers, user
+    // management and permission UI. Attribution reads must NOT copy this —
+    // resolving a departed member's name is the point of keeping the row.
     .eq("is_system", false)
+    .is("deleted_at", null)
     .order("created_at")
 
   if (error) {
@@ -85,6 +99,8 @@ export async function getProfileById(id: string): Promise<Pick<Profile, "role"> 
       .from("profiles")
       .select("role")
       .eq("id", id)
+      // Permission check: a deactivated member grants no role.
+      .is("deleted_at", null)
       .single()
     if (error) return null
     return data as Pick<Profile, "role">
@@ -118,62 +134,80 @@ export async function updateUserRole(
   return { success: true }
 }
 
-export async function deleteUser(userId: string): Promise<{ success: boolean; error?: string }> {
+/**
+ * Deactivates a member: revokes their access and retains their profile row.
+ *
+ * Replaces the old hard delete, which reassigned every record to the
+ * "Usuario Eliminado" placeholder and so collapsed all departed members into
+ * one identity, destroying attribution irreversibly. See TD-001.
+ *
+ * Access is revoked by BANNING the auth user rather than deleting it. The row
+ * in auth.users is left completely untouched, so the profiles.id foreign key
+ * — which is also the primary key, and therefore cannot be made nullable —
+ * stays valid with no schema surgery. `deleteUser(id, shouldSoftDelete)` was
+ * the obvious alternative and was rejected: its own documentation says it
+ * allows "identification from the hashed user ID", which does not promise the
+ * row or its id survive intact, and that is the one thing this design depends
+ * on.
+ *
+ * Personal data is scrubbed on the way out. The row is kept forever as an
+ * attribution target, so it must not keep holding a name: `full_name` becomes
+ * a stable opaque label derived from the profile id, which stays distinct
+ * between departed members without storing anything personal.
+ */
+export async function deactivateUser(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
-    // Check if current user is admin
     const currentProfile = await getCurrentProfile()
     if (!currentProfile || currentProfile.role !== "admin") {
-      return { success: false, error: "Solo los administradores pueden eliminar usuarios" }
+      return { success: false, error: "Solo los administradores pueden desactivar usuarios" }
     }
 
-    // Cannot delete yourself
     if (currentProfile.id === userId) {
-      return { success: false, error: "No podes eliminarte a vos mismo" }
+      return { success: false, error: "No podes desactivarte a vos mismo" }
     }
 
     const adminClient = createAdminClient()
 
-    // Reassign all records owned by this user to the system placeholder
-    // before deleting, so they remain visible in "all" scope and budget
-    // totals stay accurate. Both created_by and updated_by are handled
-    // here so the FK SET NULL cascade has nothing left to nullify.
-    // Accounts first: their trigger reassigns the protected opening
-    // reconciliation before the generic transaction ownership pass.
-    const tables = ["accounts", "transactions", "subscriptions", "assets", "dual_investments"] as const
-    for (const table of tables) {
-      const { error: createdByErr } = await adminClient
-        .from(table)
-        .update({ created_by: DELETED_USER_PLACEHOLDER_ID })
-        .eq("created_by", userId)
-      if (createdByErr) {
-        logServerError(`Error reassigning created_by in ${table}:`, createdByErr)
-        return { success: false, error: `Error al reasignar registros en ${table}` }
-      }
-
-      const { error: updatedByErr } = await adminClient
-        .from(table)
-        .update({ updated_by: DELETED_USER_PLACEHOLDER_ID })
-        .eq("updated_by", userId)
-      if (updatedByErr) {
-        logServerError(`Error reassigning updated_by in ${table}:`, updatedByErr)
-        return { success: false, error: `Error al reasignar registros en ${table}` }
-      }
+    // 100 years. GoTrue takes a duration string; there is no "forever", and a
+    // reactivation path would set this to 'none'.
+    const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
+      ban_duration: "876000h",
+    })
+    if (banError) {
+      logServerError("Error revoking access for user:", banError)
+      return { success: false, error: banError.message }
     }
 
-    // Delete user from auth — cascades to their profiles row
-    const { error } = await adminClient.auth.admin.deleteUser(userId)
+    // Records are deliberately NOT reassigned. created_by and updated_by keep
+    // pointing at this profile, which is what makes the attribution survive.
+    const { error: profileError } = await adminClient
+      .from("profiles")
+      .update({
+        deleted_at: new Date().toISOString(),
+        deleted_by: currentProfile.id,
+        full_name: `Miembro ${userId.slice(0, 4)}`,
+        avatar_url: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId)
 
-    if (error) {
-      logServerError("Error deleting user from Supabase auth:", error)
-      return { success: false, error: error.message }
+    if (profileError) {
+      // The ban already applied, so access is revoked either way. Surface the
+      // failure rather than reporting a clean deactivation: the profile still
+      // holds the member's name, which matters for an erasure request.
+      logServerError("Error marking profile as deleted:", profileError)
+      return {
+        success: false,
+        error: "Se revocó el acceso pero no se pudo anonimizar el perfil. Reintentá.",
+      }
     }
 
     revalidatePath("/configuracion")
     revalidatePath("/admin/usuarios")
     return { success: true }
   } catch (err) {
-    logServerError("Exception in deleteUser:", err)
-    return { success: false, error: "Error inesperado al eliminar el usuario" }
+    logServerError("Exception in deactivateUser:", err)
+    return { success: false, error: "Error inesperado al desactivar el usuario" }
   }
 }
 
