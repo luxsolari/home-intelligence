@@ -103,7 +103,7 @@ table is a separate, undiscussed piece of work.
 
 ### Verified: the migration applies and the schema is correct
 
-Applied on 2026-09-21 against a local stack (Supabase CLI 2.98.2, Colima). `supabase migration up`
+Applied against a **local** stack only (Supabase CLI 2.98.2, Colima) — **the remote database has not had it applied**; see the closing checks. `supabase migration up`
 reported `Applying migration 20260922000001_soft_delete_profiles.sql...` followed by
 `Local database is up to date`, with no errors. The resulting schema was then queried directly
 rather than eyeballed:
@@ -132,6 +132,27 @@ impossible on `id` *because it is the primary key*. Same clause, opposite outcom
 
 Neither exercises anything the schema check above covers: the ban call goes through GoTrue, and the
 PII scrub and partial-failure path are in `deactivateUser`.
+
+### And before the code reaches any remote environment
+
+`supabase db push` must run against the remote project **before** this PR merges, not after. The new
+code filters on `profiles.deleted_at` in `getAllProfiles` and `getProfileById`; against a schema
+without that column those queries fail, which breaks user management and makes permission checks
+fail closed.
+
+Applying the migration first is safe, because it is backward-compatible with the code already
+deployed:
+
+| Change | Why the old code does not care |
+|---|---|
+| `deleted_at`, `deleted_by` | New and nullable; nothing existing selects them by name |
+| `profiles_active_idx` | Purely additive |
+| `handle_new_user` | Adds `and deleted_at is null`; every existing row is NULL, so behaviour is identical |
+| `profiles_update_own` | Adds `AND deleted_at IS NULL`; same reasoning, always true today |
+
+Note that on the hobby plan **preview deployments use the production Supabase project**, so a
+preview of this branch is already querying a schema that lacks the column. A green Vercel build
+does not contradict that: the affected routes are dynamic, so the queries only run per request.
 
 ---
 
