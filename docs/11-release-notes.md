@@ -167,7 +167,9 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 - [ ] `date` corresponde a la fecha real de publicación
 - [ ] Todos los cambios significativos documentados en ambos changelogs
 - [ ] `pnpm build` sin errores
-- [ ] **Si el PR incluye archivos en `supabase/migrations/`**: correr `supabase db push` **antes o inmediatamente después del deploy** — nunca dejar migraciones pendientes con código ya en producción
+- [ ] **Si el PR incluye archivos en `supabase/migrations/`**: correr `supabase db push` **antes del deploy**, no después. El paso 4 explica por qué: si el código nuevo lee una columna que todavía no existe, las queries fallan. "Inmediatamente después" era la redacción anterior de este ítem y contradecía al paso 4
+- [ ] **Si la migración es retrocompatible** (columnas nuevas nullable, índices, funciones y policies cuyo comportamiento no cambia con los datos existentes), aplicarla antes es además seguro: el código que ya está en producción la ignora. Si **no** es retrocompatible, el deploy y la migración tienen que coordinarse en la misma ventana
+- [ ] **En plan hobby los previews usan el proyecto de producción**, así que un preview de un PR con migraciones pendientes ya está consultando un esquema que no las tiene. Un build verde de Vercel no prueba nada: esas rutas son dinámicas y las queries recién corren en cada request
 - [ ] Verificar `/about` en staging/producción
 
 ---

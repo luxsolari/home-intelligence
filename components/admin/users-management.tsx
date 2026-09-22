@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
-import { updateUserRole, deleteUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
+import { updateUserRole, deactivateUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
 import { useToast } from "@/hooks/use-toast"
 import {
   Select,
@@ -81,19 +81,22 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
     if (!userToDelete) return
     setLoading(userToDelete.id)
     try {
-      const result = await deleteUser(userToDelete.id)
+      const result = await deactivateUser(userToDelete.id)
       setDeleteDialogOpen(false)
       setUserToDelete(null)
       if (result.success) {
         router.refresh()
-        toast({ title: "Usuario eliminado", description: "El usuario y todos sus datos fueron eliminados" })
+        toast({
+          title: "Usuario desactivado",
+          description: "Perdió el acceso y sus datos personales se borraron. Sus registros quedan en el historial.",
+        })
       } else {
-        toast({ title: "Error al eliminar usuario", description: result.error, variant: "destructive" })
+        toast({ title: "Error al desactivar usuario", description: result.error, variant: "destructive" })
       }
     } catch {
       setDeleteDialogOpen(false)
       setUserToDelete(null)
-      toast({ title: "Error al eliminar usuario", description: "Error inesperado. Intentá de nuevo.", variant: "destructive" })
+      toast({ title: "Error al desactivar usuario", description: "Error inesperado. Intentá de nuevo.", variant: "destructive" })
     } finally {
       setLoading(null)
     }
@@ -253,7 +256,7 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Eliminar a ${profile.full_name}`}
+                      aria-label={`Desactivar a ${profile.full_name}`}
                       onClick={() => {
                         setUserToDelete(profile)
                         setDeleteDialogOpen(true)
@@ -315,10 +318,12 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar usuario?</AlertDialogTitle>
+            <AlertDialogTitle>¿Desactivar usuario?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción eliminará permanentemente a{" "}
-              <span className="font-semibold">{userToDelete?.full_name}</span> y todos sus datos.
+              <span className="font-semibold">{userToDelete?.full_name}</span> pierde el acceso y su
+              nombre se borra del sistema. Sus transacciones, suscripciones y activos{" "}
+              <span className="font-semibold">quedan en el historial</span>, atribuidos a un
+              identificador anónimo, para que los totales y la auditoría sigan siendo correctos.
               No se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -328,7 +333,7 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
               onClick={handleDeleteUser}
               className="bg-expense text-expense-foreground hover:bg-expense/90"
             >
-              Eliminar
+              Desactivar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
