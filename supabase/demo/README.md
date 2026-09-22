@@ -184,6 +184,59 @@ failures show up in `cron.job_run_details`.
 Verify with `SELECT * FROM demo.baseline_drift();` — every row should read
 `matches = true` on a freshly captured demo.
 
+## Migrating a demo that was already seeded
+
+`scripts/seed-demo.mjs` governs a **fresh** seed. A demo project seeded before the
+two-account change still carries the old arrangement, and nothing in the
+application will tell you: the login page reads its credentials from
+`lib/demo.ts`, so it advertises Bruno and Clara the moment the code deploys,
+while the database still has them on the unguessable household password. The
+symptom is "credenciales incorrectas" against the exact pair printed on screen.
+
+Either re-seed from scratch (`03-clear-seed.sql`, then
+`pnpm seed:demo --demo --remote`, then recapture the baseline), or bring the
+existing project forward in place:
+
+```sql
+-- 1. Publish the two personas. pgcrypto is already installed on Supabase;
+--    GoTrue stores bcrypt, which is what gen_salt('bf') produces.
+update auth.users
+   set encrypted_password = crypt('demo-1234', gen_salt('bf', 10)),
+       updated_at = now()
+ where email in ('bruno@ejemplo.com', 'clara@ejemplo.com');
+
+-- 2. Verify rather than assume. This is the same check GoTrue performs:
+--    re-hash the candidate using the stored hash as the salt.
+select email, encrypted_password = crypt('demo-1234', encrypted_password) as ok
+  from auth.users where email in ('bruno@ejemplo.com', 'clara@ejemplo.com');
+
+-- 3. Make the admin unusable rather than merely unpublished.
+update auth.users
+   set banned_until = now() + interval '876000 hours'
+ where email = 'ana@ejemplo.com';
+
+-- 4. The permissions --demo now seeds. Skip any row that already exists.
+insert into public.member_permissions
+  (user_id, resource_type, edit_mode, others_member_edit_mode, others_admin_edit_mode)
+values
+  (null, 'transaction',  'allow', 'request', 'block'),
+  (null, 'subscription', 'allow', 'request', 'block'),
+  (null, 'account',      'allow', 'request', 'block'),
+  (null, 'asset',        'allow', 'request', 'block'),
+  (null, 'category',     'block', 'block',   'block');
+
+-- 5. Retire the old single viewer. It owns nothing, so nothing cascades.
+delete from auth.users where email = 'demo@ejemplo.com';
+```
+
+Then apply `01-restrict-demo-account.sql` (now required, not optional) and
+`04-baseline-reset.sql`, and **recapture the baseline last**, after every change
+above — `demo.capture_baseline()` snapshots `profiles`, so deleting an account
+before capturing is what keeps `demo.baseline_drift()` reading clean.
+
+`auth.users` is deliberately outside the baseline, so passwords and the admin ban
+survive every reset rather than being restored away.
+
 ## Vercel project
 
 Its **own** project, not an environment of the household one. Same repository,
