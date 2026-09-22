@@ -1,5 +1,68 @@
 # Journal
 
+## 2026-09-22 — The demo's reset had been dead for two days, and the replacement restores a baseline
+
+- **Lux's design was right and I misread it twice before getting there.** He wants Bruno and Clara to *be*
+  the visitor accounts, with seeded data, and an hourly job that reverts everything to the pre-seeded
+  state. I first objected that Bruno owns 128 of the 287 seeded transactions — correct as a fact, and
+  irrelevant to his design, because I was applying the old reset's delete-by-creator logic to a model
+  that restores instead. Recorded because the objection reads sensible and was wrong.
+- **What actually blocks publishing Bruno is the service-role key, and the repo already said so.**
+  `supabase/demo/README.md` had worked it out: member writes route through `createAdminClient()`
+  (`lib/actions/transactions.ts`), so a writable public account needs a key that bypasses RLS entirely —
+  and its own parenthetical, "including, if the demo is co-located, someone else's", is now live, since
+  the demo shares a project with the blog. Confirmed worse than that: `deleteTransaction` uses the admin
+  client **unconditionally**, for admins too. So Route B was agreed — loosen `transactions` RLS to
+  own-record UPDATE/DELETE (matching `subscriptions` and `assets`, which already allow it) and drop the
+  member escalation, so no key is needed. Not built yet; Lux asked for the reset first.
+- **The reset job had failed 28 of its 29 runs.** `cron.job_run_details` shows every run since
+  2026-09-21 00:00 erroring on `DELETE FROM storage.objects` — Supabase installs
+  `storage.protect_delete()`, which rejects direct deletes on storage tables. One statement took the
+  whole hourly reset down, silently, for two days. The demo's stated anti-vandalism mechanism was not
+  running. This is the map-vs-territory case worth remembering: everyone including the README believed
+  it worked.
+- **Built `supabase/demo/04-baseline-reset.sql`.** Snapshot in `demo.baseline` (surrogate key on
+  purpose: `user_settings` is `(user_id, key)` and `investment_valuation_snapshots` is a bigint, so the
+  managed tables share no key shape), `demo.capture_baseline()`, a restoring `demo.reset_demo_data()`,
+  and `demo.baseline_drift()`.
+- **Four things made it non-obvious, all found by checking rather than assuming.**
+  `session_replication_role = replica` is the usual way to suppress triggers and **Supabase denies it**
+  ("permission denied to set parameter"), so it disables triggers per table — which works because the
+  tables are `postgres`-owned and the functions are SECURITY DEFINER. `DISABLE TRIGGER USER` leaves FK
+  triggers alone, so order is real: **all 51 FKs are NOT DEFERRABLE**, and the RESTRICT edges from
+  `dual_investments` to `assets` force dual_investments to be emptied first.
+  `dual_investments.rolled_from_id` references its own table under RESTRICT, so it is nulled before the
+  delete pass. And `investment_valuation_snapshots.id` is a bigint identity, so its sequence is reset
+  after the insert pass — generically, via `pg_get_serial_sequence` over every column.
+- **A near-miss worth recording: I almost concluded there were no foreign keys at all.** Two
+  `pg_constraint` queries returned empty and I was about to design the restore on "ordering is free".
+  The cause was mine — `contype` for a foreign key is lowercase `'f'` and I had filtered on `'F'`.
+  `information_schema` reporting 51 FKs against `pg_constraint` reporting 0 is what caught it. Checking
+  a surprising result against a second source is what saved the design.
+- **Verified by fingerprint, not by eye.** `demo.baseline_drift()` compares a per-table `md5` of
+  `to_jsonb(row)` against the snapshot. Zero drift immediately after capture; then a simulated visitor
+  session — two added transactions, five edited, twenty deleted, a whole investment account deleted
+  (cascading its assets, movements and snapshots), a profile renamed and escalated to admin — took 6
+  tables out of 13 to drift, and one reset returned **all 13 to byte-exact**.
+- **One real bug caught by that check.** The first restore left `profiles` drifting forever: the
+  `profiles_updated_at` trigger calls `handle_updated_at`, which stamped `now()` over the restored
+  `updated_at`. Fixed by including `profiles` in the trigger-disable set and restoring every column but
+  the primary key. Without the fingerprint I would have called it done — the visible mutations were all
+  correctly reverted.
+- **Ruled out: deleting avatar objects from the reset.** `storage.protect_delete()` forbids it and
+  `pg_cron` cannot call the Storage API, so prevention is the control and the reset only reports.
+  **Ruled out: removing a profile the baseline does not know about**, since that means deleting an
+  `auth.users` row — `03-clear-seed.sql`'s job, not an unattended hourly one's. Both reported as
+  WARNINGs so a gap is visible.
+- **Guarded the old file.** `02-reset-job.sql` now raises if `demo.baseline` exists, so re-applying it
+  cannot quietly swap a working restore for the broken delete. Verified the guard fires.
+- Open: Route B (the RLS and app change), then the `member_permissions` global row
+  (`own → allow`, `others_member → request`, `others_admin → block`), then publishing Bruno and Clara,
+  removing `Visitante`, and re-capturing the baseline afterwards. Also still open from earlier:
+  TD-001's deactivation flow has never been exercised.
+- Files that matter: supabase/demo/04-baseline-reset.sql (new), supabase/demo/02-reset-job.sql
+  (superseded, guarded), supabase/demo/README.md, CHANGELOG.md.
+
 ## 2026-09-22 — TD-001 merged, both remotes applied, and the CLI was linked to the wrong project
 
 - **#141 is merged to `develop` (`9e3401b`).** The gate on it did not close, it moved: the two
