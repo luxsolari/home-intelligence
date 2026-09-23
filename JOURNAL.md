@@ -1,5 +1,28 @@
 # Journal
 
+## 2026-09-23 — The avatars bucket is public, so TD-007's open question is answered
+
+I had left "is the avatars bucket publicly readable" to Lux as a two-second dashboard check. That
+was the wrong call — I have read access to both projects and could answer it myself, which is what
+the honesty rule about not delegating verification is for. Checked instead of asked.
+
+- **`storage.buckets.public` is `true` on both projects.** So a departed member's avatar needs no
+  session and no JWT: a plain GET on the object path serves it. The `storage.objects` RLS policies
+  are not what gates reads of a public bucket, which is the part that makes this worse than the
+  entry implied.
+- **Nothing is exposed today.** Production holds 2 avatar objects and 0 deactivated profiles. The
+  exposure begins the first time a member who uploaded an avatar is deactivated, and is permanent
+  from then on, since no code path removes the object.
+- **The fix, when it is wanted:** a Storage API call inside `deactivateUser`. Not optional-nice —
+  it is the *only* route, because `storage.protect_delete()` refuses a direct SQL DELETE on
+  `storage.objects` and `pg_cron` cannot reach the Storage API. Same constraint already documented
+  for the demo reset.
+- **Not fixed here.** Nothing is orphaned yet and the change belongs with the reactivation work
+  Lux deferred, not bolted onto a documentation commit.
+- **Verified:** queried both projects directly for bucket flags, object counts and deactivated
+  profile counts. Documentation-only change; no application code touched, so no tests run.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-007 item 3).
+
 ## 2026-09-23 — TD-001 closed, and its own rationale was backwards
 
 Lux ran check 1 on his local stack and reported results; check 2 was discharged here.
