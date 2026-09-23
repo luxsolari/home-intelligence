@@ -91,13 +91,25 @@ reset. Nothing needs to log in as her; re-run the seed if you ever do.
 ## The files
 
 - `01-restrict-demo-account.sql` — **required.** It denies the published accounts
-  storage writes. This was optional while the only published account was a
+  the two things the hourly reset cannot undo.
+
+  **Storage writes.** This was optional while the only published account was a
   viewer, for whom `can_write()` is false; Bruno is a member, so it is now the
   only thing standing between a visitor and arbitrary uploads into a bucket in a
-  project that also hosts a personal blog. Storage is the one thing the hourly
-  reset cannot undo — `storage.protect_delete()` refuses a direct DELETE on
-  `storage.objects` and `pg_cron` cannot call the Storage API — so prevention is
-  the whole control.
+  project that also hosts a personal blog. `storage.protect_delete()` refuses a
+  direct DELETE on `storage.objects` and `pg_cron` cannot call the Storage API,
+  so prevention is the whole control.
+
+  **Their own password and address**, via a `BEFORE UPDATE` trigger on
+  `auth.users`. `changePassword` only asks for the current password, and the demo
+  prints it on its own login page — so any visitor could set a new one and lock
+  out every visitor after them, for good, since `auth.users` is outside the
+  baseline. The trigger rather than the server action is the control because a
+  visitor holding a session holds a JWT, and GoTrue's `PUT /auth/v1/user` never
+  touches this application. It raises only on a real change to
+  `encrypted_password` or `email` for an address in `demo_account_emails()`;
+  sign-in bookkeeping and every non-demo account — including the owner's, since
+  this `auth.users` is shared with the blog — pass straight through.
 - `02-reset-job.sql` — **superseded by `04`; do not apply.** Kept for history,
   with a guard that refuses to run once `04` is installed. It deleted by creator,
   which only works while the published account owns nothing at baseline, and its
@@ -234,8 +246,30 @@ Then apply `01-restrict-demo-account.sql` (now required, not optional) and
 above — `demo.capture_baseline()` snapshots `profiles`, so deleting an account
 before capturing is what keeps `demo.baseline_drift()` reading clean.
 
+> **Order matters now.** Step 1 is a password `UPDATE`, and once
+> `01-restrict-demo-account.sql` is applied the credential trigger refuses it.
+> Running the block before `01`, as written above, is fine. To reset a demo
+> password *afterwards*, open the trigger for one transaction:
+>
+> ```sql
+> begin;
+>   set local demo.allow_credential_change = 'on';
+>   update auth.users
+>      set encrypted_password = crypt('demo-1234', gen_salt('bf', 10)),
+>          updated_at = now()
+>    where email = any (public.demo_account_emails());
+> commit;
+> ```
+>
+> `ALTER TABLE ... DISABLE TRIGGER` is not an option: `supabase_auth_admin` owns
+> `auth.users` and `postgres` is not a member of it. A fresh `pnpm seed:demo`
+> needs none of this — it creates users through the admin API, and the trigger is
+> `BEFORE UPDATE` only.
+
 `auth.users` is deliberately outside the baseline, so passwords and the admin ban
-survive every reset rather than being restored away.
+survive every reset rather than being restored away. That property is also what
+made a visitor's password change permanent, which is why the credential trigger
+in `01` exists: nothing restores `auth.users`, so nothing may corrupt it.
 
 ## Vercel project
 

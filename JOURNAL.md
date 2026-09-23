@@ -1,5 +1,206 @@
 # Journal
 
+## 2026-09-23 — Release 0.34.0, "Quién y Cuándo"
+
+Lux asked to cut the release and merge develop into main.
+
+- **Pre-flight first, because main is what the household's production deployment and the public demo
+  both track.** The release procedure's step 4 is the dangerous one — code reaching production ahead
+  of a migration makes queries fail silently. Checked both projects directly rather than trusting
+  the entries that say it was done: `can_modify_own(text)` present, both soft-delete columns, 5
+  policies referencing the function, and on production both migration history rows. On the demo
+  also: `member_permissions` seeded (5 rows), the credential trigger attached, the reset job
+  scheduled. Nothing pending, so the deploy carries no schema risk.
+- **0.33.0 → 0.34.0.** Minor, because `[Unreleased]` held several `feat` and no breaking change. Not
+  1.0.0 — that is reserved for the household/public split, per AGENTS.md, and nothing here goes near
+  it.
+- Three places bumped as the convention requires: `package.json`, `APP_VERSION` plus a new entry at
+  the top of `lib/changelog.ts`, and `## [Unreleased]` closed as `## [0.34.0] - 2026-09-23` with a
+  fresh empty `[Unreleased]` above.
+- **The section had two separate `### Changed` blocks**, from insertions across different sittings.
+  Merged into one while closing it, per Keep a Changelog. Done mechanically — parse by heading,
+  concatenate, re-emit in canonical order — and the bullet count was asserted before and after: 50
+  either way (Added 20, Changed 11, Fixed 14, Removed 5). Nothing dropped.
+- **The public entry is seven changes out of fifty bullets**, which is the point of the two-file
+  split: `lib/changelog.ts` is what a household member reads. Kept the two that actually affected
+  their data — dates resolved in the server's zone rather than the household's, and days-to-due off
+  by one across a DST transition — plus the timezone setting, the deactivation change and its new
+  warning, the service-role removal, and the demo being usable. Left out every TD entry, AGENTS.md
+  correction, lint change and doc rewrite.
+- Titled "Quién y Cuándo": the release's two real themes are whose records these are after someone
+  leaves, and what date something happened on. Matches the register of "Una Sola Cara", "Puertas
+  Afuera".
+- **Verified:** `pnpm typecheck` clean and echoing `0.34.0` (the free check that the package.json
+  bump took), `pnpm lint` clean including the date contract, `pnpm test` 247 passed across 22 files,
+  and `pnpm build` succeeded — the release procedure's step 5.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md.
+
+## 2026-09-23 — Deactivation now warns about what it cannot undo
+
+Lux asked for a warning rather than a fix, explicitly as a stopgap until reactivation is designed.
+
+- **What was already there:** the dialog ended with "No se puede deshacer." — true, but a trailing
+  clause after four lines of explanation, and easy to skim past.
+- **What was missing entirely:** any mention that the member's email address is burned. That is the
+  consequence an admin cannot discover on their own until a re-invite fails weeks later with a
+  message that tells them to try again.
+- Added a set-apart warning block inside the dialog: cannot be undone, cannot be reactivated,
+  address occupied for good, and what actually happens if the person returns — invited under a
+  different address, new member, earlier records still under the anonymous identifier.
+- The success toast now repeats the address consequence, since the dialog's version is gone from the
+  screen by then.
+- **A nesting trap worth recording:** Radix renders `AlertDialogDescription` as a `<p>`, so the
+  warning is a `block`-display `<span>` rather than a `<div>`. A div there is invalid HTML and would
+  have produced a hydration warning. Noted in a comment at the call site.
+- Used `border-expense` / `text-expense` after checking the token is real — `--color-expense` is
+  registered in `app/globals.css` and `text-expense` was already in use in this same file. Not
+  assumed from the button's `bg-expense`.
+- **Deliberately not built:** a check at invite-mint time that would catch a burned address when the
+  admin types it, which is the genuinely useful version. It needs an `auth.users` lookup from the
+  invite flow and is beyond what was asked; noted here rather than started.
+- TD-007 updated to say the consequence is now disclosed, and to say plainly that disclosure is not
+  a fix — the behaviour it describes is unchanged.
+- **Verified:** `pnpm typecheck` clean, `pnpm lint` clean including the date contract, `pnpm test`
+  247 passed across 22 files. Not verified: how the block renders at narrow widths — no browser
+  reachable from here, and the app's own responsive rule means that is worth a glance on a phone.
+- Files that matter: components/admin/users-management.tsx, docs/TECHNICAL_DEBT.md, CHANGELOG.md.
+
+## 2026-09-23 — The avatars bucket is public, so TD-007's open question is answered
+
+I had left "is the avatars bucket publicly readable" to Lux as a two-second dashboard check. That
+was the wrong call — I have read access to both projects and could answer it myself, which is what
+the honesty rule about not delegating verification is for. Checked instead of asked.
+
+- **`storage.buckets.public` is `true` on both projects.** So a departed member's avatar needs no
+  session and no JWT: a plain GET on the object path serves it. The `storage.objects` RLS policies
+  are not what gates reads of a public bucket, which is the part that makes this worse than the
+  entry implied.
+- **Nothing is exposed today.** Production holds 2 avatar objects and 0 deactivated profiles. The
+  exposure begins the first time a member who uploaded an avatar is deactivated, and is permanent
+  from then on, since no code path removes the object.
+- **The fix, when it is wanted:** a Storage API call inside `deactivateUser`. Not optional-nice —
+  it is the *only* route, because `storage.protect_delete()` refuses a direct SQL DELETE on
+  `storage.objects` and `pg_cron` cannot reach the Storage API. Same constraint already documented
+  for the demo reset.
+- **Not fixed here.** Nothing is orphaned yet and the change belongs with the reactivation work
+  Lux deferred, not bolted onto a documentation commit.
+- **Verified:** queried both projects directly for bucket flags, object counts and deactivated
+  profile counts. Documentation-only change; no application code touched, so no tests run.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-007 item 3).
+
+## 2026-09-23 — TD-001 closed, and its own rationale was backwards
+
+Lux ran check 1 on his local stack and reported results; check 2 was discharged here.
+
+- **Check 1 passed**, all three assertions. Deactivated `bruno@ejemplo.com` as the admin: rejected
+  at login, records shown as `Miembro 20eb` rather than collapsed into "Usuario Eliminado", and
+  patrimonio neto identical at 96 057,13 USD before and after. That last one is the real proof —
+  the old hard delete moved `created_by`, so a departed member's records changed hands.
+- **Check 2 was discharged without a second trip to his machine.** `handle_new_user` is a database
+  trigger and needs no application: `createUser` is an `auth.users` insert carrying the invite's
+  role in `user_metadata`, which is exactly what was reproduced on the demo project inside a
+  transaction that was rolled back. Rollback was **confirmed honoured first** with a throwaway
+  table before anything was written, and the project was confirmed clean afterwards — no synthetic
+  users, no synthetic profiles, no leftover `deleted_at`, 3 active real profiles.
+- Scenario A (one member deactivated, admin active): new account role `viewer`. Passes.
+- **Scenario B (every real profile deactivated): `admin`.** Which confirms the inversion I had
+  only inferred from the SQL the day before. TD-001 claimed the added `deleted_at is null` clause
+  stops deactivation from making the next signup an admin; it does the opposite, because
+  `is_first_user` is `NOT EXISTS(real, active profile)` and excluding deactivated rows shrinks that
+  set. Corrected in the entry rather than edited away, with the measurement.
+- **What actually prevents the escalation** is `deactivateUser` refusing self-deactivation, so the
+  acting admin always survives. The guard is in the server action, not the SQL. Worth knowing
+  before anyone "simplifies" that check.
+- **Lux's first attempt at check 2 failed for a reason that turned out to be a product fact**, not
+  a mis-run: he minted the invite for the address of the member he had just deactivated, and signup
+  refused with "already been registered". Correct behaviour — the `auth.users` row is retained
+  deliberately — but it means a departed member's address is burned for good. My runbook never said
+  the address had to be one that never existed; that omission was mine.
+- **New TD-007** for what exercising the flow surfaced, all sharing one root (the retained row keeps
+  its email): no reactivation path anywhere, the burned address, and a PII scrub narrower than
+  TD-001 claims — `auth.users.email` retained indefinitely, and the avatar *file* never removed
+  from storage, only its URL cleared. Left explicitly unverified in the entry: whether the avatars
+  bucket is publicly readable, which decides whether that file is reachable without a session.
+- **Reactivation designed, then deferred at Lux's call.** Recorded as two designs that are not the
+  same product — reactivate (returns as themselves, records theirs again) versus free the address
+  (returns as a new profile, old records stay `Miembro xxxx`). Reactivation is the right one;
+  freeing the address is deliberately not offered as an admin preference, since that makes "does
+  attribution survive" a setting nobody remembers choosing. The blocker if it is ever picked up:
+  `getAllProfiles` filters deactivated members out, so the admin page cannot list one.
+- **Ruled out:** correcting the `handle_new_user` clause itself. The behaviour is safe as it stands,
+  the reachable-state argument holds, and changing promotion logic to fix a comment is a worse
+  trade than fixing the comment.
+- **A false alarm, recorded so nobody re-investigates it.** The "Incl. usuarios eliminados" toggle
+  looked missing; it renders on `role === "admin" && scope === "mine"` and the check was done in
+  "all" scope. It also governs the legacy placeholder rows, not soft-deleted members.
+- **Also noted, not fixed:** `?error=registro` is a catch-all that renders "Probá de nuevo" for an
+  already-registered address, which can never succeed. In TD-007 as minor.
+- **Verified:** no application code changed, so no tests were run — this is a documentation change
+  and was checked by reading the diff. The database work was the two rolled-back transactions
+  above, both confirmed to have left nothing behind.
+- **Still open:** the segments/"pro" product direction is Lux's to write up with Codex and was
+  deliberately kept out of TD-007. The audit log remains separate and undiscussed, as TD-001 said.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-001 closed, TD-007 added), CHANGELOG.md.
+
+## 2026-09-23 — A visitor could brick the demo by changing Bruno's password
+
+Lux asked what happens if a visitor changes a visitor account's password. The answer was worse than
+either of us assumed, so he chose prevention over the alternative (restoring the hash hourly).
+
+- **The hole.** `changePassword` (`lib/actions/profiles.ts:248`) only requires the current password,
+  and the demo prints its own credentials on the login page. `/perfil` has no role gate, so Bruno
+  *and* Clara could do it. Four clicks and the published credentials stop working for everyone.
+- **Nothing would have undone it.** `demo.managed_tables()` is twelve `public` tables plus `profiles`
+  updated in place; `auth.users` appears nowhere in `04-baseline-reset.sql`. The README states that
+  exclusion as a feature — passwords and Ana's ban survive every reset — and it is, but it is also
+  exactly what made a visitor's change permanent. Both halves are now written down together.
+- **Bounded to a lockout, not a takeover, which is why this was not a fire.** Grepped for an
+  email-change surface: `updateUser({ email })` appears nowhere in the app. `role` lives in
+  `profiles`, which the reset *does* restore (line 189), and `updateOwnProfile` writes only
+  `full_name` and `avatar_color`.
+- **Avatar uploads were already blocked** — checked rather than assumed: `is_demo_account()` exists
+  on the live project and all three `avatars_*_own` policies carry `AND NOT is_demo_account()`. Half
+  of what Lux asked for was done a day earlier.
+- **The control is a `BEFORE UPDATE` trigger on `auth.users`, not the server action.** A visitor with
+  a session has a JWT, and GoTrue's `PUT /auth/v1/user` changes a password without this application
+  seeing the call. Every path ends at an UPDATE on `auth.users`, so that is where it belongs. The
+  server action refuses too, but for the error message; said so in the code so nobody mistakes it for
+  the control.
+- **Feasibility checked before designing on it**: `postgres` is *not* a member of
+  `supabase_auth_admin` (which owns `auth.users`) but does hold `TRIGGER` on it, and
+  `on_auth_user_created` is precedent for a postgres-owned trigger function there.
+- **The escape hatch is required, not a convenience.** Because `postgres` lacks ownership,
+  `ALTER TABLE ... DISABLE TRIGGER` is unavailable — without a way through, those passwords could
+  never be reset by anyone again. `SET LOCAL demo.allow_credential_change = 'on'` opens it for one
+  transaction. Unreachable from outside: setting a GUC needs a SQL connection, PostgREST exposes only
+  `request.*` from the JWT, and GoTrue sets nothing.
+- **Scope was the risk, not the logic.** This `auth.users` is shared with the photography blog, so
+  Lux's own account is in the table and a trigger that raised on ordinary writes would lock him out
+  of both apps. It raises only on `IS DISTINCT FROM` changes to `encrypted_password` or `email`, for
+  addresses in the new `demo_account_emails()`.
+- **Verified in two stages rather than straight onto `auth.users`.** First six cases against a
+  scratch table carrying the same trigger function — password change blocked, email change blocked,
+  bookkeeping-only update allowed, same-value password rewrite allowed, non-demo account allowed,
+  hatch allowed. Then five against live `auth.users`, using no-op writes (`SET x = x`) and, for the
+  hatch, a fresh bcrypt hash of the *same* password so the trigger saw a real change while the
+  credential stayed `demo-1234`. All eleven passed; both published credentials still verify against
+  `demo-1234` afterwards, and the scratch tables were dropped.
+- **Applied to the live demo project** (`fbyklapnjxhbtmwjsdnj`), including the refactored
+  `is_demo_account()`, so the database matches the file. Confirmed after: helper returns the three
+  addresses, three avatar policies intact, trigger attached.
+- **Ruled out:** restoring `encrypted_password` from the baseline hourly. It would have bounded the
+  damage to an hour instead of preventing it, and it is the weaker control — prevention costs a
+  visitor nothing, since changing a shared demo password was never a sensible thing to offer.
+- **Also ruled out:** blocking `phone` and `banned_until` in the same trigger. No surface reaches
+  them and a wider trigger on a shared `auth.users` is a worse trade than a narrow one.
+- **Verified**: `pnpm typecheck` clean, `pnpm lint` clean (including the date contract), `pnpm test`
+  247 passed across 22 files.
+- **Still open**: the trigger is applied by hand, like the rest of `supabase/demo/`, so a project
+  rebuilt from scratch needs `01-restrict-demo-account.sql` re-applied — the README says so and now
+  says why. Nothing verifies from the outside that it is installed.
+- Files that matter: supabase/demo/01-restrict-demo-account.sql, supabase/demo/README.md,
+  lib/actions/profiles.ts, components/perfil/change-password-card.tsx, lib/demo.ts, CHANGELOG.md.
+
 ## 2026-09-22 — The demo login advertised credentials that did not exist
 
 - **Lux merged `develop` into `main` himself (#143) and the deploy is healthy**, but the demo login

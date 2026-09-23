@@ -88,7 +88,8 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
         router.refresh()
         toast({
           title: "Usuario desactivado",
-          description: "Perdió el acceso y sus datos personales se borraron. Sus registros quedan en el historial.",
+          description:
+            "Perdió el acceso y sus datos personales se borraron. Sus registros quedan en el historial. Su dirección de email no se puede volver a usar.",
         })
       } else {
         toast({ title: "Error al desactivar usuario", description: result.error, variant: "destructive" })
@@ -319,12 +320,20 @@ export function UsersManagement({ profiles, currentUserId, invites }: UsersManag
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Desactivar usuario?</AlertDialogTitle>
+            {/* The warning is a `block` span rather than a div: Radix renders
+                AlertDialogDescription as a <p>, and a div inside it is invalid
+                nesting. See TD-007 for why the email consequence is permanent. */}
             <AlertDialogDescription>
               <span className="font-semibold">{userToDelete?.full_name}</span> pierde el acceso y su
               nombre se borra del sistema. Sus transacciones, suscripciones y activos{" "}
               <span className="font-semibold">quedan en el historial</span>, atribuidos a un
               identificador anónimo, para que los totales y la auditoría sigan siendo correctos.
-              No se puede deshacer.
+              <span className="mt-3 block border-l-2 border-expense pl-3">
+                <span className="block font-semibold text-expense">Esto no se puede deshacer.</span>
+                No hay forma de reactivar la cuenta, y su dirección de email queda ocupada para
+                siempre. Si esta persona vuelve, hay que invitarla con otra dirección y entra como un
+                miembro nuevo: sus registros anteriores siguen a nombre del identificador anónimo.
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
