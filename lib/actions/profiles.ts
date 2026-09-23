@@ -9,6 +9,7 @@ import type { UserRole } from "@/lib/types"
 
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { generateTemporaryPassword } from "@/lib/readable-secret"
+import { isDemoMode } from "@/lib/demo"
 
 export interface Profile {
   id: string
@@ -250,6 +251,24 @@ export async function changePassword(
   newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    // The demo publishes its own credentials, so "knows the current password"
+    // authorizes nothing there: any visitor could set a new one and lock out
+    // every visitor after them. The hourly reset would not undo it either --
+    // 04-baseline-reset.sql restores public tables plus profiles, and auth.users
+    // is not among them.
+    //
+    // This refusal is for the error message, not for the enforcement. A visitor
+    // holding a session also holds a JWT, and GoTrue's PUT /auth/v1/user changes
+    // a password without this application being involved at all. What actually
+    // binds is the BEFORE UPDATE trigger on auth.users in
+    // supabase/demo/01-restrict-demo-account.sql, which every path ends at.
+    if (isDemoMode()) {
+      return {
+        success: false,
+        error: "Las cuentas de demostración no pueden cambiar su contraseña.",
+      }
+    }
+
     const supabase = await createClient()
     const user = await getCurrentUser()
     if (!user?.email) return { success: false, error: "No autenticado" }

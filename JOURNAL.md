@@ -1,5 +1,64 @@
 # Journal
 
+## 2026-09-23 — A visitor could brick the demo by changing Bruno's password
+
+Lux asked what happens if a visitor changes a visitor account's password. The answer was worse than
+either of us assumed, so he chose prevention over the alternative (restoring the hash hourly).
+
+- **The hole.** `changePassword` (`lib/actions/profiles.ts:248`) only requires the current password,
+  and the demo prints its own credentials on the login page. `/perfil` has no role gate, so Bruno
+  *and* Clara could do it. Four clicks and the published credentials stop working for everyone.
+- **Nothing would have undone it.** `demo.managed_tables()` is twelve `public` tables plus `profiles`
+  updated in place; `auth.users` appears nowhere in `04-baseline-reset.sql`. The README states that
+  exclusion as a feature — passwords and Ana's ban survive every reset — and it is, but it is also
+  exactly what made a visitor's change permanent. Both halves are now written down together.
+- **Bounded to a lockout, not a takeover, which is why this was not a fire.** Grepped for an
+  email-change surface: `updateUser({ email })` appears nowhere in the app. `role` lives in
+  `profiles`, which the reset *does* restore (line 189), and `updateOwnProfile` writes only
+  `full_name` and `avatar_color`.
+- **Avatar uploads were already blocked** — checked rather than assumed: `is_demo_account()` exists
+  on the live project and all three `avatars_*_own` policies carry `AND NOT is_demo_account()`. Half
+  of what Lux asked for was done a day earlier.
+- **The control is a `BEFORE UPDATE` trigger on `auth.users`, not the server action.** A visitor with
+  a session has a JWT, and GoTrue's `PUT /auth/v1/user` changes a password without this application
+  seeing the call. Every path ends at an UPDATE on `auth.users`, so that is where it belongs. The
+  server action refuses too, but for the error message; said so in the code so nobody mistakes it for
+  the control.
+- **Feasibility checked before designing on it**: `postgres` is *not* a member of
+  `supabase_auth_admin` (which owns `auth.users`) but does hold `TRIGGER` on it, and
+  `on_auth_user_created` is precedent for a postgres-owned trigger function there.
+- **The escape hatch is required, not a convenience.** Because `postgres` lacks ownership,
+  `ALTER TABLE ... DISABLE TRIGGER` is unavailable — without a way through, those passwords could
+  never be reset by anyone again. `SET LOCAL demo.allow_credential_change = 'on'` opens it for one
+  transaction. Unreachable from outside: setting a GUC needs a SQL connection, PostgREST exposes only
+  `request.*` from the JWT, and GoTrue sets nothing.
+- **Scope was the risk, not the logic.** This `auth.users` is shared with the photography blog, so
+  Lux's own account is in the table and a trigger that raised on ordinary writes would lock him out
+  of both apps. It raises only on `IS DISTINCT FROM` changes to `encrypted_password` or `email`, for
+  addresses in the new `demo_account_emails()`.
+- **Verified in two stages rather than straight onto `auth.users`.** First six cases against a
+  scratch table carrying the same trigger function — password change blocked, email change blocked,
+  bookkeeping-only update allowed, same-value password rewrite allowed, non-demo account allowed,
+  hatch allowed. Then five against live `auth.users`, using no-op writes (`SET x = x`) and, for the
+  hatch, a fresh bcrypt hash of the *same* password so the trigger saw a real change while the
+  credential stayed `demo-1234`. All eleven passed; both published credentials still verify against
+  `demo-1234` afterwards, and the scratch tables were dropped.
+- **Applied to the live demo project** (`fbyklapnjxhbtmwjsdnj`), including the refactored
+  `is_demo_account()`, so the database matches the file. Confirmed after: helper returns the three
+  addresses, three avatar policies intact, trigger attached.
+- **Ruled out:** restoring `encrypted_password` from the baseline hourly. It would have bounded the
+  damage to an hour instead of preventing it, and it is the weaker control — prevention costs a
+  visitor nothing, since changing a shared demo password was never a sensible thing to offer.
+- **Also ruled out:** blocking `phone` and `banned_until` in the same trigger. No surface reaches
+  them and a wider trigger on a shared `auth.users` is a worse trade than a narrow one.
+- **Verified**: `pnpm typecheck` clean, `pnpm lint` clean (including the date contract), `pnpm test`
+  247 passed across 22 files.
+- **Still open**: the trigger is applied by hand, like the rest of `supabase/demo/`, so a project
+  rebuilt from scratch needs `01-restrict-demo-account.sql` re-applied — the README says so and now
+  says why. Nothing verifies from the outside that it is installed.
+- Files that matter: supabase/demo/01-restrict-demo-account.sql, supabase/demo/README.md,
+  lib/actions/profiles.ts, components/perfil/change-password-card.tsx, lib/demo.ts, CHANGELOG.md.
+
 ## 2026-09-22 — The demo login advertised credentials that did not exist
 
 - **Lux merged `develop` into `main` himself (#143) and the deploy is healthy**, but the demo login
