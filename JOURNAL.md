@@ -1,5 +1,40 @@
 # Journal
 
+## 2026-09-23 — Release 0.34.0, "Quién y Cuándo"
+
+Lux asked to cut the release and merge develop into main.
+
+- **Pre-flight first, because main is what the household's production deployment and the public demo
+  both track.** The release procedure's step 4 is the dangerous one — code reaching production ahead
+  of a migration makes queries fail silently. Checked both projects directly rather than trusting
+  the entries that say it was done: `can_modify_own(text)` present, both soft-delete columns, 5
+  policies referencing the function, and on production both migration history rows. On the demo
+  also: `member_permissions` seeded (5 rows), the credential trigger attached, the reset job
+  scheduled. Nothing pending, so the deploy carries no schema risk.
+- **0.33.0 → 0.34.0.** Minor, because `[Unreleased]` held several `feat` and no breaking change. Not
+  1.0.0 — that is reserved for the household/public split, per AGENTS.md, and nothing here goes near
+  it.
+- Three places bumped as the convention requires: `package.json`, `APP_VERSION` plus a new entry at
+  the top of `lib/changelog.ts`, and `## [Unreleased]` closed as `## [0.34.0] - 2026-09-23` with a
+  fresh empty `[Unreleased]` above.
+- **The section had two separate `### Changed` blocks**, from insertions across different sittings.
+  Merged into one while closing it, per Keep a Changelog. Done mechanically — parse by heading,
+  concatenate, re-emit in canonical order — and the bullet count was asserted before and after: 50
+  either way (Added 20, Changed 11, Fixed 14, Removed 5). Nothing dropped.
+- **The public entry is seven changes out of fifty bullets**, which is the point of the two-file
+  split: `lib/changelog.ts` is what a household member reads. Kept the two that actually affected
+  their data — dates resolved in the server's zone rather than the household's, and days-to-due off
+  by one across a DST transition — plus the timezone setting, the deactivation change and its new
+  warning, the service-role removal, and the demo being usable. Left out every TD entry, AGENTS.md
+  correction, lint change and doc rewrite.
+- Titled "Quién y Cuándo": the release's two real themes are whose records these are after someone
+  leaves, and what date something happened on. Matches the register of "Una Sola Cara", "Puertas
+  Afuera".
+- **Verified:** `pnpm typecheck` clean and echoing `0.34.0` (the free check that the package.json
+  bump took), `pnpm lint` clean including the date contract, `pnpm test` 247 passed across 22 files,
+  and `pnpm build` succeeded — the release procedure's step 5.
+- Files that matter: package.json, lib/changelog.ts, CHANGELOG.md.
+
 ## 2026-09-23 — Deactivation now warns about what it cannot undo
 
 Lux asked for a warning rather than a fix, explicitly as a stopgap until reactivation is designed.
