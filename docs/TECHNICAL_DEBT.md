@@ -668,12 +668,19 @@ TD-001 says "PII is scrubbed". Two things are not:
 
 - **`auth.users.email` is never touched.** It stays indefinitely, and it is more identifying than
   the display name that *was* scrubbed.
-- **The avatar file is never deleted.** `deactivateUser` sets `avatar_url: null`; nothing removes
-  the object from the `avatars` bucket, and `storage.protect_delete()` blocks deleting it from SQL
-  anyway — the same constraint documented in `supabase/demo/01-restrict-demo-account.sql`. The URL
-  is dropped; the photograph remains. **Unverified:** whether that bucket is publicly readable, and
-  therefore whether the file is reachable without a session. Check before calling the scrub
-  complete.
+- **The avatar file is never deleted, and the bucket is public.** `deactivateUser` sets
+  `avatar_url: null`; nothing removes the object from the `avatars` bucket, and
+  `storage.protect_delete()` blocks deleting it from SQL anyway — the same constraint documented in
+  `supabase/demo/01-restrict-demo-account.sql`. The URL is dropped; the photograph remains.
+
+  `storage.buckets.public` is **`true` on both projects** (checked 2026-09-23), so that file needs
+  no session and no JWT — a plain GET on the object path serves it. The RLS policies on
+  `storage.objects` are not what gates reads of a public bucket.
+
+  **Nothing is exposed today**: production holds 2 avatar objects and 0 deactivated profiles. The
+  exposure is prospective — it begins the first time a member who uploaded an avatar is deactivated,
+  and from then on it is permanent, because no code path can remove the object. Fixing it means a
+  Storage API call inside `deactivateUser`, which is also the only way to do it: SQL cannot.
 
 Neither matters for a household of three or a demo of fabricated people. Both matter the moment
 "erasure request" is meant literally — which is the language TD-001 itself uses to justify the
