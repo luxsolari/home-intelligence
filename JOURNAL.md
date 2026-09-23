@@ -1,5 +1,35 @@
 # Journal
 
+## 2026-09-23 — Deactivation now warns about what it cannot undo
+
+Lux asked for a warning rather than a fix, explicitly as a stopgap until reactivation is designed.
+
+- **What was already there:** the dialog ended with "No se puede deshacer." — true, but a trailing
+  clause after four lines of explanation, and easy to skim past.
+- **What was missing entirely:** any mention that the member's email address is burned. That is the
+  consequence an admin cannot discover on their own until a re-invite fails weeks later with a
+  message that tells them to try again.
+- Added a set-apart warning block inside the dialog: cannot be undone, cannot be reactivated,
+  address occupied for good, and what actually happens if the person returns — invited under a
+  different address, new member, earlier records still under the anonymous identifier.
+- The success toast now repeats the address consequence, since the dialog's version is gone from the
+  screen by then.
+- **A nesting trap worth recording:** Radix renders `AlertDialogDescription` as a `<p>`, so the
+  warning is a `block`-display `<span>` rather than a `<div>`. A div there is invalid HTML and would
+  have produced a hydration warning. Noted in a comment at the call site.
+- Used `border-expense` / `text-expense` after checking the token is real — `--color-expense` is
+  registered in `app/globals.css` and `text-expense` was already in use in this same file. Not
+  assumed from the button's `bg-expense`.
+- **Deliberately not built:** a check at invite-mint time that would catch a burned address when the
+  admin types it, which is the genuinely useful version. It needs an `auth.users` lookup from the
+  invite flow and is beyond what was asked; noted here rather than started.
+- TD-007 updated to say the consequence is now disclosed, and to say plainly that disclosure is not
+  a fix — the behaviour it describes is unchanged.
+- **Verified:** `pnpm typecheck` clean, `pnpm lint` clean including the date contract, `pnpm test`
+  247 passed across 22 files. Not verified: how the block renders at narrow widths — no browser
+  reachable from here, and the app's own responsive rule means that is worth a glance on a phone.
+- Files that matter: components/admin/users-management.tsx, docs/TECHNICAL_DEBT.md, CHANGELOG.md.
+
 ## 2026-09-23 — The avatars bucket is public, so TD-007's open question is answered
 
 I had left "is the avatars bucket publicly readable" to Lux as a two-second dashboard check. That
