@@ -644,6 +644,12 @@ exists to preserve — with it.
 Net effect: **"member leaves and later returns" has no supported path at all.** Not re-invite, not
 reactivate.
 
+**Mitigated by disclosure only, for now.** The deactivation confirmation dialog says outright that
+it cannot be undone, that the account cannot be reactivated, and that the address is occupied for
+good — so an admin chooses with the consequence in front of them instead of discovering it weeks
+later when a re-invite silently fails. That is a warning, not a fix: nothing about the behaviour
+below changed.
+
 ### Two designs were considered, and they are not the same product
 
 | | Returning member | Their old records |
