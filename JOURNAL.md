@@ -1,5 +1,59 @@
 # Journal
 
+## 2026-09-23 — TD-001 closed, and its own rationale was backwards
+
+Lux ran check 1 on his local stack and reported results; check 2 was discharged here.
+
+- **Check 1 passed**, all three assertions. Deactivated `bruno@ejemplo.com` as the admin: rejected
+  at login, records shown as `Miembro 20eb` rather than collapsed into "Usuario Eliminado", and
+  patrimonio neto identical at 96 057,13 USD before and after. That last one is the real proof —
+  the old hard delete moved `created_by`, so a departed member's records changed hands.
+- **Check 2 was discharged without a second trip to his machine.** `handle_new_user` is a database
+  trigger and needs no application: `createUser` is an `auth.users` insert carrying the invite's
+  role in `user_metadata`, which is exactly what was reproduced on the demo project inside a
+  transaction that was rolled back. Rollback was **confirmed honoured first** with a throwaway
+  table before anything was written, and the project was confirmed clean afterwards — no synthetic
+  users, no synthetic profiles, no leftover `deleted_at`, 3 active real profiles.
+- Scenario A (one member deactivated, admin active): new account role `viewer`. Passes.
+- **Scenario B (every real profile deactivated): `admin`.** Which confirms the inversion I had
+  only inferred from the SQL the day before. TD-001 claimed the added `deleted_at is null` clause
+  stops deactivation from making the next signup an admin; it does the opposite, because
+  `is_first_user` is `NOT EXISTS(real, active profile)` and excluding deactivated rows shrinks that
+  set. Corrected in the entry rather than edited away, with the measurement.
+- **What actually prevents the escalation** is `deactivateUser` refusing self-deactivation, so the
+  acting admin always survives. The guard is in the server action, not the SQL. Worth knowing
+  before anyone "simplifies" that check.
+- **Lux's first attempt at check 2 failed for a reason that turned out to be a product fact**, not
+  a mis-run: he minted the invite for the address of the member he had just deactivated, and signup
+  refused with "already been registered". Correct behaviour — the `auth.users` row is retained
+  deliberately — but it means a departed member's address is burned for good. My runbook never said
+  the address had to be one that never existed; that omission was mine.
+- **New TD-007** for what exercising the flow surfaced, all sharing one root (the retained row keeps
+  its email): no reactivation path anywhere, the burned address, and a PII scrub narrower than
+  TD-001 claims — `auth.users.email` retained indefinitely, and the avatar *file* never removed
+  from storage, only its URL cleared. Left explicitly unverified in the entry: whether the avatars
+  bucket is publicly readable, which decides whether that file is reachable without a session.
+- **Reactivation designed, then deferred at Lux's call.** Recorded as two designs that are not the
+  same product — reactivate (returns as themselves, records theirs again) versus free the address
+  (returns as a new profile, old records stay `Miembro xxxx`). Reactivation is the right one;
+  freeing the address is deliberately not offered as an admin preference, since that makes "does
+  attribution survive" a setting nobody remembers choosing. The blocker if it is ever picked up:
+  `getAllProfiles` filters deactivated members out, so the admin page cannot list one.
+- **Ruled out:** correcting the `handle_new_user` clause itself. The behaviour is safe as it stands,
+  the reachable-state argument holds, and changing promotion logic to fix a comment is a worse
+  trade than fixing the comment.
+- **A false alarm, recorded so nobody re-investigates it.** The "Incl. usuarios eliminados" toggle
+  looked missing; it renders on `role === "admin" && scope === "mine"` and the check was done in
+  "all" scope. It also governs the legacy placeholder rows, not soft-deleted members.
+- **Also noted, not fixed:** `?error=registro` is a catch-all that renders "Probá de nuevo" for an
+  already-registered address, which can never succeed. In TD-007 as minor.
+- **Verified:** no application code changed, so no tests were run — this is a documentation change
+  and was checked by reading the diff. The database work was the two rolled-back transactions
+  above, both confirmed to have left nothing behind.
+- **Still open:** the segments/"pro" product direction is Lux's to write up with Codex and was
+  deliberately kept out of TD-007. The audit log remains separate and undiscussed, as TD-001 said.
+- Files that matter: docs/TECHNICAL_DEBT.md (TD-001 closed, TD-007 added), CHANGELOG.md.
+
 ## 2026-09-23 — A visitor could brick the demo by changing Bruno's password
 
 Lux asked what happens if a visitor changes a visitor account's password. The answer was worse than
