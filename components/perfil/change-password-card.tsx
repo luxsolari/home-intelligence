@@ -7,10 +7,18 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import { changePassword } from "@/lib/actions/profiles"
+import { isDemoMode } from "@/lib/demo"
 import { KeyRound, Loader2 } from "lucide-react"
 
 export function ChangePasswordCard() {
   const { toast } = useToast()
+  // The trigger on auth.users in supabase/demo/01-restrict-demo-account.sql is
+  // what blocks this; the note below only keeps a visitor from filling in a form
+  // that cannot succeed. Unlike the avatar control in profile-form.tsx, the card
+  // stays visible with an explanation rather than disappearing -- it is a whole
+  // card rather than a button inside one, and a visitor is better told why than
+  // left wondering where the feature went.
+  const demo = isDemoMode()
   const [isPending, startTransition] = useTransition()
   const [current, setCurrent] = useState("")
   const [next, setNext] = useState("")
@@ -34,6 +42,18 @@ export function ChangePasswordCard() {
         toast({ title: "Error al cambiar contraseña", description: result.error, variant: "destructive" })
       }
     })
+  }
+
+  if (demo) {
+    return (
+      <Card className="p-6">
+        <h3 className="mb-4 font-semibold">Cambiar contraseña</h3>
+        <p className="text-sm text-muted-foreground">
+          Las cuentas de demostración no pueden cambiar su contraseña: sus credenciales son públicas
+          y compartidas por todas las personas que visitan la demo.
+        </p>
+      </Card>
+    )
   }
 
   return (

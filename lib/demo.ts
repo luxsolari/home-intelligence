@@ -14,6 +14,14 @@
  *   `supabase/demo/01-restrict-demo-account.sql` is what enforces it in the
  *   database. Hiding the control is only so a visitor does not press a button
  *   that can fail.
+ * - **Password change.** The demo prints its own credentials on the login page,
+ *   so "knows the current password" authorizes nothing: any visitor could set a
+ *   new one and lock out every visitor after them, permanently, because the
+ *   hourly reset covers `public` tables and `profiles` and not `auth.users`.
+ *   Enforcement is a `BEFORE UPDATE` trigger on `auth.users`, in the same
+ *   `01-restrict-demo-account.sql`, because a session holder can reach GoTrue's
+ *   `PUT /auth/v1/user` directly and no server action sees that call. The flag
+ *   only replaces the form with a line explaining why.
  * - **Auto-sync on load.** Every dashboard mount POSTs to `/api/sync/all-prices`,
  *   which calls external price APIs. On a page strangers load, that is someone
  *   else's rate limit being spent, from a public site, for prices nobody reads.
@@ -44,6 +52,9 @@ export interface DemoAccount {
  * add, edit and delete their own records and see the approval flow for anything
  * belonging to someone else. Clara is a `viewer`, so the read-only experience is
  * still reachable without pretending it is the only one.
+ *
+ * Neither can change its own password or address: see the credential trigger in
+ * `supabase/demo/01-restrict-demo-account.sql`.
  *
  * **Why not the admin.** `ana@ejemplo.com` stays unpublished with an unguessable
  * password. An admin could change household `settings`, which the hourly reset
