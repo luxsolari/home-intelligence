@@ -4,25 +4,23 @@ Tracked architectural decisions that were deferred in favor of a simpler short-t
 
 ---
 
-## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **MERGED, BOTH REMOTES APPLIED, FLOW NOT YET EXERCISED**
+## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **RESOLVED**
 
 **Area:** User management / data integrity
 **Added:** 2026-03-12
 **Implemented:** 2026-09-22
 **Current version:** 0.33.0+
 
-> **This entry is not closed.** The code is merged to `develop` (#141, `9e3401b`)
-> and the schema is applied and verified on **both** Supabase projects, but **no
-> member has actually been deactivated yet** — the ban call, the PII scrub, the RLS
-> policy and the trigger change have not been exercised against a running app.
+> **Closed 2026-09-23.** Both checks were run — see "How it was verified" below.
+> Deactivation works end to end: access revoked, PII scrubbed, attribution preserved
+> under the anonymised label instead of collapsing into the placeholder.
 >
-> **The gate moved rather than closing.** It used to read "before #141 merges". It is
-> now **before `develop` merges into `main`**, because neither the household's
-> production deployment nor the public demo tracks `develop` — merging shipped
-> nothing, but cutting a release without running the two checks at the bottom would.
+> **Exercising it turned up three things the entry had not anticipated**, all recorded
+> in TD-007 rather than here, since none of them is the debt this entry tracked: a
+> departed member has no way back, and the scrub is narrower than this entry claimed.
 >
-> Run them on a local stack. A `develop` preview hits the production database on the
-> hobby plan, and there is no reactivate path in the UI.
+> **One claim in this entry was wrong and is corrected below** — the `handle_new_user`
+> rationale was stated backwards. The behaviour is safe, but not for the reason given.
 
 ### What it was
 
@@ -72,7 +70,19 @@ nothing could be tested.
   Access is revoked either way, but the row still holds the member's name, which matters for an
   erasure request.
 - `handle_new_user`'s first-user promotion check now excludes deactivated profiles as well as
-  system ones, so deactivating everyone cannot make the next signup an admin.
+  system ones.
+
+  **This entry originally said that stops deactivation from making the next signup an admin. It
+  does the opposite**, and the correction is worth keeping rather than quietly editing away.
+  `is_first_user` is `NOT EXISTS(real, active profile)`; excluding deactivated rows *shrinks* that
+  set, so a household with every member deactivated promotes the next signup instead of refusing.
+  Measured in the running trigger (scenario B below): `admin`, where the pre-change clause would
+  have given `viewer`.
+
+  **What actually prevents it** is `deactivateUser` refusing self-deactivation ("No podes
+  desactivarte a vos mismo"). The acting admin always survives, so at least one active non-system
+  profile always remains and `is_first_user` can never become true through this path. The guard is
+  in the server action, not in the SQL.
 - The `profiles_update_own` RLS policy now requires `deleted_at is null`, as defence in depth
   against a session issued before deactivation.
 
@@ -129,16 +139,51 @@ Those last two FK rows are the concrete demonstration of why this entry's origin
 work: `ON DELETE SET NULL` is fine on `deleted_by` *because that column is nullable*, and
 impossible on `id` *because it is the primary key*. Same clause, opposite outcomes.
 
-### Before this can be closed
+### How it was verified
 
-1. Deactivate a member against a running app and confirm: they cannot log in; their transactions
-   still list under their own records with the anonymised `Miembro xxxx` label; budget totals in
-   "all" scope are unchanged.
-2. With that deactivated profile present, confirm a fresh signup is **not** promoted to admin —
-   that is the `handle_new_user` change.
+Neither check was covered by the schema verification above: the ban call goes through GoTrue, and
+the PII scrub and the partial-failure path are in `deactivateUser`.
 
-Neither exercises anything the schema check above covers: the ban call goes through GoTrue, and the
-PII scrub and partial-failure path are in `deactivateUser`.
+**Check 1 — deactivation against a running app.** Local stack, 2026-09-23, seeded household, signed
+in as the admin. Deactivated `bruno@ejemplo.com`, a member authoring a large share of the seeded
+transactions.
+
+| Assertion | Result |
+|---|---|
+| Deactivated member cannot log in | Rejected at login as inactive |
+| Records keep their own attribution | Shown as `Miembro 20eb` — **not** collapsed into "Usuario Eliminado" |
+| Totals unaffected | Patrimonio neto 96 057,13 USD before and after |
+
+That third row is the one worth keeping: the old hard delete moved `created_by`, so a departed
+member's records changed hands. They no longer do, and the balance proves nothing moved.
+
+**Check 2 — a fresh signup is not promoted to admin.** Run against the demo project inside a
+transaction that was rolled back, because `handle_new_user` is a database trigger and needs no
+application: `createUser` is an `auth.users` insert carrying the invite's role in `user_metadata`,
+which is exactly what was reproduced. Rollback was confirmed to be honoured before anything was
+written, and the project was confirmed clean afterwards — no synthetic users, no synthetic profiles,
+no leftover `deleted_at`.
+
+| Scenario | New account's role | Expected |
+|---|---|---|
+| **A** — one member deactivated, admin still active | `viewer` | `viewer` ✓ |
+| **B** — every real profile deactivated | `admin` | `viewer`, per this entry's original claim ✗ |
+
+A is the check as written and it passes: the trigger fires, creates the profile, honours the
+invite's role, and is not fooled by a deactivated member. B is the case that actually discriminates
+the change, and it is what established the correction above.
+
+**A note on how check 2 was first attempted**, because the failure is a real product fact rather
+than a mis-run: the invite was minted for the address of the member who had just been deactivated.
+Signup refused with *"A user with this email address has already been registered"*. That is correct
+— the `auth.users` row is retained deliberately, and GoTrue enforces email uniqueness on it — but
+it means a departed member's address is burned for good. See TD-007.
+
+**A false alarm worth recording so it is not re-investigated.** The "Incl. usuarios eliminados"
+sidebar toggle appeared to be missing for the admin. It renders on `profile.role === "admin" &&
+scope === "mine"` (`components/layout/sidebar.tsx`), and the check was performed in "all" scope. It
+is also for a different thing entirely: the legacy placeholder rows this entry cannot backfill, not
+soft-deleted members, whose records need no toggle because they appear under their own profile.
 
 ### Applied where, and what it cost to get there
 
@@ -569,3 +614,81 @@ second set of objects to keep in sync.
   clear `deleted_at`; `04-baseline-reset.sql` restores every non-key column of `profiles`, so
   it does. Reaching it would need the admin account anyway, which is banned on the demo
   project.
+
+---
+
+## TD-007 — A deactivated member has no way back, and the PII scrub is narrower than it reads — **OPEN — reactivation deferred, retention unresolved**
+
+**Area:** User management / data protection
+**Added:** 2026-09-23
+**Current version:** 0.33.0+
+
+Found by exercising TD-001's deactivation flow rather than by reading it. TD-001 is closed and
+correct about what it set out to do — attribution survives a member's departure. These are the
+consequences it did not anticipate, and they share one root: the `auth.users` row is kept forever,
+with its email address intact.
+
+### 1. There is no reactivation path, anywhere
+
+Not in the UI, not as a server action. `ban_duration` appears exactly once in the codebase, in the
+ban itself. `getAllProfiles` filters `deleted_at is null`, so the admin page cannot even list a
+deactivated member.
+
+### 2. The member's address is burned for good
+
+The retained `auth.users` row holds the original email, and GoTrue enforces uniqueness on it, so a
+re-invite to the same address fails at signup. Deleting the row by hand is not an escape:
+`profiles.id` is `on delete cascade`, so it takes the profile — and therefore the attribution TD-001
+exists to preserve — with it.
+
+Net effect: **"member leaves and later returns" has no supported path at all.** Not re-invite, not
+reactivate.
+
+### Two designs were considered, and they are not the same product
+
+| | Returning member | Their old records |
+|---|---|---|
+| **Reactivate** — unban, clear `deleted_at`, re-enter the name | comes back as themselves | theirs again |
+| **Free the address** — scrub `auth.users.email` to something dead and unique on deactivation | comes back as a new profile | stay `Miembro xxxx` forever |
+
+Both preserve attribution; they differ in whether a returning member is reunited with their history
+or becomes a stranger in it. For a household the second is the wrong default, and offering it as an
+admin preference would make "does attribution survive" a setting nobody remembers choosing.
+
+**Decision: reactivation is the right feature and is deferred.** Freeing the address is not a
+preference and should only ever exist as an explicit, plainly destructive erasure action, if a real
+erasure request ever arrives.
+
+**The name cannot be restored when reactivation is built.** The scrub overwrites `full_name` and
+there is no history table, so the admin performing the reactivation has to re-enter it.
+
+### 3. The scrub is narrower than TD-001 claims
+
+TD-001 says "PII is scrubbed". Two things are not:
+
+- **`auth.users.email` is never touched.** It stays indefinitely, and it is more identifying than
+  the display name that *was* scrubbed.
+- **The avatar file is never deleted.** `deactivateUser` sets `avatar_url: null`; nothing removes
+  the object from the `avatars` bucket, and `storage.protect_delete()` blocks deleting it from SQL
+  anyway — the same constraint documented in `supabase/demo/01-restrict-demo-account.sql`. The URL
+  is dropped; the photograph remains. **Unverified:** whether that bucket is publicly readable, and
+  therefore whether the file is reachable without a session. Check before calling the scrub
+  complete.
+
+Neither matters for a household of three or a demo of fabricated people. Both matter the moment
+"erasure request" is meant literally — which is the language TD-001 itself uses to justify the
+partial-failure path.
+
+### 4. Minor: the signup error tells the user to retry a permanent failure
+
+`app/auth/sign-up/actions.ts` redirects to `?error=registro` for any `createUser` failure, which
+renders as *"No se pudo crear la cuenta. Probá de nuevo."* When the cause is an already-registered
+address, retrying can never work. A distinct case would say so, and there is no user-enumeration
+cost here: the invite is bound to an address the admin named, so whoever redeems it already knows
+it exists.
+
+### When to pick this up
+
+Reactivation when a member actually leaves and returns, or when the product grows past a single
+household. Retention when an erasure request is real. The signup message any time someone is
+already editing that file.
