@@ -12,11 +12,62 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.33.0";
+export const APP_VERSION = "0.34.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.34.0",
+    date: "2026-09-23",
+    title: "Quién y Cuándo",
+    description:
+      "Dos cosas que la aplicación venía registrando mal sin avisar: la fecha de lo que pasa cerca de la medianoche, y a quién pertenecen los registros de alguien que se fue del hogar.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Las fechas se calculan en la zona horaria del hogar, no en la del servidor",
+        description:
+          "Entre las 21:00 y la medianoche en Argentina, el servidor ya consideraba que era mañana. Cualquier cotización, precio o cierre diario registrado en esa franja quedaba con la fecha del día siguiente. Lo mismo pasaba, con menos frecuencia y más ruido, con el año y el mes: en las últimas tres horas de cada mes el servidor ya estaba en el siguiente. Ahora todo eso se resuelve con la zona horaria configurada del hogar.",
+      },
+      {
+        type: "fixed",
+        title: "Los días que faltan para un vencimiento podían estar corridos por uno",
+        description:
+          "El cálculo restaba dos medianoches locales, y de una medianoche a otra no siempre hay 24 horas: cuando hay cambio de horario de verano en el medio, hay 23 o 25. En una zona que lo usa, un vencimiento a tres días podía informarse como dos.",
+      },
+      {
+        type: "new",
+        title: "La zona horaria se puede cambiar después de la configuración inicial",
+        description:
+          "Está en Administración → Sistema → General, al lado del nombre del hogar. Antes sólo se elegía en el primer arranque y no había forma de corregirla, que es peor de lo que suena: esa configuración decide la fecha de cada cotización, precio y cierre diario. Cambiarla no vuelve a fechar lo ya registrado, y el cartel de confirmación lo aclara.",
+      },
+      {
+        type: "improved",
+        title: "Dar de baja a un integrante ya no borra de quién eran sus registros",
+        description:
+          "Antes, al eliminar a alguien, todas sus transacciones, suscripciones y activos pasaban a un perfil único llamado \"Usuario Eliminado\" — todos los que se habían ido terminaban siendo la misma persona, y la atribución original se perdía para siempre. Ahora se le revoca el acceso y se borran sus datos personales, pero sus registros siguen siendo suyos, bajo un identificador anónimo. Los totales y el historial quedan correctos.",
+      },
+      {
+        type: "improved",
+        title: "El aviso de baja dice qué es lo que no se puede deshacer",
+        description:
+          "Dar de baja a un integrante es permanente en dos sentidos, y el cartel ahora dice los dos: no se puede reactivar la cuenta, y su dirección de email queda ocupada para siempre. Si esa persona vuelve, hay que invitarla con otra dirección y entra como un integrante nuevo.",
+      },
+      {
+        type: "improved",
+        title: "Borrar una transacción ya no usa una llave que saltea los permisos",
+        description:
+          "Editar o borrar un registro propio ahora pasa por los permisos de la base de datos como corresponde, en lugar de saltearlos con una credencial de administrador. Borrar una transacción los salteaba siempre, incluso siendo administrador. El comportamiento visible es el mismo; lo que cambia es que ya no hay una llave con acceso total en el camino.",
+      },
+      {
+        type: "improved",
+        title: "La demo pública ahora se puede probar, no sólo mirar",
+        description:
+          "Publica dos cuentas en lugar de una sola de lectura: una de integrante, que puede crear, editar y borrar sus propios registros y ver el flujo de aprobación, y una de espectador. Todo lo que hace una visita se restaura solo cada hora, así que la demo vuelve siempre al mismo punto de partida.",
+      },
+    ],
+  },
   {
     version: "0.33.0",
     date: "2026-09-21",
