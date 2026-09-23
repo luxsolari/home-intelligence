@@ -2,6 +2,23 @@
 
 Tracked architectural decisions that were deferred in favor of a simpler short-term solution. Each entry includes the current approach, the preferred long-term approach, and the conditions under which upgrading makes sense.
 
+## Status
+
+| # | What | Status | The fix, and what it waits on |
+|---|---|---|---|
+| **TD-001** | Departed members' records lost their attribution | **RESOLVED** 2026-09-23 | Done. Deactivate instead of delete: ban the auth user, scrub the name, reassign nothing. Both closing checks have recorded results in the entry. |
+| **TD-002** | `toLocalDateString()` read the server's timezone | **RESOLVED** | Done. Date-only values resolve through `getDateOnlyInTZ()` with the household zone; `pnpm lint:dates` fails the old pattern. |
+| **TD-003** | Year and month were read from the runtime zone | **RESOLVED** | Done. `getDatePartsInTZ()`, 1-indexed month. Review rule 9, not a lint rule — a bare `.getFullYear()` is legitimate in ~20 places. |
+| **TD-004** | `user_timezone` was not validated as an IANA zone | **RESOLVED** | Done. `isValidTimeZone()` at the point of entry, plus a test asserting every `COMMON_TIMEZONES` value actually works. |
+| **TD-005** | The household timezone was unchangeable after setup | **RESOLVED** | Done. A picker in Admin → Sistema → General, writing through the validating `upsertGlobalSetting`. |
+| **TD-006** | The demo shares a Supabase project, and a schema, with the blog | **OPEN** — sharing unchanged, both exposures bounded | A Supabase project of its own: **$25/month** (Pro entry, then $10 per extra project). Waits on the demo being worth that, or on either trigger condition in the entry firing. |
+| **TD-007** | A deactivated member has no way back; the scrub is narrower than TD-001 claimed | **OPEN** — reactivation deferred, retention unresolved | Four separate fixes, each named in "The fix for each of the four" at the end of the entry. None is blocked; all are deferred by choice. |
+
+**Reading the statuses.** *RESOLVED* means the behaviour is fixed **and** verified, with the
+evidence in the entry — not merely that code was merged. *OPEN* means a decision is recorded and
+the work is deliberately not done; each open entry names its fix, so "open" never means
+"undiagnosed".
+
 ---
 
 ## TD-001 — Deleted-User Records: Placeholder vs. Soft-Delete — **RESOLVED**
@@ -479,7 +496,12 @@ contract's Timezone Architecture section. That asymmetry is deliberate and preda
 
 ---
 
-## TD-006 — The public demo shares a Supabase project, and a schema, with an unrelated app — **OPEN — one exposure accepted, one live and unmitigated**
+## TD-006 — The public demo shares a Supabase project, and a schema, with an unrelated app — **OPEN — sharing unchanged, both exposures bounded**
+
+> **Status corrected 2026-09-23.** This heading read "one live and unmitigated" until now, which
+> its own body had already outgrown: the blog write vector was closed in three layers on
+> 2026-09-22 and the section below records how. The entry stays **open** because the *sharing*
+> is unchanged — one project is still one auth realm — not because an exposure is still running.
 
 **Area:** Infrastructure / data isolation
 **Added:** 2026-09-22
@@ -700,8 +722,64 @@ address, retrying can never work. A distinct case would say so, and there is no 
 cost here: the invite is bound to an address the admin named, so whoever redeems it already knows
 it exists.
 
-### When to pick this up
+### The fix for each of the four
 
-Reactivation when a member actually leaves and returns, or when the product grows past a single
-household. Retention when an erasure request is real. The signup message any time someone is
-already editing that file.
+Every one of these is deferred by choice, not blocked. Each is written so it can be picked up
+without re-deriving the reasoning above.
+
+**1. No reactivation path → build `reactivateUser`.** Four files, no migration:
+
+- `reactivateUser(userId, fullName)` in `lib/actions/profiles.ts` — admin-only, mirroring
+  `deactivateUser`: `ban_duration: "none"` through the admin client, clear `deleted_at` /
+  `deleted_by`, set the name, regenerate `avatar_color`.
+- `getDeactivatedProfiles()` — **the blocker to know about before starting.** `getAllProfiles`
+  filters `deleted_at is null`, so the admin page cannot currently list a deactivated member at
+  all. The inverse read has to exist before an action can be offered.
+- A "Miembros desactivados" section in `components/admin/users-management.tsx` with a confirm
+  dialog that **asks for the display name**, because the scrub overwrote it and no history table
+  exists to recover it from.
+- This entry, closed.
+
+*Waits on:* a member actually leaving and returning, or the product growing past one household.
+
+**2. The burned address → fixed by (1), not separately.** Reactivation returns the *same*
+account, so the address never needs releasing. Do **not** implement "free the address" as an
+admin preference — see the two-designs table above; it silently decides whether attribution
+survives. If an erasure request ever makes releasing the address necessary, it belongs as a
+distinct, explicitly destructive action, and it is mutually exclusive with reactivating that
+person.
+
+*Waits on:* nothing — it is subsumed.
+
+**3a. `auth.users.email` retained → scrub only if erasure is demanded.** Rewriting it to a dead
+unique value on deactivation would close the retention, but it **conflicts with (1)**: once the
+address is gone, reactivation cannot restore the account to the right person without an admin
+re-typing it. Two coherent designs, one decision, and it is not made yet. Nothing should change
+here until someone chooses.
+
+*Waits on:* a real erasure request, or a decision to prefer retention-minimisation over
+reactivation.
+
+**3b. The avatar file → delete it through the Storage API inside `deactivateUser`.** This one has
+no conflict and no decision attached, so it is the cheapest of the four. The bucket is
+`public: true` on both projects, so the file needs no session; `avatar_url: null` drops the
+reference and nothing removes the object. The Storage API is the **only** route —
+`storage.protect_delete()` refuses a SQL `DELETE` on `storage.objects` and `pg_cron` cannot reach
+the API, the same wall `supabase/demo/04-baseline-reset.sql` hit.
+
+*Waits on:* nothing. **Do this one alongside (1)** — a public bucket plus a code path that cannot
+delete means the first deactivation of a member who uploaded a photo makes that photo permanent,
+and it is far cheaper to fix while already inside `deactivateUser` than to find later.
+
+**4. The signup error → give the already-registered case its own message.** `app/auth/sign-up/actions.ts`
+redirects to `?error=registro` for any `createUser` failure. Branch on the
+already-registered error and add a distinct key to `ERROR_MESSAGES` in
+`app/auth/sign-up/page.tsx` saying the address is already in use and to ask the admin for a
+different one. **No enumeration cost:** the invite is bound to an address the admin named, so
+whoever redeems it already knows it exists.
+
+A better version of the same fix catches it **earlier** — at invite-mint time, so the admin is
+told before a code is issued rather than the applicant after. That needs an `auth.users` lookup
+from `lib/actions/invites.ts`.
+
+*Waits on:* nothing. Take it any time someone is already editing those files.

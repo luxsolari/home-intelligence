@@ -1,5 +1,40 @@
 # Journal
 
+## 2026-09-23 — The debt board says what is closed, and what each open item costs to close
+
+Lux asked for the document to state explicitly what is resolved and to specify the solution for
+each open item. Pushed directly to `develop` and `main` at his instruction, bypassing the PR
+convention — his call on his repo, and a docs-only change.
+
+- **Added a status board at the top.** Seven entries, ~700 lines, and no index existed: the state
+  of the board could only be read by scanning every heading. Each row now carries the status and
+  the named fix.
+- Defined what the statuses mean, because they were being used loosely: *RESOLVED* is behaviour
+  fixed **and** verified with the evidence in the entry, not code merged. *OPEN* means a decision
+  is recorded and the work is deliberately undone — so "open" never reads as "undiagnosed".
+- **TD-006's heading was stale and contradicted its own body.** It said "one live and unmitigated"
+  while the body already recorded the blog write vector closed in three layers on 2026-09-22.
+  Corrected to "sharing unchanged, both exposures bounded", with a dated note saying what moved.
+  Found by checking the heading against the body rather than trusting either — a heading is what a
+  scan reads, so a stale one is worse than a stale paragraph.
+- **TD-007 closed on a vague paragraph; it now names four fixes.** The useful part was not listing
+  them but stating how they relate:
+  - Reactivation is the real work, and `getAllProfiles` filtering `deleted_at is null` is the
+    blocker to discover *before* starting, not during.
+  - The burned address is **subsumed** by reactivation, not a separate fix — worth saying, because
+    it looks like two problems.
+  - The retained `auth.users.email` is **held pending a decision**, because scrubbing it conflicts
+    with reactivation: release the address and you cannot return the account to the right person.
+    Two coherent designs, one unmade choice; nothing should change there until it is made.
+  - The avatar file has **no conflict and no decision** attached, so it is the cheapest of the
+    four, and it is flagged to ride along with reactivation: a public bucket plus a code path that
+    cannot delete means the first deactivation of someone with a photo makes it permanent.
+- **Verified:** documentation only, no application code touched, so no tests were run — checked by
+  reading the diff and by confirming all seven headings still parse. `main` was an ancestor of
+  `develop`, so both branches take the same commit as a fast-forward with no merge commit and no
+  divergence.
+- Files that matter: docs/TECHNICAL_DEBT.md, CHANGELOG.md.
+
 ## 2026-09-23 — Release 0.34.0, "Quién y Cuándo"
 
 Lux asked to cut the release and merge develop into main.
