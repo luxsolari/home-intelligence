@@ -1,5 +1,12 @@
 # Journal
 
+## 2026-09-24 — Promote 0.35.0 and backport main history
+
+- PR #154 merged the button-feedback work into `develop` as `c8dd93a`; release PR #155 merged `develop` into `main` as `73c2c4d`. The release diff contained no migration or schema change, and the tested feature-branch tree matched `develop` exactly.
+- Both Vercel production projects, `home-intelligence` and `home-intelligence-demo`, reached READY on `73c2c4d`. Each live `/about` and `/auth/login` returned HTTP 200, displayed v0.35.0, and produced no browser page errors. The preview check, local type check, lint, 247 tests, and production build had passed before promotion.
+- This branch fast-forwarded from `develop` to the `main` merge commit so the release history can be brought back to `develop` by PR. No application files changed in the backport; this entry records the release evidence.
+- Still open: authenticated long-running actions were not exercised on production. If the release needs rollback, use the prior READY Vercel deployments; there is no database migration to reverse. Files that matter: `JOURNAL.md`, `package.json`, `lib/changelog.ts`, and `CHANGELOG.md`.
+
 ## 2026-09-24 — Prepare 0.35.0 for button feedback
 
 - Lux asked whether the broad new button behavior should bump the version. Chose 0.35.0 as a minor user-visible feature rather than 0.34.1 as a narrow patch. `package.json`, `APP_VERSION`, the first public `CHANGELOG` entry, and the closed developer changelog section now agree; a fresh empty `[Unreleased]` remains above.
