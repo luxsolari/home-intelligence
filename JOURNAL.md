@@ -1,5 +1,12 @@
 # Journal
 
+## 2026-09-24 — User-facing pending-button note stays unreleased
+
+- Added the button feedback change to `UNRELEASED_CHANGES` in `lib/changelog.ts` and displayed it in a separate "En preparación" section on `/about`. `APP_VERSION` and the dated release history remain at 0.34.0; the stats now say "Cambios publicados" so they do not imply the upcoming item was released.
+- Updated the release notes procedure to move upcoming user-facing entries into a dated `CHANGELOG` version and clear the pending list when publishing.
+- Verified: `next typegen` + TypeScript, focused ESLint, all 247 Vitest tests, and the production build passed. The production `/about` page showed the new entry and v0.34.0 as current at 1280 px and 375 px; no horizontal overflow or browser page errors. No database or auth path changed.
+- Open: move the entry into the next release and empty `UNRELEASED_CHANGES` then. Files that matter: `lib/changelog.ts`, `app/about/page.tsx`, and `docs/11-release-notes.md`.
+
 ## 2026-09-24 — Pending spinners rotate in both motion modes
 
 - PR preflight: `next typegen` + `tsc --noEmit`, ESLint, the date-contract check, all 247 Vitest tests, and the production build passed on 2026-09-24. The PR contains no database migration; authenticated long-running actions remain outside browser verification.
