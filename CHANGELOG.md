@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Las bajas de carteras, activos e inversiones duales ahora respetan el permiso efectivo de registros propios. `allow` ejecuta la eliminación autorizada; `request` conserva la aprobación del administrador y `block` la rechaza.
+
 ## [0.35.0] - 2026-09-24
 
 ### Changed

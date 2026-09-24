@@ -14,7 +14,6 @@ import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import {
-  buildInvestmentAccountDeletionPlan,
   buildInvestmentTransferMetadata,
   computeAccountCash,
   isAssetLinkedCardMovement,
@@ -66,6 +65,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 function revalidateInvestmentPaths() {
   revalidatePath("/activos")
+  revalidatePath("/activos/[id]", "page")
   revalidatePath("/cuentas")
   revalidatePath("/transacciones")
   revalidatePath("/")
@@ -85,7 +85,8 @@ function getMonthYear(dateStr: string) {
 /**
  * Permiso para mutar directamente un activo (vender/swap/mover/revaluar/editar).
  * Admin: todo. Member: sólo lo propio. Viewer: nada (se bloquea antes).
- * Las eliminaciones usan requestDeletion, que aplica la matriz completa de permisos.
+ * Las eliminaciones resuelven por separado el permiso own: request crea una
+ * solicitud, allow llama al RPC de borrado y block rechaza la operación.
  */
 function memberOwnsOrAdmin(
   profile: { id: string; role: string },
@@ -115,6 +116,55 @@ async function canDirectlyMutateAsset(
     return { allowed: false, error: "Esta modificación de activo requiere aprobación del administrador" }
   }
   return { allowed: false, error: "No tenés permiso para modificar este activo" }
+}
+
+type InvestmentPermissionResource = "account" | "asset"
+type InvestmentDeletionResource = InvestmentPermissionResource | "dual_investment"
+
+type InvestmentDeleteAuthorization =
+  | { outcome: "direct" }
+  | { outcome: "pending" }
+  | { outcome: "denied"; error: string }
+
+async function authorizeInvestmentDeletion(
+  profile: { id: string; role: string },
+  permissionResource: InvestmentPermissionResource,
+  deletionResource: InvestmentDeletionResource,
+  resourceId: string,
+  ownerId: string | null,
+): Promise<InvestmentDeleteAuthorization> {
+  if (profile.role === "admin") return { outcome: "direct" }
+  if (profile.role !== "member") {
+    return { outcome: "denied", error: "Los espectadores no pueden eliminar datos" }
+  }
+
+  const ownerProfile = ownerId && ownerId !== profile.id ? await getProfileById(ownerId) : null
+  const scope: PermissionScope = ownerId === profile.id
+    ? "own"
+    : ownerProfile?.role === "admin"
+      ? "others_admin"
+      : "others_member"
+  const permissionsResult = await getMemberPermissions()
+  if (!permissionsResult.success) {
+    return { outcome: "denied", error: permissionsResult.error ?? "Error al cargar permisos" }
+  }
+
+  const mode = resolveEditMode(profile.id, permissionResource, permissionsResult.data ?? [], scope)
+  if (scope === "own" && mode === "allow") return { outcome: "direct" }
+
+  if (mode === "request") {
+    const result = await requestDeletion(deletionResource, resourceId)
+    return result.success
+      ? { outcome: "pending" }
+      : { outcome: "denied", error: result.error ?? "Error al crear la solicitud" }
+  }
+
+  if (mode === "block" && scope === "own") {
+    const resourceLabel = permissionResource === "account" ? "carteras" : "activos"
+    return { outcome: "denied", error: `Las eliminaciones de ${resourceLabel} están bloqueadas para tu cuenta` }
+  }
+
+  return { outcome: "denied", error: "No tenés permiso para solicitar esta eliminación" }
 }
 
 async function canMutateInvestmentAccount(
@@ -575,7 +625,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
     .select(`
       *,
       creator:profiles!dual_investments_created_by_fkey(full_name, avatar_color),
-      source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker, coin_id),
+      source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker, coin_id, created_by),
       settled_asset:assets!dual_investments_settled_asset_id_fkey(name, ticker, coin_id)
     `)
     .in("account_id", accountIds)
@@ -2391,21 +2441,41 @@ export async function deleteDualInvestment(id: string): Promise<{
     if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
 
     const supabase = await createClient()
-    const { data: diRaw } = await supabase.from("dual_investments").select("status").eq("id", id).maybeSingle()
+    const { data: diRaw, error: diError } = await supabase
+      .from("dual_investments")
+      .select("status, source_asset_id")
+      .eq("id", id)
+      .maybeSingle()
+    if (diError) return { success: false, error: diError.message }
     if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
     if (diRaw.status === "pending" || diRaw.status === "settling") {
       return { success: false, error: "Cancelá el contrato antes de eliminarlo" }
     }
 
-    if (profile.role === "member") {
-      const result = await requestDeletion("dual_investment", id)
-      if (!result.success) return result
+    const { data: sourceAsset, error: assetError } = await supabase
+      .from("assets")
+      .select("created_by")
+      .eq("id", diRaw.source_asset_id)
+      .maybeSingle()
+    if (assetError) return { success: false, error: assetError.message }
+    if (!sourceAsset) return { success: false, error: "Activo de origen no encontrado" }
+
+    const authorization = await authorizeInvestmentDeletion(
+      profile,
+      "asset",
+      "dual_investment",
+      id,
+      (sourceAsset.created_by as string | null) ?? null,
+    )
+    if (authorization.outcome === "denied") {
+      return { success: false, error: authorization.error }
+    }
+    if (authorization.outcome === "pending") {
       revalidateInvestmentPaths()
       return { success: true, pending: true }
     }
 
-    const adminClient = createAdminClient()
-    const { error } = await adminClient.from("dual_investments").delete().eq("id", id)
+    const { error } = await supabase.rpc("delete_dual_investment", { p_dual_investment_id: id })
     if (error) {
       if (error.code === "23503") {
         return { success: false, error: "Este contrato tiene un ciclo posterior; eliminá ese primero" }
@@ -2430,47 +2500,33 @@ export async function deleteInvestmentAccount(id: string): Promise<{
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
 
-    if (profile.role === "member") {
-      const result = await requestDeletion("account", id)
-      if (!result.success) return result
+    const supabase = await createClient()
+    const { data: account, error: accountError } = await supabase
+      .from("accounts")
+      .select("type, created_by")
+      .eq("id", id)
+      .maybeSingle()
+    if (accountError) return { success: false, error: accountError.message }
+    if (!account || account.type !== "investment") {
+      return { success: false, error: "Cartera de inversión no encontrada" }
+    }
+
+    const authorization = await authorizeInvestmentDeletion(
+      profile,
+      "account",
+      "account",
+      id,
+      (account.created_by as string | null) ?? null,
+    )
+    if (authorization.outcome === "denied") {
+      return { success: false, error: authorization.error }
+    }
+    if (authorization.outcome === "pending") {
       revalidateInvestmentPaths()
       return { success: true, pending: true }
     }
 
-    const plan = buildInvestmentAccountDeletionPlan(id)
-
-    // Admin: eliminación destructiva completa. Si una cartera se borra, también
-    // se eliminan posiciones, movimientos y transferencias de inversión asociadas
-    // para no dejar activos o traspasos huérfanos invisibles en la UI.
-    const adminClient = createAdminClient()
-    const txDelete = await adminClient
-      .from("transactions")
-      .delete()
-      .or(`account_id.eq.${plan.transferAccountId},destination_account_id.eq.${plan.transferDestinationAccountId}`)
-    if (txDelete.error) return { success: false, error: txDelete.error.message }
-
-    const movementDelete = await adminClient
-      .from("investment_movements")
-      .delete()
-      .eq("account_id", plan.movementAccountId)
-    if (movementDelete.error) return { success: false, error: movementDelete.error.message }
-
-    // Debe ir antes del delete de assets: source_asset_id/settled_asset_id son
-    // ON DELETE RESTRICT, así que un contrato de inversión dual todavía
-    // referenciando un activo de esta cartera bloquearía su eliminación.
-    const dualInvestmentDelete = await adminClient
-      .from("dual_investments")
-      .delete()
-      .eq("account_id", plan.assetAccountId)
-    if (dualInvestmentDelete.error) return { success: false, error: dualInvestmentDelete.error.message }
-
-    const assetDelete = await adminClient
-      .from("assets")
-      .delete()
-      .eq("account_id", plan.assetAccountId)
-    if (assetDelete.error) return { success: false, error: assetDelete.error.message }
-
-    const { error } = await adminClient.from("accounts").delete().eq("id", plan.accountId)
+    const { error } = await supabase.rpc("delete_investment_account", { p_account_id: id })
     if (error) return { success: false, error: error.message }
     revalidateInvestmentPaths()
     return { success: true }
@@ -2518,24 +2574,31 @@ export async function deleteAsset(id: string): Promise<{
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Los espectadores no pueden eliminar datos" }
 
-    if (profile.role === "member") {
-      // requestDeletion enforces the member permission flow internally.
-      const result = await requestDeletion("asset", id)
-      if (!result.success) return result
+    const supabase = await createClient()
+    const { data: asset, error: assetError } = await supabase
+      .from("assets")
+      .select("created_by")
+      .eq("id", id)
+      .maybeSingle()
+    if (assetError) return { success: false, error: assetError.message }
+    if (!asset) return { success: false, error: "Activo no encontrado" }
+
+    const authorization = await authorizeInvestmentDeletion(
+      profile,
+      "asset",
+      "asset",
+      id,
+      (asset.created_by as string | null) ?? null,
+    )
+    if (authorization.outcome === "denied") {
+      return { success: false, error: authorization.error }
+    }
+    if (authorization.outcome === "pending") {
       revalidateInvestmentPaths()
       return { success: true, pending: true }
     }
 
-    const adminClient = createAdminClient()
-    const { count: dualCount } = await adminClient
-      .from("dual_investments")
-      .select("id", { count: "exact", head: true })
-      .or(`source_asset_id.eq.${id},settled_asset_id.eq.${id}`)
-    if ((dualCount ?? 0) > 0) {
-      return { success: false, error: "No se puede eliminar: el activo está vinculado a una inversión dual" }
-    }
-
-    const { error } = await adminClient.from("assets").delete().eq("id", id)
+    const { error } = await supabase.rpc("delete_investment_asset", { p_asset_id: id })
     if (error) return { success: false, error: error.message }
     revalidateInvestmentPaths()
     return { success: true }

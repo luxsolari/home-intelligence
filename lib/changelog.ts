@@ -16,6 +16,16 @@ export const APP_VERSION = "0.35.0";
 
 export const APP_NAME = "Home Intelligence";
 
+// Move these entries into the next CHANGELOG version when the release ships.
+export const UNRELEASED_CHANGES: ChangelogChange[] = [
+  {
+    type: "fixed",
+    title: "Los permisos para eliminar registros propios ahora se respetan en Activos",
+    description:
+      "Cuando el administrador permite borrar una cartera, un activo o un contrato dual propio, el integrante puede hacerlo directamente. Si la configuración pide aprobación, la solicitud sigue el mismo flujo de siempre.",
+  },
+];
+
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.35.0",

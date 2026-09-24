@@ -458,6 +458,14 @@ CREATE TABLE public.assets (
 - `assets_update_all`: Todos pueden actualizar
 - `assets_delete_admin`: Solo admins pueden eliminar
 
+La eliminación directa de una posición desde `/activos` usa el RPC
+`delete_investment_asset`, que permite a un miembro borrar una posición propia
+solo cuando `member_permissions` autoriza `asset = allow`. El RPC también
+rechaza posiciones vinculadas a una inversión dual. La eliminación de una
+cartera y de un contrato dual usa RPCs equivalentes, con `account` y `asset`
+respectivamente; la baja de una cartera limpia sus movimientos asociados en
+una sola transacción.
+
 **Triggers:**
 - `sync_asset_deployment_transaction`: crea o elimina atómicamente el movimiento
   de despliegue cuando cambia `account_id`. Un cambio de valuación sin cambio de

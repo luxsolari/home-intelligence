@@ -158,7 +158,10 @@ Auth is enforced at the layout level:
 A `DataScope` toggle (`"all"` | `"mine"`) stored in a cookie (1-year expiration) controls whether users see all household data or only their own records. Implemented via `getDataScope()` / `setDataScope()` in `lib/actions/data-scope.ts`.
 
 ### Pending Deletions Flow
-Non-admin users cannot delete records directly. Instead:
+Members cannot delete records directly when their effective permission is `request` or `block`.
+An own-record `allow` permits direct deletion through the table policy or the resource's
+authorization RPC. When the effective permission is `request`:
+
 1. Member calls `requestDeletion(resourceType, resourceId)` which creates a `pending_deletions` row
 2. Admin reviews in `/admin/solicitudes` and calls `resolveDeletion(requestId, approve)`
 3. If approved, the resource is deleted and status updated. If rejected, only status updated.
@@ -206,7 +209,7 @@ UPDATE and DELETE are **not** uniform, and the summary that used to be here ("UP
 - Members without the grant request changes via `pending_edits` and `pending_deletions`; an admin resolves them.
 - `createAdminClient()` is now used only for genuine **cross-user** writes — a member editing someone else's record, which RLS should and does refuse. It is no longer needed for own-record writes, which is what lets the public demo publish a `member` account with no service-role key.
 - **Categories are the exception.** `lib/actions/categories.ts` reads `member_permissions` directly, defaults to `allow` rather than `request`, checks no ownership, and still escalates through the admin client. That inconsistency is deliberate to leave alone for now — see migration `20260922000002`'s header — not a pattern to copy.
-- The investments module authorizes through SECURITY DEFINER RPCs (`_assert_can_mutate_asset` and friends) rather than table policies.
+- The investments module authorizes mutations and deletions through SECURITY DEFINER RPCs (`_assert_can_mutate_asset`, `delete_investment_asset`, `delete_dual_investment`, `delete_investment_account`, and friends) rather than table policies. The delete RPCs resolve own-record grants with `can_modify_own('asset'|'account')` and keep portfolio cleanup in one transaction.
 
 ### Roles
 - **admin** - Full access; manages users, settings, all data
