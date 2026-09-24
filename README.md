@@ -1,16 +1,17 @@
 # Home Intelligence - Gestión Financiera Familiar
 
 [![Demo en vivo](https://img.shields.io/badge/Demo-en%20vivo-2ea043?style=for-the-badge&logo=vercel)](https://home-intelligence-demo.vercel.app)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/gDqlN2TLmKe)
+![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Ready-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com)
 
-Aplicación web moderna de gestión financiera familiar diseñada para el mercado argentino, con soporte multi-moneda (ARS, USD Oficial, USD Crypto) y seguimiento de activos.
+Aplicación web de gestión financiera familiar orientada a la economía argentina, con soporte USD/ARS y seguimiento de activos de inversión.
 
 ### ▶︎ [Probar la demo](https://home-intelligence-demo.vercel.app)
 
-Un hogar inventado, con trece meses de historia. Dos cuentas para entrar, las
-dos con la clave **`demo-1234`**:
+Un hogar inventado, con trece meses de historia.
+
+Dos cuentas para entrar, las dos con la clave **`demo-1234`**:
 
 - **`bruno@ejemplo.com`** — miembro: podés crear, editar y borrar tus propios
   registros, y ver el circuito de aprobación para todo lo que sea de otro.
@@ -35,9 +36,9 @@ romper nada.
 | --- | --- |
 | ![Activos](docs/images/activos-desktop-light.png) | ![Proyecciones](docs/images/proyecciones-desktop-light.png) |
 
-| Tema oscuro | En el teléfono |
-| --- | --- |
-| ![Panel principal en tema oscuro](docs/images/dashboard-desktop-dark.png) | <img src="docs/images/dashboard-mobile-light.png" alt="Panel principal en móvil" width="260" /> |
+| Tema oscuro |
+| --- |
+| ![Panel principal en tema oscuro](docs/images/dashboard-desktop-dark.png)|
 
 </details>
 
@@ -92,6 +93,9 @@ cd home-intelligence
 # Instalar dependencias
 pnpm install
 
+# Podman-only: crear bind-mounts
+mkdir -p supabase/{snippets,functions,schemas}
+
 # Levantar Supabase local (aplica todas las migraciones)
 supabase start
 
@@ -117,10 +121,13 @@ en macOS, Podman en Linux y WSL2 en Windows — están en la
 [Guía de Inicio Rápido](./docs/01-getting-started.md); los errores concretos y
 cómo salir de ellos, en [Troubleshooting](./docs/10-troubleshooting.md).
 
-> **Podman no es Docker en un detalle que cuesta caro.** No crea el directorio
+> **Nota importante para setup con Podman.**
+>
+> Podman no crea el directorio
 > de un bind mount si no existe: falla con `statfs ... no such file or directory`
-> *después* de aplicar todas las migraciones, y revierte. Hay que correr
-> `mkdir -p supabase/{snippets,functions,schemas}` una vez antes del primer
+> *después* de aplicar todas las migraciones, y revierte.
+>
+> Hay que correr `mkdir -p supabase/{snippets,functions,schemas}` una vez antes del primer
 > `supabase start`. Los directorios quedan vacíos, así que git los ignora.
 
 Visitá [http://localhost:3000](http://localhost:3000). Sin sesión, la raíz
@@ -179,11 +186,11 @@ no el estado vacío. Después entrás con cualquiera de estas cuentas
 
 ## 🤝 Contribuir
 
-1. Fork el proyecto
+1. Hacer fork del proyecto
 2. Crea tu branch **desde `develop`** (`git checkout develop && git checkout -b feat/lo-que-sea`)
-3. Commit con [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'feat: agrega tal cosa'`)
-4. Push al branch (`git push origin feat/lo-que-sea`)
-5. Abre un Pull Request **contra `develop`**
+3. Commitear siguiendo [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'feat: agrega tal cosa'`)
+4. Pushear el branch (`git push origin feat/lo-que-sea`)
+5. Abrir un Pull Request **contra `develop`**
 
 `develop` es la branch por defecto y de donde salen las previews; `main` es la
 branch de release, y es la que siguen tanto el deploy del hogar como la demo.
@@ -196,19 +203,10 @@ Este proyecto está bajo licencia MIT. Ver [LICENSE](./LICENSE) para más detall
 
 ## 🔗 Enlaces
 
-- **Demo pública**: [https://home-intelligence-demo.vercel.app](https://home-intelligence-demo.vercel.app) — `bruno@ejemplo.com` (miembro) o `clara@ejemplo.com` (espectadora), clave `demo-1234`
-- **Chat de v0**: [https://v0.app/chat/gDqlN2TLmKe](https://v0.app/chat/gDqlN2TLmKe)
+- **Demo pública**: [https://home-intelligence-demo.vercel.app](https://home-intelligence-demo.vercel.app)
 - **Documentación Completa**: [/docs](./docs)
 
-> No hay un enlace a la instancia productiva porque es el hogar de una familia,
-> no un producto: está detrás de Vercel Authentication y no acepta registros.
-> Lo que se puede recorrer es la demo, y lo que se puede levantar es una
-> instancia propia siguiendo el inicio rápido.
-
-## 👥 Autores
-
-- **Luciano Laje (Lux Solari)** - Desarrollo inicial
-
+---
 Construido con [v0.app](https://v0.app), desplegado en
-[Vercel](https://vercel.com), con [Supabase](https://supabase.com) detrás y
+[Vercel](https://vercel.com), con [Supabase](https://supabase.com) y
 componentes de [shadcn/ui](https://ui.shadcn.com).
