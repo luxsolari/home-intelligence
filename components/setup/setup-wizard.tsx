@@ -261,7 +261,7 @@ export function SetupWizard({ adminName }: { adminName: string }) {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Volver
               </Button>
-              <Button onClick={handleFinish} disabled={saving}>
+              <Button pending={saving} onClick={handleFinish} disabled={saving}>
                 {saving ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

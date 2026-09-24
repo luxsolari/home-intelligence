@@ -208,7 +208,7 @@ export function CryptoPricesPanel({
             </div>
 
             {showLiveMode && (
-              <Button variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
+              <Button pending={loading} variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
                 Refrescar
               </Button>

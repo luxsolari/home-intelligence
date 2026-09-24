@@ -60,6 +60,14 @@ type TransactionType = 'expense' | 'income'
 
 ## Patrones de Desarrollo
 
+### Acciones pendientes en botones
+
+`Button` muestra un indicador giratorio centrado, conserva el tamaño original del control y bloquea nuevas pulsaciones durante al menos 450 ms. Si `onClick` devuelve una promesa, espera a que termine; las acciones de formulario usan su estado pendiente. Si el componente ya guarda su propio estado de carga, pasalo con `pending={loading}` para cubrir también los formularios con `onSubmit`. `pendingLabel` ajusta el texto anunciado por el lector de pantalla, sin añadir texto visible al botón.
+
+El indicador completa una vuelta cada 650 ms incluso con la preferencia de movimiento reducido: en este control, el giro comunica que la operación sigue en curso.
+
+Las confirmaciones con `AlertDialogAction` mantienen el diálogo abierto durante la promesa y lo cierran al terminar. `ButtonFeedback` cubre los botones nativos y los controles de bibliotecas que no usan `Button`: muestra brevemente el mismo indicador y bloquea una segunda pulsación. Para una operación larga, devolvé la promesa o conectá su estado explícito; el indicador breve por sí solo no debe representar toda la espera.
+
 ### Server Components (Default)
 
 ```typescript

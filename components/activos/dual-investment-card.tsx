@@ -151,7 +151,7 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha de liquidación</Label><Input type="date" value={editSettlementDate} onChange={(e) => setEditSettlementDate(e.target.value)} /></div>
             <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={editNotes} onChange={(e) => setEditNotes(e.target.value)} maxLength={2000} /></div>
-            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

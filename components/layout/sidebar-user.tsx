@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
 import { Button } from "@/components/ui/button"
@@ -24,9 +25,16 @@ interface SidebarUserProps {
 }
 
 export function SidebarUser({ name, role, avatarColor, avatarUrl }: SidebarUserProps) {
+  const [signingOut, setSigningOut] = useState(false)
   const handleSignOut = async () => {
-    await signOut()
-    window.location.href = "/auth/login"
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await signOut()
+      window.location.href = "/auth/login"
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -51,7 +59,7 @@ export function SidebarUser({ name, role, avatarColor, avatarUrl }: SidebarUserP
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut} className="text-expense">
+            <DropdownMenuItem onSelect={(event) => event.preventDefault()} onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className="text-expense">
               <LogOut className="mr-2 h-4 w-4" />
               Cerrar sesión
             </DropdownMenuItem>

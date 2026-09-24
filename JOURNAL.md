@@ -1,5 +1,49 @@
 # Journal
 
+## 2026-09-24 — Prepare 0.35.0 for button feedback
+
+- Lux asked whether the broad new button behavior should bump the version. Chose 0.35.0 as a minor user-visible feature rather than 0.34.1 as a narrow patch. `package.json`, `APP_VERSION`, the first public `CHANGELOG` entry, and the closed developer changelog section now agree; a fresh empty `[Unreleased]` remains above.
+- Moved the public button note from the temporary "En preparación" section into the dated 0.35.0 entry and removed that now-empty mechanism. The release is prepared on the PR branch against `develop`; `main` has not been changed. If publication happens after 2026-09-24, the release date must be corrected before promotion to `main`.
+- Verified: version consistency check, TypeScript, ESLint, date contract, all 247 Vitest tests, and production build passed. Production `/about` at 1280 px and 375 px showed v0.35.0, "Señal de Vida", and the button entry, with no duplicate upcoming section, overflow, or browser page errors. No migration is in the PR.
+- Files that matter: `package.json`, `lib/changelog.ts`, `CHANGELOG.md`, `app/about/page.tsx`, and `docs/11-release-notes.md`.
+
+## 2026-09-24 — User-facing pending-button note stays unreleased
+
+- Added the button feedback change to `UNRELEASED_CHANGES` in `lib/changelog.ts` and displayed it in a separate "En preparación" section on `/about`. `APP_VERSION` and the dated release history remain at 0.34.0; the stats now say "Cambios publicados" so they do not imply the upcoming item was released.
+- Updated the release notes procedure to move upcoming user-facing entries into a dated `CHANGELOG` version and clear the pending list when publishing.
+- Verified: `next typegen` + TypeScript, focused ESLint, all 247 Vitest tests, and the production build passed. The production `/about` page showed the new entry and v0.34.0 as current at 1280 px and 375 px; no horizontal overflow or browser page errors. No database or auth path changed.
+- Open: move the entry into the next release and empty `UNRELEASED_CHANGES` then. Files that matter: `lib/changelog.ts`, `app/about/page.tsx`, and `docs/11-release-notes.md`.
+
+## 2026-09-24 — Pending spinners rotate in both motion modes
+
+- PR preflight: `next typegen` + `tsc --noEmit`, ESLint, the date-contract check, all 247 Vitest tests, and the production build passed on 2026-09-24. The PR contains no database migration; authenticated long-running actions remain outside browser verification.
+- Diagnosed the still-spinner report against computed browser styles. With normal motion, the page-level spinner used `button-working-spin` and the shared icon used Tailwind `spin`; with reduced motion, the page CSS set `animation: none` and `motion-safe:animate-spin` did not apply. This reproduced the static spinner without assuming the user's system setting.
+- Removed those two reduced-motion stops and set both paths to a 650 ms rotation, making movement visible within the 450 ms minimum click state. The accessible pending label and button dimensions are unchanged.
+- Verified in browser contexts set explicitly to normal and reduced motion: both spinner paths reported a 0.65 s animation and their computed transforms changed over 160 ms; no page errors appeared. TypeScript, ESLint, and diff checks are recorded with this task below. Open: no authenticated action was exercised in the browser.
+- Files that matter: `components/ui/pending-indicator.tsx`, `app/globals.css`, `docs/04-development-guide.md`, and `CHANGELOG.md`.
+
+## 2026-09-24 — Reconciled the original button inventory
+
+- The original 225 `rg` matches were 203 JSX opening controls and 22 imports or closing tags: 150 shared `Button`, 40 native `<button>`, and 13 `AlertDialogAction`.
+- The current JSX still has 203 corresponding controls: 147 direct shared buttons, 8 `Button asChild` links, 35 native buttons, and 13 confirmation actions. Five native buttons moved to the shared component. Static checks found no unmatched `asChild` target or missing feedback provider/indicator path.
+- Verified an `asChild` link on the local auth-error page: the 16 px spinner appeared without changing button width, the second click was blocked, state reset after 450 ms, and the browser reported no page errors. This is a coverage audit, not an authenticated click-through of every conditional control; immediate navigation can remove a control before its brief animation is visible.
+- No application code changed in this audit. Files that matter: `components/ui/button.tsx`, `components/ui/button-feedback.tsx`, `components/ui/alert-dialog.tsx`, `components/ui/pending-indicator.tsx`, and `app/layout.tsx`.
+
+## 2026-09-24 — Spinner-only feedback fits narrow controls
+
+- Replaced the visible "Procesando…" text with a centered spinner in shared buttons, confirmation actions, dropdown actions, and the page-level button feedback. The original children stay in layout while hidden, so button width does not change during the pending state. "Procesando…" remains available as an accessible label.
+- The page-level spinner now inherits the button's live text color while its visible text is hidden. A browser check caught poor contrast when theme and submit were activated together; this keeps the spinner legible after that theme change. Removed redundant changing labels in the avatar and sign-out controls.
+- Verified: TypeScript, ESLint, the date-contract check, `git diff --check`, and all 247 Vitest tests passed. On the local login page at 1280 px and 375 px widths, the spinner was 16 px within a 28 px theme button, submit width stayed unchanged, there was no mobile horizontal overflow, and the browser reported no page errors. The form's required-field validation still ran. Authenticated action dialogs were not exercised in the browser.
+- Ruled out visible dots: the existing spinner provides one consistent indicator at a fixed size. Files that matter: `components/ui/pending-indicator.tsx`, `components/ui/button.tsx`, `components/ui/button-feedback.tsx`, `components/ui/alert-dialog.tsx`, `components/ui/dropdown-menu.tsx`, `app/globals.css`, `components/perfil/avatar-crop-dialog.tsx`, `components/layout/sidebar-user.tsx`, `docs/04-development-guide.md`, and `CHANGELOG.md`.
+
+## 2026-09-24 — Pending feedback for long-running button actions
+
+- Shared `Button` now shows a minimum 450 ms click state, locks promise-returning clicks until settlement, observes server-action form submissions, and accepts an explicit `pending` flag for client-managed form state. The visible state uses the Spanish label "Procesando…" with a pulsing spinner; icon buttons retain a screen-reader label.
+- Wired existing pending flags across save, search, export, account, asset, subscription, settings, and admin actions. Confirmation actions keep their dialog open until the click promise settles. Sign out, data-scope controls, and filter navigation also expose pending feedback. The category defaults editor now returns its save promise to the button rather than closing immediately.
+- The first pass narrowed "all buttons" to async actions. Corrected that scope: `ButtonFeedback` adds a short pulse and repeat-click guard for native buttons and library-rendered button controls, while `Button` handles its own short pulse. Dropdown menu items now retain their menu and pending state while an async click runs. Existing server-side authorization and mutation paths were not changed.
+- Verified: `next typegen` plus `tsc --noEmit`, ESLint, date-contract validation, `git diff --check`, and 247 Vitest tests after the broader click change. On the live local login page, a native button blocked a second click, showed the pulsing "Procesando…" label, and reset after 450 ms; the login submit button showed the same feedback while browser validation still rejected empty required fields. No page errors appeared. The production build stopped while fetching Google Fonts because network access was unavailable. Authenticated pages and long server actions were not exercised in the browser.
+- Files that matter: `components/ui/button.tsx`, `components/ui/button-feedback.tsx`, `components/ui/alert-dialog.tsx`, `components/ui/dropdown-menu.tsx`, `app/layout.tsx`, `app/globals.css`, affected action controls under `components/`, `docs/04-development-guide.md`, and `CHANGELOG.md`.
+
 ## 2026-09-23 — The debt board says what is closed, and what each open item costs to close
 
 Lux asked for the document to state explicitly what is resolved and to specify the solution for

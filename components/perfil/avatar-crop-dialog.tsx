@@ -123,8 +123,8 @@ export function AvatarCropDialog({ imageSrc, open, onClose, onConfirm }: AvatarC
           <Button variant="outline" onClick={onClose} disabled={isProcessing}>
             Cancelar
           </Button>
-          <Button onClick={handleConfirm} disabled={isProcessing}>
-            {isProcessing ? "Procesando…" : "Usar esta foto"}
+          <Button pending={isProcessing} onClick={handleConfirm} disabled={isProcessing}>
+            Usar esta foto
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -5,6 +5,7 @@ import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
 
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
+import { PendingIndicator } from '@/components/ui/pending-indicator'
 
 function AlertDialog({
   ...props
@@ -120,13 +121,51 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
+  onClick,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+  const [pending, setPending] = React.useState(false)
+  const clickLock = React.useRef(false)
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+
+  const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+    if (clickLock.current) {
+      event.preventDefault()
+      return
+    }
+
+    const result: unknown = onClick?.(event)
+    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+      event.preventDefault()
+      clickLock.current = true
+      setPending(true)
+      void Promise.resolve(result).then(
+        () => { clickLock.current = false; setPending(false); closeRef.current?.click() },
+        () => { clickLock.current = false; setPending(false); closeRef.current?.click() },
+      )
+    }
+  }
+
   return (
-    <AlertDialogPrimitive.Action
-      className={cn(buttonVariants(), className)}
-      {...props}
-    />
+    <>
+      <AlertDialogPrimitive.Action
+        className={cn(buttonVariants(), pending && 'relative', className)}
+        onClick={handleClick}
+        disabled={disabled || pending}
+        aria-busy={pending || undefined}
+        {...props}
+      >
+        {pending ? (
+          <>
+            <span className="contents invisible" aria-hidden="true">{children}</span>
+            <PendingIndicator />
+          </>
+        ) : children}
+      </AlertDialogPrimitive.Action>
+      <AlertDialogPrimitive.Cancel ref={closeRef} hidden tabIndex={-1} aria-hidden="true" />
+    </>
   )
 }
 

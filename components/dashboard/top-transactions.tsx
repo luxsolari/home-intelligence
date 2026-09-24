@@ -134,7 +134,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center border border-border p-0.5">
-            <Button
+            <Button pending={isPending}
               type="button"
               variant={scope === "all" ? "secondary" : "ghost"}
               size="sm"
@@ -144,7 +144,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
             >
               Histórico
             </Button>
-            <Button
+            <Button pending={isPending}
               type="button"
               variant={scope === "month" ? "secondary" : "ghost"}
               size="sm"

@@ -5,6 +5,7 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { PendingIndicator } from '@/components/ui/pending-indicator'
 
 function DropdownMenu({
   ...props
@@ -63,22 +64,59 @@ function DropdownMenuItem({
   className,
   inset,
   variant = 'default',
+  onClick,
+  onSelect,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
   inset?: boolean
   variant?: 'default' | 'destructive'
 }) {
+  const [pending, setPending] = React.useState(false)
+  const clickLock = React.useRef(false)
+
+  const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
+    if (clickLock.current) {
+      event.preventDefault()
+      return
+    }
+    const result: unknown = onClick?.(event)
+    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+      clickLock.current = true
+      setPending(true)
+      void Promise.resolve(result).then(
+        () => { clickLock.current = false; setPending(false) },
+        () => { clickLock.current = false; setPending(false) },
+      )
+    }
+  }
+
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       data-inset={inset}
       data-variant={variant}
+      onClick={handleClick}
+      onSelect={(event) => {
+        onSelect?.(event)
+        if (clickLock.current) event.preventDefault()
+      }}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       className={cn(
         "focus:bg-foreground focus:text-background data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive data-[variant=destructive]:focus:text-destructive-foreground data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-background relative flex cursor-default items-center gap-2 px-2 py-1.5 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
-    />
+    >
+      {pending ? (
+        <>
+          <span className="contents invisible" aria-hidden="true">{children}</span>
+          <PendingIndicator />
+        </>
+      ) : children}
+    </DropdownMenuPrimitive.Item>
   )
 }
 

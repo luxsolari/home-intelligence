@@ -201,7 +201,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         )}
                       </div>
                     )}
-                    <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleUpdate(cat.id)} disabled={loading === cat.id}>
+                    <Button pending={loading === cat.id} size="sm" variant="ghost" className="h-7 px-2" onClick={() => handleUpdate(cat.id)} disabled={loading === cat.id}>
                       {loading === cat.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                     </Button>
                     <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditId(null)}>
@@ -277,7 +277,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         <Settings className="h-3 w-3" />
                       </Button>
                     )}
-                  {!cat.is_system && <Button
+                  {!cat.is_system && <Button pending={loading === cat.id}
                     size="sm"
                     variant="ghost"
                     className="h-7 w-7 p-0"
@@ -313,7 +313,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
                         <DialogFooter>
                           <Button variant="outline" onClick={() => { setDeleteTarget(null); setError(null) }}>Cancelar</Button>
                           {!usageCounts[cat.id] && (
-                            <Button variant="destructive" onClick={() => handleDelete(cat.id)} disabled={loading === cat.id}>
+                            <Button pending={loading === cat.id} variant="destructive" onClick={() => handleDelete(cat.id)} disabled={loading === cat.id}>
                               {loading === cat.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                               Eliminar
                             </Button>
@@ -430,7 +430,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
         )}
 
         <div className="flex justify-end">
-          <Button onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
+          <Button pending={loading === "create"} onClick={handleCreate} disabled={loading === "create" || !newName.trim()}>
             {loading === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
             Crear
           </Button>
@@ -569,10 +569,13 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
               <Button variant="outline" onClick={() => setDefaultsEditId(null)}>
                 Cancelar
               </Button>
-              <Button
-                onClick={() => {
-                  handleUpdate(defaultsEditId, { includeAccountLinking: true })
-                  setDefaultsEditId(null)
+              <Button pending={loading === defaultsEditId}
+                onClick={async () => {
+                  try {
+                    await handleUpdate(defaultsEditId, { includeAccountLinking: true })
+                  } finally {
+                    setDefaultsEditId(null)
+                  }
                 }}
                 disabled={loading === defaultsEditId}
               >

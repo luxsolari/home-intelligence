@@ -81,7 +81,7 @@ export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0 ml-4">
-              <Button
+              <Button pending={isLoadingThis}
                 variant="outline"
                 size="sm"
                 onClick={() => handleResolve(req.id, false)}
@@ -95,7 +95,7 @@ export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
                 )}
                 Rechazar
               </Button>
-              <Button
+              <Button pending={isLoadingThis}
                 variant="destructive"
                 size="sm"
                 onClick={() => handleResolve(req.id, true)}

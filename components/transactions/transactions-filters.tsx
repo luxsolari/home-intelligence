@@ -75,19 +75,20 @@ function FilterField({ label, children }: { label: string; children: React.React
 }
 
 /** Resumen removible de un filtro activo. */
-function ActiveChip({ label, value, onRemove }: { label: string; value: string; onRemove: () => void }) {
+function ActiveChip({ label, value, onRemove, pending }: { label: string; value: string; onRemove: () => void; pending: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 border border-border bg-muted/40 py-1 pl-2 pr-1 text-xs">
       <span className="font-mono uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
       <span className="max-w-[12rem] truncate">{value}</span>
-      <button
+      <Button unstyled size="icon-sm" pending={pending}
         type="button"
         onClick={onRemove}
+        disabled={pending}
         aria-label={`Quitar filtro ${label}: ${value}`}
         className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
       >
         <X className="h-3 w-3" />
-      </button>
+      </Button>
     </span>
   )
 }
@@ -421,6 +422,7 @@ export function TransactionsFilters({
             key={chip.key}
             label={chip.label}
             value={chip.value}
+            pending={isPending}
             onRemove={() => (chip.key === "showProjected" ? handleToggleProjected() : removeChip(chip.key))}
           />
         ))}
@@ -431,6 +433,7 @@ export function TransactionsFilters({
             variant={showProjected ? "secondary" : "ghost"}
             size="sm"
             onClick={handleToggleProjected}
+            pending={isPending}
             className="h-8 gap-1.5"
           >
             <CalendarClock className="h-3.5 w-3.5" />
@@ -438,7 +441,7 @@ export function TransactionsFilters({
           </Button>
 
           {activeChips.length > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-8">
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters} pending={isPending} className="h-8">
               <X className="mr-1 h-3.5 w-3.5" />
               Limpiar
             </Button>

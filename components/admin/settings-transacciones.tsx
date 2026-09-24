@@ -153,11 +153,11 @@ export function SettingsTransacciones({ settings, avgsByWindow }: SettingsTransa
       </div>
 
       <div className="flex items-center gap-2">
-        <Button size="sm" onClick={handleSave} disabled={saving}>
+        <Button pending={saving} size="sm" onClick={handleSave} disabled={saving}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {saved ? "Guardado" : "Guardar"}
         </Button>
-        <Button size="sm" variant="outline" onClick={handleReset} disabled={saving}>
+        <Button pending={saving} size="sm" variant="outline" onClick={handleReset} disabled={saving}>
           <RotateCcw className="mr-2 h-4 w-4" />
           Restaurar
         </Button>

@@ -245,7 +245,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
                               {cat.name}
                             </div>
                             {isAdmin && (
-                              <button
+                              <Button unstyled size="icon-sm" pending={deletingCategoryId === cat.id}
                                 type="button"
                                 onClick={(e) => handleDeleteCategory(cat, e)}
                                 disabled={deletingCategoryId === cat.id}
@@ -255,7 +255,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
                                   ? <Loader2 className="h-3 w-3 animate-spin" />
                                   : <Trash2 className="h-3 w-3" />
                                 }
-                              </button>
+                              </Button>
                             )}
                           </CommandItem>
                         ))}
@@ -402,7 +402,7 @@ export function SubscriptionForm({ subscription, trigger, categories, isAdmin = 
           </div>
 
           <div className="flex gap-3">
-            <Button type="submit" disabled={loading} className="flex-1">
+            <Button pending={loading} type="submit" disabled={loading} className="flex-1">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {subscription ? "Actualizar" : "Crear"} Suscripción
             </Button>

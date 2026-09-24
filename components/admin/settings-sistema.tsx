@@ -182,7 +182,7 @@ export function SettingsSistema({ currentInterval, householdName, householdTimez
                     maxLength={80}
                     className="h-8 w-full text-sm sm:w-56"
                   />
-                  <Button
+                  <Button pending={savingName}
                     size="sm"
                     className="h-8 shrink-0"
                     onClick={handleSaveName}

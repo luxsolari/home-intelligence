@@ -156,7 +156,7 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {cartera ? "Guardar" : "Crear cartera"}
             </Button>

@@ -169,7 +169,7 @@ export function CashFlowDialog({
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading || overBudget} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isDeposit ? "Depositar" : "Retirar"}
             </Button>

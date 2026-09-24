@@ -247,7 +247,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
           )}
 
           <div className="flex gap-3">
-            <Button type="submit" disabled={isSubmitting || !selectedType} className="flex-1">
+            <Button pending={isSubmitting} type="submit" disabled={isSubmitting || !selectedType} className="flex-1">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {account ? "Actualizar" : "Crear"} Cuenta
             </Button>
