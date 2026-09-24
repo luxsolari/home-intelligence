@@ -167,7 +167,7 @@ export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) 
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Button
+                <Button pending={isLoadingThis}
                   variant="outline"
                   size="sm"
                   onClick={() => handleResolve(req.id, false)}
@@ -177,7 +177,7 @@ export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) 
                   {isLoadingThis ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
                   Rechazar
                 </Button>
-                <Button
+                <Button pending={isLoadingThis}
                   size="sm"
                   onClick={() => handleResolve(req.id, true)}
                   disabled={isLoadingThis}

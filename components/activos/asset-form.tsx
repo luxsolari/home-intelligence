@@ -198,7 +198,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runSearch() } }}
                   placeholder="bitcoin, usdt, eth…"
                 />
-                <Button type="button" variant="outline" size="icon" aria-label="Buscar activo" onClick={runSearch} disabled={searching}>
+                <Button pending={searching} type="button" variant="outline" size="icon" aria-label="Buscar activo" onClick={runSearch} disabled={searching}>
                   {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>
@@ -324,7 +324,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Registrar activo
             </Button>

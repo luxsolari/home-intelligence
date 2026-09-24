@@ -233,11 +233,11 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
+              <Button pending={fetchingLive} type="button" variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${fetchingLive ? "animate-spin" : ""}`} />
                 Refrescar
               </Button>
-              <Button type="button" size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
+              <Button pending={syncing} type="button" size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
                 {syncing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
                 Sincronizar y guardar
               </Button>
@@ -448,7 +448,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
               })}
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+            <Button pending={loading} type="submit" disabled={loading} className="w-full sm:w-auto">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Guardar Cotizaciones
             </Button>

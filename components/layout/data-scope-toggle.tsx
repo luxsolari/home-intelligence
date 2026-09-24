@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Users, User } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import { setDataScope } from "@/lib/actions/data-scope"
 import type { DataScope } from "@/lib/types"
 
@@ -34,7 +35,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
           isPending && "opacity-60",
         )}
       >
-        <button
+        <Button unstyled pending={isPending && scope === "all"}
           type="button"
           onClick={() => handleToggle("all")}
           disabled={isPending}
@@ -47,8 +48,8 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
         >
           <Users className="h-3 w-3" />
           General
-        </button>
-        <button
+        </Button>
+        <Button unstyled pending={isPending && scope === "mine"}
           type="button"
           onClick={() => handleToggle("mine")}
           disabled={isPending}
@@ -61,7 +62,7 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
         >
           <User className="h-3 w-3" />
           Mis datos
-        </button>
+        </Button>
       </div>
     </div>
   )

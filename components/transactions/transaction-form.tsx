@@ -733,7 +733,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button
+            <Button pending={isLoading}
               type="submit"
               disabled={isLoading}
             >

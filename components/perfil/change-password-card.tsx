@@ -104,7 +104,7 @@ export function ChangePasswordCard() {
           )}
         </div>
 
-        <Button type="submit" disabled={!canSubmit} className="w-full sm:w-auto">
+        <Button pending={isPending} type="submit" disabled={!canSubmit} className="w-full sm:w-auto">
           {isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

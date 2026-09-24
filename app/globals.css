@@ -206,3 +206,31 @@
   user-select: none;
   transition: filter 150ms ease;
 }
+
+@keyframes button-working-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+:where(button, a[data-slot="button"], [role="button"], [role="menuitem"], [role="tab"], [role="option"])[data-click-feedback="true"] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+:where(button, a[data-slot="button"], [role="button"], [role="menuitem"], [role="tab"], [role="option"])[data-click-feedback="true"] > * {
+  visibility: hidden;
+}
+
+:where(button, a[data-slot="button"], [role="button"], [role="menuitem"], [role="tab"], [role="option"])[data-click-feedback="true"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(1rem, 60%);
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: button-working-spin 650ms linear infinite;
+  pointer-events: none;
+}

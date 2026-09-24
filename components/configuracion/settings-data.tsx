@@ -186,7 +186,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                   <p className="text-sm font-medium">{label}</p>
                   <p className="text-xs text-muted-foreground">{description}</p>
                 </div>
-                <Button
+                <Button pending={exporting === type}
                   variant="outline"
                   size="sm"
                   className="shrink-0"
@@ -253,7 +253,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                     >
                       Cancelar
                     </Button>
-                    <Button
+                    <Button pending={clearing}
                       variant="destructive"
                       onClick={handleClear}
                       disabled={confirmText !== "CONFIRMAR" || clearing}

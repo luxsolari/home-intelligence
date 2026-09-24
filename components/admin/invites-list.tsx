@@ -129,7 +129,7 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
 
         <div className="flex shrink-0 items-center gap-2">
           {canRegenerate ? (
-            <Button
+            <Button pending={busy}
               size="sm"
               variant="outline"
               disabled={busy}

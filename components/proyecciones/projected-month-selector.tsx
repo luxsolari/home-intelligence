@@ -1,5 +1,6 @@
 "use client"
 
+import { useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -18,12 +19,13 @@ interface ProjectedMonthSelectorProps {
 export function ProjectedMonthSelector({ month, year, unconfirmedCount }: ProjectedMonthSelectorProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const [isPending, startTransition] = useTransition()
 
   function navigate(newMonth: number, newYear: number) {
     const params = new URLSearchParams(searchParams.toString())
     params.set("month", String(newMonth))
     params.set("year", String(newYear))
-    router.push(`/proyecciones?${params.toString()}`)
+    startTransition(() => router.push(`/proyecciones?${params.toString()}`))
   }
 
   function handlePrev() {
@@ -38,13 +40,13 @@ export function ProjectedMonthSelector({ month, year, unconfirmedCount }: Projec
 
   return (
     <div className="flex items-center gap-3">
-      <Button variant="outline" size="icon" onClick={handlePrev} aria-label="Mes anterior">
+      <Button variant="outline" size="icon" onClick={handlePrev} pending={isPending} aria-label="Mes anterior">
         <ChevronLeft className="h-4 w-4" />
       </Button>
       <span className="min-w-[140px] text-center text-sm font-semibold">
         {MONTH_NAMES[month - 1]} {year}
       </span>
-      <Button variant="outline" size="icon" onClick={handleNext} aria-label="Mes siguiente">
+      <Button variant="outline" size="icon" onClick={handleNext} pending={isPending} aria-label="Mes siguiente">
         <ChevronRight className="h-4 w-4" />
       </Button>
       {unconfirmedCount > 0 && (
