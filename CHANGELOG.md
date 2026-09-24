@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compacted older `JOURNAL.md` entries into one-line historical summaries while keeping the latest 15 detailed.
+
 ### Fixed
 - Las bajas de carteras, activos e inversiones duales ahora respetan el permiso efectivo de registros propios. `allow` ejecuta la eliminación autorizada; `request` conserva la aprobación del administrador y `block` la rechaza.
 
