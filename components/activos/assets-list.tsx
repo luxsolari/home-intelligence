@@ -17,6 +17,7 @@ interface AssetsListProps {
   rate: number
   isAdmin: boolean
   isViewer: boolean
+  canDeleteOwnedAssetsDirectly: boolean
   expenseCategories: Category[]
   incomeCategories: Category[]
   onSelect: (asset: AssetView) => void
@@ -31,6 +32,7 @@ export function AssetsList({
   rate,
   isAdmin,
   isViewer,
+  canDeleteOwnedAssetsDirectly,
   expenseCategories,
   incomeCategories,
   onSelect,
@@ -115,9 +117,13 @@ export function AssetsList({
                         >
                           <AssetActions
                             asset={asset}
-                            isAdmin={isAdmin}
                             isViewer={isViewer}
                             canMutate={isAdmin || (currentUserId != null && asset.created_by === currentUserId)}
+                            canDeleteDirectly={isAdmin || (
+                              canDeleteOwnedAssetsDirectly
+                              && currentUserId != null
+                              && asset.created_by === currentUserId
+                            )}
                             investmentAccounts={investmentAccounts}
                             accountCash={investmentCashByAccount[asset.account_id]}
                             expenseCategories={expenseCategories}

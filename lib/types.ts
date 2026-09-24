@@ -359,7 +359,7 @@ export interface DualInvestment {
   created_at: string
   updated_at: string
   creator?: { full_name: string; avatar_color: string | null } | null
-  source_asset?: { name: string; ticker: string | null; coin_id: string | null } | null
+  source_asset?: { name: string; ticker: string | null; coin_id: string | null; created_by?: string | null } | null
   settled_asset?: { name: string; ticker: string | null; coin_id: string | null } | null
 }
 

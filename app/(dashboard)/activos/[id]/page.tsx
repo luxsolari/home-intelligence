@@ -6,19 +6,22 @@ import { AlertCircle, ArrowLeft } from "lucide-react"
 import { getInvestmentAccountDetail, getAccountValuationHistory } from "@/lib/actions/investments"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
 import { getCategories } from "@/lib/actions/categories"
 import { CarteraDetailClient } from "@/components/activos/cartera-detail-client"
 import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detailResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories] = await Promise.all([
+  const [detailResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, permissionsResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
     getCurrentProfile(),
     getAccountValuationHistory(id),
     getCategories("expense"),
     getCategories("income"),
+    getMemberPermissions(),
   ])
 
   if (!detailResult.success || !detailResult.data) {
@@ -41,6 +44,16 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
   }
 
   const accounts = (accountsResult.data ?? []) as Account[]
+  const isAdmin = profile?.role === "admin"
+  const canDeleteOwnedAssetsDirectly = isAdmin || (
+    profile?.role === "member"
+    && resolveEditMode(profile.id, "asset", permissionsResult.data ?? []) === "allow"
+  )
+  const canDeleteCarteraDirectly = isAdmin || (
+    profile?.role === "member"
+    && detailResult.data.summary.account.created_by === profile.id
+    && resolveEditMode(profile.id, "account", permissionsResult.data ?? []) === "allow"
+  )
 
   return (
     <div className="flex flex-col">
@@ -54,8 +67,10 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           detail={detailResult.data}
           accounts={accounts}
           currentUserId={profile?.id ?? null}
-          isAdmin={profile?.role === "admin"}
+          isAdmin={isAdmin}
           isViewer={profile?.role === "viewer"}
+          canDeleteOwnedAssetsDirectly={canDeleteOwnedAssetsDirectly}
+          canDeleteCarteraDirectly={canDeleteCarteraDirectly}
           valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}

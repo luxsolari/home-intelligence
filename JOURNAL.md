@@ -1,5 +1,15 @@
 # Journal
 
+## 2026-09-24 — Activos deletion honors own-record overrides
+
+- The settings image shows Romina has `allow` for her own records across the resource types. The cause was in the investment deletion routes: members were sent to `requestDeletion` unconditionally, while that helper did not resolve the own-record override.
+- Added authenticated deletion RPCs for positions, closed dual-investment contracts, and investment accounts. Each checks the JWT actor and the matching `can_modify_own('asset'|'account')` permission. Cartera cleanup now runs in one transaction and leaves its protected opening-balance row to the account trigger.
+- The application now resolves `allow` / `request` / `block` before choosing direct deletion, approval, or denial. Admin approval uses the same investment RPCs; the dialogs distinguish direct deletion from an approval request.
+- Added migration `20260924000001_investment_delete_permissions.sql` and updated the architecture, permission, and release notes. The public changelog records the change under “En preparación”; v0.35.0 remains the current version.
+- Verified locally: `supabase migration up --local` applied the pending own-record RLS migration and this migration without resetting the database. Rollback-only SQL scenarios passed for own asset allow, asset/account request denial, own cartera cleanup, own closed-dual allow, dual request denial, the linked-asset guard, and cartera deletion with a nonzero opening balance. Follow-up counts showed no synthetic rows remained; all three RPCs exist. All 247 Vitest tests, full ESLint, the date-contract check, TypeScript, the production build, and `git diff --check` passed. The build needed network access for the app's Google Fonts. The `pnpm typecheck` wrapper stopped before TypeScript because it tried to replace `node_modules` without a TTY; local `next typegen` and `tsc --noEmit` passed directly.
+- Still open: the browser-driven Next Server Action flow was not exercised; the hosted database was not touched.
+- Files that matter: `lib/actions/investments.ts`, `lib/actions/pending-deletions.ts`, `supabase/migrations/20260924000001_investment_delete_permissions.sql`, `components/activos/`, `app/(dashboard)/activos/`, `app/about/page.tsx`, and `lib/changelog.ts`.
+
 ## 2026-09-24 — Promote 0.35.0 and backport main history
 
 - PR #154 merged the button-feedback work into `develop` as `c8dd93a`; release PR #155 merged `develop` into `main` as `73c2c4d`. The release diff contained no migration or schema change, and the tested feature-branch tree matched `develop` exactly.

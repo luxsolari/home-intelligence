@@ -66,18 +66,18 @@ function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
 
 export function AssetActions({
   asset,
-  isAdmin,
   isViewer,
   canMutate,
+  canDeleteDirectly,
   investmentAccounts,
   accountCash,
   expenseCategories,
   incomeCategories,
 }: {
   asset: AssetView
-  isAdmin: boolean
   isViewer: boolean
   canMutate: boolean
+  canDeleteDirectly: boolean
   investmentAccounts: Account[]
   accountCash?: { ars: number; usd: number }
   expenseCategories: Category[]
@@ -410,20 +410,20 @@ export function AssetActions({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={(e) => e.preventDefault()}>
-                <Trash2 className="mr-2 h-4 w-4" /> {isAdmin ? "Eliminar" : "Solicitar eliminación"}
+                <Trash2 className="mr-2 h-4 w-4" /> {canDeleteDirectly ? "Eliminar" : "Solicitar eliminación"}
               </DropdownMenuItem>
             </AlertDialogTrigger>
             <AlertDialogContent onClick={(e) => e.stopPropagation()}>
               <AlertDialogHeader>
-                <AlertDialogTitle>{isAdmin ? "¿Eliminar activo?" : "¿Solicitar eliminación?"}</AlertDialogTitle>
+                <AlertDialogTitle>{canDeleteDirectly ? "¿Eliminar activo?" : "¿Solicitar eliminación?"}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {isAdmin ? `Se eliminará "${asset.name}" y sus movimientos asociados.` : "Se enviará una solicitud al administrador."}
+                  {canDeleteDirectly ? `Se eliminará "${asset.name}" y sus movimientos asociados.` : "Se enviará una solicitud al administrador."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
                 <AlertDialogAction onClick={handleDelete} disabled={busy} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                  {isAdmin ? "Eliminar" : "Enviar solicitud"}
+                  {canDeleteDirectly ? "Eliminar" : "Enviar solicitud"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

@@ -29,6 +29,7 @@ interface ActivosClientProps {
   currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
+  canDeleteOwnedAssetsDirectly: boolean
   valuationHistory: ValuationSnapshotPoint[]
   expenseCategories: Category[]
   incomeCategories: Category[]
@@ -40,6 +41,7 @@ export function ActivosClient({
   currentUserId,
   isAdmin,
   isViewer,
+  canDeleteOwnedAssetsDirectly,
   valuationHistory,
   expenseCategories,
   incomeCategories,
@@ -238,6 +240,7 @@ export function ActivosClient({
             rate={rate}
             isAdmin={isAdmin}
             isViewer={isViewer}
+            canDeleteOwnedAssetsDirectly={canDeleteOwnedAssetsDirectly}
             expenseCategories={expenseCategories}
             incomeCategories={incomeCategories}
             onSelect={setSelected}
