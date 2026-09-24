@@ -1,8 +1,12 @@
+'use client'
+
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { useFormStatus } from 'react-dom'
 
 import { cn } from '@/lib/utils'
+import { PendingIndicator } from '@/components/ui/pending-indicator'
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap font-mono text-xs uppercase tracking-[0.2em] transition-colors disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
@@ -41,19 +45,76 @@ function Button({
   variant,
   size,
   asChild = false,
+  unstyled = false,
+  pending = false,
+  pendingLabel = 'Procesando…',
+  onClick,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    unstyled?: boolean
+    pending?: boolean
+    pendingLabel?: string
   }) {
+  const [clickPending, setClickPending] = React.useState(false)
+  const clickLock = React.useRef(false)
+  const formStatus = useFormStatus()
+  const submitting = formStatus.pending && (props.type === 'submit' || Boolean(props.formAction))
+  const busy = !asChild && (pending || clickPending || submitting)
   const Comp = asChild ? Slot : 'button'
+
+  const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+    if (clickLock.current || pending || submitting) {
+      event.preventDefault()
+      return
+    }
+
+    const isSubmit = event.currentTarget.type === 'submit'
+    const startedAt = performance.now()
+    if (!isSubmit) {
+      clickLock.current = true
+      setClickPending(true)
+    }
+
+    const release = () => {
+      if (isSubmit) return
+      window.setTimeout(() => {
+        clickLock.current = false
+        setClickPending(false)
+      }, Math.max(0, 450 - (performance.now() - startedAt)))
+    }
+
+    try {
+      const result: unknown = onClick?.(event)
+      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+        void Promise.resolve(result).then(release, release)
+      } else release()
+    } catch (error) {
+      release()
+      throw error
+    }
+  }
 
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-feedback-managed={!asChild || undefined}
+      className={cn(unstyled ? className : buttonVariants({ variant, size, className }), busy && 'relative')}
+      onClick={asChild ? onClick : handleClick}
+      disabled={asChild ? disabled : disabled || busy}
+      aria-busy={busy || undefined}
       {...props}
-    />
+    >
+      {busy ? (
+        <>
+          <span className="contents invisible" aria-hidden="true">{children}</span>
+          <PendingIndicator label={pendingLabel} />
+        </>
+      ) : children}
+    </Comp>
   )
 }
 

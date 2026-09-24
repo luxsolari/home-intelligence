@@ -121,7 +121,7 @@ export function CarteraCardDialog({ mode, investmentAccounts, categories, defaul
           <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
 
           <DialogFooter>
-            <Button type="submit" disabled={loading || !accountId || !categoryId} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || !accountId || !categoryId} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isExpense ? "Registrar gasto" : "Registrar ingreso"}
             </Button>

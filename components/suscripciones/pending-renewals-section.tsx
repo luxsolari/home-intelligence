@@ -93,7 +93,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
                 )}
               </div>
               <div className="flex shrink-0 gap-2" onClick={(e) => e.stopPropagation()}>
-                <Button
+                <Button pending={isLoading}
                   size="sm"
                   variant="outline"
                   disabled={isLoading}
@@ -103,7 +103,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
                   {isRenewing ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                   Renovar
                 </Button>
-                <Button
+                <Button pending={isLoading}
                   size="sm"
                   variant="outline"
                   disabled={isLoading}

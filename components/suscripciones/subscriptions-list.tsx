@@ -247,7 +247,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
                 />
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm" disabled={deletingId === subscription.id}>
+                    <Button pending={deletingId === subscription.id} variant="outline" size="sm" disabled={deletingId === subscription.id}>
                       <Trash2 className="h-3 w-3 text-destructive" />
                     </Button>
                   </AlertDialogTrigger>

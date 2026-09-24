@@ -351,7 +351,7 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               {!avatarUploadDisabled && (
-                <Button
+                <Button pending={isBusy}
                   type="button"
                   variant="outline"
                   size="sm"
@@ -363,7 +363,7 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
                 </Button>
               )}
               {(previewUrl || avatarUrl) && (
-                <Button
+                <Button pending={isBusy}
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -477,7 +477,7 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
         </div>
       </Card>
 
-      <Button
+      <Button pending={isBusy}
         onClick={handleSave}
         disabled={isBusy || (!name.trim())}
         className="w-full sm:w-auto"

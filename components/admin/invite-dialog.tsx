@@ -161,7 +161,7 @@ export function InviteDialog() {
               </Select>
             </div>
 
-            <Button
+            <Button pending={creating}
               className="w-full"
               onClick={handleCreate}
               disabled={creating || email.trim().length === 0}

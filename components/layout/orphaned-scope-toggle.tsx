@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { UserX } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import { setShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
 
 interface OrphanedScopeToggleProps {
@@ -26,7 +27,7 @@ export function OrphanedScopeToggle({ initialShow }: OrphanedScopeToggleProps) {
   }
 
   return (
-    <button
+    <Button unstyled pending={isPending}
       type="button"
       onClick={handleToggle}
       disabled={isPending}
@@ -40,6 +41,6 @@ export function OrphanedScopeToggle({ initialShow }: OrphanedScopeToggleProps) {
     >
       <UserX className="h-3.5 w-3.5 shrink-0" />
       {show ? "Incl. usuarios eliminados" : "Excl. usuarios eliminados"}
-    </button>
+    </Button>
   )
 }

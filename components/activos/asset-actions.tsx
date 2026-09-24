@@ -465,7 +465,7 @@ export function AssetActions({
               </div>
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={sellDate} onChange={(e) => setSellDate(e.target.value)} /></div>
-            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar venta</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar venta</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -483,7 +483,7 @@ export function AssetActions({
               <Label className="text-xs">Cripto destino</Label>
               <div className="flex gap-2">
                 <Input value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchCoin() } }} placeholder="bitcoin, eth…" />
-                <Button type="button" variant="outline" size="icon" aria-label="Buscar moneda" onClick={searchCoin} disabled={searching}>
+                <Button pending={searching} type="button" variant="outline" size="icon" aria-label="Buscar moneda" onClick={searchCoin} disabled={searching}>
                   {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>
@@ -503,7 +503,7 @@ export function AssetActions({
               <Label className="text-xs">Cantidad recibida</Label>
               <Input type="number" step="0.00000001" min="0" value={swapQtyTo} onChange={(e) => setSwapQtyTo(e.target.value)} required />
             </div>
-            <DialogFooter><Button type="submit" disabled={busy || !swapCoin} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar swap</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy || !swapCoin} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar swap</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -532,7 +532,7 @@ export function AssetActions({
               </Select>
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={moveDate} onChange={(e) => setMoveDate(e.target.value)} /></div>
-            <DialogFooter><Button type="submit" disabled={busy || !moveTarget} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Mover activo</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy || !moveTarget} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Mover activo</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -559,7 +559,7 @@ export function AssetActions({
                 </div>
               </div>
             )}
-            <DialogFooter><Button type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -606,7 +606,7 @@ export function AssetActions({
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={buyDate} onChange={(e) => setBuyDate(e.target.value)} /></div>
             <DialogFooter>
-              <Button type="submit" disabled={busy || buyOverBudget} className="gap-2">
+              <Button pending={busy} type="submit" disabled={busy || buyOverBudget} className="gap-2">
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar compra
               </Button>
             </DialogFooter>
@@ -675,7 +675,7 @@ export function AssetActions({
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} /></div>
             <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={expenseNotes} onChange={(e) => setExpenseNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
-            <DialogFooter><Button type="submit" disabled={busy || !expenseCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar gasto</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy || !expenseCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar gasto</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -741,7 +741,7 @@ export function AssetActions({
             </div>
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={incomeDate} onChange={(e) => setIncomeDate(e.target.value)} /></div>
             <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={incomeNotes} onChange={(e) => setIncomeNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
-            <DialogFooter><Button type="submit" disabled={busy || !incomeCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar ingreso</Button></DialogFooter>
+            <DialogFooter><Button pending={busy} type="submit" disabled={busy || !incomeCategoryId} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar ingreso</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

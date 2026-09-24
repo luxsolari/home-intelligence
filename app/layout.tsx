@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
+import { ButtonFeedback } from "@/components/ui/button-feedback"
 import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"
 import { VersionChecker } from "@/components/layout/version-checker"
 import { SiteBackdrop } from "@/components/layout/site-backdrop"
@@ -70,6 +71,7 @@ export default function RootLayout({
       </head>
       <body className={`${spaceGrotesk.variable} ${spaceMono.variable} ${zillaSlab.variable} font-sans antialiased`}>
         <ThemeProvider>
+          <ButtonFeedback />
           <SiteBackdrop />
           <div className="relative z-10 min-h-screen">{children}</div>
           <Toaster />

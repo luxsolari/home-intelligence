@@ -227,7 +227,7 @@ export function CarteraDetailClient({
               openingUsd={summary.cash_usd}
               trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
             />
-            <Button
+            <Button pending={statusLoading}
               variant="ghost"
               size="sm"
               className="gap-2"
