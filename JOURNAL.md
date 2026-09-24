@@ -1,5 +1,12 @@
 # Journal
 
+## 2026-09-24 — Prepare 0.35.0 for button feedback
+
+- Lux asked whether the broad new button behavior should bump the version. Chose 0.35.0 as a minor user-visible feature rather than 0.34.1 as a narrow patch. `package.json`, `APP_VERSION`, the first public `CHANGELOG` entry, and the closed developer changelog section now agree; a fresh empty `[Unreleased]` remains above.
+- Moved the public button note from the temporary "En preparación" section into the dated 0.35.0 entry and removed that now-empty mechanism. The release is prepared on the PR branch against `develop`; `main` has not been changed. If publication happens after 2026-09-24, the release date must be corrected before promotion to `main`.
+- Verified: version consistency check, TypeScript, ESLint, date contract, all 247 Vitest tests, and production build passed. Production `/about` at 1280 px and 375 px showed v0.35.0, "Señal de Vida", and the button entry, with no duplicate upcoming section, overflow, or browser page errors. No migration is in the PR.
+- Files that matter: `package.json`, `lib/changelog.ts`, `CHANGELOG.md`, `app/about/page.tsx`, and `docs/11-release-notes.md`.
+
 ## 2026-09-24 — User-facing pending-button note stays unreleased
 
 - Added the button feedback change to `UNRELEASED_CHANGES` in `lib/changelog.ts` and displayed it in a separate "En preparación" section on `/about`. `APP_VERSION` and the dated release history remain at 0.34.0; the stats now say "Cambios publicados" so they do not imply the upcoming item was released.

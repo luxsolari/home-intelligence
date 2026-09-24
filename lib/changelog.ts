@@ -12,21 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.34.0";
+export const APP_VERSION = "0.35.0";
 
 export const APP_NAME = "Home Intelligence";
 
-// Move these entries into the next CHANGELOG version when the release ships.
-export const UNRELEASED_CHANGES: ChangelogChange[] = [
-  {
-    type: "improved",
-    title: "Los botones muestran que la aplicación sigue trabajando",
-    description:
-      "Después de pulsar un botón aparece un indicador giratorio y se bloquean las pulsaciones repetidas. En las operaciones que tardan, el indicador permanece hasta que terminan.",
-  },
-];
-
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.35.0",
+    date: "2026-09-24",
+    title: "Señal de Vida",
+    description:
+      "La aplicación ahora muestra cuándo está trabajando para que una espera no se confunda con una pantalla trabada.",
+    changes: [
+      {
+        type: "improved",
+        title: "Los botones muestran que la aplicación sigue trabajando",
+        description:
+          "Después de pulsar un botón aparece un indicador giratorio y se bloquean las pulsaciones repetidas. En las operaciones que tardan, el indicador permanece hasta que terminan.",
+      },
+    ],
+  },
   {
     version: "0.34.0",
     date: "2026-09-23",

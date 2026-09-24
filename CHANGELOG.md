@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-09-24
+
 ### Changed
+- Los botones interactivos muestran un indicador giratorio centrado y bloquean pulsaciones repetidas al activarse. El indicador conserva el tamaño del control: aparece brevemente en acciones instantáneas y permanece hasta que terminan las operaciones asíncronas. Gira también cuando el sistema tiene activado movimiento reducido.
 - **`docs/TECHNICAL_DEBT.md` now opens with a status board.** Seven entries and ~700 lines with no index: the state of the board was only readable by scanning every heading. The table gives each entry its status and its named fix, and states what *RESOLVED* means in this document — behaviour fixed **and** verified with the evidence in the entry, not merely merged.
 - **TD-006's heading contradicted its own body and is corrected.** It read "one live and unmitigated"; the blog write vector was closed in three layers on 2026-09-22 and the body already recorded that. It now reads "sharing unchanged, both exposures bounded", with a note saying what changed and when, because a heading is what someone scanning actually reads. The entry stays open: one project is still one auth realm.
 - **TD-007 now names a fix per item** instead of closing on a paragraph of "when to pick this up". Four fixes, each written to be picked up without re-deriving the reasoning: build `reactivateUser` (with the `getAllProfiles` filter named as the blocker to hit first); the burned address is subsumed by that rather than fixed separately; the retained email is held pending a decision because scrubbing it *conflicts* with reactivation; the avatar file is a Storage API call with no conflict attached, flagged to do alongside reactivation since a public bucket plus a delete-incapable code path makes the first such deactivation permanent; and the signup error gets its own message, better still caught at invite-mint time.
-
-### Fixed
-- Los botones interactivos muestran un indicador giratorio centrado y bloquean pulsaciones repetidas al activarse. El indicador conserva el tamaño del control: aparece brevemente en acciones instantáneas y permanece hasta que terminan las operaciones asíncronas. Gira también cuando el sistema tiene activado movimiento reducido.
 
 ## [0.34.0] - 2026-09-23
 

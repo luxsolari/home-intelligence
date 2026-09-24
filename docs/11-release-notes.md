@@ -36,8 +36,6 @@ El segmento `-HOTFIX` se **omite** cuando es cero — una release normal es `0.5
 
 Incrementar `APP_VERSION` con el esquema de 4 partes y agregar una nueva entrada al **inicio** del array `CHANGELOG`:
 
-Los cambios visibles para usuarios que se agregan en un PR van primero a `UNRELEASED_CHANGES`, que `/about` muestra como "En preparación" sin cambiar la versión actual. Al publicar, mover esas entradas a la nueva versión de `CHANGELOG` y dejar `UNRELEASED_CHANGES` vacío. No fecharlas ni presentarlas como publicadas antes de la release.
-
 ```ts
 export const APP_VERSION = "0.5.0"   // ← incrementar (4-part: MAJOR.MINOR.PATCH o MAJOR.MINOR.PATCH-HOTFIX)
 
