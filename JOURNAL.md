@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-24 — Promote 0.35.1 and backport the release
+
+- PR #159 merged to `main` as `5241c6f`; PR #160 backported the release merge to `develop` as `13118d58`.
+- Both production Vercel deployments reached `READY`, with both checks green. The demo `/about` route returned 200 and showed v0.35.1. The household route fetch hit Vercel's 429 security checkpoint, so that route was not verified over HTTP.
+- Both Supabase migrations were applied to the household and shared demo/blog projects through the integration. The household ledger records the Home Intelligence migration versions; the shared project keeps its blog-only ledger. Privilege queries confirm anonymous investment writes are denied and authenticated entrypoints remain granted.
+- Still open: authenticated investment RPC writes and the member deletion flow were not exercised end to end. Supabase advisors continue to report unrelated existing public functions and mutable search paths outside this change.
+- Files that matter: `CHANGELOG.md`, `JOURNAL.md`, `lib/changelog.ts`, `supabase/migrations/20260924000001_investment_delete_permissions.sql`, `supabase/migrations/20260925001508_revoke_anon_investment_rpc_execution.sql`.
+
 ## 2026-09-24 — Deny anonymous investment RPC execution
 
 - The Supabase security review found that `anon` retained direct execution grants on investment `SECURITY DEFINER` RPCs. A local rollback-only probe confirmed an anonymous asset insert through `_upsert_target_asset`, bypassing the guarded entrypoint.
