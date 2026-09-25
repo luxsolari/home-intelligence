@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Sparkles, Zap, Bug, Trash2, ArrowLeft, Calendar, Tag } from "lucide-react"
-import { CHANGELOG, UNRELEASED_CHANGES, APP_VERSION, APP_NAME, type ChangelogChange } from "@/lib/changelog"
+import { CHANGELOG, APP_VERSION, APP_NAME, type ChangelogChange } from "@/lib/changelog"
 import { cn } from "@/lib/utils"
 
 const TYPE_CONFIG: Record<
@@ -165,7 +165,7 @@ export default function AboutPage() {
               { label: "Última actualización", value: new Date(CHANGELOG[0].date + "T00:00:00").toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric" }) },
               { label: "Total de versiones", value: String(CHANGELOG.length) },
               {
-                label: "Cambios publicados",
+                label: "Cambios totales",
                 value: String(CHANGELOG.reduce((acc, v) => acc + v.changes.length, 0)),
               },
             ].map((stat) => (
@@ -176,20 +176,6 @@ export default function AboutPage() {
             ))}
           </div>
         </div>
-
-        {UNRELEASED_CHANGES.length > 0 && (
-          <section className="mb-12 grid gap-6 border-b pb-10 md:grid-cols-[200px_1fr]" aria-labelledby="unreleased-title">
-            <div className="md:text-right">
-              <h2 id="unreleased-title" className="font-mono text-lg font-bold tracking-tight">En preparación</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Próxima versión</p>
-            </div>
-            <div className="space-y-4 md:pl-8">
-              {UNRELEASED_CHANGES.map((change) => (
-                <ChangeItem key={change.title} change={change} />
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* Legend */}
         <div className="mb-10 flex flex-wrap gap-4">
