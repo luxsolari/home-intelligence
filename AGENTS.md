@@ -324,6 +324,13 @@ honours an adjacent `date-contract-allow: <reason>` comment.
   or a one-off merged directly — is backported by merging `main` into `develop`
   in the same sitting. Skipping it leaves `develop` missing a commit that `main`
   already has, and the next release silently reverts it.
+- **The public demo and the photography blog share one Supabase project.**
+  Before planning a fix or release, assess its effects on both applications'
+  database, Auth, Storage, RLS, functions, triggers, and API. Read
+  `supabase/demo/README.md` and `docs/05-database-migrations.md`. Do not run
+  this repository's `supabase db push` against that shared project or add Home
+  Intelligence migration versions to its `schema_migrations`; apply reviewed
+  SQL out of band and preserve the blog's migration ledger.
 - PRs require review
 
 ## Security Checklist
