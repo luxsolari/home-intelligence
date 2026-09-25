@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-24 — Deny anonymous investment RPC execution
+
+- The Supabase security review found that `anon` retained direct execution grants on investment `SECURITY DEFINER` RPCs. A local rollback-only probe confirmed an anonymous asset insert through `_upsert_target_asset`, bypassing the guarded entrypoint.
+- Migration `20260925001508_revoke_anon_investment_rpc_execution.sql` removes external access to internal helpers, denies `anon` on the investment mutation entrypoints, and retains `authenticated` and `service_role` access to those app entrypoints.
+- Verified locally: the migration applied; `has_function_privilege` confirms `anon` cannot execute any investment mutation RPC or internal helper, while `authenticated` retains entrypoint access. The pre-migration probe confirmed the anonymous write. An authenticated write through the guarded RPC was not verified: the combined SQL probe returned `unexpected EOF` and the debug attempt timed out.
+- Applied through the Supabase integration to the household and shared demo/blog projects. The household ledger records the exact migration version; the shared project keeps its separate blog migration history. Read-only privilege queries on both confirm no investment mutation RPC is executable by `anon`, all intended app entrypoints remain executable by `authenticated`, and internal helpers are private. Advisors still report unrelated existing functions with anonymous execution or mutable search paths; the investment RPCs are absent from the anonymous-execution findings.
+- Still open: push this migration and changelog update to the release PR, then merge after its checks pass. The browser-driven Server Action flow and authenticated database write were not exercised end to end.
+- Files that matter: `supabase/migrations/20260925001508_revoke_anon_investment_rpc_execution.sql`, `docs/02-architecture.md`, `CHANGELOG.md`.
+
 ## 2026-09-24 — Activos deletion honors own-record overrides
 
 - The settings image shows Romina has `allow` for her own records across the resource types. The cause was in the investment deletion routes: members were sent to `requestDeletion` unconditionally, while that helper did not resolve the own-record override.

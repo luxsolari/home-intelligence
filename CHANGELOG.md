@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.35.1] - 2026-09-24
 
+### Security
+
+- Los RPC internos del módulo de inversiones ya no aceptan llamadas anónimas; las funciones auxiliares quedan restringidas a sus RPC autorizados.
+
 ### Changed
 - Compacted older `JOURNAL.md` entries into one-line historical summaries while keeping the latest 15 detailed.
 
