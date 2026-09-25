@@ -26,6 +26,8 @@ supabase db reset
 
 `supabase db reset` recreates the local database and runs every file in `supabase/migrations/` in filename order.
 
+> **Shared demo/blog project:** the public demo and the photography blog use the same Supabase project. Database, Auth, Storage, RLS, function, trigger, and API changes can affect both applications, so include both in the impact review when planning a fix or release. Read [`supabase/demo/README.md`](../supabase/demo/README.md) before making remote changes. Do not run this repository's `supabase db push` against the shared project or add Home Intelligence versions to its `schema_migrations`; apply reviewed SQL out of band and keep the shared ledger blog-only.
+
 ### Production / remote project
 
 ```bash

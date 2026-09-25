@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-24 — Flag the shared demo/blog Supabase project
+
+- Added the shared-project warning to `AGENTS.md` and the remote-migration section of `docs/05-database-migrations.md`: the demo and photography blog share one Supabase project, so fixes and releases must account for both applications. The note also preserves the rule against pushing Home Intelligence migrations into the blog's migration ledger.
+- Added the corresponding developer-facing note under `[Unreleased]` in `CHANGELOG.md` before opening the PR.
+- Verified the details and existing out-of-band SQL guidance against `supabase/demo/README.md`; `git diff --check` passed. Documentation-only change; no application tests were run.
+- Still open: none.
+- Files that matter: `AGENTS.md`, `CHANGELOG.md`, `docs/05-database-migrations.md`, `supabase/demo/README.md`.
+
 ## 2026-09-24 — Promote 0.35.1 and backport the release
 
 - PR #159 merged to `main` as `5241c6f`; PR #160 backported the release merge to `develop` as `13118d58`.
