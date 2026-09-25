@@ -257,7 +257,10 @@ disponibles para usuarios autenticados; las escrituras requieren un rol con
 permiso y, cuando corresponde, que el registro pertenezca al autor. Las
 ediciones y eliminaciones propias pueden depender de `member_permissions`.
 El módulo de inversiones concentra las mutaciones en RPCs `SECURITY DEFINER`,
-que verifican el actor y la autorización antes de tocar sus tablas.
+que verifican el actor y la autorización antes de tocar sus tablas. Solo los
+RPCs de entrada están disponibles para usuarios autenticados; las funciones
+auxiliares permanecen privadas, y las llamadas anónimas no pueden ejecutar
+ninguna mutación de inversiones.
 
 ## Flujos de Datos
 

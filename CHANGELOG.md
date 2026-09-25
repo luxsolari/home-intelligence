@@ -12,11 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-09-24
+
+### Security
+
+- Los RPC internos del módulo de inversiones ya no aceptan llamadas anónimas; las funciones auxiliares quedan restringidas a sus RPC autorizados.
+
 ### Changed
 - Compacted older `JOURNAL.md` entries into one-line historical summaries while keeping the latest 15 detailed.
 
 ### Fixed
-- Las bajas de carteras, activos e inversiones duales ahora respetan el permiso efectivo de registros propios. `allow` ejecuta la eliminación autorizada; `request` conserva la aprobación del administrador y `block` la rechaza.
+- Las eliminaciones propias de posiciones, contratos duales cerrados y carteras de inversión ahora resuelven `member_permissions`: `allow` habilita el borrado directo, `request` conserva la aprobación y `block` rechaza la acción.
+- El borrado de una cartera limpia en una sola transacción sus transferencias, movimientos, contratos y posiciones; la conciliación inicial sigue eliminándose desde el trigger de la cuenta.
 
 ## [0.35.0] - 2026-09-24
 
@@ -974,7 +981,9 @@ actions. See `docs/16-investments-module-design.md` (removed in 0.31.1; it is in
 - Multi-user roles (Admin, Miembro, Espectador) with family-sharing model.
 - Privacy mode (CSS blur on sensitive values) and dark/light theme support.
 
-[Unreleased]: https://github.com/luxsolari/home-intelligence/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/luxsolari/home-intelligence/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/luxsolari/home-intelligence/compare/v0.35.0...v0.35.1
+[0.35.0]: https://github.com/luxsolari/home-intelligence/compare/v0.34.0...v0.35.0
 [0.5.1]: https://github.com/luxsolari/home-intelligence/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/luxsolari/home-intelligence/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/luxsolari/home-intelligence/compare/v0.4.2...v0.4.3
