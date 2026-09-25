@@ -201,12 +201,12 @@ function DualInvestmentSummary({
 
 interface DualInvestmentClosedRowProps {
   dualInvestment: DualInvestment
-  isAdmin: boolean
   canMutate: boolean
+  canDeleteDirectly: boolean
 }
 
 /** Fila de solo lectura para contratos liquidados/cancelados, con detalle expandible y eliminación. */
-export function DualInvestmentClosedRow({ dualInvestment: di, isAdmin, canMutate }: DualInvestmentClosedRowProps) {
+export function DualInvestmentClosedRow({ dualInvestment: di, canMutate, canDeleteDirectly }: DualInvestmentClosedRowProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [detailOpen, setDetailOpen] = useState(false)
@@ -266,20 +266,20 @@ export function DualInvestmentClosedRow({ dualInvestment: di, isAdmin, canMutate
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
-                    <Trash2 className="h-4 w-4" /> {isAdmin ? "Eliminar" : "Solicitar eliminación"}
+                    <Trash2 className="h-4 w-4" /> {canDeleteDirectly ? "Eliminar" : "Solicitar eliminación"}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{isAdmin ? "¿Eliminar registro?" : "¿Solicitar eliminación?"}</AlertDialogTitle>
+                    <AlertDialogTitle>{canDeleteDirectly ? "¿Eliminar registro?" : "¿Solicitar eliminación?"}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {isAdmin ? "Se eliminará este contrato liquidado del historial." : "Se enviará una solicitud al administrador."}
+                      {canDeleteDirectly ? "Se eliminará este contrato liquidado del historial." : "Se enviará una solicitud al administrador."}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDelete} disabled={busy} className="gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      {busy && <Loader2 className="h-4 w-4 animate-spin" />} {isAdmin ? "Eliminar" : "Enviar solicitud"}
+                      {busy && <Loader2 className="h-4 w-4 animate-spin" />} {canDeleteDirectly ? "Eliminar" : "Enviar solicitud"}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>

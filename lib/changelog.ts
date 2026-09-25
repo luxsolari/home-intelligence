@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.35.0";
+export const APP_VERSION = "0.35.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.35.1",
+    date: "2026-09-24",
+    title: "Permiso Propio",
+    description:
+      "Los permisos individuales para eliminar carteras y activos ahora se respetan también en el módulo Activos.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Las excepciones para eliminar registros propios se respetan en Activos",
+        description:
+          "Cuando el administrador permite a un integrante eliminar sus propias posiciones, carteras o inversiones duales cerradas, puede hacerlo directamente. Si la regla exige aprobación o bloquea la eliminación, esa decisión se mantiene.",
+      },
+    ],
+  },
   {
     version: "0.35.0",
     date: "2026-09-24",

@@ -282,20 +282,55 @@ export async function resolveDeletion(
           return { success: false, error: "Este contrato tiene un ciclo posterior; eliminá ese primero" }
         }
       }
-      // Actually perform the deletion
-      const tableByResource = {
-        transaction: "transactions",
-        subscription: "subscriptions",
-        category: "categories",
-        account: "accounts",
-        asset: "assets",
-        dual_investment: "dual_investments",
-      } as const
-      const table = tableByResource[request.resource_type as keyof typeof tableByResource]
-      if (!table) return { success: false, error: "Tipo de recurso no soportado" }
+      // Investment deletions keep using their authorization and cleanup RPCs,
+      // including when an admin approves a member's request.
+      let deleteError: { message: string } | null = null
+      if (request.resource_type === "asset") {
+        const result = await supabase.rpc("delete_investment_asset", {
+          p_asset_id: request.resource_id,
+        })
+        deleteError = result.error
+      } else if (request.resource_type === "dual_investment") {
+        const result = await supabase.rpc("delete_dual_investment", {
+          p_dual_investment_id: request.resource_id,
+        })
+        deleteError = result.error
+      } else if (request.resource_type === "account") {
+        const { data: account, error: accountError } = await supabase
+          .from("accounts")
+          .select("type")
+          .eq("id", request.resource_id)
+          .maybeSingle()
+        if (accountError) return { success: false, error: accountError.message }
 
-      const { error: deleteError } = await supabase.from(table).delete().eq("id", request.resource_id)
-      if (deleteError) throw deleteError
+        if (account?.type === "investment") {
+          const result = await supabase.rpc("delete_investment_account", {
+            p_account_id: request.resource_id,
+          })
+          deleteError = result.error
+        } else {
+          const result = await supabase.from("accounts").delete().eq("id", request.resource_id)
+          deleteError = result.error
+        }
+      } else {
+        let table: "transactions" | "subscriptions" | "categories"
+        switch (request.resource_type as string) {
+          case "transaction":
+            table = "transactions"
+            break
+          case "subscription":
+            table = "subscriptions"
+            break
+          case "category":
+            table = "categories"
+            break
+          default:
+            return { success: false, error: "Tipo de recurso no soportado" }
+        }
+        const result = await supabase.from(table).delete().eq("id", request.resource_id)
+        deleteError = result.error
+      }
+      if (deleteError) return { success: false, error: deleteError.message }
     }
 
     // Update the request status
@@ -314,6 +349,8 @@ export async function resolveDeletion(
     revalidatePath("/transacciones")
     revalidatePath("/suscripciones")
     revalidatePath("/cuentas")
+    revalidatePath("/activos")
+    revalidatePath("/activos/[id]", "page")
     revalidatePath("/balances")
     revalidatePath("/")
     return { success: true }

@@ -62,6 +62,8 @@ interface Props {
   currentUserId: string | null
   isAdmin: boolean
   isViewer: boolean
+  canDeleteOwnedAssetsDirectly: boolean
+  canDeleteCarteraDirectly: boolean
   valuationHistory: ValuationSnapshotPoint[]
   expenseCategories: Category[]
   incomeCategories: Category[]
@@ -73,6 +75,8 @@ export function CarteraDetailClient({
   currentUserId,
   isAdmin,
   isViewer,
+  canDeleteOwnedAssetsDirectly,
+  canDeleteCarteraDirectly,
   valuationHistory,
   expenseCategories,
   incomeCategories,
@@ -240,14 +244,14 @@ export function CarteraDetailClient({
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
-                  <Trash2 className="h-4 w-4" /> {isAdmin ? "Eliminar" : "Solicitar baja"}
+                  <Trash2 className="h-4 w-4" /> {canDeleteCarteraDirectly ? "Eliminar" : "Solicitar baja"}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{isAdmin ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
+                  <AlertDialogTitle>{canDeleteCarteraDirectly ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    {isAdmin
+                    {canDeleteCarteraDirectly
                       ? `Se eliminará "${account.name}" junto con sus posiciones, movimientos y depósitos/retiros asociados. Esta acción no se puede deshacer. Si querés conservar el historial, usá Cerrar en vez de Eliminar.`
                       : "Se enviará una solicitud de eliminación al administrador."}
                   </AlertDialogDescription>
@@ -256,7 +260,7 @@ export function CarteraDetailClient({
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
                   <AlertDialogAction onClick={handleDeleteCartera} disabled={deleting} className="gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90">
                     {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {isAdmin ? "Eliminar" : "Enviar solicitud"}
+                    {canDeleteCarteraDirectly ? "Eliminar" : "Enviar solicitud"}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -318,6 +322,7 @@ export function CarteraDetailClient({
           rate={rate}
           isAdmin={isAdmin}
           isViewer={isViewer}
+          canDeleteOwnedAssetsDirectly={canDeleteOwnedAssetsDirectly}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
           onSelect={setSelected}
@@ -367,8 +372,12 @@ export function CarteraDetailClient({
               <DualInvestmentClosedRow
                 key={di.id}
                 dualInvestment={di}
-                isAdmin={isAdmin}
-                canMutate={isAdmin || (currentUserId != null && di.created_by === currentUserId)}
+                canMutate={isAdmin || (currentUserId != null && di.source_asset?.created_by === currentUserId)}
+                canDeleteDirectly={isAdmin || (
+                  canDeleteOwnedAssetsDirectly
+                  && currentUserId != null
+                  && di.source_asset?.created_by === currentUserId
+                )}
               />
             ))}
           </div>

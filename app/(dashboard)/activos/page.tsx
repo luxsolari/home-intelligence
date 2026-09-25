@@ -4,6 +4,8 @@ import { AlertCircle } from "lucide-react"
 import { getInvestmentOverview, getPortfolioValuationHistory } from "@/lib/actions/investments"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getMemberPermissions } from "@/lib/actions/member-permissions"
+import { resolveEditMode } from "@/lib/permission-utils"
 import { getCategories } from "@/lib/actions/categories"
 import { ActivosClient } from "@/components/activos/activos-client"
 import { CarteraForm } from "@/components/activos/cartera-form"
@@ -11,17 +13,22 @@ import { AssetForm } from "@/components/activos/asset-form"
 import type { Account } from "@/lib/types"
 
 export default async function ActivosPage() {
-  const [overviewResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories] = await Promise.all([
+  const [overviewResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, permissionsResult] = await Promise.all([
     getInvestmentOverview(),
     getAccounts(),
     getCurrentProfile(),
     getPortfolioValuationHistory(),
     getCategories("expense"),
     getCategories("income"),
+    getMemberPermissions(),
   ])
 
   const isAdmin = profile?.role === "admin"
   const isViewer = profile?.role === "viewer"
+  const canDeleteOwnedAssetsDirectly = isAdmin || (
+    profile?.role === "member"
+    && resolveEditMode(profile.id, "asset", permissionsResult.data ?? []) === "allow"
+  )
   const accounts = (accountsResult.data ?? []) as Account[]
   const investmentAccounts = accounts.filter((a) => a.type === "investment")
 
@@ -59,6 +66,7 @@ export default async function ActivosPage() {
           currentUserId={profile?.id ?? null}
           isAdmin={isAdmin}
           isViewer={isViewer}
+          canDeleteOwnedAssetsDirectly={canDeleteOwnedAssetsDirectly}
           valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
