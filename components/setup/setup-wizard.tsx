@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select"
 import { Plus, Trash2, Loader2, ArrowLeft, ArrowRight, Check } from "lucide-react"
 import { completeSetup } from "@/lib/actions/setup"
-import { COMMON_TIMEZONES } from "@/lib/timezones"
+import { COMMON_TIMEZONES } from "@/lib/constants"
 import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
 import type { AccountType, CurrencyType } from "@/lib/types"
 

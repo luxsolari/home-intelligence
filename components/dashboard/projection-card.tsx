@@ -3,13 +3,13 @@
 import { useTransition } from "react"
 import { TrendingDown, CircleHelp, Loader2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import {
   buildProjectionConfigChips,
   resolveProjectionSplit,
   type ProjectionSplit,
-} from "@/lib/kpi-projection-display"
+} from "@/lib/projections"
 import { upsertSetting } from "@/lib/actions/settings"
 import type { ProjectionModel } from "@/lib/projections"
 

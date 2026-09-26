@@ -16,7 +16,7 @@ import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/lib/actions/pending-edits"
-import { matchesTransferCounterparty } from "@/lib/account-rules"
+import { matchesTransferCounterparty } from "@/lib/account-balance-utils"
 import { isInvestmentSystemTransactionCategory } from "@/lib/investment-transfer-utils"
 
 function getMonthYearFromDateString(dateStr: string) {

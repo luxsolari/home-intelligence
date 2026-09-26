@@ -5,8 +5,8 @@ import type { MonthlyBalance } from "@/lib/actions/balance"
 import type { Category } from "@/lib/types"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { computeRunningBalances } from "@/lib/cumulative-balance-utils"
-import type { CurrencyBalance } from "@/lib/cumulative-balance-utils"
+import { computeRunningBalances } from "@/lib/account-balance-utils"
+import type { CurrencyBalance } from "@/lib/account-balance-utils"
 
 interface MonthlyBalanceTableProps {
   months: MonthlyBalance[]

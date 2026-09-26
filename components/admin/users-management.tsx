@@ -4,8 +4,8 @@ import { useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
-import { RoleBadge } from "@/components/ui/role-badge"
+import { UserAvatarBadge } from "@/components/ui/identity-badges"
+import { RoleBadge } from "@/components/ui/identity-badges"
 import { updateUserRole, deactivateUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
 import { toast } from "@/lib/toast"
 import {
@@ -24,10 +24,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/dialog"
 import { Trash2, Loader2, Shield, Eye, Users, Search, KeyRound } from "lucide-react"
-import { InviteDialog } from "./invite-dialog"
-import { InvitesList } from "./invites-list"
+import { InviteDialog } from "./invitations"
+import { InvitesList } from "./invitations"
 import { OneTimeSecretPanel } from "./one-time-secret-panel"
 import {
   Dialog,

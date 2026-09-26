@@ -9,7 +9,7 @@ import { ArrowRight } from "lucide-react"
 import { cn, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
-import { getAccountTypeLabel } from "@/lib/account-labels"
+import { getAccountTypeLabel } from "@/lib/constants"
 import type { Account } from "@/lib/types"
 
 interface AccountDetailsModalProps {

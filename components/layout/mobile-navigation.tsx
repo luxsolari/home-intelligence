@@ -6,7 +6,7 @@ import { Menu } from "lucide-react"
 
 import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/dialog"
 import type { Profile } from "@/lib/actions/profiles"
 import type { AppEnvironment } from "@/lib/env"
 import type { DataScope } from "@/lib/types"

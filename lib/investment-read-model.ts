@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile } from "@/lib/actions/profiles"
-import { resolveInvestmentRates } from "@/lib/investment-rate-utils"
+import { resolveInvestmentRates } from "@/lib/asset-valuation-utils"
 import { computeAccountCash, isAssetLinkedCardMovement } from "@/lib/investment-transfer-utils"
 import {
   QUANTITY_ASSET_TYPES,

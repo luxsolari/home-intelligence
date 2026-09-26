@@ -6,7 +6,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
+import { getShowOrphanedRecords } from "@/lib/actions/data-scope"
 import { tokenizeSearch } from "@/lib/transaction-search"
 
 export async function getTransactions(params?: {

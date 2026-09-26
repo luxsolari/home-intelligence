@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { isOnboardingComplete } from "@/lib/actions/setup"
 import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/invites"
 import { logServerError } from "@/lib/server-error-utils"
 

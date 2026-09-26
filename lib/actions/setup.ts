@@ -5,7 +5,6 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getGlobalSetting, upsertGlobalSetting } from "@/lib/actions/settings"
 import { createAccount } from "@/lib/actions/accounts"
@@ -172,4 +171,17 @@ export async function completeSetup(
     logServerError("Exception completing setup:", err)
     return { success: false, error: "No se pudo completar la configuración" }
   }
+}
+
+export async function isOnboardingComplete(): Promise<boolean> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase.rpc('is_onboarding_complete')
+
+  if (error) {
+    logServerError("Error checking onboarding status:", error.message)
+    return false
+  }
+
+  return data as boolean
 }

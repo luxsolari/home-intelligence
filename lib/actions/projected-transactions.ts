@@ -14,7 +14,7 @@ import { getCurrentProfile } from "@/lib/actions/profiles"
 import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/lib/actions/transactions"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { getDataScope } from "@/lib/actions/data-scope"
-import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
+import { getShowOrphanedRecords } from "@/lib/actions/data-scope"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {

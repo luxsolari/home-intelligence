@@ -9,7 +9,7 @@ import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/ac
 import { getSetting } from "@/lib/actions/settings"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
-import { getAccountTypeLabel } from "@/lib/account-labels"
+import { getAccountTypeLabel } from "@/lib/constants"
 
 interface PageProps {
   params: Promise<{ id: string }>

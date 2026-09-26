@@ -20,7 +20,7 @@ import type { Category, TransactionType } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { Switch } from "@/components/ui/switch"
+import { Switch } from "@/components/ui/choice-controls"
 import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 

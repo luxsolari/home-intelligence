@@ -14,7 +14,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/dialog"
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"

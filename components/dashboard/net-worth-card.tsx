@@ -2,7 +2,7 @@
 
 import { CircleHelp, Landmark } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/popover"
 import type { NetWorthBreakdown } from "@/lib/net-worth-utils"
 
 interface NetWorthCardProps {

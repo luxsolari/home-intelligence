@@ -1,8 +1,8 @@
 import type { AssetType } from "@/lib/types"
-import type { RateKey } from "@/lib/investment-rate-utils"
+import type { RateKey } from "@/lib/asset-valuation-utils"
 
-export { rateValue, toArs, toUsd, pnl } from "@/lib/investment-rate-utils"
-export type { RateKey } from "@/lib/investment-rate-utils"
+export { rateValue, toArs, toUsd, pnl } from "@/lib/asset-valuation-utils"
+export type { RateKey } from "@/lib/asset-valuation-utils"
 
 // Etiquetas y estilos compartidos por el módulo de inversiones.
 

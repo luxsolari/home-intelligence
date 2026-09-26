@@ -22,10 +22,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/dialog"
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { AccountForm } from "./account-form"
-import { getAccountTypeLabel } from "@/lib/account-labels"
+import { getAccountTypeLabel } from "@/lib/constants"
 import { AccountDetailsModal } from "./account-details-modal"
 import { deleteAccount } from "@/lib/actions/accounts"
 import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"

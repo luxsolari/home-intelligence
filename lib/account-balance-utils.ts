@@ -1,4 +1,4 @@
-import type { Account, TransactionType } from "@/lib/types"
+import type { Account, AccountType, TransactionType } from "@/lib/types"
 
 export interface AccountBalanceTransaction {
   transaction_type: TransactionType
@@ -344,4 +344,74 @@ export function aggregateGlobalTotals(
   }
 
   return totals
+}
+
+export function getAccountTypeDefaults(type: AccountType): { impactsBalance: boolean } {
+  // Investment carteras and legacy backfill accounts are excluded from the
+  // global balance by default (like reservas/credit cards behaviourally).
+  return { impactsBalance: type !== "legacy" && type !== "investment" }
+}
+
+export function matchesRequiredAccountType(
+  accountType: AccountType,
+  requiredType: string | null | undefined,
+): boolean {
+  return !requiredType || accountType === requiredType
+}
+
+export function matchesTransferCounterparty(
+  accountType: AccountType,
+  specialEndpointType: string | null | undefined,
+): boolean {
+  // For directional transfers into/out of a special account type (savings
+  // reservas or investment carteras), the counterparty must NOT itself be that
+  // same type — that combination has its own dedicated category (e.g. "Transf.
+  // entre carteras" for cartera↔cartera). Everything else is allowed.
+  if (specialEndpointType === "savings" || specialEndpointType === "investment") {
+    return accountType !== specialEndpointType
+  }
+  return true
+}
+
+export function canConvertAccountType(
+  from: AccountType,
+  to: AccountType,
+): { allowed: boolean; reason?: string } {
+  if (from === to) return { allowed: true }
+  return { allowed: false, reason: "Esta conversión de tipo de cuenta no está permitida" }
+}
+
+export interface CurrencyBalance {
+  ars: number
+  usd_oficial: number
+  usd_crypto: number
+}
+
+export function computeNetBalance(totals: {
+  income: CurrencyBalance
+  expense: CurrencyBalance
+  transfer_deducting: CurrencyBalance
+}): CurrencyBalance {
+  return {
+    ars: totals.income.ars - totals.expense.ars - totals.transfer_deducting.ars,
+    usd_oficial: totals.income.usd_oficial - totals.expense.usd_oficial - totals.transfer_deducting.usd_oficial,
+    usd_crypto: totals.income.usd_crypto - totals.expense.usd_crypto - totals.transfer_deducting.usd_crypto,
+  }
+}
+
+export function computeRunningBalances(
+  carryIn: CurrencyBalance,
+  deltas: CurrencyBalance[],
+): CurrencyBalance[] {
+  const result: CurrencyBalance[] = []
+  let running = { ...carryIn }
+  for (const delta of deltas) {
+    running = {
+      ars: running.ars + delta.ars,
+      usd_oficial: running.usd_oficial + delta.usd_oficial,
+      usd_crypto: running.usd_crypto + delta.usd_crypto,
+    }
+    result.push({ ...running })
+  }
+  return result
 }

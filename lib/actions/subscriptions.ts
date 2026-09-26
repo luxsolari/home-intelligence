@@ -9,7 +9,7 @@ import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile, getProfileById } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
+import { getShowOrphanedRecords } from "@/lib/actions/data-scope"
 import { requestDeletion } from "@/lib/actions/pending-deletions"
 import { advancePeriod } from "@/lib/subscription-utils"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"

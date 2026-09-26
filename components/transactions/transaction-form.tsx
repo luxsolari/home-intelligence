@@ -25,7 +25,7 @@ import { AmountInput } from "@/components/ui/amount-input"
 import { CalendarClock } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
 import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
-import { matchesTransferCounterparty } from "@/lib/account-rules"
+import { matchesTransferCounterparty } from "@/lib/account-balance-utils"
 import { getUserSelectableTransactionCategories } from "@/lib/investment-transfer-utils"
 
 const RATE_LABELS: Record<string, string> = {

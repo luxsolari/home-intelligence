@@ -18,7 +18,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/dialog"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { cn, getSubscriptionStatusStyle, getUserBadgeStyle } from "@/lib/utils"
 import type { CSSProperties } from "react"

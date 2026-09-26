@@ -19,7 +19,7 @@ import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/server-error-utils"
 import type { Account, PermissionScope } from "@/lib/types"
-import { canConvertAccountType } from "@/lib/account-rules"
+import { canConvertAccountType } from "@/lib/account-balance-utils"
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(100, "El nombre es demasiado largo"),

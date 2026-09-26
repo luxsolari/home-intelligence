@@ -18,7 +18,7 @@ import {
   toDateOnlyStringFromDate,
   toTimeHHmmFromDate,
 } from "./date-utils"
-import { COMMON_TIMEZONES } from "./timezones"
+import { COMMON_TIMEZONES } from "./constants"
 
 describe("date-utils", () => {
   it("detects valid date-only strings", () => {

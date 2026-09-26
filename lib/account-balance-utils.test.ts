@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
-  aggregateGlobalTotals,
-  buildImpactsBalanceMap,
-  calculateAccountBalances,
-  calculateDayEndBalances,
-  getBalancePerimeterTransferFactor,
-  getCreditCardDebt,
-  getGlobalBalanceFactor,
+  aggregateGlobalTotals, buildImpactsBalanceMap, calculateAccountBalances,
+  calculateDayEndBalances, getBalancePerimeterTransferFactor, getCreditCardDebt,
+  getGlobalBalanceFactor, canConvertAccountType, getAccountTypeDefaults,
+  matchesRequiredAccountType, matchesTransferCounterparty, computeNetBalance,
+  computeRunningBalances,
 } from "./account-balance-utils"
 import type { Account } from "./types"
 
@@ -430,5 +428,104 @@ describe("aggregateGlobalTotals", () => {
 
     expect(totals.expense.ars).toBe(50_000)
     expect(totals.balance.ars).toBe(0)
+  })
+})
+
+describe("account rules", () => {
+  it("excludes only legacy accounts from the global balance", () => {
+    expect(getAccountTypeDefaults("bank").impactsBalance).toBe(true)
+    expect(getAccountTypeDefaults("savings").impactsBalance).toBe(true)
+    expect(getAccountTypeDefaults("cash").impactsBalance).toBe(true)
+    expect(getAccountTypeDefaults("legacy").impactsBalance).toBe(false)
+  })
+
+  it("matches explicit transfer endpoint account types", () => {
+    expect(matchesRequiredAccountType("savings", "savings")).toBe(true)
+    expect(matchesRequiredAccountType("bank", "savings")).toBe(false)
+    expect(matchesRequiredAccountType("bank", null)).toBe(true)
+  })
+
+  it("keeps savings transfer counterparties separate from savings accounts", () => {
+    expect(matchesTransferCounterparty("bank", "savings")).toBe(true)
+    expect(matchesTransferCounterparty("savings", "savings")).toBe(false)
+    expect(matchesTransferCounterparty("cash", null)).toBe(true)
+  })
+
+  it("gates investment carteras the same way as savings", () => {
+    expect(matchesTransferCounterparty("bank", "investment")).toBe(true)
+    expect(matchesTransferCounterparty("investment", "investment")).toBe(false)
+    expect(matchesTransferCounterparty("savings", "investment")).toBe(true)
+  })
+
+  it("treats investment as off the global balance by default", () => {
+    expect(getAccountTypeDefaults("investment").impactsBalance).toBe(false)
+  })
+
+  it("blocks account type conversions between different types", () => {
+    expect(canConvertAccountType("bank", "savings")).toEqual({
+      allowed: false,
+      reason: "Esta conversión de tipo de cuenta no está permitida",
+    })
+  })
+
+  it("allows same-type 'conversion' (no-op)", () => {
+    expect(canConvertAccountType("bank", "bank").allowed).toBe(true)
+    expect(canConvertAccountType("savings", "savings").allowed).toBe(true)
+  })
+})
+
+const zero = { ars: 0, usd_oficial: 0, usd_crypto: 0 }
+
+describe("computeNetBalance", () => {
+  it("returns zero when all inputs are zero", () => {
+    expect(computeNetBalance({ income: zero, expense: zero, transfer_deducting: zero })).toEqual(zero)
+  })
+
+  it("subtracts expense and transfer_deducting from income per currency", () => {
+    expect(
+      computeNetBalance({
+        income:               { ars: 100_000, usd_oficial: 500, usd_crypto: 200 },
+        expense:              { ars:  40_000, usd_oficial: 200, usd_crypto:  80 },
+        transfer_deducting:   { ars:  10_000, usd_oficial:  50, usd_crypto:  20 },
+      }),
+    ).toEqual({ ars: 50_000, usd_oficial: 250, usd_crypto: 100 })
+  })
+
+  it("returns negative values when expenses exceed income", () => {
+    expect(
+      computeNetBalance({
+        income:             { ars: 10_000, usd_oficial: 0, usd_crypto: 0 },
+        expense:            { ars: 15_000, usd_oficial: 0, usd_crypto: 0 },
+        transfer_deducting: zero,
+      }),
+    ).toEqual({ ars: -5_000, usd_oficial: 0, usd_crypto: 0 })
+  })
+})
+
+describe("computeRunningBalances", () => {
+  it("returns empty array for empty deltas", () => {
+    expect(computeRunningBalances(zero, [])).toEqual([])
+  })
+
+  it("starts from carryIn and accumulates each delta", () => {
+    const carryIn = { ars: 50_000, usd_oficial: 0, usd_crypto: 0 }
+    const deltas = [
+      { ars: 10_000, usd_oficial: 0, usd_crypto: 0 },
+      { ars: -5_000, usd_oficial: 0, usd_crypto: 0 },
+      { ars: 20_000, usd_oficial: 0, usd_crypto: 0 },
+    ]
+    expect(computeRunningBalances(carryIn, deltas)).toEqual([
+      { ars: 60_000, usd_oficial: 0, usd_crypto: 0 },
+      { ars: 55_000, usd_oficial: 0, usd_crypto: 0 },
+      { ars: 75_000, usd_oficial: 0, usd_crypto: 0 },
+    ])
+  })
+
+  it("handles multi-currency independently", () => {
+    const carryIn = { ars: 1_000, usd_oficial: 100, usd_crypto: 50 }
+    const deltas = [{ ars: -500, usd_oficial: 200, usd_crypto: -10 }]
+    expect(computeRunningBalances(carryIn, deltas)).toEqual([
+      { ars: 500, usd_oficial: 300, usd_crypto: 40 },
+    ])
   })
 })

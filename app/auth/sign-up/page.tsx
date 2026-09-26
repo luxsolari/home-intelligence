@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/theme"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { isOnboardingComplete } from "@/lib/actions/setup"
 import { APP_VERSION } from "@/lib/changelog"
 import { signup } from "./actions"
 

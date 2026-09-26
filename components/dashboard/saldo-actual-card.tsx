@@ -2,7 +2,7 @@
 
 import { Landmark, CircleHelp } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 

@@ -12,7 +12,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Slider } from "@/components/ui/slider"
+import { Slider } from "@/components/ui/choice-controls"
 import { ZoomIn } from "lucide-react"
 
 const OUTPUT_SIZE = 400

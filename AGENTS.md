@@ -1,13 +1,23 @@
 # Home Intelligence — agent entry point
 
 This public repository holds the application and deployable SQL. For work in
-Lux's local workspace, **read the private project references first** at
-`~/Documents/Obsidian/Personal/04-Programming-craft/Home-Intelligence/`:
-`Engineering/Agent-Working-Agreement.md`, `History/JOURNAL.md`, and the guide
-for the area being changed. The vault holds the technical changelog and
-operating procedures too. If that vault is unavailable, inspect source,
-tests, and migrations rather than assuming its contents. Shipped code and the
-applied database state take precedence over a stale note.
+Lux's local workspace, **read the private project references first**. Find the
+Obsidian `Personal/` vault by platform, then open
+`04-Programming-craft/Home-Intelligence/` inside it:
+
+- macOS: `~/Documents/Obsidian/Personal/` (verified).
+- Linux: `~/iCloud/Documents/Obsidian/Personal/` (verified on Lux's Linux
+  machine; check the current machine).
+- Windows: try `%USERPROFILE%\iCloudDrive\iCloud~md~obsidian\Personal\`,
+  but this older path is unverified. Locate the `Personal/` folder containing
+  `.obsidian/` if it is absent.
+
+Verify that the project folder contains `Engineering/Agent-Working-Agreement.md`
+and `History/JOURNAL.md`. Read those plus the guide for the area being changed.
+The vault also holds the technical changelog and operating procedures. If it
+is unavailable, inspect source, tests, and migrations rather than inventing
+its contents. Shipped code and applied database state take precedence over a
+stale note.
 
 Inspect `git status` before editing and preserve existing changes. This is
 the only agent entry point; do not create a copied `CLAUDE.md`. Application

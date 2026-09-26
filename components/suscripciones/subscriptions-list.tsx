@@ -23,8 +23,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/ui/dialog"
+import { Switch } from "@/components/ui/choice-controls"
 import { cn, getAlertBadgeStyle, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normalizeDateOnly } from "@/lib/date-utils"
 import { toMonthlyCost } from "@/lib/subscription-utils"

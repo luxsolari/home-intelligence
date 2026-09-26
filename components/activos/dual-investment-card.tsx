@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/dialog"
 import { toast } from "@/lib/toast"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { cancelDualInvestment, deleteDualInvestment, updateDualInvestment } from "@/lib/actions/investment-duals"

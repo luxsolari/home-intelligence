@@ -6,7 +6,7 @@ import { getHouseholdTimezone } from "@/lib/actions/settings"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { logServerError } from "@/lib/server-error-utils"
 import { addDaysToDateOnly, getDateOnlyInTZ } from "@/lib/date-utils"
-import { toArs, toUsd } from "@/lib/investment-rate-utils"
+import { toArs, toUsd } from "@/lib/asset-valuation-utils"
 import { deriveInvestmentData, emptyBuckets, getScopeUserId } from "@/lib/investment-read-model"
 import { getErrorMessage } from "@/lib/investment-access"
 import type {

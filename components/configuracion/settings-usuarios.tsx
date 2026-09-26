@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
-import { RoleBadge } from "@/components/ui/role-badge"
+import { UserAvatarBadge } from "@/components/ui/identity-badges"
+import { RoleBadge } from "@/components/ui/identity-badges"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatDateCompactAR } from "@/lib/utils"

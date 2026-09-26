@@ -1,22 +1,31 @@
 "use client"
 
-import type { ComponentType } from "react"
+import { useState, useTransition, type ComponentType } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   BarChart3, CalendarClock, CreditCard, DollarSign, Inbox, Info,
   LayoutDashboard, LineChart, Receipt, Settings, Shield, Wallet,
+  Users, User, UserX, LogOut, UserCircle, MoreVertical,
 } from "lucide-react"
-
 import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
-import type { Profile } from "@/lib/actions/profiles"
+import { Button } from "@/components/ui/button"
+import { UserAvatarBadge } from "@/components/ui/identity-badges"
+import { RoleBadge } from "@/components/ui/identity-badges"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { signOut, type Profile } from "@/lib/actions/profiles"
+import { setDataScope, setShowOrphanedRecords } from "@/lib/actions/data-scope"
 import { APP_NAME, APP_VERSION } from "@/lib/changelog"
 import { isDemoMode } from "@/lib/demo"
 import type { AppEnvironment } from "@/lib/env"
-import type { DataScope } from "@/lib/types"
+import type { DataScope, UserRole } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { DataScopeToggle, OrphanedScopeToggle } from "./scope-controls"
-import { SidebarUser } from "./sidebar-user"
 
 interface NavigationItem {
   name: string
@@ -217,5 +226,156 @@ export function Sidebar(props: SidebarProps) {
     <aside className="hidden h-screen w-64 shrink-0 border-r border-foreground bg-card dark:border-border/70 lg:block xl:w-72">
       <SidebarNavigation {...props} />
     </aside>
+  )
+}
+
+interface DataScopeToggleProps {
+  initialScope: DataScope
+}
+
+export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [scope, setScope] = useState<DataScope>(initialScope)
+
+  const handleToggle = (newScope: DataScope) => {
+    if (newScope === scope || isPending) return
+    setScope(newScope) // optimistic update
+    startTransition(async () => {
+      await setDataScope(newScope)
+      router.refresh()
+    })
+  }
+
+  return (
+    <div className="px-3 py-3">
+      <p className="tri-label mb-2 px-1">Vista de datos</p>
+      <div
+        className={cn(
+          "flex items-center border bg-muted/50 p-0.5 transition-opacity",
+          isPending && "opacity-60",
+        )}
+      >
+        <Button unstyled pending={isPending && scope === "all"}
+          type="button"
+          onClick={() => handleToggle("all")}
+          disabled={isPending}
+          className={cn(
+            "flex flex-1 items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium transition-colors",
+            scope === "all"
+              ? "bg-background text-foreground border border-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Users className="h-3 w-3" />
+          General
+        </Button>
+        <Button unstyled pending={isPending && scope === "mine"}
+          type="button"
+          onClick={() => handleToggle("mine")}
+          disabled={isPending}
+          className={cn(
+            "flex flex-1 items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium transition-colors",
+            scope === "mine"
+              ? "bg-background text-foreground border border-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <User className="h-3 w-3" />
+          Mis datos
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+interface OrphanedScopeToggleProps {
+  initialShow: boolean
+}
+
+export function OrphanedScopeToggle({ initialShow }: OrphanedScopeToggleProps) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [show, setShow] = useState(initialShow)
+
+  const handleToggle = () => {
+    if (isPending) return
+    const next = !show
+    setShow(next) // optimistic update
+    startTransition(async () => {
+      await setShowOrphanedRecords(next)
+      router.refresh()
+    })
+  }
+
+  return (
+    <Button unstyled pending={isPending}
+      type="button"
+      onClick={handleToggle}
+      disabled={isPending}
+      className={cn(
+        "flex w-full items-center gap-2 border-l-2 px-3 py-2 text-xs font-medium transition-colors",
+        show
+          ? "border-primary bg-primary/10 text-primary"
+          : "border-transparent text-muted-foreground hover:text-foreground",
+        isPending && "opacity-60",
+      )}
+    >
+      <UserX className="h-3.5 w-3.5 shrink-0" />
+      {show ? "Incl. usuarios eliminados" : "Excl. usuarios eliminados"}
+    </Button>
+  )
+}
+
+interface SidebarUserProps {
+  name: string
+  role: UserRole
+  avatarColor: string
+  avatarUrl?: string | null
+}
+
+export function SidebarUser({ name, role, avatarColor, avatarUrl }: SidebarUserProps) {
+  const [signingOut, setSigningOut] = useState(false)
+  const handleSignOut = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await signOut()
+      window.location.href = "/auth/login"
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  return (
+    <div className="border-t border-border px-3 py-4">
+      <div className="flex items-center gap-3 border-l-2 border-primary bg-muted/50 px-3 py-2">
+        <UserAvatarBadge name={name} color={avatarColor} avatarUrl={avatarUrl} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <RoleBadge role={role} size="sm" />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Abrir menú de usuario">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <Link href="/perfil" className="flex items-center gap-2">
+                <UserCircle className="h-4 w-4" />
+                Mi perfil
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={(event) => event.preventDefault()} onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className="text-expense">
+              <LogOut className="mr-2 h-4 w-4" />
+              Cerrar sesión
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
   )
 }

@@ -6,7 +6,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
+import { getShowOrphanedRecords } from "@/lib/actions/data-scope"
 import { aggregateGlobalTotals, buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 import { getGlobalSetting } from "@/lib/actions/settings"
 import {
@@ -16,7 +16,7 @@ import {
   type LargeAmountWindow,
   type LargeAmountMultiplier,
   type WindowAvg,
-} from "@/lib/large-amount-config"
+} from "@/lib/constants"
 
 export async function getMonthlyTotals(
   year: number,

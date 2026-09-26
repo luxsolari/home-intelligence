@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { isOnboardingComplete } from "@/lib/actions/setup"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getGlobalSetting } from "@/lib/actions/settings"
 import { SETUP_COMPLETED_KEY } from "@/lib/constants"
