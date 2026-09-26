@@ -185,6 +185,7 @@ A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financia
 - **accounts** - Bank/cash/investment accounts; `type='investment'` rows are the carteras behind `/activos`
 - **assets** - Positions held inside an investment account
 - **investment_movements** - Movement ledger per cartera (deposit/withdraw/buy/sell/expense/income/swap/…)
+- **investment_history_corrections** - Audit of applied cartera-history edits/deletions, including linked position and later-operation proposals
 - **investment_valuation_snapshots** - Daily cartera valuation history
 - **market_prices** - Synced stock/CEDEAR/FCI/bond prices in ARS
 - **dual_investments** - Dual investment (Sell High/Buy Low) contracts

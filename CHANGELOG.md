@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-09-26
+
+### Added
+
+- Las filas del historial de carteras ofrecen edición y eliminación para movimientos de efectivo, posiciones, swaps, movimientos entre carteras, revaluaciones e inversiones duales. Las transferencias comunes reutilizan el formulario de transacciones.
+- El RPC `correct_investment_movement` aplica el cambio del movimiento y las posiciones o contratos vinculados en una transacción, registra valores anteriores y propuestos en `investment_history_corrections`, y admite aprobación desde `pending_edits`.
+
+### Changed
+
+- Las correcciones vinculadas a posiciones requieren el estado actual corregido de cada posición y una confirmación explícita. El cierre transitivo de operaciones posteriores por posición, swap, movimiento entre carteras y contrato dual se revisa y actualiza en la misma transacción; una operación posterior omitida o modificada desde que se abrió el formulario rechaza todo el cambio.
+- El RPC rechaza valores numéricos especiales enviados directamente como texto, para que una llamada fuera del formulario no pueda registrar `NaN` o infinito en montos y posiciones.
+- La eliminación de contratos duales con liquidaciones o ciclos posteriores requiere eliminar explícitamente esas filas desde el historial antes de retirar el bloqueo o liquidación anterior; no hay borrado en cascada desde el editor.
+- La captura base del demo incorpora la nueva tabla de auditoría; al instalar el esquema en el proyecto compartido con el blog, se debe reinstalar la función de captura y volver a capturar una base limpia antes de publicar la interfaz.
+
 ## [0.36.1] - 2026-09-26
 
 ### Fixed

@@ -277,6 +277,25 @@ RPCs de entrada están disponibles para usuarios autenticados; las funciones
 auxiliares permanecen privadas, y las llamadas anónimas no pueden ejecutar
 ninguna mutación de inversiones.
 
+El historial de una cartera combina `investment_movements` y transferencias de
+`transactions`. Las transferencias comunes siguen el editor de transacciones;
+las operaciones internas se corrigen con `correct_investment_movement`, que
+actualiza en una sola transacción la fila histórica, las posiciones afectadas
+y, si corresponde, el contrato dual o la otra mitad de un movimiento entre
+carteras. El RPC exige el estado actual corregido de cada posición vinculada,
+rechaza versiones desactualizadas y conserva el antes y la propuesta en
+`investment_history_corrections`. Las solicitudes de integrantes pasan por
+`pending_edits` y el administrador ejecuta el mismo RPC al aprobarlas.
+`investment_movement_dependency_ids` recorre las operaciones posteriores
+vinculadas mediante posiciones, swaps, movimientos entre carteras y contratos
+duales. El RPC exige una propuesta revisada para cada una, comprueba sus
+versiones y las actualiza junto con el movimiento elegido y los valores
+actuales de todas las posiciones afectadas. Una dependencia omitida rechaza
+todo el cambio.
+La eliminación de un bloqueo o liquidación dual con un ciclo posterior exige
+eliminar antes las operaciones posteriores desde sus propias filas; la
+corrección no borra contratos posteriores en cascada.
+
 ## Flujos de Datos
 
 ### Flujo de Lectura (Optimista)

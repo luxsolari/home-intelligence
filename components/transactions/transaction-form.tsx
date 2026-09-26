@@ -90,7 +90,7 @@ interface TransactionFormProps {
   onOpenChange: (open: boolean) => void
   categories: Category[]
   accounts?: Account[]
-  transaction?: Transaction & { category: { id: string; name: string } | null }
+  transaction?: Omit<Transaction, "category"> & { category: { id: string; name: string } | null }
   customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
   mode?: "confirm-projection"
   exchangeRates?: ExchangeRate[]

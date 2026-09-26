@@ -18,6 +18,26 @@ Home Intelligence utiliza las siguientes tablas principales en Supabase PostgreS
 10. `pending_edits` - Solicitudes de edición
 11. `member_permissions` - Reglas de edición por recurso y usuario
 12. `invites` - Códigos de registro de un solo uso
+13. `investment_movements` - Historial de operaciones de las carteras
+14. `dual_investments` - Contratos de inversión dual
+15. `investment_history_corrections` - Auditoría de correcciones del historial
+
+### Correcciones del historial de inversiones
+
+`correct_investment_movement(movement_id, correction, request_id)` modifica o
+elimina un movimiento y concilia en la misma transacción sus posiciones, su par
+entre carteras y su contrato dual, cuando existen. Valida la identidad y los
+permisos del actor, la versión de las filas y los valores actuales corregidos
+de todas las posiciones vinculadas. `investment_movement_dependency_ids` obtiene
+las operaciones posteriores conectadas por swaps, pares entre carteras y
+contratos duales; el RPC exige revisar cada una y actualizarlas en el mismo
+cambio. Una dependencia omitida o desactualizada rechaza la operación. Graba el estado
+anterior y la propuesta en `investment_history_corrections`, una tabla con RLS
+de lectura para administradores y participantes de la corrección; los clientes
+no pueden escribirla directamente. `pending_edits` también acepta
+`investment_movement` para las solicitudes que requieren aprobación.
+Los contratos duales liquidados o encadenados se deshacen desde las filas
+posteriores antes de eliminar una fila anterior; el RPC no los borra en cascada.
 
 ## Cuentas financieras
 
