@@ -195,6 +195,11 @@ DECLARE
   v_requested_by uuid;
 BEGIN
   v_is_admin := public._assert_investment_rpc_actor(v_actor);
+  -- JSON numbers are finite, but a direct RPC caller can send special numeric
+  -- values as strings that PostgreSQL accepts when cast to numeric.
+  IF p_correction::text ~* '"[[:space:]]*[+-]?(nan|inf(inity)?)[[:space:]]*"' THEN
+    RAISE EXCEPTION 'Los importes y cantidades deben ser finitos';
+  END IF;
   IF v_action NOT IN ('edit', 'delete')
     OR jsonb_typeof(v_positions) IS DISTINCT FROM 'array'
     OR jsonb_typeof(v_linked) IS DISTINCT FROM 'array' THEN

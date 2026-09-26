@@ -1,5 +1,13 @@
 # Journal
 
+## 2026-09-26 — Integrar la corrección del resumen con el historial de carteras
+
+- PR #168 llegó a `develop` como `24a266e`. Se fusionó esa base en la rama de PR #167 y se conservaron las entradas 0.36.1 y 0.37.0 de ambos changelogs, con la versión final 0.37.0. La revisión detectó que el RPC admitía `NaN` o infinito enviados como cadenas directamente a PostgreSQL; ahora rechaza esos valores antes de escribir.
+- Verificado tras la integración: generación de tipos, TypeScript, ESLint, contrato de fechas, 255 pruebas Vitest, compilación de producción con webpack y `git diff --check`. Una prueba SQL local con `ROLLBACK` rechazó `NaN` y mantuvo el error habitual para un número finito y una fila inexistente. La base compartida del demo coincidía con su captura anterior en 13 tablas; su ledger sólo contenía migraciones del blog. La base del hogar tenía migraciones hasta `20260925001508`.
+- Abierto: aplicar la migración de 0.37.0 en ambas bases, volver a capturar el demo limpio, aprobar y fusionar PR #167, y promover `develop` a `main`.
+- Descartado: aceptar únicamente la validación Zod del formulario, porque el RPC autenticado también se puede invocar directamente.
+- Archivos principales: `supabase/migrations/20260926031155_investment_history_corrections.sql`, `CHANGELOG.md`, `lib/changelog.ts`, `JOURNAL.md`, `proxy.ts`.
+
 ## 2026-09-26 — Preparar la edición y eliminación del historial de carteras para 0.37.0
 
 - El historial de `/activos/[id]` ahora ofrece acciones sobre movimientos de inversión y transferencias comunes. Las transferencias comunes reutilizan su formulario de transacciones; las internas tienen una corrección acotada de monto, moneda, fecha y notas. Para movimientos de inversión, `correct_investment_movement` aplica el cambio de la fila elegida, las operaciones posteriores vinculadas, las posiciones actuales y los contratos correspondientes en una transacción, con versión optimista y auditoría. `investment_movement_dependency_ids` recorre swaps, pares entre carteras y contratos duales; la solicitud debe incluir y confirmar cada operación dependiente. Las solicitudes de integrantes usan `pending_edits` y el mismo RPC al aprobarse.
@@ -16,6 +24,15 @@
 - Los dos proyectos de Vercel llegaron a `READY` con el commit `0692e43` y no mostraron errores de ejecución desde la fusión. `/about` del demo respondió 200 y mostró 0.36.0; la ruta del hogar devolvió el control de seguridad 429, por lo que esa respuesta HTML no pudo comprobarse. GitHub informó la firma del merge como válida.
 - Abierto: no se verificó la vista autenticada del hogar tras el despliegue. No se aplicó SQL remoto: 0.36.0 no requería migraciones nuevas. El trabajo de edición del historial de carteras sigue en una rama separada para 0.37.0.
 - Archivos principales: `JOURNAL.md`, `package.json`, `lib/changelog.ts`, `CHANGELOG.md`; PR #166 y migraciones hasta `20260925001508`.
+
+## 2026-09-26 — Evitar cifras falsas en el resumen tras renovar la sesión
+
+- La captura mostraba la cotización usada como `$1` y los totales USD sumaban el importe ARS sin conversión. En la base del hogar había cotizaciones USD Cripto y Oficial válidas. En el minuto de un `GET /` que devolvió 200, los registros de Supabase mostraron 38 solicitudes de renovación de token (3 con 429) y Vercel registró errores `AuthApiError` por límite de peticiones. El origen exacto de cada consulta fallida no quedó registrado porque `getInvestmentRates` ignoraba su error; la relación entre la ráfaga de renovaciones y ese fallo es una inferencia respaldada por los registros y el código.
+- El proxy ahora renueva las cookies una vez antes de entregar la petición al render; los layouts siguen decidiendo el acceso. Las lecturas de preferencias usan `getCurrentUser`, memorizado por petición, en lugar de repetir `auth.getUser`. La consulta de cotizaciones ya no sustituye un error o una tasa ausente por `$1`; los snapshots del sistema usan el cliente administrativo para leer esas cotizaciones. Si falla una lectura financiera crítica, el resumen muestra un estado temporal con reintento en vez de cifras parciales. Se preparó 0.36.1 en ambas versiones y ambos changelogs.
+- Verificado: pruebas focalizadas de cookies, preferencias y cotizaciones; 254 pruebas Vitest, ESLint, contrato de fechas, TypeScript y build de producción con webpack pasaron. En el build servido localmente, `/auth/login` y `/about` respondieron 200, y `/` sin sesión redirigió a `/auth/login` con 307. `/about` generado contiene 0.36.1. `git diff --check` pasó.
+- Abierto: no se reprodujo en navegador una sesión autenticada vencida antes de desplegar; la verificación de ese caso en producción requiere observar una renovación posterior sin la ráfaga de solicitudes. No hubo migraciones ni cambios en las bases remotas.
+- Descartado: una cotización `$1` almacenada como causa; las filas vigentes tenían valores normales. Se conservó la autorización en los layouts en vez de convertir el proxy en un guardia de rutas.
+- Archivos principales: `proxy.ts`, `lib/actions/settings.ts`, `lib/actions/investments.ts`, `lib/investment-rate-utils.ts`, `app/(dashboard)/page.tsx`, `components/dashboard/dashboard-retry-button.tsx`, `lib/changelog.ts`, `CHANGELOG.md`, `AGENTS.md`, `docs/02-architecture.md`, `JOURNAL.md`.
 
 ## 2026-09-26 — Preparar la versión 0.36.0 en PR #165
 

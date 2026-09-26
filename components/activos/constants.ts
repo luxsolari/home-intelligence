@@ -52,7 +52,8 @@ export const RATE_LABELS: Record<RateKey, string> = {
 
 export function rateValue(rates: InvestmentRates, key: RateKey): number {
   const v = rates[key]
-  return v && v > 0 ? v : rates.oficial || 1
+  if (!Number.isFinite(v) || v <= 0) throw new Error("Cotización no disponible")
+  return v
 }
 
 /** Convierte un par (ARS, USD) a un total en USD usando el tipo de cambio (ARS por USD). */

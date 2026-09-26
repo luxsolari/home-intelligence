@@ -39,6 +39,21 @@ export const CHANGELOG: ChangelogVersion[] = [
     ],
   },
   {
+    version: "0.36.1",
+    date: "2026-09-26",
+    title: "Cifras Confiables",
+    description:
+      "El resumen evita mostrar importes engañosos si una cotización o un saldo no se pudo cargar.",
+    changes: [
+      {
+        type: "fixed",
+        title: "El patrimonio espera una cotización válida",
+        description:
+          "La sesión se actualiza antes de cargar los datos. Si una lectura necesaria falla, el resumen muestra un aviso para reintentar en lugar de calcular el patrimonio con una cotización de $1 o con saldos incompletos.",
+      },
+    ],
+  },
+  {
     version: "0.36.0",
     date: "2026-09-26",
     title: "Saldo a la Vista",

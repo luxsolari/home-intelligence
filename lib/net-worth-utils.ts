@@ -59,7 +59,10 @@ export function calculateLiquidNetWorthFromAccounts(accounts: NetWorthAccount[])
 }
 
 export function calculateNetWorthUsd(input: CalculateNetWorthInput): NetWorthBreakdown {
-  const rate = safeNumber(input.rate)
+  if (!Number.isFinite(input.rate) || input.rate <= 0) {
+    throw new Error("Cotización ARS/USD no disponible")
+  }
+  const rate = input.rate
   const liquidArs = safeNumber(input.liquid.ars)
   const liquidDirectUsd = safeNumber(input.liquid.usd)
   const investmentArs = safeNumber(input.investments.ars)

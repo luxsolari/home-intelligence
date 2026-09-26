@@ -22,8 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Las correcciones vinculadas a posiciones requieren el estado actual corregido de cada posición y una confirmación explícita. El cierre transitivo de operaciones posteriores por posición, swap, movimiento entre carteras y contrato dual se revisa y actualiza en la misma transacción; una operación posterior omitida o modificada desde que se abrió el formulario rechaza todo el cambio.
+- El RPC rechaza valores numéricos especiales enviados directamente como texto, para que una llamada fuera del formulario no pueda registrar `NaN` o infinito en montos y posiciones.
 - La eliminación de contratos duales con liquidaciones o ciclos posteriores requiere eliminar explícitamente esas filas desde el historial antes de retirar el bloqueo o liquidación anterior; no hay borrado en cascada desde el editor.
 - La captura base del demo incorpora la nueva tabla de auditoría; al instalar el esquema en el proyecto compartido con el blog, se debe reinstalar la función de captura y volver a capturar una base limpia antes de publicar la interfaz.
+
+## [0.36.1] - 2026-09-26
+
+### Fixed
+
+- El proxy actualiza una sesión Supabase vencida una vez antes del render y entrega las nuevas cookies a los componentes del servidor y al navegador; los layouts siguen resolviendo la autorización. Las lecturas de preferencias comparten el usuario memorizado por petición para reducir llamadas redundantes a Auth.
+- Las cotizaciones de inversiones ya no convierten ARS a USD con un valor inventado de $1 tras una consulta fallida o sin tasas válidas. El resumen muestra un estado temporal con reintento cuando falta una lectura financiera crítica, y los snapshots del sistema consultan cotizaciones con el cliente administrativo.
 
 ## [0.36.0] - 2026-09-26
 
