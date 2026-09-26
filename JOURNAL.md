@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-26 — Evitar cifras falsas en el resumen tras renovar la sesión
+
+- La captura mostraba la cotización usada como `$1` y los totales USD sumaban el importe ARS sin conversión. En la base del hogar había cotizaciones USD Cripto y Oficial válidas. En el minuto de un `GET /` que devolvió 200, los registros de Supabase mostraron 38 solicitudes de renovación de token (3 con 429) y Vercel registró errores `AuthApiError` por límite de peticiones. El origen exacto de cada consulta fallida no quedó registrado porque `getInvestmentRates` ignoraba su error; la relación entre la ráfaga de renovaciones y ese fallo es una inferencia respaldada por los registros y el código.
+- El proxy ahora renueva las cookies una vez antes de entregar la petición al render; los layouts siguen decidiendo el acceso. Las lecturas de preferencias usan `getCurrentUser`, memorizado por petición, en lugar de repetir `auth.getUser`. La consulta de cotizaciones ya no sustituye un error o una tasa ausente por `$1`; los snapshots del sistema usan el cliente administrativo para leer esas cotizaciones. Si falla una lectura financiera crítica, el resumen muestra un estado temporal con reintento en vez de cifras parciales. Se preparó 0.36.1 en ambas versiones y ambos changelogs.
+- Verificado: pruebas focalizadas de cookies, preferencias y cotizaciones; 254 pruebas Vitest, ESLint, contrato de fechas, TypeScript y build de producción con webpack pasaron. En el build servido localmente, `/auth/login` y `/about` respondieron 200, y `/` sin sesión redirigió a `/auth/login` con 307. `/about` generado contiene 0.36.1. `git diff --check` pasó.
+- Abierto: no se reprodujo en navegador una sesión autenticada vencida antes de desplegar; la verificación de ese caso en producción requiere observar una renovación posterior sin la ráfaga de solicitudes. No hubo migraciones ni cambios en las bases remotas.
+- Descartado: una cotización `$1` almacenada como causa; las filas vigentes tenían valores normales. Se conservó la autorización en los layouts en vez de convertir el proxy en un guardia de rutas.
+- Archivos principales: `proxy.ts`, `lib/actions/settings.ts`, `lib/actions/investments.ts`, `lib/investment-rate-utils.ts`, `app/(dashboard)/page.tsx`, `components/dashboard/dashboard-retry-button.tsx`, `lib/changelog.ts`, `CHANGELOG.md`, `AGENTS.md`, `docs/02-architecture.md`, `JOURNAL.md`.
+
 ## 2026-09-26 — Preparar la versión 0.36.0 en PR #165
 
 - PR #165 tenía la nota técnica en `CHANGELOG.md` pero omitía la versión y el changelog visible en `/about`. Se preparó 0.36.0 en `package.json`, `APP_VERSION`, la primera entrada pública y la sección fechada del changelog técnico, con un nuevo `[Unreleased]` vacío.

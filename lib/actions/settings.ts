@@ -3,14 +3,14 @@
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { Setting } from "@/lib/types"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile, getCurrentUser } from "@/lib/actions/profiles"
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { TIMEZONE_KEY } from "@/lib/constants"
 
 export async function getSetting(key: string): Promise<string | null> {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
 
   // First try to fetch from user overrides
   if (user) {
@@ -43,7 +43,7 @@ export async function getAllSettings(): Promise<Setting[]> {
   const { data: globalData } = await supabase.from("settings").select("*")
   const globals = globalData || []
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (user) {
     const { data: userData } = await supabase
       .from("user_settings")

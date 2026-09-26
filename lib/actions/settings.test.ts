@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Profile } from "./profiles"
-import { upsertMultipleGlobalSettings } from "./settings"
+import { getSetting, upsertMultipleGlobalSettings } from "./settings"
 
-const { upsertMock, fromMock, getCurrentProfileMock } = vi.hoisted(() => ({
+const { upsertMock, fromMock, getCurrentProfileMock, getCurrentUserMock } = vi.hoisted(() => ({
   upsertMock: vi.fn(),
   fromMock: vi.fn(),
   getCurrentProfileMock: vi.fn(),
+  getCurrentUserMock: vi.fn(),
 }))
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/actions/profiles", () => ({
   getCurrentProfile: getCurrentProfileMock,
+  getCurrentUser: getCurrentUserMock,
 }))
 
 vi.mock("next/cache", () => ({
@@ -40,12 +42,25 @@ const MEMBER_PROFILE: Profile = {
   role: "member",
 }
 
-describe("upsertMultipleGlobalSettings", () => {
+describe("settings actions", () => {
   beforeEach(() => {
     upsertMock.mockReset()
     fromMock.mockReset()
     fromMock.mockReturnValue({ upsert: upsertMock })
     getCurrentProfileMock.mockReset()
+    getCurrentUserMock.mockReset()
+  })
+
+  it("reads a personal setting through the request-cached user", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "admin-1" })
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { value: "normal" }, error: null })
+    fromMock.mockReturnValue({
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }),
+    })
+
+    expect(await getSetting("projection_sensitivity")).toBe("normal")
+    expect(getCurrentUserMock).toHaveBeenCalledOnce()
+    expect(fromMock).toHaveBeenCalledWith("user_settings")
   })
 
   it("writes every entry in a single upsert call when the caller is admin", async () => {

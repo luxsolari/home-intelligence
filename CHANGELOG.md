@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.1] - 2026-09-26
+
+### Fixed
+
+- El proxy actualiza una sesión Supabase vencida una vez antes del render y entrega las nuevas cookies a los componentes del servidor y al navegador; los layouts siguen resolviendo la autorización. Las lecturas de preferencias comparten el usuario memorizado por petición para reducir llamadas redundantes a Auth.
+- Las cotizaciones de inversiones ya no convierten ARS a USD con un valor inventado de $1 tras una consulta fallida o sin tasas válidas. El resumen muestra un estado temporal con reintento cuando falta una lectura financiera crítica, y los snapshots del sistema consultan cotizaciones con el cliente administrativo.
+
 ## [0.36.0] - 2026-09-26
 
 ### Added
