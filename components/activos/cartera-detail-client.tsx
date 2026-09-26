@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift, Landmark } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift, Landmark, MoreHorizontal } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,12 +32,14 @@ import { CarteraCardDialog } from "./cartera-card-dialog"
 import { CashFlowDialog } from "./cash-flow-dialog"
 import { ConversionDialog } from "./conversion-dialog"
 import { TransferBetweenDialog } from "./transfer-between-dialog"
+import { HistoryCorrectionDialog } from "./history-correction-dialog"
 import { OwnerBadge } from "./owner-badge"
 import { ValuationChart } from "./valuation-chart"
 import { getActiveInvestmentOperationAccounts } from "@/lib/investment-transfer-utils"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, Category, InvestmentAccountDetail, ValuationSnapshotPoint } from "@/lib/types"
+import type { Account, AssetView, Category, InvestmentAccountDetail, InvestmentHistoryEntry, ValuationSnapshotPoint } from "@/lib/types"
+import type { HistoryCorrectionAction } from "@/lib/investment-history-correction-types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -67,6 +70,7 @@ interface Props {
   valuationHistory: ValuationSnapshotPoint[]
   expenseCategories: Category[]
   incomeCategories: Category[]
+  transferCategories: Category[]
 }
 
 export function CarteraDetailClient({
@@ -80,6 +84,7 @@ export function CarteraDetailClient({
   valuationHistory,
   expenseCategories,
   incomeCategories,
+  transferCategories,
 }: Props) {
   const router = useRouter()
   const { toast } = useToast()
@@ -89,6 +94,7 @@ export function CarteraDetailClient({
     return saved === "crypto" || saved === "oficial" || saved === "mep" ? saved : "crypto"
   })
   const [selected, setSelected] = useState<AssetView | null>(null)
+  const [historyCorrection, setHistoryCorrection] = useState<{ entry: InvestmentHistoryEntry; action: HistoryCorrectionAction } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [statusLoading, setStatusLoading] = useState(false)
 
@@ -393,8 +399,8 @@ export function CarteraDetailClient({
               const amount = h.amount_usd !== 0 ? fmtUsd(h.amount_usd) : fmtArs(h.amount_ars)
               const positive = (h.amount_usd || h.amount_ars) >= 0
               return (
-                <div key={h.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                  <div>
+                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
                     <span className="font-medium">{HISTORY_LABELS[h.type] ?? h.type}</span>
                     {h.asset_name && <span className="privacy-sensitive text-muted-foreground"> · {h.asset_name}</span>}
                     {h.category_name && <span className="text-muted-foreground"> · {h.category_name}</span>}
@@ -403,6 +409,24 @@ export function CarteraDetailClient({
                   <div className="flex items-center gap-3">
                     <span className={`privacy-sensitive font-mono ${positive ? "text-income" : "text-foreground"}`}>{amount}</span>
                     <span className="text-xs text-muted-foreground">{formatDateOnlyCompactAR(h.date)}</span>
+                    {!isViewer && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${HISTORY_LABELS[h.type] ?? h.type}`}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setHistoryCorrection({ entry: h, action: "edit" })}>
+                            <Pencil className="mr-2 h-4 w-4" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setHistoryCorrection({ entry: h, action: "delete" })}>
+                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
                 </div>
               )
@@ -412,6 +436,19 @@ export function CarteraDetailClient({
       </div>
 
       <AssetDetailModal asset={selected} rate={rate} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
+      {historyCorrection && (
+        <HistoryCorrectionDialog
+          key={`${historyCorrection.entry.id}-${historyCorrection.action}`}
+          entry={historyCorrection.entry}
+          label={HISTORY_LABELS[historyCorrection.entry.type] ?? "Movimiento"}
+          action={historyCorrection.action}
+          open
+          onOpenChange={(open) => { if (!open) { setHistoryCorrection(null); router.refresh() } }}
+          categories={[...expenseCategories, ...incomeCategories]}
+          transferCategories={transferCategories}
+          accounts={accounts}
+        />
+      )}
     </div>
   )
 }

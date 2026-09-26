@@ -16,9 +16,11 @@ import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/dat
 import {
   buildInvestmentTransferMetadata,
   computeAccountCash,
+  INVESTMENT_CATEGORY_IDS,
   isAssetLinkedCardMovement,
 } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
+import { resolveInvestmentRates } from "@/lib/investment-rate-utils"
 import { toArs, toUsd } from "@/components/activos/constants"
 import {
   QUANTITY_ASSET_TYPES,
@@ -47,13 +49,6 @@ import type {
   PermissionScope,
   ValuationSnapshotPoint,
 } from "@/lib/types"
-
-// Categorías de sistema para transferencias de inversión (migración 20260629000000)
-const INVESTMENT_CATEGORY = {
-  deposit: "00000000-0000-0000-0000-000000000010", // Transf. a Cta. Inversión
-  withdraw: "00000000-0000-0000-0000-000000000011", // Transf. desde Cta. Inversión
-  between: "00000000-0000-0000-0000-000000000012", // Transf. entre carteras
-} as const
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -221,27 +216,18 @@ async function ensurePatrimonioAccount(userId: string): Promise<void> {
 // ─── FX & prices ─────────────────────────────────────────────────────────────
 
 /** ARS-per-USD rates (sell side) for client-side display normalization. */
-async function getInvestmentRates(): Promise<InvestmentRates> {
-  const supabase = await createClient()
-  const { data } = await supabase
+async function getInvestmentRates(useAdmin = false): Promise<InvestmentRates> {
+  const supabase = useAdmin ? createAdminClient() : await createClient()
+  const { data, error } = await supabase
     .from("exchange_rates")
     .select("rate_type, buy_rate, sell_rate, recorded_at, created_at")
     .order("recorded_at", { ascending: false })
     .order("created_at", { ascending: false })
 
-  const latest = new Map<string, ExchangeRate>()
-  for (const row of (data ?? []) as ExchangeRate[]) {
-    if (!latest.has(row.rate_type)) latest.set(row.rate_type, row)
-  }
-  const pick = (type: string): number => {
-    const r = latest.get(type)
-    const v = Number(r?.sell_rate ?? r?.buy_rate ?? 0)
-    return v > 0 ? v : 0
-  }
-  const oficial = pick("usd_oficial") || 1
-  const crypto = pick("usd_crypto") || oficial
-  const mep = pick("usd_mep") || oficial
-  return { oficial, crypto, mep }
+  if (error) throw error
+  const rates = resolveInvestmentRates((data ?? []) as ExchangeRate[])
+  if (!rates) throw new Error("No hay cotizaciones válidas de USD Oficial y Cripto")
+  return rates
 }
 
 type CryptoPriceMaps = {
@@ -551,7 +537,7 @@ async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<D
     dualClosedByAccount.set(account.id, [])
   }
 
-  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps(), getInvestmentRates()])
+  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps(), getInvestmentRates(options?.useAdmin)])
 
   if (accountIds.length === 0) {
     return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }
@@ -693,6 +679,7 @@ export async function getInvestmentOverview(): Promise<{
   error?: string
 }> {
   try {
+    if (!(await getCurrentProfile())) return { success: false, error: "No autenticado" }
     const derived = await deriveInvestmentData()
     if ("error" in derived) return { success: false, error: derived.error }
 
@@ -1065,7 +1052,7 @@ export async function depositToInvestment(
 
     const result = await createTransferTransaction({
       operation: "deposit",
-      categoryId: INVESTMENT_CATEGORY.deposit,
+      categoryId: INVESTMENT_CATEGORY_IDS.deposit,
       originId: parsed.data.counterpartyAccountId,
       destinationId: parsed.data.investmentAccountId,
       currency: parsed.data.currency,
@@ -1104,7 +1091,7 @@ export async function withdrawFromInvestment(
 
     const result = await createTransferTransaction({
       operation: "withdraw",
-      categoryId: INVESTMENT_CATEGORY.withdraw,
+      categoryId: INVESTMENT_CATEGORY_IDS.withdraw,
       originId: parsed.data.investmentAccountId,
       destinationId: parsed.data.counterpartyAccountId,
       currency: parsed.data.currency,
@@ -1259,7 +1246,7 @@ export async function transferBetweenInvestmentAccounts(
     // Categoría "Transf. entre carteras" (links origen y destino = investment).
     const result = await createTransferTransaction({
       operation: "between",
-      categoryId: INVESTMENT_CATEGORY.between,
+      categoryId: INVESTMENT_CATEGORY_IDS.between,
       originId: d.fromAccountId,
       destinationId: d.toAccountId,
       currency: d.currency,

@@ -1,4 +1,6 @@
 import { Header } from "@/components/layout/header"
+import { Card } from "@/components/ui/card"
+import { DashboardRetryButton } from "@/components/dashboard/dashboard-retry-button"
 import { KPICards } from "@/components/dashboard/kpi-cards"
 import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
@@ -326,6 +328,23 @@ function buildCryptoSparklineByCoin(history: CryptoPrice[], cutoffIso: string | 
 
 const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
+function DashboardUnavailable() {
+  return (
+    <div className="flex flex-col">
+      <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
+      <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
+        <Card role="alert" className="space-y-3 p-6">
+          <h2 className="font-display text-lg font-semibold">No pudimos cargar el resumen</h2>
+          <p className="text-sm text-muted-foreground">
+            Faltan datos necesarios para calcular cifras confiables. Reintentá para ver el resumen completo.
+          </p>
+          <DashboardRetryButton />
+        </Card>
+      </div>
+    </div>
+  )
+}
+
 export default async function DashboardPage() {
   const userTimezoneSetting = await getSetting("user_timezone")
   const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
@@ -388,6 +407,16 @@ export default async function DashboardPage() {
     getInvestmentOverview(),
     getUpcomingMilestones({ limit: 6 }),
   ])
+
+  const investmentOverview = investmentOverviewResult.success ? investmentOverviewResult.data : null
+  if (
+    !currentMonthTotals || !lastMonthTotals || !scheduledMonthTotals || !yearlyTotals
+    || !accountsResult.success || !cumulativeResult.success || !cumulativeResult.data
+    || !initialExchangeRatesResult.success || !investmentOverview
+    || !Number.isFinite(investmentOverview.rates.crypto) || investmentOverview.rates.crypto <= 0
+  ) {
+    return <DashboardUnavailable />
+  }
 
   const exchangeRatesResult = initialExchangeRatesResult
 
@@ -521,16 +550,15 @@ export default async function DashboardPage() {
   const cumulativeBalance = cumulativeResult.success && cumulativeResult.data
     ? cumulativeResult.data
     : null
-  const investmentOverview = investmentOverviewResult.success ? investmentOverviewResult.data : null
-  const investmentTotal = investmentOverview?.total
+  const investmentTotal = investmentOverview.total
   const liquidNetWorth = calculateLiquidNetWorthFromAccounts(dashboardAccounts)
   const netWorthBreakdown = calculateNetWorthUsd({
     liquid: liquidNetWorth,
     investments: {
-      ars: (investmentTotal?.cash_ars ?? 0) + (investmentTotal?.value_ars ?? 0),
-      usd: (investmentTotal?.cash_usd ?? 0) + (investmentTotal?.value_usd ?? 0),
+      ars: investmentTotal.cash_ars + investmentTotal.value_ars,
+      usd: investmentTotal.cash_usd + investmentTotal.value_usd,
     },
-    rate: investmentOverview?.rates.crypto || 1,
+    rate: investmentOverview.rates.crypto,
   })
 
   // SaldoActualCard muestra el saldo acumulado vivo (cumulativeBalance, incluye todo hasta hoy)

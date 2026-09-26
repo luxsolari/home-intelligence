@@ -95,7 +95,7 @@ public/         # Static assets served from the root (icons, backdrops)
 scripts/        # Dev tooling, invoked through package.json
 supabase/       # CLI config and timestamp-named migrations
 docs/           # Documentation — docs/README.md indexes it
-proxy.ts        # Next.js 16's middleware. Deliberately a pass-through; see Auth Guards
+proxy.ts        # Next.js 16's middleware. Refreshes session cookies; see Auth Guards
 ```
 
 ## Architecture Patterns
@@ -133,8 +133,8 @@ No Redux/Zustand. Use:
 - URL params as source of truth for filters
 - React Context for cross-cutting concerns (timezone)
 
-### Auth Guards (No Middleware)
-There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) is a deliberate no-op pass-through: it matches all non-asset routes but only returns `NextResponse.next()`. Do not add auth checks there without revisiting this section. Registration is invite-only: `/auth/sign-up` requires a code issued by an admin, and the role
+### Auth Guards (Layout) and Session Refresh
+There is **no `middleware.ts`** file. The root `proxy.ts` (Next.js 16's rename of middleware — the build prints it as `ƒ Proxy (Middleware)`) refreshes expired Supabase session cookies and forwards them to Server Components and the browser. It makes no authorization decision and does not redirect; the layout remains the auth guard. Do not add auth checks there without revisiting this section. Registration is invite-only: `/auth/sign-up` requires a code issued by an admin, and the role
 comes from the invite rather than the form. The first admin is created by the first-run flow at
 `/auth/setup`, which is public only while no profile exists and closes for good once the global
 setting `setup_completed` is `"true"`.
@@ -185,6 +185,7 @@ A CSS-level privacy toggle (`[data-privacy-mode="on"]`) blurs sensitive financia
 - **accounts** - Bank/cash/investment accounts; `type='investment'` rows are the carteras behind `/activos`
 - **assets** - Positions held inside an investment account
 - **investment_movements** - Movement ledger per cartera (deposit/withdraw/buy/sell/expense/income/swap/…)
+- **investment_history_corrections** - Audit of applied cartera-history edits/deletions, including linked position and later-operation proposals
 - **investment_valuation_snapshots** - Daily cartera valuation history
 - **market_prices** - Synced stock/CEDEAR/FCI/bond prices in ARS
 - **dual_investments** - Dual investment (Sell High/Buy Low) contracts
@@ -418,7 +419,7 @@ Root-level files:
   credentials and the admin client server-side; preserve RLS and authorization.
   Never print or commit environment secrets.
 - Preserve the existing layout-level authentication architecture. The root
-  proxy.ts is deliberately a pass-through; do not move auth there incidentally.
+  proxy.ts refreshes session cookies only; do not move auth checks there incidentally.
 - Reuse SWR for client caching, URL parameters for filters, and existing contexts
   for cross-cutting preferences. Respect the all/mine data-scope setting.
 - Reuse financial helpers and preserve currency distinctions. For calculation

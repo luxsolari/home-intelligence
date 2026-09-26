@@ -95,6 +95,11 @@ conciliaciones automáticas.
 
 Las vistas agregadas cargan cuentas y movimientos en lotes y calculan los saldos en memoria. Esto evita consultas repetidas por cada cuenta y mantiene una única semántica contable.
 
+El resumen sólo presenta cifras financieras cuando sus lecturas críticas y la
+cotización USD Cripto están disponibles. Si falla una consulta tras renovar la
+sesión, muestra un estado temporal con reintento en vez de convertir ARS con
+una cotización inventada o presentar valores parciales.
+
 Los formularios que eligen una cuenta para mover dinero muestran su saldo
 registrado actual bajo el selector. Las cuentas comunes usan el saldo del libro
 mayor; las carteras muestran el efectivo de la moneda elegida, o ARS y USD en
@@ -124,9 +129,10 @@ no se exportan porque se regeneran desde `accounts.initial_balance`.
   - Manejo de sesiones con cookies HTTP-only
 
 > **No hay `middleware.ts`.** El `proxy.ts` de la raíz — el nombre que Next.js 16
-> le da al middleware, y que el build imprime como `ƒ Proxy (Middleware)` — es un
-> pass-through deliberado: matchea todas las rutas que no son assets y sólo
-> devuelve `NextResponse.next()`. La autenticación se hace en los layouts:
+> le da al middleware, y que el build imprime como `ƒ Proxy (Middleware)` —
+> actualiza las cookies de sesión de Supabase y las entrega a los componentes
+> del servidor y al navegador. No decide permisos ni redirige. La autenticación
+> se hace en los layouts:
 > `app/(dashboard)/layout.tsx` llama a `getCurrentProfile()` y redirige a
 > `/auth/login` si es null, y `app/(dashboard)/admin/layout.tsx` comprueba
 > `profile.role !== "admin"`. No muevas los chequeos al proxy sin revisar esta
@@ -270,6 +276,25 @@ que verifican el actor y la autorización antes de tocar sus tablas. Solo los
 RPCs de entrada están disponibles para usuarios autenticados; las funciones
 auxiliares permanecen privadas, y las llamadas anónimas no pueden ejecutar
 ninguna mutación de inversiones.
+
+El historial de una cartera combina `investment_movements` y transferencias de
+`transactions`. Las transferencias comunes siguen el editor de transacciones;
+las operaciones internas se corrigen con `correct_investment_movement`, que
+actualiza en una sola transacción la fila histórica, las posiciones afectadas
+y, si corresponde, el contrato dual o la otra mitad de un movimiento entre
+carteras. El RPC exige el estado actual corregido de cada posición vinculada,
+rechaza versiones desactualizadas y conserva el antes y la propuesta en
+`investment_history_corrections`. Las solicitudes de integrantes pasan por
+`pending_edits` y el administrador ejecuta el mismo RPC al aprobarlas.
+`investment_movement_dependency_ids` recorre las operaciones posteriores
+vinculadas mediante posiciones, swaps, movimientos entre carteras y contratos
+duales. El RPC exige una propuesta revisada para cada una, comprueba sus
+versiones y las actualiza junto con el movimiento elegido y los valores
+actuales de todas las posiciones afectadas. Una dependencia omitida rechaza
+todo el cambio.
+La eliminación de un bloqueo o liquidación dual con un ciclo posterior exige
+eliminar antes las operaciones posteriores desde sus propias filas; la
+corrección no borra contratos posteriores en cascada.
 
 ## Flujos de Datos
 

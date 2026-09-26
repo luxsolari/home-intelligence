@@ -160,6 +160,7 @@ AS $$
     'invites',
     'pending_deletions',
     'pending_edits',
+    'investment_history_corrections',
     'user_settings'
   ]
 $$;

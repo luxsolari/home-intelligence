@@ -14,6 +14,13 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   transaction: "Transacción",
   subscription: "Suscripción",
   account: "Cuenta",
+  investment_movement: "Corrección de cartera",
+}
+
+const INVESTMENT_MOVEMENT_LABEL: Record<string, string> = {
+  opening: "Efectivo inicial", conversion: "Conversión", buy: "Compra", sell: "Venta",
+  swap: "Swap", move: "Movimiento entre carteras", valuation: "Revaluación",
+  expense: "Gasto", income: "Ingreso", dual_lock: "Bloqueo dual", dual_settle: "Liquidación dual",
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -93,7 +100,7 @@ function DiffRow({ editId, original, proposed }: DiffRowProps) {
       {open && (
         <div className="mt-2 border divide-y text-xs my-2">
           {changes.map((c) => (
-            <div key={`${editId}-${c.key}`} className="grid grid-cols-3 gap-2 px-3 py-2">
+            <div key={`${editId}-${c.key}`} className="grid gap-2 px-3 py-2 sm:grid-cols-3">
               <span className="font-medium text-muted-foreground">{c.label}</span>
               <span className="break-words max-w-full line-through text-destructive/70">{formatValue(c.from)}</span>
               <span className="break-words max-w-full text-foreground font-medium">{formatValue(c.to)}</span>
@@ -101,6 +108,72 @@ function DiffRow({ editId, original, proposed }: DiffRowProps) {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function InvestmentCorrectionSummary({ original, proposed }: { original: Record<string, unknown> | null; proposed: Record<string, unknown> }) {
+  const movement = proposed.movement as Record<string, unknown> | undefined
+  const positions = Array.isArray(proposed.positions) ? proposed.positions as Array<Record<string, unknown>> : []
+  const linked = Array.isArray(proposed.linkedMovements) ? proposed.linkedMovements as Array<Record<string, unknown>> : []
+  const originalMovement = original?.movement as Record<string, unknown> | undefined
+  const originalPositions = Array.isArray(original?.positions) ? original.positions as Array<Record<string, unknown>> : []
+  const originalLinked = Array.isArray(original?.linkedMovements) ? original.linkedMovements as Array<Record<string, unknown>> : []
+  const showChange = (label: string, before: unknown, after: unknown) => (
+    <p key={label}>{label}: {String(before ?? "—")} → <span className="font-medium text-foreground">{String(after ?? "—")}</span></p>
+  )
+  return (
+    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+      <p className="font-medium text-foreground">{proposed.action === "delete" ? "Eliminar operación" : "Editar operación"}</p>
+      {proposed.action === "delete" && originalMovement && (
+        <p>Registro: {String(originalMovement.movement_date ?? "—")} · ARS {String(originalMovement.amount_ars ?? "—")} · USD {String(originalMovement.amount_usd ?? "—")} · {String(originalMovement.notes ?? "Sin notas")}</p>
+      )}
+      {proposed.action === "edit" && movement && (
+        <div className="space-y-0.5">
+          {showChange("Fecha", originalMovement?.movement_date, movement.date)}
+          {showChange("Efectivo ARS", originalMovement?.amount_ars, movement.amountArs)}
+          {showChange("Efectivo USD", originalMovement?.amount_usd, movement.amountUsd)}
+          {showChange("Cantidad", originalMovement?.quantity_delta, movement.quantityDelta)}
+          {showChange("Notas", originalMovement?.notes, movement.notes)}
+        </div>
+      )}
+      {linked.length > 0 && (
+        <div className="space-y-2 border-t pt-2">
+          <p className="font-medium text-foreground">Operaciones posteriores revisadas ({linked.length})</p>
+          {linked.map((item) => {
+            const beforeRecord = originalLinked.find((entry) => (entry.movement as Record<string, unknown> | undefined)?.id === item.id)
+            const before = beforeRecord?.movement as Record<string, unknown> | undefined
+            const beforeContract = beforeRecord?.contract as Record<string, unknown> | undefined
+            return (
+              <div key={String(item.id)} className="border p-2">
+                <p className="font-medium text-foreground">{INVESTMENT_MOVEMENT_LABEL[String(before?.type)] ?? "Movimiento"} · {String(before?.movement_date ?? "—")}</p>
+                {showChange("Efectivo ARS", before?.amount_ars, item.amountArs)}
+                {showChange("Efectivo USD", before?.amount_usd, item.amountUsd)}
+                {showChange("Cantidad", before?.quantity_delta, item.quantityDelta)}
+                {showChange("Cantidad recibida", before?.counter_quantity_delta, item.counterQuantityDelta)}
+                {showChange("Costo retirado ARS", before?.cost_basis_removed_ars, item.costBasisRemovedArs)}
+                {showChange("Costo retirado USD", before?.cost_basis_removed_usd, item.costBasisRemovedUsd)}
+                {beforeContract && showChange("Costo del principal ARS", beforeContract.principal_cost_basis_ars, item.principalCostBasisArs)}
+                {beforeContract && showChange("Costo del principal USD", beforeContract.principal_cost_basis_usd, item.principalCostBasisUsd)}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {positions.map((position) => {
+        const before = originalPositions.find((item) => item.id === position.id)
+        return (
+          <div key={String(position.id)} className="border-t pt-2">
+            <p className="font-medium text-foreground">{String(before?.name ?? `Posición ${String(position.id).slice(0, 8)}…`)}</p>
+            {showChange("Cantidad actual", before?.quantity, position.quantity)}
+            {showChange("Costo base ARS", before?.cost_basis_ars, position.costBasisArs)}
+            {showChange("Costo base USD", before?.cost_basis_usd, position.costBasisUsd)}
+            {showChange("Precio ARS", before?.current_unit_price_ars, position.currentUnitPriceArs)}
+            {showChange("Precio USD", before?.current_unit_price_usd, position.currentUnitPriceUsd)}
+            {showChange("Estado", before?.status, position.status)}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -146,7 +219,7 @@ export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) 
         const isLoadingThis = loading === req.id
         return (
           <div key={req.id} className="border bg-card p-4">
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge variant="outline" className="text-xs shrink-0">
@@ -159,20 +232,18 @@ export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) 
                   <span className="font-medium">{req.requester?.full_name ?? "usuario desconocido"}</span>{" "}
                   el {formatDateCompactAR(req.requested_at)}
                 </p>
-                <DiffRow
-                  editId={req.id}
-                  original={req.original_data}
-                  proposed={req.proposed_data}
-                />
+                {req.resource_type === "investment_movement"
+                  ? <InvestmentCorrectionSummary original={req.original_data} proposed={req.proposed_data} />
+                  : <DiffRow editId={req.id} original={req.original_data} proposed={req.proposed_data} />}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
                 <Button pending={isLoadingThis}
                   variant="outline"
                   size="sm"
                   onClick={() => handleResolve(req.id, false)}
                   disabled={isLoadingThis}
-                  className="h-8 gap-1 text-xs"
+                  className="h-8 flex-1 gap-1 text-xs sm:flex-none"
                 >
                   {isLoadingThis ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
                   Rechazar
@@ -181,7 +252,7 @@ export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) 
                   size="sm"
                   onClick={() => handleResolve(req.id, true)}
                   disabled={isLoadingThis}
-                  className="h-8 gap-1 text-xs"
+                  className="h-8 flex-1 gap-1 text-xs sm:flex-none"
                 >
                   {isLoadingThis ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                   Aprobar

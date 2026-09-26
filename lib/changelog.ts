@@ -12,11 +12,47 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.36.0";
+export const APP_VERSION = "0.37.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.37.0",
+    date: "2026-09-26",
+    title: "Correcciones en Carteras",
+    description:
+      "El historial de cada cartera ahora permite corregir o eliminar sus operaciones.",
+    changes: [
+      {
+        type: "new",
+        title: "Editar y eliminar operaciones desde el historial",
+        description:
+          "Podés abrir las acciones de una fila para corregir movimientos de efectivo, compras, ventas, transferencias, swaps, movimientos entre carteras, revaluaciones e inversiones duales. Las transferencias comunes conservan su formulario habitual.",
+      },
+      {
+        type: "improved",
+        title: "Revisar las posiciones vinculadas antes de corregir",
+        description:
+          "Cuando una operación cambia una posición, el formulario pide confirmar su cantidad, costo y valor actuales corregidos. Si hay operaciones posteriores vinculadas, también se revisan y corrigen en el mismo guardado. Para eliminar un ciclo dual ya liquidado, se elimina primero el ciclo posterior. Las solicitudes de integrantes pasan por aprobación.",
+      },
+    ],
+  },
+  {
+    version: "0.36.1",
+    date: "2026-09-26",
+    title: "Cifras Confiables",
+    description:
+      "El resumen evita mostrar importes engañosos si una cotización o un saldo no se pudo cargar.",
+    changes: [
+      {
+        type: "fixed",
+        title: "El patrimonio espera una cotización válida",
+        description:
+          "La sesión se actualiza antes de cargar los datos. Si una lectura necesaria falla, el resumen muestra un aviso para reintentar en lugar de calcular el patrimonio con una cotización de $1 o con saldos incompletos.",
+      },
+    ],
+  },
   {
     version: "0.36.0",
     date: "2026-09-26",

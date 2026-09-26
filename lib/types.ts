@@ -100,7 +100,7 @@ export type PermissionScope = "own" | "others_member" | "others_admin"
 
 export interface PendingEdit {
   id: string
-  resource_type: "transaction" | "subscription" | "account" | "asset"
+  resource_type: "transaction" | "subscription" | "account" | "asset" | "investment_movement"
   resource_id: string
   requested_by: string | null
   requested_at: string

@@ -4,6 +4,7 @@ import {
   buildInvestmentTransferMetadata,
   computeAccountCash,
   getActiveInvestmentOperationAccounts,
+  getInvestmentTransferUserNotes,
   getUserSelectableTransactionCategories,
   isAssetLinkedCardMovement,
   isInvestmentSystemTransactionCategory,
@@ -40,6 +41,20 @@ describe("investment transfer helpers", () => {
     expect(metadata.description).toBe("Retiro de Nexo a Mercado Pago")
     expect(metadata.notes).toContain("Retiro parcial")
     expect(metadata.notes).toContain("Monto: USD 250,00")
+    expect(getInvestmentTransferUserNotes(metadata.notes)).toBe("Retiro parcial")
+  })
+
+  it("does not duplicate generated transfer details when editing a transfer without user notes", () => {
+    const metadata = buildInvestmentTransferMetadata({
+      operation: "between",
+      originName: "Binance",
+      destinationName: "Nexo",
+      currency: "USD",
+      amount: 75,
+      userNotes: null,
+    })
+
+    expect(getInvestmentTransferUserNotes(metadata.notes)).toBe("")
   })
 
   it("hides only investment system categories from manual transaction creation", () => {
