@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "./net-worth-utils"
 
 describe("net worth", () => {
+  it("refuses to convert ARS when no valid exchange rate is available", () => {
+    expect(() => calculateNetWorthUsd({
+      liquid: { ars: 2_488_194.06, usd: -318.27 },
+      investments: { ars: 2_658_962.02, usd: 7_202.47 },
+      rate: 0,
+    })).toThrow("Cotización ARS/USD no disponible")
+  })
+
   it("adds account-native liquid balances and investment value using the selected ARS/USD rate", () => {
     const result = calculateNetWorthUsd({
       liquid: { ars: 1_970_412.71, usd: 0 },
