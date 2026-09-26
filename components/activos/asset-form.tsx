@@ -17,8 +17,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import { createAsset } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { createAsset } from "@/lib/actions/investment-assets"
 import { ASSET_TYPE_LABELS, ASSET_TYPE_ORDER, fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type { Account, AssetType } from "@/lib/types"
@@ -34,7 +34,6 @@ type CoinResult = { id: string; symbol: string; name: string }
 
 export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId, trigger }: AssetFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 

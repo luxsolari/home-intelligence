@@ -22,7 +22,7 @@ import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-rea
 import { useRouter } from "next/navigation"
 import { Switch } from "@/components/ui/switch"
 import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 const ACCOUNT_LINK_TYPE_LABELS: Record<string, string> = {
   cash: "Efectivo",
@@ -135,7 +135,7 @@ export function SettingsCategories({ categories, usageCounts, currentUserId, isA
       setError(result.error || "Error al eliminar")
     } else if (result.requested) {
       setDeleteTarget(null)
-      toast.success("Solicitud enviada al administrador para su aprobación")
+      toast({ title: "Solicitud enviada al administrador para su aprobación", variant: "success" })
     } else {
       setDeleteTarget(null)
       router.refresh()

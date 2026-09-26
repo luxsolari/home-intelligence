@@ -18,7 +18,7 @@ import {
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
 import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
 
@@ -46,7 +46,6 @@ function formatAmount(amount: number): string {
 }
 
 export function ProjectedTransactionsTable({ transactions, categories, accounts = [], exchangeRates }: ProjectedTransactionsTableProps) {
-  const { toast } = useToast()
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 

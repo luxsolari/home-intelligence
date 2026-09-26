@@ -281,7 +281,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
           type: "urgent",
           title: "Balance mensual negativo",
           description: `Gastas ${formatted} mas de lo que ingresaste este mes.`,
-          href: "/balance-mensual",
+          href: "/balances?tab=mensual",
           icon: "balance",
         })
       }

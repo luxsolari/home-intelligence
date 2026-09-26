@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { getTopTransactionsByAmount } from "@/lib/actions/transactions"
+import { getTopTransactionsByAmount } from "@/lib/actions/transaction-queries"
 import { getHouseholdTimezone } from "@/lib/actions/settings"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 

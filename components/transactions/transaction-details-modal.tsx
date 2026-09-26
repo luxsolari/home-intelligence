@@ -5,8 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Badge } from "@/components/ui/badge"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
-import { useTimeFormat } from "@/components/providers/time-format-context"
+import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
 import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 

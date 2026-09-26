@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { updateOwnProfile, saveAvatarUrl } from "@/lib/actions/profiles"
 import { createClient } from "@/lib/supabase/client"
 import { RoleBadge } from "@/components/ui/role-badge"
@@ -173,7 +173,6 @@ interface ProfileFormProps {
 
 export function ProfileForm({ profile, email }: ProfileFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
   // The storage policy in supabase/demo/01-restrict-demo-account.sql is what
   // actually blocks this; hiding the control keeps a visitor from hitting an

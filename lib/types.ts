@@ -304,7 +304,6 @@ export interface KPIData {
 }
 
 // ─── Investments module ──────────────────────────────────────────────────────
-// See docs/16-investments-module-design.md
 
 export type AssetType =
   | "crypto"

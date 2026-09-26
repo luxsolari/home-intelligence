@@ -59,8 +59,7 @@ export interface DemoAccount {
  * **Why not the admin.** `ana@ejemplo.com` stays unpublished with an unguessable
  * password. An admin could change household `settings`, which the hourly reset
  * does not cover, and could mint an invite — and a code redeemed inside the hour
- * creates an `auth.users` row the reset reports rather than removes. See
- * `supabase/demo/README.md`.
+ * creates an `auth.users` row the reset reports rather than removes.
  *
  * **Why publishing these is safe.** Three things have to hold together, and all
  * three are in the database rather than here:

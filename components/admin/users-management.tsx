@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { UserAvatarBadge } from "@/components/ui/user-avatar-badge"
 import { RoleBadge } from "@/components/ui/role-badge"
 import { updateUserRole, deactivateUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import {
   Select,
   SelectContent,
@@ -48,7 +48,6 @@ interface UsersManagementProps {
 
 export function UsersManagement({ profiles, currentUserId, invites }: UsersManagementProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState<Profile | null>(null)

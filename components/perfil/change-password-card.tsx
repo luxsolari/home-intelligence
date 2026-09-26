@@ -5,13 +5,12 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { changePassword } from "@/lib/actions/profiles"
 import { isDemoMode } from "@/lib/demo"
 import { KeyRound, Loader2 } from "lucide-react"
 
 export function ChangePasswordCard() {
-  const { toast } = useToast()
   // The trigger on auth.users in supabase/demo/01-restrict-demo-account.sql is
   // what blocks this; the note below only keeps a visitor from filling in a form
   // that cannot succeed. Unlike the avatar control in profile-form.tsx, the card

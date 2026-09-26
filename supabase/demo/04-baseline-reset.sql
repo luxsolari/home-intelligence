@@ -2,7 +2,7 @@
 -- Demo-only. NOT a migration. See 01-restrict-demo-account.sql.
 --
 -- Restores the demo household to a captured baseline, hourly. SUPERSEDES the
--- delete-what-the-visitor-created reset in 02-reset-job.sql.
+-- former delete-what-the-visitor-created reset.
 --
 -- WHY THE OLD APPROACH HAD TO GO
 --
@@ -367,7 +367,7 @@ REVOKE ALL ON FUNCTION demo.baseline_drift()   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION demo.managed_tables()   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON ALL TABLES IN SCHEMA demo        FROM PUBLIC, anon, authenticated;
 
--- Hourly, replacing whatever 02-reset-job.sql scheduled. pg_cron must be enabled:
+-- Hourly, replacing the former creator-based reset. pg_cron must be enabled:
 --   CREATE EXTENSION IF NOT EXISTS pg_cron;
 SELECT cron.unschedule('reset-demo-data')
   WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'reset-demo-data');

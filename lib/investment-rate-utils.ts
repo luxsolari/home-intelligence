@@ -20,3 +20,36 @@ export function resolveInvestmentRates(rows: RateRow[]): InvestmentRates | null 
 
   return { oficial, crypto, mep: pick("usd_mep") ?? oficial }
 }
+
+
+export type RateKey = "crypto" | "oficial" | "mep"
+
+export function rateValue(rates: InvestmentRates, key: RateKey): number {
+  const value = rates[key]
+  if (!Number.isFinite(value) || value <= 0) throw new Error("Cotización no disponible")
+  return value
+}
+
+/** Convierte un par (ARS, USD) a un total en USD usando ARS por USD. */
+export function toUsd(ars: number, usd: number, rate: number): number {
+  return usd + (rate > 0 ? ars / rate : 0)
+}
+
+/** Convierte un par (ARS, USD) a un total en ARS. */
+export function toArs(ars: number, usd: number, rate: number): number {
+  return ars + usd * rate
+}
+
+/** Ganancia/pérdida en USD y porcentaje entre valor y costo base. */
+export function pnl(
+  valueArs: number,
+  valueUsd: number,
+  costArs: number,
+  costUsd: number,
+  rate: number,
+): { abs: number; pct: number } {
+  const value = toUsd(valueArs, valueUsd, rate)
+  const cost = toUsd(costArs, costUsd, rate)
+  const abs = value - cost
+  return { abs, pct: cost > 0 ? (abs / cost) * 100 : 0 }
+}

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { correctInvestmentHistory, editOrdinaryInvestmentTransfer, getInvestmentHistoryCorrectionContext } from "@/lib/actions/investment-history"
 import { TransactionForm } from "@/components/transactions/transaction-form"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
@@ -228,7 +228,6 @@ function CorrectionEditor({
   accounts: Account[]
   onDone: () => void
 }) {
-  const { toast } = useToast()
   const isMovement = context.kind === "movement"
   const movement = isMovement ? context.movement : null
   const transaction = context.kind === "transfer" ? context.transaction : null

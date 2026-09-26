@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { resolveInvestmentRates } from "./investment-rate-utils"
-import { rateValue } from "@/components/activos/constants"
+import { rateValue, resolveInvestmentRates } from "./investment-rate-utils"
 import type { ExchangeRate } from "./types"
 
 const rate = (type: ExchangeRate["rate_type"], sell: number) => ({

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getAppVersion } from "@/lib/actions/version";
 import { RefreshCcw } from "lucide-react";
 
@@ -16,9 +16,10 @@ export function VersionChecker({ initialVersion }: VersionCheckerProps) {
       try {
         const currentVersion = await getAppVersion();
         if (currentVersion && currentVersion !== initialVersion) {
-          toast.info("Nueva versión disponible", {
-            description:
-              "Hay una actualización de la aplicación lista para usar.",
+          toast({
+            title: "Nueva versión disponible",
+            variant: "info",
+            description: "Hay una actualización de la aplicación lista para usar.",
             icon: <RefreshCcw className="h-4 w-4" />,
             duration: Infinity,
             action: {

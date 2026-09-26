@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { updateExchangeRate } from "@/lib/actions/exchange-rates"
 import { Loader2, RefreshCw, Wifi, WifiOff, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { logClientError } from "@/lib/server-error-utils"
 import { SparklineChart } from "@/components/ui/sparkline-chart"
 import { cn, getChangeBadgeStyle } from "@/lib/utils"
@@ -46,7 +46,6 @@ const RATE_CONFIG = [
 
 export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [fetchingLive, setFetchingLive] = useState(false)

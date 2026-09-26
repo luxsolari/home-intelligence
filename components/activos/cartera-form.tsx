@@ -17,9 +17,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { createAccount, updateAccount } from "@/lib/actions/accounts"
-import { setInvestmentOpeningCash } from "@/lib/actions/investments"
+import { setInvestmentOpeningCash } from "@/lib/actions/investment-accounts"
 import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, CurrencyType } from "@/lib/types"
 
@@ -33,7 +33,6 @@ interface CarteraFormProps {
 
 export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trigger }: CarteraFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 

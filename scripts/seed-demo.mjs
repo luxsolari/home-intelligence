@@ -47,7 +47,7 @@
  * without letting a visitor touch ana's records or the shared taxonomy.
  *
  * ── Dates ────────────────────────────────────────────────────────────────────
- * Per docs/14-date-handling-contract.md, date-only values are built as
+ * Date-only values are built as
  * YYYY-MM-DD strings with integer arithmetic. Nothing here parses a date-only
  * string with new Date(). "Today" is resolved in the household's timezone via
  * Intl, not via the host's local clock.
@@ -547,7 +547,7 @@ async function main() {
   // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
   // is a .mjs script and cannot import the TypeScript module. It is the
   // "Usuario Eliminado" account that inherits records whose creator was
-  // deleted, created by 20230101000038_deleted_user_placeholder.sql — which
+  // deleted, created by bootstrap_data.sql — which
   // inserts an auth.users row too, not only a profile. So it must be excluded
   // both here (it is not a real account) and from the user deletion below (it
   // is not ours to delete).

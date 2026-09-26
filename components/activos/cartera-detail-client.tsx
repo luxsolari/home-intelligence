@@ -19,8 +19,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useToast } from "@/hooks/use-toast"
-import { deleteInvestmentAccount, setInvestmentAccountActive } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { deleteInvestmentAccount, setInvestmentAccountActive } from "@/lib/actions/investment-accounts"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList } from "./assets-list"
 import { AssetDetailModal } from "./asset-detail-modal"
@@ -87,7 +87,6 @@ export function CarteraDetailClient({
   transferCategories,
 }: Props) {
   const router = useRouter()
-  const { toast } = useToast()
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)

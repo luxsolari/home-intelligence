@@ -21,7 +21,7 @@ import {
   CheckCircle2, XCircle,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { getSeverityBadgeStyle } from "@/lib/utils"
 
 interface SettingsDataProps {
@@ -92,7 +92,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       const res = await fetch(`/api/export?type=${type}`)
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        toast.error("Error al exportar", { description: body?.error ?? `HTTP ${res.status}` })
+        toast({ title: "Error al exportar", variant: "destructive", description: body?.error ?? `HTTP ${res.status}` })
         return
       }
       const blob = await res.blob()
@@ -106,7 +106,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       a.remove()
       URL.revokeObjectURL(url)
     } catch {
-      toast.error("Error al exportar", { description: "No se pudo conectar con el servidor" })
+      toast({ title: "Error al exportar", variant: "destructive", description: "No se pudo conectar con el servidor" })
     } finally {
       setExporting(null)
     }
@@ -117,7 +117,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
     setClearing(true)
     const result = await clearAllData()
     if (!result.success) {
-      toast.error("Error al limpiar datos", { description: result.error })
+      toast({ title: "Error al limpiar datos", variant: "destructive", description: result.error })
     } else {
       setDialogOpen(false)
       setConfirmText("")

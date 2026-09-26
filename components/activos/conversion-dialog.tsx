@@ -16,8 +16,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import { convertCash } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { convertCash } from "@/lib/actions/investment-accounts"
 import { RATE_LABELS, fmtArs, fmtUsd, todayDateOnly, type RateKey } from "./constants"
 import type { Account, InvestmentRates } from "@/lib/types"
 
@@ -35,7 +35,6 @@ function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
 
 export function ConversionDialog({ investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger }: ConversionDialogProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 

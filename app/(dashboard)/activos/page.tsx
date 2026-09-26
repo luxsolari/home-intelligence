@@ -1,7 +1,7 @@
 import { Header } from "@/components/layout/header"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
-import { getInvestmentOverview, getPortfolioValuationHistory } from "@/lib/actions/investments"
+import { getInvestmentOverview, getPortfolioValuationHistory } from "@/lib/actions/investment-portfolio"
 import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"

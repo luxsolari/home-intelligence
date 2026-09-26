@@ -39,7 +39,7 @@ function positive(value: number | null | undefined): number | null {
  * Precio unitario vigente de un activo, o null si no hay ninguno disponible.
  *
  * Espeja exactamente la precedencia de computeAssetCurrentValue en
- * lib/actions/investments.ts, de modo que se cumpla la invariante
+ * lib/actions/investment-assets.ts, de modo que se cumpla la invariante
  * `precio × cantidad === valor actual` siempre que el resultado no sea null:
  * - cripto → solo el precio sincronizado; nunca el precio manual.
  * - inmuebles / activos físicos → sin precio unitario (usan valor declarado).

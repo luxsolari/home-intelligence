@@ -6,7 +6,6 @@ import { getDatePartsInTZ } from "@/lib/date-utils"
 import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
 import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
-import { MonthlyCommitmentCard } from "@/components/suscripciones/monthly-commitment-card"
 import { SubscriptionProjectionChart } from "@/components/suscripciones/subscription-projection-chart"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
@@ -82,6 +81,7 @@ export default async function SuscripcionesPage() {
     })
     .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
+  const monthlyCommitmentCost = monthlyOnlyCost + annualsDueThisMonthCost
   const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
   const { data: projectionData, unprojectedCount } = buildSubscriptionProjection(activeSubs, now, tarjetaRate, timezone)
@@ -96,7 +96,18 @@ export default async function SuscripcionesPage() {
         <section aria-labelledby="suscripciones-compromiso" className="space-y-5">
           <h2 id="suscripciones-compromiso" className="tri-section-heading">01 — Compromiso mensual</h2>
           <div className="grid gap-4 md:grid-cols-3">
-          <MonthlyCommitmentCard monthlyOnlyCost={monthlyOnlyCost} annualsDueThisMonthCost={annualsDueThisMonthCost} />
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Este mes</p>
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
+                ${monthlyCommitmentCost.toFixed(2)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">USD/mes</span>
+              </p>
+              {annualsDueThisMonthCost > 0 && (
+                <p className="text-xs text-muted-foreground">incl. anuales con venc. este mes</p>
+              )}
+            </div>
+          </Card>
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Promedio mensual</p>

@@ -3,8 +3,7 @@
 import { Card } from "@/components/ui/card"
 import type { CryptoPrice } from "@/lib/types"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
-import { useTimeFormat } from "@/components/providers/time-format-context"
+import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
 
 interface CryptoPricesHistoryProps {
   history: CryptoPrice[]

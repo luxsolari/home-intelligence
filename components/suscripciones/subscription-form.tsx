@@ -19,7 +19,7 @@ import type { Subscription, SubscriptionCategory, SubscriptionStatus } from "@/l
 import { Check, ChevronsUpDown, Plus, Loader2, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 
 export const PERIOD_LABELS: Record<string, string> = {
@@ -57,7 +57,6 @@ interface SubscriptionFormProps {
 
 export function SubscriptionForm({ subscription, trigger, categories, isAdmin = false }: SubscriptionFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState<SubscriptionStatus>(subscription?.status ?? "activo")

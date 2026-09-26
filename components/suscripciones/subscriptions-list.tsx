@@ -12,7 +12,7 @@ import { deleteSubscription, toggleSubscriptionActive } from "@/lib/actions/subs
 import { logClientError } from "@/lib/server-error-utils"
 import { Edit, Trash2, AlertCircle, LayoutList, LayoutGrid } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +45,6 @@ interface SubscriptionsListProps {
 
 export function SubscriptionsList({ subscriptions, categories, isAdmin = false, alertDays = 7 }: SubscriptionsListProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [detailSubscription, setDetailSubscription] = useState<Subscription | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("compact")

@@ -22,11 +22,10 @@ import { Info, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR, formatDateTimeInTZ } from "@/lib/date-utils"
 import type { DayEndBalance } from "@/lib/account-balance-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
-import { useTimeFormat } from "@/components/providers/time-format-context"
+import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
 import { deleteTransaction, deleteMultipleTransactions } from "@/lib/actions/transactions"
 import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
 import { getAccountTypeBadgeStyle } from "@/lib/utils"
 import { TransactionForm } from "./transaction-form"
@@ -66,7 +65,6 @@ function groupByDay(transactions: TransactionWithCategory[]) {
 
 export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false }: TransactionsTableProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const dayGroups = useMemo(() => groupByDay(transactions), [transactions])
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()

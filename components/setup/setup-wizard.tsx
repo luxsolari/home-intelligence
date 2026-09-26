@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -77,11 +77,11 @@ export function SetupWizard({ adminName }: { adminName: string }) {
     setSaving(false)
 
     if (!result.success) {
-      toast.error(result.error ?? "No se pudo completar la configuración")
+      toast({ title: result.error ?? "No se pudo completar la configuración", variant: "destructive" })
       return
     }
 
-    toast.success("¡Listo! Tu hogar está configurado.")
+    toast({ title: "¡Listo! Tu hogar está configurado.", variant: "success" })
     router.push("/")
     router.refresh()
   }

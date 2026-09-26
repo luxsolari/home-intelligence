@@ -16,8 +16,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import { registerCashExpense, registerCashIncome } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { registerCashExpense, registerCashIncome } from "@/lib/actions/investment-accounts"
 import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, Category } from "@/lib/types"
 
@@ -32,7 +32,6 @@ interface CarteraCardDialogProps {
 
 export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 

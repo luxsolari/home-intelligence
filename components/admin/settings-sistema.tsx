@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { upsertSetting, upsertGlobalSetting } from "@/lib/actions/settings"
 import { HOUSEHOLD_NAME_KEY, TIMEZONE_KEY } from "@/lib/constants"
 import { Input } from "@/components/ui/input"
@@ -54,7 +54,6 @@ export function SettingsSistema({ currentInterval, householdName, householdTimez
   const [timezone, setTimezone] = useState(householdTimezone ?? DEFAULT_TIMEZONE)
   const [savingTimezone, setSavingTimezone] = useState(false)
   const [pending, startTransition] = useTransition()
-  const { toast } = useToast()
   const router = useRouter()
 
   const trimmedName = name.trim()
@@ -111,7 +110,7 @@ export function SettingsSistema({ currentInterval, householdName, householdTimez
       description: "Lo ya registrado no cambia: el historial queda como se guardó.",
     })
     // The dashboard layout reads the timezone server-side and feeds it to
-    // TimezoneProvider, so the whole server tree has to re-render before dates
+    // TimePreferencesProvider, so the whole server tree has to re-render before dates
     // start formatting in the new zone.
     router.refresh()
   }

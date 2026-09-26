@@ -17,8 +17,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import { createDualInvestment } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { createDualInvestment } from "@/lib/actions/investment-duals"
 import { todayDateOnly } from "./constants"
 import type { Account, AssetView, DualInvestmentDirection } from "@/lib/types"
 
@@ -33,7 +33,6 @@ type CoinResult = { id: string; symbol: string; name: string }
 
 export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger }: DualInvestmentFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Copy, Check, AlertTriangle } from "lucide-react"
 
@@ -31,7 +31,7 @@ export function OneTimeSecretPanel({
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {
-      toast.error("No se pudo copiar. Seleccionalo y copialo a mano.")
+      toast({ title: "No se pudo copiar. Seleccionalo y copialo a mano.", variant: "destructive" })
     }
   }
 

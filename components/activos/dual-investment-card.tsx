@@ -27,9 +27,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { cancelDualInvestment, deleteDualInvestment, updateDualInvestment } from "@/lib/actions/investments"
+import { cancelDualInvestment, deleteDualInvestment, updateDualInvestment } from "@/lib/actions/investment-duals"
 import { OwnerBadge } from "./owner-badge"
 import { DualInvestmentSettleDialog } from "./dual-investment-settle-dialog"
 import { fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, todayDateOnly } from "./constants"
@@ -54,7 +54,6 @@ interface DualInvestmentCardProps {
 
 export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, canMutate, rate }: DualInvestmentCardProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [settleOpen, setSettleOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -208,7 +207,6 @@ interface DualInvestmentClosedRowProps {
 /** Fila de solo lectura para contratos liquidados/cancelados, con detalle expandible y eliminación. */
 export function DualInvestmentClosedRow({ dualInvestment: di, canMutate, canDeleteDirectly }: DualInvestmentClosedRowProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [detailOpen, setDetailOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 

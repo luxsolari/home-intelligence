@@ -10,8 +10,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import { settleDualInvestment } from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { settleDualInvestment } from "@/lib/actions/investment-duals"
 import { todayDateOnly } from "./constants"
 import type { AssetView, DualInvestmentView } from "@/lib/types"
 
@@ -39,7 +39,6 @@ function nextCyclePairLabel(dualInvestment: DualInvestmentView, exercised: boole
 
 export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, onOpenChange }: DualInvestmentSettleDialogProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [busy, setBusy] = useState(false)
 
   const [exercised, setExercised] = useState(false)

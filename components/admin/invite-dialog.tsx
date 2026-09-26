@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -68,7 +68,7 @@ export function InviteDialog() {
     setCreating(false)
 
     if (!result.success || !result.code) {
-      toast.error(result.error ?? "No se pudo crear la invitación")
+      toast({ title: result.error ?? "No se pudo crear la invitación", variant: "destructive" })
       return
     }
 

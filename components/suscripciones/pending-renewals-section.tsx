@@ -8,7 +8,7 @@ import { renewSubscription, updateSubscriptionStatus } from "@/lib/actions/subsc
 import { PERIOD_LABELS } from "./subscription-form"
 import { logClientError } from "@/lib/server-error-utils"
 import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import type { Subscription } from "@/lib/types"
 
 interface PendingRenewalsSectionProps {
@@ -17,7 +17,6 @@ interface PendingRenewalsSectionProps {
 
 export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewalsSectionProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [loadingId, setLoadingId] = useState<string | null>(null)
 
   if (overdueSubscriptions.length === 0) return null

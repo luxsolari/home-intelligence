@@ -29,7 +29,7 @@ import { getAccountTypeLabel } from "@/lib/account-labels"
 import { AccountDetailsModal } from "./account-details-modal"
 import { deleteAccount } from "@/lib/actions/accounts"
 import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Account, ExchangeRate } from "@/lib/types"
 
@@ -70,7 +70,6 @@ interface AccountCardProps {
 
 function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeRates }: AccountCardProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { upsertMemberPermission, deleteMemberPermission } from "@/lib/actions/member-permissions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
@@ -192,7 +192,6 @@ function UserPermissionRow({
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function SettingsPermissions({ permissions, profiles }: SettingsPermissionsProps) {
-  const { toast } = useToast()
 
   const saveGlobal = async (resourceType: ResourceType, field: PermField, mode: EditMode) => {
     const result = await upsertMemberPermission(null, resourceType, field, mode)

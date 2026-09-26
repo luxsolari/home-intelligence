@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -26,7 +26,7 @@ import { Mail, Ban, RefreshCw, Loader2, TicketCheck } from "lucide-react"
 import { regenerateInvite, revokeInvite, type InviteSummary } from "@/lib/actions/invites"
 import { OneTimeSecretPanel } from "./one-time-secret-panel"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimezone } from "@/components/providers/time-preferences-context"
 import type { InviteStatus } from "@/lib/types"
 
 const STATUS_LABELS: Record<InviteStatus, string> = {
@@ -64,7 +64,7 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
     setBusyId(null)
 
     if (!result.success || !result.code) {
-      toast.error(result.error ?? "No se pudo regenerar la invitación")
+      toast({ title: result.error ?? "No se pudo regenerar la invitación", variant: "destructive" })
       return
     }
 
@@ -82,11 +82,11 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
     setBusyId(null)
 
     if (!result.success) {
-      toast.error(result.error ?? "No se pudo revocar la invitación")
+      toast({ title: result.error ?? "No se pudo revocar la invitación", variant: "destructive" })
       return
     }
 
-    toast.success("Invitación revocada")
+    toast({ title: "Invitación revocada", variant: "success" })
     router.refresh()
   }
 

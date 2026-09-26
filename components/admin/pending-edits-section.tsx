@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { resolveEdit } from "@/lib/actions/pending-edits"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Check, X, Clock, Loader2, ChevronDown, ChevronRight } from "lucide-react"
@@ -184,7 +184,6 @@ interface PendingEditsSectionProps {
 
 export function PendingEditsSection({ pendingEdits }: PendingEditsSectionProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
 
   const handleResolve = async (requestId: string, approve: boolean) => {

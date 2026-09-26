@@ -140,8 +140,7 @@ export async function getGlobalSetting(key: string): Promise<string | null> {
  * two different dates. Falls back to DEFAULT_TIMEZONE when the setting is
  * absent or unreadable, which includes the unauthenticated sync path.
  *
- * Never derive a date-only value from the runtime's timezone instead of this —
- * see docs/TECHNICAL_DEBT.md TD-002 for what that cost.
+ * Never derive a date-only value from the runtime's timezone instead of this.
  */
 export async function getHouseholdTimezone(): Promise<string> {
   const stored = await getGlobalSetting(TIMEZONE_KEY)

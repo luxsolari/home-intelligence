@@ -10,8 +10,7 @@ import { HOUSEHOLD_NAME_KEY, SETUP_COMPLETED_KEY } from "@/lib/constants"
 import { getSetting } from "@/lib/actions/settings"
 import { getDataScope } from "@/lib/actions/data-scope"
 import { getShowOrphanedRecords } from "@/lib/actions/orphaned-scope"
-import { TimezoneProvider } from "@/components/providers/timezone-context"
-import { TimeFormatProvider } from "@/components/providers/time-format-context"
+import { TimePreferencesProvider } from "@/components/providers/time-preferences-context"
 import { redirect } from "next/navigation"
 import { getAppEnvironment } from "@/lib/env"
 import { DEFAULT_TIMEZONE, DEFAULT_TIME_FORMAT } from "@/lib/date-utils"
@@ -52,20 +51,21 @@ export default async function DashboardLayout({
   const env = getAppEnvironment()
 
   return (
-    <TimeFormatProvider timeFormat={userTimeFormat || DEFAULT_TIME_FORMAT}>
-      <TimezoneProvider timezone={userTimezone || DEFAULT_TIMEZONE}>
-        <div className="flex h-screen overflow-hidden">
-          <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            {isDemoMode() && <DemoBanner />}
-            <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
-            <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
-              {children}
-            </main>
-          </div>
-          <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
+    <TimePreferencesProvider
+      timezone={userTimezone || DEFAULT_TIMEZONE}
+      timeFormat={userTimeFormat || DEFAULT_TIME_FORMAT}
+    >
+      <div className="flex h-screen overflow-hidden">
+        <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {isDemoMode() && <DemoBanner />}
+          <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
+          <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
+            {children}
+          </main>
         </div>
-      </TimezoneProvider>
-    </TimeFormatProvider>
+        <AutoRefresh interval={Number.isFinite(refreshInterval) ? refreshInterval : DEFAULT_REFRESH_INTERVAL} />
+      </div>
+    </TimePreferencesProvider>
   )
 }

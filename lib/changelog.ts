@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.37.0";
+export const APP_VERSION = "0.37.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.37.1",
+    date: "2026-09-26",
+    title: "Base Más Clara",
+    description:
+      "La aplicación conserva tus datos y sus funciones con una estructura interna más simple.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Sincronización protegida",
+        description:
+          "La actualización de cotizaciones requiere una sesión válida antes de consultar o guardar precios.",
+      },
+      {
+        type: "improved",
+        title: "Permisos de la demo más claros",
+        description:
+          "La demo indica qué puede hacer la cuenta de integrante y cuál es de sólo lectura.",
+      },
+    ],
+  },
   {
     version: "0.37.0",
     date: "2026-09-26",

@@ -15,8 +15,7 @@ import { isDemoMode } from "@/lib/demo"
 import type { AppEnvironment } from "@/lib/env"
 import type { DataScope } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { DataScopeToggle } from "./data-scope-toggle"
-import { OrphanedScopeToggle } from "./orphaned-scope-toggle"
+import { DataScopeToggle, OrphanedScopeToggle } from "./scope-controls"
 import { SidebarUser } from "./sidebar-user"
 
 interface NavigationItem {

@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/dialog"
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getInvestmentOverview } from "@/lib/actions/investments"
-import { useToast } from "@/hooks/use-toast"
+import { getInvestmentOverview } from "@/lib/actions/investment-portfolio"
+import { toast } from "@/lib/toast"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/timezone-context"
+import { useTimezone } from "@/components/providers/time-preferences-context"
 import { AmountInput } from "@/components/ui/amount-input"
 import { CalendarClock } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
@@ -98,7 +98,6 @@ interface TransactionFormProps {
 
 export function TransactionForm({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates }: TransactionFormProps) {
   const isConfirmProjection = mode === "confirm-projection"
-  const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")

@@ -5,7 +5,7 @@ import { CheckCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TransactionForm } from "@/components/transactions/transaction-form"
 import { confirmProjectedTransaction } from "@/lib/actions/projected-transactions"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import type { Category, Transaction, Account, ExchangeRate } from "@/lib/types"
 
 interface ConfirmTransactionModalProps {
@@ -17,7 +17,6 @@ interface ConfirmTransactionModalProps {
 
 export function ConfirmTransactionModal({ transaction, categories, accounts = [], exchangeRates }: ConfirmTransactionModalProps) {
   const [open, setOpen] = useState(false)
-  const { toast } = useToast()
 
   async function handleConfirm(id: string | null, formData: FormData) {
     if (!id) return { success: false, error: "ID de proyección inválido" }

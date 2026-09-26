@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { resolveDeletion } from "@/lib/actions/pending-deletions"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Check, X, Clock, Loader2 } from "lucide-react"
 import { formatDateCompactAR } from "@/lib/utils"
@@ -24,7 +24,6 @@ interface PendingRequestsProps {
 
 export function PendingRequests({ pendingDeletions }: PendingRequestsProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
 
   const handleResolve = async (requestId: string, approve: boolean) => {

@@ -11,7 +11,7 @@ import type { Profile } from "@/lib/actions/profiles"
 import type { AppEnvironment } from "@/lib/env"
 import type { DataScope } from "@/lib/types"
 import { SidebarNavigation } from "./sidebar"
-import { ThemeToggle } from "./theme-toggle"
+import { ThemeToggle } from "@/components/theme"
 
 interface MobileNavigationProps {
   profile: Profile

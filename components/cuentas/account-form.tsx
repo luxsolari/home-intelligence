@@ -13,8 +13,8 @@ import { createAccount, updateAccount } from "@/lib/actions/accounts"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Account } from "@/lib/types"
 import { useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
-import { useTimezone } from "@/components/providers/timezone-context"
+import { toast } from "@/lib/toast"
+import { useTimezone } from "@/components/providers/time-preferences-context"
 import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
 import type { CurrencyAmounts } from "@/lib/multi-currency-utils"
@@ -30,7 +30,6 @@ interface AccountFormProps {
 
 export function AccountForm({ account, currentBalance, trigger, exchangeRates = [] }: AccountFormProps) {
   const router = useRouter()
-  const { toast } = useToast()
   const timezone = useTimezone()
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)

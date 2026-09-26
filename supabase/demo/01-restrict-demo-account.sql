@@ -22,7 +22,7 @@
 --
 -- (The deployment does NOT need a service-role key for a member any more. Own-record
 -- writes pass RLS directly since migration 20260922000002 — that was the point of
--- it. See README.md.)
+-- it.)
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- The demo accounts are identified by address rather than hardcoded UUIDs, so
@@ -60,8 +60,8 @@ AS $$
 $$;
 
 -- Recreate the three avatar write policies with the demo account excluded.
--- The shape mirrors 20260920162856_gate_avatar_uploads.sql; only the extra
--- conjunct is new.
+-- The shape matches the avatar policy in the consolidated schema baseline;
+-- only the demo-account exclusion is added.
 DROP POLICY IF EXISTS avatars_insert_own ON storage.objects;
 CREATE POLICY avatars_insert_own ON storage.objects
   FOR INSERT TO authenticated

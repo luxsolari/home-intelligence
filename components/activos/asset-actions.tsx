@@ -44,17 +44,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
-import {
-  sellAsset,
-  revalueAsset,
-  deleteAsset,
-  swapAsset,
-  moveAssetBetweenAccounts,
-  createAsset,
-  registerAssetExpense,
-  registerAssetIncome,
-} from "@/lib/actions/investments"
+import { toast } from "@/lib/toast"
+import { sellAsset, revalueAsset, deleteAsset, createAsset, registerAssetExpense, registerAssetIncome } from "@/lib/actions/investment-assets"
+import { swapAsset, moveAssetBetweenAccounts } from "@/lib/actions/investment-mobility"
 import { QUANTITY_ASSET_TYPES, fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, AssetView, Category } from "@/lib/types"
 
@@ -84,7 +76,6 @@ export function AssetActions({
   incomeCategories: Category[]
 }) {
   const router = useRouter()
-  const { toast } = useToast()
   const [sellOpen, setSellOpen] = useState(false)
   const [revalueOpen, setRevalueOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
