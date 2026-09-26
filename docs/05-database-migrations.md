@@ -10,23 +10,25 @@ Files follow the Supabase CLI naming convention:
 YYYYMMDDHHMMSS_description.sql
 ```
 
-All migrations in this project use a base date of `20230101` with sequential seconds (`000001`, `000002`, …) to preserve their original authored order.
+The earliest migrations use `20230101` with sequential seconds; newer files use the date they were authored. Filename order is the application order.
 
 ## Running Migrations
 
 ### Local development (primary workflow)
 
 ```bash
-# Reset local DB and apply all migrations from scratch
-DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db reset
+# Apply only pending migrations without deleting local data
+DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase migration up
 
 # If using Docker Desktop instead of Colima, omit the DOCKER_HOST prefix
-supabase db reset
+supabase migration up
 ```
 
-`supabase db reset` recreates the local database and runs every file in `supabase/migrations/` in filename order.
+`supabase migration up` applies pending files in filename order. Use `supabase db reset` only for an intentional destructive clean replay.
 
 > **Shared demo/blog project:** the public demo and the photography blog use the same Supabase project. Database, Auth, Storage, RLS, function, trigger, and API changes can affect both applications, so include both in the impact review when planning a fix or release. Read [`supabase/demo/README.md`](../supabase/demo/README.md) before making remote changes. Do not run this repository's `supabase db push` against the shared project or add Home Intelligence versions to its `schema_migrations`; apply reviewed SQL out of band and keep the shared ledger blog-only.
+
+> **Investment history correction migration (`20260926031155`):** the new audit table is part of the demo's managed baseline. After reviewed SQL is applied out of band to the shared project, reinstall `supabase/demo/04-baseline-reset.sql` and capture a clean baseline before the interface reaches visitors. Otherwise the hourly restore rejects schema drift. No shared or household remote database is changed by preparing this migration.
 
 ### Production / remote project
 
@@ -143,6 +145,14 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 | `20260731000002_dual_investment_rpcs.sql` | RPCs atómicas de apertura, liquidación y cancelación de duales, con re-derivación server-side |
 | `20260807000001_projection_settings_global.sql` | Config de proyecciones pasa a scope global de admin y unifica las claves por tarjeta (ahorro/gasto) en una sola |
 | `20260907000001_fix_auth_user_null_tokens.sql` | Coerce a `''` las columnas de token en `auth.users` que la migración 038 dejó en `NULL` (rompía los endpoints admin de GoTrue) |
+| `20260920162714_create_invites.sql` | Registro por invitación de un solo uso |
+| `20260920162856_gate_avatar_uploads.sql` | Restringe la carga de avatares |
+| `20260920164123_mark_existing_households_setup.sql` | Marca como configurados los hogares existentes |
+| `20260922000001_soft_delete_profiles.sql` | Conserva atribución al dar de baja integrantes |
+| `20260922000002_own_record_writes_under_rls.sql` | Aplica permisos de registros propios mediante RLS |
+| `20260924000001_investment_delete_permissions.sql` | Borrado autorizado de posiciones, contratos y carteras |
+| `20260925001508_revoke_anon_investment_rpc_execution.sql` | Niega a anónimos las mutaciones de inversiones |
+| `20260926031155_investment_history_corrections.sql` | Corrección atómica y auditoría del historial de carteras |
 
 ## Adding a New Migration
 
@@ -154,7 +164,7 @@ DOCKER_HOST="unix:///Users/<you>/.colima/default/docker.sock" supabase db push
 2. Name it `<timestamp>_description.sql`
 3. Write the migration (use `IF NOT EXISTS` / `IF EXISTS` guards for idempotency where practical)
 4. Also create the corresponding numbered file in the legacy reference list if you need a human-readable script (optional)
-5. Run `supabase db reset` locally to verify it applies cleanly on a fresh DB
+5. Run `supabase migration up` locally to apply pending files without deleting data; use a separate disposable stack for a clean replay when needed
 6. Commit both the migration file and any related app changes together
 
 ## Known Ordering Notes
@@ -173,6 +183,6 @@ See [14-date-handling-contract.md](./14-date-handling-contract.md) for app-layer
 ---
 
 **Last Updated**: September 2026
-**Current Migration Version**: `20260907000001`
+**Current Migration Version**: `20260926031155`
 
 > La fuente de verdad es `supabase/migrations/`; esta tabla es una guía de lectura.

@@ -187,6 +187,13 @@ hourly job restores to:
 SELECT demo.capture_baseline();
 ```
 
+When adding `investment_history_corrections`, first apply the reviewed
+`20260926031155_investment_history_corrections.sql` to this shared project as
+plain SQL. Reinstall `04-baseline-reset.sql` so `demo.managed_tables()` includes
+the audit table, then capture a clean baseline with the call above. Deploy the
+new editor only after `demo.baseline_drift()` reports no drift. Keep the blog's
+`schema_migrations` ledger untouched.
+
 Order matters. Capturing from a demo a visitor has already altered bakes their
 changes in as the new baseline, and there is nothing to detect that afterwards.
 Until it is captured the job refuses to run — deliberately, since a reset that

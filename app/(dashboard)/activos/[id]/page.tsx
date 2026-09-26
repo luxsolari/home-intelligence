@@ -8,19 +8,20 @@ import { getAccounts } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
-import { getCategories } from "@/lib/actions/categories"
+import { getAllCategories, getCategories } from "@/lib/actions/categories"
 import { CarteraDetailClient } from "@/components/activos/cartera-detail-client"
 import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detailResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, permissionsResult] = await Promise.all([
+  const [detailResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, transferCategories, permissionsResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
     getCurrentProfile(),
     getAccountValuationHistory(id),
     getCategories("expense"),
     getCategories("income"),
+    getAllCategories(),
     getMemberPermissions(),
   ])
 
@@ -74,6 +75,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
+          transferCategories={transferCategories.filter((category) => category.type === "transfer")}
         />
       </div>
     </div>

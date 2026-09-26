@@ -2,6 +2,12 @@ import type { TransactionType } from "./types"
 
 type InvestmentTransferOperation = "deposit" | "withdraw" | "between"
 
+export const INVESTMENT_CATEGORY_IDS = {
+  deposit: "00000000-0000-0000-0000-000000000010",
+  withdraw: "00000000-0000-0000-0000-000000000011",
+  between: "00000000-0000-0000-0000-000000000012",
+} as const
+
 type InvestmentTransferMetadataInput = {
   operation: InvestmentTransferOperation
   originName: string
@@ -50,6 +56,13 @@ export function buildInvestmentTransferMetadata(input: InvestmentTransferMetadat
     description: buildDescription(input.operation, input.originName, input.destinationName),
     notes: input.userNotes?.trim() ? `${input.userNotes.trim()}\n\n${details}` : details,
   }
+}
+
+export function getInvestmentTransferUserNotes(notes: string | null): string {
+  if (!notes) return ""
+  const marker = "\n\nCreado desde Activos · "
+  const markerIndex = notes.lastIndexOf(marker)
+  return markerIndex >= 0 ? notes.slice(0, markerIndex) : notes.startsWith("Creado desde Activos · ") ? "" : notes
 }
 
 export function isInvestmentSystemTransactionCategory(category: {

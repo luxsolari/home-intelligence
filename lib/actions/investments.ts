@@ -16,6 +16,7 @@ import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/dat
 import {
   buildInvestmentTransferMetadata,
   computeAccountCash,
+  INVESTMENT_CATEGORY_IDS,
   isAssetLinkedCardMovement,
 } from "@/lib/investment-transfer-utils"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
@@ -47,13 +48,6 @@ import type {
   PermissionScope,
   ValuationSnapshotPoint,
 } from "@/lib/types"
-
-// Categorías de sistema para transferencias de inversión (migración 20260629000000)
-const INVESTMENT_CATEGORY = {
-  deposit: "00000000-0000-0000-0000-000000000010", // Transf. a Cta. Inversión
-  withdraw: "00000000-0000-0000-0000-000000000011", // Transf. desde Cta. Inversión
-  between: "00000000-0000-0000-0000-000000000012", // Transf. entre carteras
-} as const
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
@@ -1065,7 +1059,7 @@ export async function depositToInvestment(
 
     const result = await createTransferTransaction({
       operation: "deposit",
-      categoryId: INVESTMENT_CATEGORY.deposit,
+      categoryId: INVESTMENT_CATEGORY_IDS.deposit,
       originId: parsed.data.counterpartyAccountId,
       destinationId: parsed.data.investmentAccountId,
       currency: parsed.data.currency,
@@ -1104,7 +1098,7 @@ export async function withdrawFromInvestment(
 
     const result = await createTransferTransaction({
       operation: "withdraw",
-      categoryId: INVESTMENT_CATEGORY.withdraw,
+      categoryId: INVESTMENT_CATEGORY_IDS.withdraw,
       originId: parsed.data.investmentAccountId,
       destinationId: parsed.data.counterpartyAccountId,
       currency: parsed.data.currency,
@@ -1259,7 +1253,7 @@ export async function transferBetweenInvestmentAccounts(
     // Categoría "Transf. entre carteras" (links origen y destino = investment).
     const result = await createTransferTransaction({
       operation: "between",
-      categoryId: INVESTMENT_CATEGORY.between,
+      categoryId: INVESTMENT_CATEGORY_IDS.between,
       originId: d.fromAccountId,
       destinationId: d.toAccountId,
       currency: d.currency,

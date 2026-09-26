@@ -43,8 +43,9 @@ export async function getPendingEdits(): Promise<{
     const subIds = rows.filter((r) => r.resource_type === "subscription").map((r) => r.resource_id)
     const accountIds = rows.filter((r) => r.resource_type === "account").map((r) => r.resource_id)
     const assetIds = rows.filter((r) => r.resource_type === "asset").map((r) => r.resource_id)
+    const movementIds = rows.filter((r) => r.resource_type === "investment_movement").map((r) => r.resource_id)
 
-    const [txRes, subRes, accountRes, assetRes] = await Promise.all([
+    const [txRes, subRes, accountRes, assetRes, movementRes] = await Promise.all([
       txIds.length > 0
         ? supabase.from("transactions").select("id, description, amount_ars").in("id", txIds)
         : { data: [], error: null },
@@ -57,12 +58,16 @@ export async function getPendingEdits(): Promise<{
       assetIds.length > 0
         ? supabase.from("assets").select("id, name").in("id", assetIds)
         : { data: [], error: null },
+      movementIds.length > 0
+        ? supabase.from("investment_movements").select("id, type").in("id", movementIds)
+        : { data: [], error: null },
     ])
 
     const txMap  = new Map((txRes.data  ?? []).map((r: { id: string; description: string | null; amount_ars: number }) => [r.id, r]))
     const subMap = new Map((subRes.data ?? []).map((r: { id: string; service_name: string }) => [r.id, r]))
     const accountMap = new Map((accountRes.data ?? []).map((r: { id: string; name: string }) => [r.id, r]))
     const assetMap = new Map((assetRes.data ?? []).map((r: { id: string; name: string }) => [r.id, r]))
+    const movementMap = new Map((movementRes.data ?? []).map((r: { id: string; type: string }) => [r.id, r]))
 
     const result: PendingEditWithDetail[] = rows.map((row) => {
       let resource_label = `ID: ${row.resource_id.slice(0, 8)}…`
@@ -78,6 +83,14 @@ export async function getPendingEdits(): Promise<{
       } else if (row.resource_type === "asset") {
         const asset = assetMap.get(row.resource_id) as { name: string } | undefined
         if (asset) resource_label = asset.name
+      } else if (row.resource_type === "investment_movement") {
+        const movement = movementMap.get(row.resource_id) as { type: string } | undefined
+        const labels: Record<string, string> = {
+          opening: "Efectivo inicial", conversion: "Conversión", buy: "Compra", sell: "Venta",
+          swap: "Swap", move: "Movimiento entre carteras", valuation: "Revaluación",
+          expense: "Gasto", income: "Ingreso", dual_lock: "Bloqueo dual", dual_settle: "Liquidación dual",
+        }
+        if (movement) resource_label = `Movimiento de cartera · ${labels[movement.type] ?? "Operación"}`
       }
       return {
         ...row,
@@ -199,6 +212,21 @@ export async function resolveEdit(
     }
 
     if (approve) {
+      if (request.resource_type === "investment_movement") {
+        const { error: correctionError } = await supabase.rpc("correct_investment_movement", {
+          p_movement_id: request.resource_id,
+          p_correction: request.proposed_data,
+          p_request_id: requestId,
+        })
+        if (correctionError) return { success: false, error: correctionError.message }
+        revalidatePath("/admin/solicitudes")
+        revalidatePath("/activos")
+        revalidatePath("/activos/[id]", "page")
+        revalidatePath("/cuentas")
+        revalidatePath("/transacciones")
+        revalidatePath("/")
+        return { success: true }
+      }
       if (request.resource_type === "transaction") {
         const { data: transaction } = await supabase
           .from("transactions")
@@ -239,6 +267,8 @@ export async function resolveEdit(
     revalidatePath("/transacciones")
     revalidatePath("/suscripciones")
     revalidatePath("/cuentas")
+    revalidatePath("/activos")
+    revalidatePath("/activos/[id]", "page")
     revalidatePath("/balances")
     revalidatePath("/")
     return { success: true }
