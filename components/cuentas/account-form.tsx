@@ -23,11 +23,12 @@ import { ACCOUNT_TYPE_LABELS } from "@/lib/account-labels"
 
 interface AccountFormProps {
   account?: Account
+  currentBalance?: number
   trigger?: React.ReactNode
   exchangeRates?: ExchangeRate[]
 }
 
-export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFormProps) {
+export function AccountForm({ account, currentBalance, trigger, exchangeRates = [] }: AccountFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const timezone = useTimezone()
@@ -104,7 +105,7 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle>{account ? "Editar Cuenta" : "Nueva Cuenta"}</DialogTitle>
           <DialogDescription>
@@ -170,6 +171,21 @@ export function AccountForm({ account, trigger, exchangeRates = [] }: AccountFor
           </div>
 
           <div className="space-y-3">
+            {account && account.type !== "investment" && currentBalance != null && (
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">
+                {account.type === "credit_card" && currentBalance < 0
+                  ? "Deuda actual"
+                  : account.type === "credit_card" && currentBalance > 0
+                    ? "Crédito a favor"
+                    : "Saldo actual"} ({account.currency}) antes de editar:{" "}
+                {new Intl.NumberFormat("es-AR", {
+                  style: "currency",
+                  currency: account.currency,
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }).format(account.type === "credit_card" ? Math.abs(currentBalance) : currentBalance)}
+              </p>
+            )}
             <MultiCurrencyAmounts
               key={`${account?.id ?? "new"}-${selectedCurrency}`}
               exchangeRates={exchangeRates}

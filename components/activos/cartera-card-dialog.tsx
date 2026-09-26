@@ -18,18 +18,19 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { registerCashExpense, registerCashIncome } from "@/lib/actions/investments"
-import { todayDateOnly } from "./constants"
+import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, Category } from "@/lib/types"
 
 interface CarteraCardDialogProps {
   mode: "expense" | "income"
   investmentAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
   categories: Category[]
   defaultAccountId?: string
   trigger: ReactNode
 }
 
-export function CarteraCardDialog({ mode, investmentAccounts, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
+export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -43,6 +44,8 @@ export function CarteraCardDialog({ mode, investmentAccounts, categories, defaul
   const [notes, setNotes] = useState("")
 
   const isExpense = mode === "expense"
+  const selectedCash = investmentCashByAccount[accountId]
+  const currentCash = selectedCash == null ? null : currency === "ARS" ? selectedCash.ars : selectedCash.usd
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -74,7 +77,7 @@ export function CarteraCardDialog({ mode, investmentAccounts, categories, defaul
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">{isExpense ? "Gasto en efectivo" : "Ingreso en efectivo"}</DialogTitle>
           <DialogDescription>
@@ -93,6 +96,11 @@ export function CarteraCardDialog({ mode, investmentAccounts, categories, defaul
                 {investmentAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            <p className="privacy-sensitive text-[11px] text-muted-foreground">
+              Efectivo actual ({currency}): {currentCash == null
+                ? "no disponible"
+                : currency === "ARS" ? fmtArs(currentCash) : fmtUsd(currentCash)}
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

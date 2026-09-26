@@ -161,6 +161,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                   <AccountForm
                     account={account}
+                    currentBalance={balance}
                     exchangeRates={exchangeRates}
                     trigger={
                       <DropdownMenuItem onSelect={(e) => e.preventDefault()}>

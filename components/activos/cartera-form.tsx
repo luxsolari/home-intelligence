@@ -20,17 +20,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast"
 import { createAccount, updateAccount } from "@/lib/actions/accounts"
 import { setInvestmentOpeningCash } from "@/lib/actions/investments"
-import { todayDateOnly } from "./constants"
+import { fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, CurrencyType } from "@/lib/types"
 
 interface CarteraFormProps {
   cartera?: Account
   openingArs?: number
   openingUsd?: number
+  currentCash?: { ars: number; usd: number }
   trigger?: ReactNode
 }
 
-export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: CarteraFormProps) {
+export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trigger }: CarteraFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -102,7 +103,7 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">{cartera ? "Editar cartera" : "Nueva cartera de inversión"}</DialogTitle>
           <DialogDescription>
@@ -135,6 +136,11 @@ export function CarteraForm({ cartera, openingArs, openingUsd, trigger }: Carter
 
           <div className="space-y-3 border p-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Efectivo inicial en la cartera</p>
+            {cartera && currentCash && (
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">
+                Efectivo actual: {fmtArs(currentCash.ars)} ARS · {fmtUsd(currentCash.usd)} USD
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="cash-usd" className="text-xs">Efectivo USD</Label>

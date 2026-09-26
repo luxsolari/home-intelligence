@@ -1,6 +1,6 @@
 # Proceso de Release y Changelog
 
-Cada vez que se publica una nueva versión de Home Intelligence, hay que actualizar tres lugares. Este documento explica cómo hacerlo.
+Cada PR de Home Intelligence prepara una nueva versión: se actualizan las dos fuentes de versión y ambos changelogs antes de abrirlo. Al publicarla en `main`, se confirma la fecha real. Este documento explica cómo hacerlo.
 
 ---
 
@@ -30,7 +30,7 @@ El segmento `-HOTFIX` se **omite** cuando es cero — una release normal es `0.5
 
 ---
 
-## Pasos al publicar una nueva versión
+## Pasos antes de abrir cada PR
 
 ### 1. Actualizar `lib/changelog.ts`
 
@@ -42,7 +42,7 @@ export const APP_VERSION = "0.5.0"   // ← incrementar (4-part: MAJOR.MINOR.PAT
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.5.0",
-    date: "2026-04-01",              // ← fecha real de publicación (YYYY-MM-DD)
+    date: "2026-04-01",              // ← fecha preparada; corregirla si se publica otro día
     title: "Nombre del Release",     // ← ver guía de títulos abajo
     description:                     // ← resumen de 1-2 oraciones (opcional)
       "Descripción breve de los cambios más importantes.",
@@ -63,7 +63,7 @@ export const CHANGELOG: ChangelogVersion[] = [
 
 Este archivo es el changelog **orientado a desarrolladores** — más detallado y técnico que el público. Sigue el estándar [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-Agregar una nueva entrada al inicio del archivo, justo debajo de `[Unreleased]`:
+Cerrar las notas de `[Unreleased]` como una versión fechada y dejar una sección `[Unreleased]` vacía encima:
 
 ```md
 ## [0.5.3] - 2026-03-11        ← normal release
@@ -158,13 +158,14 @@ La ruta `/about` está **fuera del grupo `(dashboard)`** — es pública, no req
 
 ---
 
-## Checklist de release
+## Checklist de PR y release
 
 - [ ] `APP_VERSION` incrementado en `lib/changelog.ts` (esquema `MAJOR.MINOR.PATCH` o `MAJOR.MINOR.PATCH-HOTFIX-N`)
 - [ ] `version` en `package.json` sincronizado con `APP_VERSION`
 - [ ] Nueva entrada agregada al inicio de `CHANGELOG` en `lib/changelog.ts`
 - [ ] Nueva entrada agregada a `CHANGELOG.md` (formato Keep a Changelog)
-- [ ] `date` corresponde a la fecha real de publicación
+- [ ] Antes del PR, las tres ubicaciones de versión coinciden y ambos changelogs tienen la nueva entrada
+- [ ] Al publicar en `main`, `date` corresponde a la fecha real de publicación
 - [ ] Todos los cambios significativos documentados en ambos changelogs
 - [ ] `pnpm build` sin errores
 - [ ] **Si el PR incluye archivos en `supabase/migrations/`**: correr `supabase db push` **antes del deploy**, no después. El paso 4 explica por qué: si el código nuevo lee una columna que todavía no existe, las queries fallan. "Inmediatamente después" era la redacción anterior de este ítem y contradecía al paso 4

@@ -755,11 +755,13 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     const history: InvestmentHistoryEntry[] = []
 
     // Internal movements
-    const { data: movements } = await supabase
+    const { data: movements, error: movementsError } = await supabase
       .from("investment_movements")
       .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, notes, asset_id, category_id")
       .eq("account_id", accountId)
       .order("movement_date", { ascending: false })
+    if (movementsError) return { success: false, error: movementsError.message }
+    const openingMovement = movements?.find((movement) => movement.type === "opening")
 
     const assetNameById = new Map<string, string>()
     for (const a of [...(derived.assetsByAccount.get(accountId) ?? []), ...(derived.closedByAccount.get(accountId) ?? [])]) {
@@ -820,6 +822,16 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
       success: true,
       data: {
         summary,
+        cash_by_account: Object.fromEntries(
+          derived.accounts.map((account) => {
+            const cash = derived.summaries.get(account.id)!
+            return [account.id, { ars: cash.cash_ars, usd: cash.cash_usd }]
+          }),
+        ),
+        opening_cash: {
+          ars: Number(openingMovement?.amount_ars ?? 0),
+          usd: Number(openingMovement?.amount_usd ?? 0),
+        },
         assets: derived.assetsByAccount.get(accountId) ?? [],
         closed_assets: derived.closedByAccount.get(accountId) ?? [],
         dual_investments: derived.dualByAccount.get(accountId) ?? [],
