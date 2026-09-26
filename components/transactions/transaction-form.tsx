@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions"
+import { getAccountsWithBalances } from "@/lib/actions/accounts"
+import { getInvestmentOverview } from "@/lib/actions/investments"
 import { useToast } from "@/hooks/use-toast"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
@@ -31,6 +33,56 @@ const RATE_LABELS: Record<string, string> = {
   usd_crypto: "Crypto",
   usd_tarjeta: "Tarjeta",
   usd_mep: "MEP",
+}
+
+type InvestmentCash = Record<string, { ars: number; usd: number }>
+
+function formatAccountMoney(amount: number, currency: Account["currency"]) {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
+function AccountBalanceHint({
+  account,
+  balances,
+  investmentCash,
+  id,
+}: {
+  account: Account
+  balances: Record<string, number> | null
+  investmentCash: InvestmentCash | null
+  id: string
+}) {
+  if (account.type === "investment") {
+    const cash = investmentCash?.[account.id]
+    return (
+      <p id={id} className="privacy-sensitive text-[11px] text-muted-foreground">
+        Efectivo actual: {investmentCash === null
+          ? "consultando…"
+          : cash
+            ? `${formatAccountMoney(cash.ars, "ARS")} ARS · ${formatAccountMoney(cash.usd, "USD")} USD`
+            : "no disponible"}
+      </p>
+    )
+  }
+
+  const balance = balances?.[account.id]
+  const label = account.type === "credit_card" && balance != null
+    ? balance < 0 ? "Deuda actual" : balance > 0 ? "Crédito a favor" : "Saldo actual"
+    : "Saldo actual"
+  return (
+    <p id={id} className="privacy-sensitive text-[11px] text-muted-foreground">
+      {label} ({account.currency}): {balances === null
+        ? "consultando…"
+        : balance == null
+          ? "no disponible"
+          : formatAccountMoney(account.type === "credit_card" ? Math.abs(balance) : balance, account.currency)}
+    </p>
+  )
 }
 
 interface TransactionFormProps {
@@ -53,6 +105,8 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
   const [selectedAccountId, setSelectedAccountId] = useState<string>(transaction?.account_id || "")
   const [selectedDestinationAccountId, setSelectedDestinationAccountId] = useState<string>(transaction?.destination_account_id || "")
+  const [accountBalances, setAccountBalances] = useState<Record<string, number> | null>(null)
+  const [investmentCash, setInvestmentCash] = useState<InvestmentCash | null>(null)
 
   const isEditing = !!transaction
 
@@ -107,6 +161,39 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     () => accounts.find((a) => a.id === selectedDestinationAccountId),
     [accounts, selectedDestinationAccountId],
   )
+  const needsInvestmentCash = originAccount?.type === "investment" || destinationAccount?.type === "investment"
+
+  useEffect(() => {
+    if (!open) { setAccountBalances(null); return }
+    let cancelled = false
+    getAccountsWithBalances()
+      .then((result) => {
+        if (!cancelled) setAccountBalances(result.success ? result.balances : {})
+      })
+      .catch(() => {
+        if (!cancelled) setAccountBalances({})
+      })
+    return () => { cancelled = true }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) { setInvestmentCash(null); return }
+    if (!needsInvestmentCash || investmentCash !== null) return
+    let cancelled = false
+    getInvestmentOverview()
+      .then((result) => {
+        if (!cancelled) setInvestmentCash(result.success && result.data
+          ? Object.fromEntries(result.data.accounts.map((summary) => [
+              summary.account.id,
+              { ars: summary.cash_ars, usd: summary.cash_usd },
+            ]))
+          : {})
+      })
+      .catch(() => {
+        if (!cancelled) setInvestmentCash({})
+      })
+    return () => { cancelled = true }
+  }, [open, needsInvestmentCash, investmentCash])
   const originCurrency = isInternalTransfer ? (originAccount?.currency ?? null) : null
   const destinationCurrency = isInternalTransfer ? (destinationAccount?.currency ?? null) : null
   const isCrossCurrency = isInternalTransfer && !!originCurrency && !!destinationCurrency && originCurrency !== destinationCurrency
@@ -313,7 +400,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="app-privacy-scope sm:max-w-xl">
         <LoadingOverlay active={isLoading} label={isConfirmProjection ? "Confirmando…" : isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
           <DialogTitle className="font-display">
@@ -337,9 +424,9 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
           </div>
         )}
 
-        <form action={handleSubmit} className="space-y-4">
-          {/* Transaction Type + Category — 2-col */}
-          <div className="grid grid-cols-2 gap-4">
+        <form action={handleSubmit} className="min-w-0 space-y-4">
+          {/* Transaction Type + Category */}
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="transaction_type" className="block mb-1">Tipo</Label>
               <Select
@@ -405,7 +492,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                   value={selectedAccountId || undefined}
                   onValueChange={setSelectedAccountId}
                 >
-                  <SelectTrigger id="account_id">
+                  <SelectTrigger id="account_id" aria-describedby={originAccount ? "account_id_balance_hint" : undefined}>
                     <SelectValue placeholder="Seleccionar cuenta" />
                   </SelectTrigger>
                   <SelectContent>
@@ -416,6 +503,14 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     ))}
                   </SelectContent>
                 </Select>
+                {originAccount && (
+                  <AccountBalanceHint
+                    id="account_id_balance_hint"
+                    account={originAccount}
+                    balances={accountBalances}
+                    investmentCash={investmentCash}
+                  />
+                )}
               </div>
               {isInternalTransfer && (
                 <div className="space-y-2">
@@ -425,7 +520,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                     value={selectedDestinationAccountId || undefined}
                     onValueChange={setSelectedDestinationAccountId}
                   >
-                    <SelectTrigger id="destination_account_id">
+                    <SelectTrigger id="destination_account_id" aria-describedby={destinationAccount ? "destination_account_id_balance_hint" : undefined}>
                       <SelectValue placeholder="Seleccionar destino" />
                     </SelectTrigger>
                     <SelectContent>
@@ -436,6 +531,14 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                       ))}
                     </SelectContent>
                   </Select>
+                  {destinationAccount && (
+                    <AccountBalanceHint
+                      id="destination_account_id_balance_hint"
+                      account={destinationAccount}
+                      balances={accountBalances}
+                      investmentCash={investmentCash}
+                    />
+                  )}
                 </div>
               )}
             </div>

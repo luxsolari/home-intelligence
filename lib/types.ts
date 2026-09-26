@@ -503,6 +503,8 @@ export interface InvestmentHistoryEntry {
 
 export interface InvestmentAccountDetail {
   summary: InvestmentAccountSummary
+  cash_by_account: Record<string, { ars: number; usd: number }>
+  opening_cash: { ars: number; usd: number }
   assets: AssetView[]
   closed_assets: AssetView[]
   dual_investments: DualInvestmentView[] // pending contracts for this account

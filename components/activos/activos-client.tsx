@@ -152,6 +152,7 @@ export function ActivosClient({
               <CarteraCardDialog
                 mode="expense"
                 investmentAccounts={activeInvestmentAccounts}
+                investmentCashByAccount={investmentCashByAccount}
                 categories={expenseCategories}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto</Button>}
               />
@@ -160,6 +161,7 @@ export function ActivosClient({
               <CarteraCardDialog
                 mode="income"
                 investmentAccounts={activeInvestmentAccounts}
+                investmentCashByAccount={investmentCashByAccount}
                 categories={incomeCategories}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>}
               />

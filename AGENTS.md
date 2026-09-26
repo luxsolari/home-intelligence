@@ -306,8 +306,8 @@ honours an adjacent `date-contract-allow: <reason>` comment.
 > that split exists; if a change feels breaking enough to want the major, raise
 > it rather than taking it. A user-visible behaviour change in an app with no
 > API consumers is a `feat`, not a `feat!`.
-- **Before every PR**: add an entry to `CHANGELOG.md` under `[Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-- **When cutting a release**, the version lives in **three** places and all three must agree:
+- **Before every PR**: choose the SemVer bump, update the developer-facing `CHANGELOG.md` and the user-facing entry at the top of `lib/changelog.ts`, and bump both `package.json` and `APP_VERSION`. Close the developer `[Unreleased]` section as the dated version and leave a fresh empty `[Unreleased]` above it. This applies to PRs targeting `develop`, not only to promotion to `main`. A PR missing either changelog or either version bump is not ready for review or merge.
+- **For every PR**, the version lives in **three** places and all three must agree:
   1. `version` in `package.json`
   2. `APP_VERSION` in `lib/changelog.ts`, plus a new entry at the top of that file's `CHANGELOG` array
   3. The `## [Unreleased]` heading in `CHANGELOG.md`, closed as `## [x.y.z] - YYYY-MM-DD` with a fresh empty `[Unreleased]` above it
@@ -315,6 +315,7 @@ honours an adjacent `date-contract-allow: <reason>` comment.
   There used to be a fourth — a `**Versión**:` line in the README footer — and it is the one that went stale, sitting on 0.30.0 while the app reported 0.31.0. It was removed in 0.31.1 rather than documented: a version a reader can get from `/about`, the changelog or `package.json` is not worth a fourth place to forget. Do not reintroduce it.
 
   `pnpm typecheck` prints the `package.json` version, which is a free check that at least that one took. `docs/11-release-notes.md` has the full procedure.
+  If publication to `main` happens on a later date, correct the dated changelog entries before that release.
 - **Branching**: `develop` is the default branch and where work lands. Feature
   branches start from it, PRs target it, and its Vercel previews are where
   changes get tested. `main` is the release branch: `develop` merges into it

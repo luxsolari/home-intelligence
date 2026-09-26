@@ -566,7 +566,7 @@ export function AssetActions({
 
       {/* Comprar más */}
       <Dialog open={buyMoreOpen} onOpenChange={setBuyMoreOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="app-privacy-scope max-w-md">
           <DialogHeader><DialogTitle className="font-display">Comprar más {asset.name}</DialogTitle></DialogHeader>
           <form onSubmit={handleBuyMore} className="space-y-4">
             <div className="space-y-2">
@@ -596,7 +596,7 @@ export function AssetActions({
                 </SelectContent>
               </Select>
               {buyFunding === "cash" && (
-                <p className={`text-[11px] ${buyOverBudget ? "text-destructive" : "text-muted-foreground"}`}>
+                <p className={`privacy-sensitive text-[11px] ${buyOverBudget ? "text-destructive" : "text-muted-foreground"}`}>
                   {buyAvailableCash != null
                     ? `Efectivo disponible en la cartera: ${buyCostCurrency === "ARS" ? fmtArs(buyAvailableCash) : fmtUsd(buyAvailableCash)}`
                     : "Efectivo disponible: no disponible"}

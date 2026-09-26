@@ -19,19 +19,20 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { createAsset } from "@/lib/actions/investments"
-import { ASSET_TYPE_LABELS, ASSET_TYPE_ORDER, todayDateOnly } from "./constants"
+import { ASSET_TYPE_LABELS, ASSET_TYPE_ORDER, fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import type { Account, AssetType } from "@/lib/types"
 
 interface AssetFormProps {
   accounts: Account[] // carteras de inversión
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultAccountId?: string
   trigger?: ReactNode
 }
 
 type CoinResult = { id: string; symbol: string; name: string }
 
-export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProps) {
+export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId, trigger }: AssetFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -68,6 +69,8 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
   const [searching, setSearching] = useState(false)
 
   const isStated = type === "real_estate" || type === "hard_asset"
+  const selectedCash = investmentCashByAccount[accountId]
+  const availableCash = selectedCash == null ? null : costCurrency === "ARS" ? selectedCash.ars : selectedCash.usd
 
   async function runSearch() {
     if (query.trim().length < 2) return
@@ -148,7 +151,7 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="app-privacy-scope max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nuevo activo</DialogTitle>
           <DialogDescription>Registrá la posición, su costo base y la valuación inicial.</DialogDescription>
@@ -166,6 +169,13 @@ export function AssetForm({ accounts, defaultAccountId, trigger }: AssetFormProp
                   ))}
                 </SelectContent>
               </Select>
+              {!isStated && funding === "cash" && accountId !== PATRIMONIO_ACCOUNT_ID && (
+                <p className="privacy-sensitive text-[11px] text-muted-foreground">
+                  Efectivo actual ({costCurrency}): {availableCash == null
+                    ? "no disponible"
+                    : costCurrency === "ARS" ? fmtArs(availableCash) : fmtUsd(availableCash)}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Tipo</Label>
