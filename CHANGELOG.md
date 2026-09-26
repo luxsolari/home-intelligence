@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-09-26
+
 ### Added
 
 - Los formularios que eligen cuentas para registrar dinero muestran el saldo actual de la cuenta o el efectivo disponible de la cartera, con la moneda correspondiente. Las proyecciones muestran el saldo real actual como referencia.
@@ -994,7 +996,8 @@ actions. See `docs/16-investments-module-design.md` (removed in 0.31.1; it is in
 - Multi-user roles (Admin, Miembro, Espectador) with family-sharing model.
 - Privacy mode (CSS blur on sensitive values) and dark/light theme support.
 
-[Unreleased]: https://github.com/luxsolari/home-intelligence/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/luxsolari/home-intelligence/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/luxsolari/home-intelligence/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/luxsolari/home-intelligence/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/luxsolari/home-intelligence/compare/v0.34.0...v0.35.0
 [0.5.1]: https://github.com/luxsolari/home-intelligence/compare/v0.5.0...v0.5.1

@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-26 — Preparar la versión 0.36.0 en PR #165
+
+- PR #165 tenía la nota técnica en `CHANGELOG.md` pero omitía la versión y el changelog visible en `/about`. Se preparó 0.36.0 en `package.json`, `APP_VERSION`, la primera entrada pública y la sección fechada del changelog técnico, con un nuevo `[Unreleased]` vacío.
+- Por instrucción de Lux, `AGENTS.md` y `docs/11-release-notes.md` ahora exigen los dos changelogs y las versiones alineadas antes de cada PR, también hacia `develop`. La preferencia se guardó además en una nota de memoria persistente fuera del repositorio.
+- Verificado: acuerdo de las tres ubicaciones de versión, generación de tipos de Next y TypeScript, ESLint, contrato de fechas, 247 pruebas Vitest, compilación de producción y presencia de 0.36.0 y sus notas en el HTML generado de `/about`. `git diff --check` pasó. El build usó acceso de red para obtener las fuentes configuradas.
+- Abierto: la promoción de 0.36.0 a `main` es un paso posterior; si se publica otro día, corregir la fecha de ambos changelogs antes de ese release.
+- Descartado: no hubo cambio de esquema, dependencias ni comportamiento financiero en esta corrección de versión y documentación.
+- Archivos principales: `package.json`, `lib/changelog.ts`, `CHANGELOG.md`, `AGENTS.md`, `docs/11-release-notes.md`, `JOURNAL.md`.
+
 ## 2026-09-25 — Mostrar saldos junto a las cuentas elegidas en formularios
 
 - Se agregaron ayudas de saldo actual a transacciones y proyecciones, compras de activos financiadas con efectivo y gastos/ingresos de cartera. El editor de cuentas muestra el saldo previo al cambio; los diálogos de inversión existentes conservan sus ayudas y ahora las ocultan con el modo privacidad. En el detalle de cartera, cambiar de cartera ya dispone del efectivo de todas las carteras visibles.

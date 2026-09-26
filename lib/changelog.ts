@@ -12,11 +12,38 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.35.1";
+export const APP_VERSION = "0.36.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.36.0",
+    date: "2026-09-26",
+    title: "Saldo a la Vista",
+    description:
+      "Al elegir una cuenta para registrar dinero, ahora ves cuánto tiene sin salir del formulario.",
+    changes: [
+      {
+        type: "improved",
+        title: "El saldo acompaña a la cuenta elegida",
+        description:
+          "Transacciones, proyecciones y operaciones de cartera muestran el saldo registrado de la cuenta o el efectivo de la cartera en la moneda correspondiente. La cifra cambia con la selección y se oculta con el modo privacidad.",
+      },
+      {
+        type: "fixed",
+        title: "Editar una cartera conserva el efectivo inicial",
+        description:
+          "El formulario de edición cargaba el efectivo actual en los campos de efectivo inicial. Ahora muestra ambos por separado y carga en los campos el importe con el que empezó la cartera, para no sumar otra vez movimientos posteriores al guardar.",
+      },
+      {
+        type: "fixed",
+        title: "El formulario de transacciones cabe en el teléfono",
+        description:
+          "Tipo y categoría se acomodan uno debajo del otro en pantallas angostas, sin desplazar el formulario hacia los costados.",
+      },
+    ],
+  },
   {
     version: "0.35.1",
     date: "2026-09-24",
