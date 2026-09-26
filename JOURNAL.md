@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-09-25 — Mostrar saldos junto a las cuentas elegidas en formularios
+
+- Se agregaron ayudas de saldo actual a transacciones y proyecciones, compras de activos financiadas con efectivo y gastos/ingresos de cartera. El editor de cuentas muestra el saldo previo al cambio; los diálogos de inversión existentes conservan sus ayudas y ahora las ocultan con el modo privacidad. En el detalle de cartera, cambiar de cartera ya dispone del efectivo de todas las carteras visibles.
+- La revisión encontró que editar una cartera cargaba el efectivo actual en los campos de efectivo inicial. El detalle ahora obtiene el movimiento `opening` para esos campos y muestra el efectivo actual por separado. El formulario de transacciones apila tipo y categoría en teléfono; antes el selector de categoría provocaba desplazamiento horizontal.
+- Verificado: generación de tipos de Next, TypeScript, ESLint, contrato de fechas, 247 pruebas Vitest, compilación de producción y `git diff --check`. Una vista local temporal con cifras inventadas mostró las ayudas a ancho de escritorio y a 375 px; cambiar cartera y moneda actualizó la cifra, y el diálogo de transacciones dejó de desbordar. La vista temporal se retiró. `pnpm` intentó reinstalar dependencias sin red; se ejecutaron las herramientas locales directamente. La compilación necesitó acceso a Google Fonts y pasó al habilitarlo.
+- Abierto: el usuario inspeccionó las pantallas con una sesión local y confirmó el aspecto de los cambios; el agente no comprobó valores de saldo autenticados ni ejercitó el guardado del efectivo inicial. El acceso del agente con la cuenta demo documentada terminó en error de autenticación. No se ejecutaron mutaciones financieras ni migraciones.
+- Descartado: suscripciones y primer arranque no eligen una cuenta existente; el filtro de transacciones es de consulta, y las operaciones sobre unidades de activos ya muestran la cantidad disponible o total en sus controles.
+- Archivos principales: `components/transactions/transaction-form.tsx`, `components/activos/asset-form.tsx`, `components/activos/cartera-card-dialog.tsx`, `components/activos/cartera-form.tsx`, `components/activos/cartera-detail-client.tsx`, `components/cuentas/account-form.tsx`, `lib/actions/investments.ts`, `lib/types.ts`, `docs/02-architecture.md`, `CHANGELOG.md`.
+
 ## 2026-09-24 — Flag the shared demo/blog Supabase project
 
 - Added the shared-project warning to `AGENTS.md` and the remote-migration section of `docs/05-database-migrations.md`: the demo and photography blog share one Supabase project, so fixes and releases must account for both applications. The note also preserves the rule against pushing Home Intelligence migrations into the blog's migration ledger.

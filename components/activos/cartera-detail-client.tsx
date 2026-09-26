@@ -148,11 +148,8 @@ export function CarteraDetailClient({
     [accounts],
   )
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
-  // Efectivo por cartera de inversión, para mostrar saldo disponible en los diálogos de movimiento.
-  const investmentCashByAccount = useMemo(
-    () => ({ [account.id]: { ars: summary.cash_ars, usd: summary.cash_usd } }),
-    [account.id, summary.cash_ars, summary.cash_usd],
-  )
+  // El selector puede cambiar de cartera; el detalle ya incluye los saldos de todas las visibles.
+  const investmentCashByAccount = detail.cash_by_account
 
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
   const unrealized = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
@@ -188,7 +185,7 @@ export function CarteraDetailClient({
         </div>
         {!isViewer && (
           <div className="flex flex-wrap gap-2">
-            {canOperate && <AssetForm accounts={activeInvestmentAccounts} defaultAccountId={account.id} />}
+            {canOperate && <AssetForm accounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} defaultAccountId={account.id} />}
             {canOperate && (
               <DualInvestmentForm
                 accounts={[account]}
@@ -218,17 +215,18 @@ export function CarteraDetailClient({
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
             )}
             {canOperate && expenseCategories.length > 0 && (
-              <CarteraCardDialog mode="expense" investmentAccounts={activeInvestmentAccounts} categories={expenseCategories} defaultAccountId={account.id}
+              <CarteraCardDialog mode="expense" investmentAccounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={expenseCategories} defaultAccountId={account.id}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto</Button>} />
             )}
             {canOperate && incomeCategories.length > 0 && (
-              <CarteraCardDialog mode="income" investmentAccounts={activeInvestmentAccounts} categories={incomeCategories} defaultAccountId={account.id}
+              <CarteraCardDialog mode="income" investmentAccounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={incomeCategories} defaultAccountId={account.id}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>} />
             )}
             <CarteraForm
               cartera={account}
-              openingArs={summary.cash_ars}
-              openingUsd={summary.cash_usd}
+              openingArs={detail.opening_cash.ars}
+              openingUsd={detail.opening_cash.usd}
+              currentCash={{ ars: summary.cash_ars, usd: summary.cash_usd }}
               trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
             />
             <Button pending={statusLoading}

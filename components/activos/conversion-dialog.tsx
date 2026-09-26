@@ -90,7 +90,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">Convertir efectivo</DialogTitle>
           <DialogDescription>Cambiar ARS↔USD dentro de la misma cartera.</DialogDescription>
@@ -106,7 +106,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
               </SelectContent>
             </Select>
             {available != null && (
-              <p className={`text-[11px] ${overBudget ? "text-destructive" : "text-muted-foreground"}`}>
+              <p className={`privacy-sensitive text-[11px] ${overBudget ? "text-destructive" : "text-muted-foreground"}`}>
                 Efectivo disponible ({fromCurrency}): {fmtByCurrency(fromCurrency, available)}
                 {overBudget && " · supera el efectivo disponible"}
               </p>

@@ -48,13 +48,20 @@ export default async function ActivosPage() {
     )
   }
 
+  const investmentCashByAccount = Object.fromEntries(
+    overviewResult.data.accounts.map((summary) => [
+      summary.account.id,
+      { ars: summary.cash_ars, usd: summary.cash_usd },
+    ]),
+  )
+
   return (
     <div className="flex flex-col">
       <Header title="Activos" subtitle="Carteras de inversión y patrimonio">
         {!isViewer && (
           <div className="flex gap-2">
             <CarteraForm />
-            <AssetForm accounts={investmentAccounts} />
+            <AssetForm accounts={investmentAccounts} investmentCashByAccount={investmentCashByAccount} />
           </div>
         )}
       </Header>

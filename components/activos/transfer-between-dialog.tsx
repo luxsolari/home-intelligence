@@ -81,7 +81,7 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">Transferir entre carteras</DialogTitle>
           <DialogDescription>Mover efectivo de una cartera de inversión a otra.</DialogDescription>
@@ -97,7 +97,7 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
               </SelectContent>
             </Select>
             {fromAvailable != null && (
-              <p className="text-[11px] text-muted-foreground">Efectivo disponible ({currency}): {fmtByCurrency(currency, fromAvailable)}</p>
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">Efectivo disponible ({currency}): {fmtByCurrency(currency, fromAvailable)}</p>
             )}
           </div>
 
@@ -112,7 +112,7 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
               </SelectContent>
             </Select>
             {toAvailable != null && (
-              <p className="text-[11px] text-muted-foreground">Efectivo actual ({currency}): {fmtByCurrency(currency, toAvailable)}</p>
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">Efectivo actual ({currency}): {fmtByCurrency(currency, toAvailable)}</p>
             )}
           </div>
 

@@ -52,7 +52,7 @@ export function CashFlowDialog({
   const [counterpartyId, setCounterpartyId] = useState(counterpartyAccounts[0]?.id ?? "")
   const [amount, setAmount] = useState("")
   const [date, setDate] = useState(todayDateOnly())
-  const [counterpartyBalance, setCounterpartyBalance] = useState<number | null>(null)
+  const [counterpartyBalance, setCounterpartyBalance] = useState<{ accountId: string; balance: number | null } | null>(null)
 
   const isDeposit = mode === "deposit"
   // La moneda la define la cuenta (banco/efectivo) que es monomoneda; la cartera
@@ -62,20 +62,25 @@ export function CashFlowDialog({
   useEffect(() => {
     if (!open || !counterpartyId) { setCounterpartyBalance(null); return }
     let cancelled = false
-    getAccountBalance(counterpartyId).then((result) => {
-      if (!cancelled) setCounterpartyBalance(result.success ? result.balance : null)
-    })
+    getAccountBalance(counterpartyId)
+      .then((result) => {
+        if (!cancelled) setCounterpartyBalance({ accountId: counterpartyId, balance: result.success ? result.balance : null })
+      })
+      .catch(() => {
+        if (!cancelled) setCounterpartyBalance({ accountId: counterpartyId, balance: null })
+      })
     return () => { cancelled = true }
   }, [open, counterpartyId])
 
   const investmentCash = investmentCashByAccount[investmentId]
   const investmentAvailable = investmentCash != null ? (currency === "ARS" ? investmentCash.ars : investmentCash.usd) : null
+  const selectedCounterpartyBalance = counterpartyBalance?.accountId === counterpartyId ? counterpartyBalance.balance : null
   const amountNum = Number.parseFloat(amount) || 0
   // El retiro de la cartera se valida server-side (getAccountCash) — acá replicamos
   // el mismo chequeo para avisar antes de enviar. El depósito no exige saldo mínimo
   // en la cuenta de origen, así que del lado del depósito es solo informativo.
   const overBudget = !isDeposit && investmentAvailable != null && amountNum > investmentAvailable + 1e-6
-  const counterpartyLow = isDeposit && counterpartyBalance != null && amountNum > counterpartyBalance + 1e-6
+  const counterpartyLow = isDeposit && selectedCounterpartyBalance != null && amountNum > selectedCounterpartyBalance + 1e-6
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -108,7 +113,7 @@ export function CashFlowDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">{isDeposit ? "Depositar en cartera" : "Retirar de cartera"}</DialogTitle>
           <DialogDescription>
@@ -130,7 +135,7 @@ export function CashFlowDialog({
               </SelectContent>
             </Select>
             {investmentAvailable != null && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">
                 Efectivo actual ({currency}): {fmtByCurrency(currency, investmentAvailable)}
               </p>
             )}
@@ -146,8 +151,14 @@ export function CashFlowDialog({
                 ))}
               </SelectContent>
             </Select>
-            {counterpartyBalance != null && (
-              <p className="text-[11px] text-muted-foreground">Saldo actual: {fmtByCurrency(currency, counterpartyBalance)}</p>
+            {counterpartyId && (
+              <p className="privacy-sensitive text-[11px] text-muted-foreground">
+                Saldo actual ({currency}): {counterpartyBalance?.accountId !== counterpartyId
+                  ? "consultando…"
+                  : selectedCounterpartyBalance == null
+                    ? "no disponible"
+                    : fmtByCurrency(currency, selectedCounterpartyBalance)}
+              </p>
             )}
           </div>
 

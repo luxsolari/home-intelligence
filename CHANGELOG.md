@@ -12,9 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Los formularios que eligen cuentas para registrar dinero muestran el saldo actual de la cuenta o el efectivo disponible de la cartera, con la moneda correspondiente. Las proyecciones muestran el saldo real actual como referencia.
+
 ### Changed
 
 - Documented that the public demo and photography blog share a Supabase project, including the migration and release impact.
+
+### Fixed
+
+- Al editar una cartera, los campos de efectivo inicial ahora cargan el movimiento inicial registrado en vez del efectivo actual, que incluye movimientos posteriores.
+- El formulario de transacciones apila tipo y categoría en teléfonos para evitar el desplazamiento horizontal del diálogo.
 
 ## [0.35.1] - 2026-09-24
 

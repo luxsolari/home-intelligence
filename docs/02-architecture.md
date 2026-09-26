@@ -95,6 +95,15 @@ conciliaciones automáticas.
 
 Las vistas agregadas cargan cuentas y movimientos en lotes y calculan los saldos en memoria. Esto evita consultas repetidas por cada cuenta y mantiene una única semántica contable.
 
+Los formularios que eligen una cuenta para mover dinero muestran su saldo
+registrado actual bajo el selector. Las cuentas comunes usan el saldo del libro
+mayor; las carteras muestran el efectivo de la moneda elegida, o ARS y USD en
+el formulario de transacciones. Ese efectivo se deriva de movimientos de
+inversión y transferencias. En proyecciones se muestra el saldo real actual,
+no un saldo futuro estimado. El dato orienta y no cambia las reglas de validación.
+Al editar una cartera, el efectivo inicial sale del movimiento `opening`;
+el efectivo actual se muestra aparte y no reemplaza ese movimiento al guardar.
+
 La exportación CSV conserva cuenta origen/destino, moneda, tipo, perímetro,
 dirección de transferencia y estado proyectado. Las conciliaciones automáticas
 no se exportan porque se regeneran desde `accounts.initial_balance`.
