@@ -42,21 +42,61 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 
 ## Recorrer el código
 
+### De la pantalla a los datos
+
 ```mermaid
 flowchart TB
-    browser["Abrís una página o hacés clic"] --> proxy["Se renueva la sesión si venció<br/>proxy.ts"]
-    proxy --> page["La app abre la página y revisa tu acceso<br/>app/"]
-    page --> screen["Ves datos o completás un formulario<br/>features/"]
-    page --> work["El servidor consulta o guarda datos<br/>features/ o app/api/"]
-    screen --> work
-    work --> database["La base decide qué podés ver o cambiar<br/>Supabase"]
+    browser["Navegador"] --> proxy["proxy.ts<br/>renueva la sesión"]
+    proxy --> route["app/<br/>elige la ruta y comprueba el acceso"]
+    route --> ui["features/<br/>pantallas y formularios"]
+    route --> operations["features/ o app/api/<br/>consultas y cambios"]
+    ui --> operations
+    operations --> client["lib/supabase/<br/>cliente de base de datos"]
+    client --> database["Supabase<br/>tablas, RLS y RPC"]
 ```
 
-La segunda línea de cada caja indica dónde encontrar ese código. `app/`
-carga datos al abrir una página; al guardar un formulario, la operación de
-esa área procesa el cambio. `lib/supabase/` conecta esas operaciones con la
-base. Por ejemplo, `/activos` entra por
+Una página carga sus datos en `app/`; un formulario envía los cambios a la
+operación de su área en `features/`. `lib/supabase/` conecta esas operaciones
+con la base. Por ejemplo, `/activos` entra por
 `app/(dashboard)/activos/page.tsx` y sigue en `features/investments/`.
+
+### Cómo se conectan las áreas
+
+```mermaid
+flowchart TB
+    access["Personas y Configuración<br/>perfil, zona horaria y permisos"]
+    ledger["Cuentas y Transacciones<br/>cuentas y movimientos"]
+    recurring["Suscripciones<br/>costos y vencimientos"]
+    market["Cotizaciones<br/>tipos de cambio y precios"]
+    assets["Activos<br/>carteras y posiciones"]
+    balances["Balances<br/>resultados por período"]
+    projections["Proyecciones<br/>movimientos previstos"]
+    requests["Solicitudes<br/>ediciones y bajas pendientes"]
+    admin["Administración<br/>aprueba o rechaza"]
+    dashboard["Resumen<br/>lecturas de varias áreas"]
+
+    access --> ledger
+    access --> recurring
+    access --> market
+    market --> assets
+    ledger --> balances
+    ledger --> projections
+    ledger --> dashboard
+    recurring --> dashboard
+    market --> dashboard
+    assets --> dashboard
+    projections --> dashboard
+    ledger -.-> requests
+    recurring -.-> requests
+    assets -.-> requests
+    requests --> admin
+```
+
+Las flechas continuas muestran qué área usa datos o contexto de otra; las
+punteadas muestran cambios que pueden requerir aprobación. `Resumen` combina
+lecturas, mientras que `Balances` tiene su propia pantalla. Este mapa reúne
+relaciones entre áreas, no los pasos de una única acción. `/about` muestra el
+historial de versiones y queda fuera del flujo financiero.
 
 ### Qué hace cada área
 
