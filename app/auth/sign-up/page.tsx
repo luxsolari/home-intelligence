@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/choice-controls"
 import { isOnboardingComplete } from "@/features/people/registration"
 import { APP_VERSION } from "@/lib/changelog"
-import { signup } from "@/features/people/signup"
+import { signup } from "@/features/people/auth-actions"
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: "El código de invitación no es válido.",

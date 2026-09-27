@@ -9,6 +9,27 @@ import { isOnboardingComplete } from "@/features/people/registration"
 import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/features/people/credentials"
 import { logServerError } from "@/lib/server-error-utils"
 
+// Sign in
+export async function login(formData: FormData) {
+  const supabase = await createClient()
+
+  const email = formData.get("email") as string
+  const password = formData.get("password") as string
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+
+  if (error) {
+    redirect("/auth/error")
+  }
+
+  revalidatePath("/", "layout")
+  redirect("/")
+}
+
+// Invite-only sign-up
 const signupSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(6).max(72),

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/choice-controls"
 import { isOnboardingComplete } from "@/features/people/registration"
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo"
 import { APP_VERSION } from "@/lib/changelog"
-import { login } from "@/features/people/login"
+import { login } from "@/features/people/auth-actions"
 
 export default async function LoginPage() {
   const onboardingComplete = await isOnboardingComplete()
