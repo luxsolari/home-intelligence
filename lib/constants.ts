@@ -73,3 +73,13 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 export function getAccountTypeLabel(type: string): string {
   return ACCOUNT_TYPE_LABELS[type as AccountType] ?? type
 }
+
+// Vercel or local runtime
+export type AppEnvironment = "production" | "preview" | "development"
+
+export function getAppEnvironment(): AppEnvironment {
+  const env = process.env.VERCEL_ENV
+  if (env === "production") return "production"
+  if (env === "preview") return "preview"
+  return "development"
+}

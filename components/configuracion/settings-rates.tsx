@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import { Label } from "@/components/ui/choice-controls"
 import { Input } from "@/components/ui/text-fields"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, Save, ExternalLink, RotateCcw, Plus, Trash2, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"

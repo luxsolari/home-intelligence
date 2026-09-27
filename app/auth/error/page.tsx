@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
+import { HomeIntelligenceMark } from "@/components/identity"
 import { Button } from "@/components/ui/button"
 
 export default function AuthErrorPage() {

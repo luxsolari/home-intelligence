@@ -1,11 +1,11 @@
 import type React from "react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/display"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/popover"
 import { Wallet, CircleHelp, ArrowUpRight, ArrowDownRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ProjectionModel } from "@/lib/projections"
 import { SaldoActualCard } from "@/components/dashboard/financial-cards"
-import { ProjectionCard } from "@/components/dashboard/projection-card"
+import { ProjectionCard } from "@/components/dashboard/financial-cards"
 
 interface MetricStripItem {
   label: string

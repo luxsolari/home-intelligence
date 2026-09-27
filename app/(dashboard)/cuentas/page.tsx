@@ -3,9 +3,9 @@ import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { AccountForm } from "@/components/cuentas/account-form"
 import { AccountsList } from "@/components/cuentas/accounts-list"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates } from "@/lib/actions/market-data"
 
 export default async function CuentasPage() {
   const [result, profile, exchangeRatesResult] = await Promise.all([

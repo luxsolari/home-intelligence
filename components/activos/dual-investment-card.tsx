@@ -3,11 +3,11 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { MoreHorizontal, Loader2, Pencil, Ban, CheckCircle2, Trash2, RefreshCw } from "lucide-react"
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/display"
+import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/label"
+import { Label } from "@/components/ui/choice-controls"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -30,8 +30,8 @@ import {
 import { toast } from "@/lib/toast"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { cancelDualInvestment, deleteDualInvestment, updateDualInvestment } from "@/lib/actions/investment-duals"
-import { OwnerBadge } from "./owner-badge"
-import { DualInvestmentSettleDialog } from "./dual-investment-settle-dialog"
+import { OwnerBadge } from "@/components/identity"
+import { DualInvestmentSettleDialog } from "./dual-investment-forms"
 import { fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, todayDateOnly } from "./constants"
 import type { AssetView, DualInvestment, DualInvestmentView } from "@/lib/types"
 

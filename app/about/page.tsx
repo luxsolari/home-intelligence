@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/display"
 import { Sparkles, Zap, Bug, Trash2, ArrowLeft, Calendar, Tag } from "lucide-react"
 import { CHANGELOG, APP_VERSION, APP_NAME, type ChangelogChange } from "@/lib/changelog"
 import { cn } from "@/lib/utils"

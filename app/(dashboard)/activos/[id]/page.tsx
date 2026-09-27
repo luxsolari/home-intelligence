@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/display"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, ArrowLeft } from "lucide-react"
 import { getInvestmentAccountDetail, getAccountValuationHistory } from "@/lib/actions/investment-portfolio"

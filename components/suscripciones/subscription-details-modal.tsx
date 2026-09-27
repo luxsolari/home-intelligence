@@ -2,13 +2,13 @@
 
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/display"
 import { cn, getUserBadgeStyle, getSubscriptionStatusStyle } from "@/lib/utils"
 import { formatDateTimeInTZ, normalizeDateOnly, daysUntilDateOnly, daysUntilDateTime } from "@/lib/date-utils"
-import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
+import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import type { Subscription } from "@/lib/types"
 import { PERIOD_LABELS, STATUS_LABELS } from "./subscription-form"
-import { toMonthlyCost } from "@/lib/subscription-utils"
+import { toMonthlyCost } from "@/lib/schedule-utils"
 
 interface SubscriptionDetailsModalProps {
   subscription: Subscription | null

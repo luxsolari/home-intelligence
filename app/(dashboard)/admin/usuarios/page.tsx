@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { getAllProfiles, getCurrentProfile } from "@/lib/actions/profiles"
-import { listInvites } from "@/lib/actions/invites"
+import { listInvites } from "@/lib/actions/registration"
 import { UsersManagement } from "@/components/admin/users-management"
 
 export default async function UsuariosAdminPage() {

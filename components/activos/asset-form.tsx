@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Plus, Loader2, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/label"
+import { Label } from "@/components/ui/choice-controls"
 import { Textarea } from "@/components/ui/text-fields"
 import {
   Dialog,
@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import { toast } from "@/lib/toast"
 import { createAsset } from "@/lib/actions/investment-assets"
 import { ASSET_TYPE_LABELS, ASSET_TYPE_ORDER, fmtArs, fmtUsd, todayDateOnly } from "./constants"

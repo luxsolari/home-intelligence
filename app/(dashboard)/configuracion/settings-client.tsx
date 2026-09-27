@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/display"
 import { SettingsVeraz } from "@/components/configuracion/settings-alerts"
 import { SettingsCategories } from "@/components/configuracion/settings-categories"
 import { SettingsNotifications } from "@/components/configuracion/settings-alerts"

@@ -1,9 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/display"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/display"
 import { SparklineChart } from "@/components/ui/sparkline-chart"
 import {
   RefreshCw,

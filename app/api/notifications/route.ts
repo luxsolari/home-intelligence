@@ -1,4 +1,4 @@
-import { getNotifications } from "@/lib/actions/notifications"
+import { getNotifications } from "@/lib/actions/attention"
 import { logClientError } from "@/lib/server-error-utils"
 import { NextResponse } from "next/server"
 

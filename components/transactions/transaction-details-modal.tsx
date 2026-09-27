@@ -2,10 +2,10 @@
 
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/display"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
-import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
+import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 

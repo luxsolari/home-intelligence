@@ -4,8 +4,8 @@ import { useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { UserAvatarBadge } from "@/components/ui/identity-badges"
-import { RoleBadge } from "@/components/ui/identity-badges"
+import { UserAvatarBadge } from "@/components/ui/display"
+import { RoleBadge } from "@/components/ui/display"
 import { updateUserRole, deactivateUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"
 import { toast } from "@/lib/toast"
 import {
@@ -14,7 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/pickers"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,7 @@ import {
 import { Trash2, Loader2, Shield, Eye, Users, Search, KeyRound } from "lucide-react"
 import { InviteDialog } from "./invitations"
 import { InvitesList } from "./invitations"
-import { OneTimeSecretPanel } from "./one-time-secret-panel"
+import { OneTimeSecretPanel } from "./invitations"
 import {
   Dialog,
   DialogContent,
@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/dialog"
 import { formatDateCompactAR } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
-import type { InviteSummary } from "@/lib/actions/invites"
+import type { InviteSummary } from "@/lib/actions/registration"
 
 interface UsersManagementProps {
   profiles: Profile[]

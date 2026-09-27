@@ -5,8 +5,8 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { isOnboardingComplete } from "@/lib/actions/setup"
-import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/invites"
+import { isOnboardingComplete } from "@/lib/actions/registration"
+import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/lib/credentials"
 import { logServerError } from "@/lib/server-error-utils"
 
 const signupSchema = z.object({

@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation"
 import Link from "next/link"
 
-import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
-import { ThemeToggle } from "@/components/theme"
+import { HomeIntelligenceMark } from "@/components/identity"
+import { ThemeToggle } from "@/components/providers/preferences"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/label"
-import { isOnboardingComplete } from "@/lib/actions/setup"
+import { Label } from "@/components/ui/choice-controls"
+import { isOnboardingComplete } from "@/lib/actions/registration"
 import { APP_VERSION } from "@/lib/changelog"
 import { signup } from "./actions"
 

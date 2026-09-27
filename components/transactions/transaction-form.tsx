@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/label"
+import { Label } from "@/components/ui/choice-controls"
 import { Textarea } from "@/components/ui/text-fields"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import {
   Dialog,
   DialogContent,
@@ -18,13 +18,13 @@ import { createTransaction, updateTransaction } from "@/lib/actions/transactions
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getInvestmentOverview } from "@/lib/actions/investment-portfolio"
 import { toast } from "@/lib/toast"
-import { LoadingOverlay } from "@/components/ui/loading-overlay"
+import { LoadingOverlay } from "@/components/ui/button"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
-import { useTimezone } from "@/components/providers/time-preferences-context"
-import { AmountInput } from "@/components/ui/amount-input"
-import { CalendarClock } from "lucide-react"
+import { useTimezone } from "@/components/providers/preferences"
+import { AmountInput } from "@/components/financial/money-inputs"
+import { CalendarClock, Plus } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
-import { MultiCurrencyAmounts } from "@/components/financial/multi-currency-amounts"
+import { MultiCurrencyAmounts } from "@/components/financial/money-inputs"
 import { matchesTransferCounterparty } from "@/lib/account-balance-utils"
 import { getUserSelectableTransactionCategories } from "@/lib/investment-transfer-utils"
 
@@ -847,5 +847,26 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Convenience trigger for creating a transaction
+interface TransactionFormButtonProps {
+  categories: Category[]
+  accounts?: Account[]
+  exchangeRates?: ExchangeRate[]
+}
+
+export function TransactionFormButton({ categories, accounts = [], exchangeRates }: TransactionFormButtonProps) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>
+        <Plus className="mr-2 h-4 w-4" />
+        Nueva Transacción
+      </Button>
+      <TransactionForm open={open} onOpenChange={setOpen} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+    </>
   )
 }

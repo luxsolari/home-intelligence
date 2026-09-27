@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { DemoBanner } from "@/components/demo/demo-banner"
+import { DemoBanner } from "@/components/identity"
 import { isDemoMode } from "@/lib/demo"
 
 /**

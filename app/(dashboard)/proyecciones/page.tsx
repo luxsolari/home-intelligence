@@ -3,13 +3,13 @@ import { Header } from "@/components/layout/header"
 import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
 import { getCategories } from "@/lib/actions/categories"
 import { getAccounts } from "@/lib/actions/accounts"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates } from "@/lib/actions/market-data"
 import { getHouseholdTimezone } from "@/lib/actions/settings"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 import { computeProjectedKpis } from "@/lib/projections"
 import type { Account, Transaction } from "@/lib/types"
-import { ProjectedTransactionsTable } from "@/components/proyecciones/projected-transactions-table"
-import { ProjectedMonthSelector, ProjectedTransactionFormButton } from "@/components/proyecciones/projection-controls"
+import { ProjectedTransactionsTable } from "@/components/proyecciones/projection-screen"
+import { ProjectedMonthSelector, ProjectedTransactionFormButton } from "@/components/proyecciones/projection-screen"
 
 interface ProjectedKpiCardsProps {
   transactions: Transaction[]

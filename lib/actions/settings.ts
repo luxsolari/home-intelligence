@@ -6,6 +6,7 @@ import type { Setting } from "@/lib/types"
 import { getCurrentProfile, getCurrentUser } from "@/lib/actions/profiles"
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { TIMEZONE_KEY } from "@/lib/constants"
+import { APP_VERSION } from "@/lib/changelog"
 
 export async function getSetting(key: string): Promise<string | null> {
   const supabase = await createClient()
@@ -301,4 +302,9 @@ export async function getDataStats(): Promise<Record<string, number>> {
   stats.inactive_accounts = inactiveAcc || 0
 
   return stats
+}
+
+// Static application metadata used by the client update check
+export async function getAppVersion() {
+  return APP_VERSION
 }

@@ -1,7 +1,7 @@
 "use client"
 
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/display"
+import { Badge } from "@/components/ui/display"
 import { RefreshCw, Wifi, Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getCategoryBadgeStyle, getChangeBadgeStyle, cn } from "@/lib/utils"

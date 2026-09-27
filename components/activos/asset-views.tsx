@@ -1,13 +1,13 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/display"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import type { Account, AssetView, Category } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { AssetActions } from "./asset-actions"
-import { OwnerBadge } from "./owner-badge"
+import { OwnerBadge } from "@/components/identity"
 import { ASSET_TYPE_BADGE, ASSET_TYPE_LABELS, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd } from "./constants"
 
 interface AssetDetailModalProps {

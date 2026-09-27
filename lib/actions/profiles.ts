@@ -8,7 +8,7 @@ import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
 
 import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { generateTemporaryPassword } from "@/lib/readable-secret"
+import { generateTemporaryPassword } from "@/lib/credentials"
 import { isDemoMode } from "@/lib/demo"
 
 export interface Profile {

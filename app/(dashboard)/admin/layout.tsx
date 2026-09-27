@@ -2,8 +2,8 @@ import type React from "react"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { redirect } from "next/navigation"
 import { Header } from "@/components/layout/header"
-import { AdminNav } from "@/components/admin/admin-nav"
-import { Card } from "@/components/ui/card"
+import { AdminNav } from "@/components/layout/sidebar"
+import { Card } from "@/components/ui/display"
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const profile = await getCurrentProfile()

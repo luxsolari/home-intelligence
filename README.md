@@ -42,13 +42,23 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 
 ## Recorrer el código
 
-- `app/`: rutas y layouts de Next.js; `app/api/`: endpoints HTTP.
-- `components/`: pantallas y controles; `components/ui/`: primitivas compartidas.
-- `lib/actions/`: operaciones autenticadas del servidor; `lib/`: reglas de
-  negocio, fechas y permisos.
-- `supabase/migrations/`: base SQL consolidada y cambios posteriores.
-- `scripts/`: herramientas necesarias para datos de demo, validación de fechas
-  y generación de íconos.
+```mermaid
+flowchart TB
+    browser["Navegador"] --> proxy["proxy.ts · sesión"]
+    proxy --> route["app/ · ruta y layout"]
+    route --> ui["components/ · pantalla y clics"]
+    ui --> operations["lib/actions/ o app/api/ · servidor"]
+    route --> operations
+    operations --> client["lib/supabase/ · acceso a datos"]
+    client --> db["Supabase · RLS, RPC y tablas"]
+    operations -.-> rules["lib/ · reglas puras"]
+```
+
+Al abrir una página, `app/` comprueba el acceso y carga datos en el servidor.
+Después, los controles de `components/` envían las interacciones a acciones o
+endpoints del servidor. `components/ui/` contiene los controles visuales
+compartidos; `supabase/migrations/` define la base para instalaciones nuevas;
+`scripts/` contiene las herramientas necesarias para desarrollo y demo.
 
 `pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
 contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.

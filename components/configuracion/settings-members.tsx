@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react"
 import { Search, Loader2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { RoleBadge, UserAvatarBadge } from "@/components/ui/identity-badges"
+import { Badge } from "@/components/ui/display"
+import { RoleBadge, UserAvatarBadge } from "@/components/ui/display"
 import { Input } from "@/components/ui/text-fields"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import { upsertMemberPermission, deleteMemberPermission } from "@/lib/actions/member-permissions"
 import type { Profile } from "@/lib/actions/profiles"
 import { toast } from "@/lib/toast"

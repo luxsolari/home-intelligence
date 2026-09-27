@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/ui/choice-controls"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import { Switch } from "@/components/ui/choice-controls"
 import { upsertMultipleGlobalSettings } from "@/lib/actions/settings"
 import { AlertCircle, Loader2, RotateCcw, Save } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { LoadingOverlay } from "@/components/ui/loading-overlay"
+import { LoadingOverlay } from "@/components/ui/button"
 
 interface SettingsProjectionsProps {
   settings: Record<string, string>

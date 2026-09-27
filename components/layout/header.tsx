@@ -8,11 +8,11 @@ import {
   TrendingDown, FlaskConical, ShieldCheck, Inbox, X, Eye, EyeOff,
 } from "lucide-react"
 import useSWR from "swr"
-import { ThemeToggle } from "@/components/theme"
-import { Badge } from "@/components/ui/badge"
+import { ThemeToggle } from "@/components/providers/preferences"
+import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { dismissRequestNotification, type AppNotification } from "@/lib/actions/notifications"
+import { dismissRequestNotification, type AppNotification } from "@/lib/actions/attention"
 import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())

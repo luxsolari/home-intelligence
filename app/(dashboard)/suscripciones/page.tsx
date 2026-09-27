@@ -3,13 +3,13 @@ import { getSubscriptions, getSubscriptionCategories } from "@/lib/actions/subsc
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getSetting, getHouseholdTimezone } from "@/lib/actions/settings"
 import { getDatePartsInTZ } from "@/lib/date-utils"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates } from "@/lib/actions/market-data"
 import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
 import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
-import { SubscriptionProjectionChart } from "@/components/suscripciones/subscription-projection-chart"
-import { Card } from "@/components/ui/card"
+import { SubscriptionProjectionChart } from "@/components/suscripciones/subscription-timing"
+import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/subscription-utils"
+import { toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/schedule-utils"
 
 export default async function SuscripcionesPage() {
   const [result, categoriesResult, profile, alertDaysSetting, exchangeRatesResult] = await Promise.all([

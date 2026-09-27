@@ -2,7 +2,7 @@ import type React from "react"
 import type { Metadata } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
-import { ThemeProvider } from "@/components/theme"
+import { ThemeProvider } from "@/components/providers/preferences"
 import { Toaster as SonnerToaster } from "@/lib/toast"
 import { ButtonFeedback } from "@/components/ui/button"
 import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"

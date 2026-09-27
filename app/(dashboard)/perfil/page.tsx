@@ -1,7 +1,7 @@
 import { Header } from "@/components/layout/header"
 import { getCurrentProfile, getCurrentUser } from "@/lib/actions/profiles"
 import { ProfileForm } from "@/components/perfil/profile-form"
-import { ChangePasswordCard } from "@/components/perfil/change-password-card"
+import { ChangePasswordCard } from "@/components/perfil/profile-controls"
 import { redirect } from "next/navigation"
 
 export default async function PerfilPage() {

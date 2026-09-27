@@ -17,7 +17,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/label"
+import { Label } from "@/components/ui/choice-controls"
 import {
   Dialog,
   DialogContent,
@@ -43,7 +43,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import { toast } from "@/lib/toast"
 import { sellAsset, revalueAsset, deleteAsset, createAsset, registerAssetExpense, registerAssetIncome } from "@/lib/actions/investment-assets"
 import { swapAsset, moveAssetBetweenAccounts } from "@/lib/actions/investment-mobility"

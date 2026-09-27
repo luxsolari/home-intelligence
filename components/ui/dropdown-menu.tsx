@@ -5,7 +5,7 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Command as CommandPrimitive } from "cmdk"
 import { CheckIcon, ChevronRightIcon, CircleIcon, SearchIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { PendingIndicator } from "@/components/ui/loading-overlay"
+import { PendingIndicator } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 function DropdownMenu({

@@ -6,7 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { useFormStatus } from 'react-dom'
 
 import { cn } from '@/lib/utils'
-import { PendingIndicator } from '@/components/ui/loading-overlay'
+import { Loader2 } from 'lucide-react'
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap font-mono text-xs uppercase tracking-[0.2em] transition-colors disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
@@ -176,4 +176,47 @@ export function ButtonFeedback() {
   }, [])
 
   return null
+}
+
+// Loading and pending feedback
+interface LoadingOverlayProps {
+  active: boolean
+  /** Short label shown next to the spinner. Defaults to "Guardando…" */
+  label?: string
+  className?: string
+}
+
+/**
+ * Full-viewport loading overlay. Renders a fixed, full-screen frosted-glass
+ * backdrop with a centred floating pill containing a spinner and label.
+ *
+ * Usage: simply render `<LoadingOverlay active={isLoading} />` anywhere in
+ * your component tree — no `relative` wrapper required.
+ */
+export function LoadingOverlay({ active, label = "Guardando…", className }: LoadingOverlayProps) {
+  if (!active) return null
+  return (
+    <div
+      className={cn(
+        "fixed inset-0 z-[9999] flex items-center justify-center",
+        "bg-background/50 backdrop-blur-sm",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-3 border border-border bg-background/90 px-5 py-3.5">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <span className="text-sm font-medium text-foreground">{label}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Visual-only spinner with an accessible pending label. */
+export function PendingIndicator({ label = "Procesando…" }: { label?: string }) {
+  return (
+    <span className="absolute inset-0 flex items-center justify-center" role="status">
+      <Loader2 className="size-4 animate-spin [animation-duration:650ms]" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </span>
+  )
 }

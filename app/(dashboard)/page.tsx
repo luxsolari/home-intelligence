@@ -1,5 +1,5 @@
 import { Header } from "@/components/layout/header"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/display"
 import { DashboardRetryButton } from "@/components/layout/app-effects"
 import { KPICards } from "@/components/dashboard/kpi-cards"
 import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
@@ -12,13 +12,13 @@ import { AutoSyncOnLoad } from "@/components/layout/app-effects"
 import { isDemoMode } from "@/lib/demo"
 import { getTopTransactionsByAmount, getTransactions } from "@/lib/actions/transaction-queries"
 import { getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transaction-reports"
-import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/market-data"
 import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
 import { getInvestmentOverview } from "@/lib/actions/investment-portfolio"
-import { getUpcomingMilestones } from "@/lib/actions/upcoming-milestones"
+import { getUpcomingMilestones } from "@/lib/actions/attention"
 import { getAccountsWithBalances } from "@/lib/actions/accounts"
 import { getSetting } from "@/lib/actions/settings"
-import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/net-worth-utils"
+import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
 import {
   calculateExpenseRate,
   calculateMonthOverMonthChange,

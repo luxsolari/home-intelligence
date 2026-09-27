@@ -7,7 +7,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
-import { PendingIndicator } from "@/components/ui/loading-overlay"
+import { PendingIndicator } from "@/components/ui/button"
 
 function Dialog({
   ...props

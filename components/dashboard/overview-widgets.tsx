@@ -1,11 +1,11 @@
 import Link from "next/link"
 import { ArrowRight, BarChart3, CalendarClock, CreditCard, ShieldCheck, TrendingUp } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/display"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/display"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import type { Account } from "@/lib/types"
 import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
-import { getMilestoneProximity, type Milestone, type MilestoneKind } from "@/lib/upcoming-milestones"
+import { getMilestoneProximity, type Milestone, type MilestoneKind } from "@/lib/schedule-utils"
 
 interface AccountWithBalance extends Account {
   balance: number

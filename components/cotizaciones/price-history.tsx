@@ -1,7 +1,7 @@
 "use client"
 
-import { Card } from "@/components/ui/card"
-import { useTimezone, useTimeFormat } from "@/components/providers/time-preferences-context"
+import { Card } from "@/components/ui/display"
+import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
 
