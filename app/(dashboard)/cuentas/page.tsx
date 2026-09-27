@@ -36,7 +36,6 @@ export default async function CuentasPage() {
   const exchangeRates = exchangeRatesResult.data ?? []
 
   // Solo cuentas líquidas dentro del perímetro de balance.
-  // Legado se excluye porque es backfill histórico.
   const includedAccounts = accounts.filter((a) => a.impacts_balance)
   const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card")
   // Las tarjetas de crédito se toman de todos los accounts (independientemente de impacts_balance)
