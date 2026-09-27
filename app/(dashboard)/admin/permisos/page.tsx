@@ -1,6 +1,6 @@
 import { getAllProfiles } from "@/lib/actions/profiles"
 import { getMemberPermissions } from "@/lib/actions/member-permissions"
-import { SettingsPermissions } from "@/components/configuracion/settings-permissions"
+import { SettingsPermissions } from "@/components/configuracion/settings-members"
 
 export default async function PermisosAdminPage() {
   const [profiles, permissionsResult] = await Promise.all([

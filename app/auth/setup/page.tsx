@@ -3,8 +3,8 @@ import { isOnboardingComplete } from "@/lib/actions/setup"
 import { getCurrentProfile } from "@/lib/actions/profiles"
 import { getGlobalSetting } from "@/lib/actions/settings"
 import { SETUP_COMPLETED_KEY } from "@/lib/constants"
-import { FirstAdminForm } from "@/components/setup/first-admin-form"
-import { SetupWizard } from "@/components/setup/setup-wizard"
+import { FirstAdminForm } from "@/components/setup/setup-flow"
+import { SetupWizard } from "@/components/setup/setup-flow"
 
 export const metadata = {
   title: "Configuración inicial",

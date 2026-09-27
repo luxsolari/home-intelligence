@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Trash2 } from "lucide-react"
+import { Trash2, CheckCircle } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,10 @@ import {
 } from "@/components/ui/dialog"
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { deleteProjectedTransaction } from "@/lib/actions/projected-transactions"
+import { deleteProjectedTransaction, confirmProjectedTransaction } from "@/lib/actions/projected-transactions"
 import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
-import { ConfirmTransactionModal } from "@/components/proyecciones/confirm-transaction-modal"
+import { TransactionForm } from "@/components/transactions/transaction-form"
 
 type ProjectedTransactionWithRelations = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
@@ -199,6 +199,53 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  )
+}
+
+interface ConfirmTransactionModalProps {
+  transaction: Transaction & { category: { id: string; name: string } | null }
+  categories: Category[]
+  accounts?: Account[]
+  exchangeRates?: ExchangeRate[]
+}
+
+function ConfirmTransactionModal({ transaction, categories, accounts = [], exchangeRates }: ConfirmTransactionModalProps) {
+  const [open, setOpen] = useState(false)
+
+  async function handleConfirm(id: string | null, formData: FormData) {
+    if (!id) return { success: false, error: "ID de proyección inválido" }
+    const result = await confirmProjectedTransaction(id, formData)
+    if (result.success) {
+      toast({ title: "Transacción confirmada", description: "La proyección se convirtió en una transacción real." })
+    } else {
+      toast({ title: "Error al confirmar", description: result.error, variant: "destructive" })
+    }
+    return result
+  }
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        className="border-foreground/40 bg-muted text-foreground hover:bg-muted/80"
+        onClick={() => setOpen(true)}
+      >
+        <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
+        Confirmar
+      </Button>
+
+      <TransactionForm
+        open={open}
+        onOpenChange={setOpen}
+        categories={categories}
+        accounts={accounts}
+        exchangeRates={exchangeRates}
+        transaction={transaction}
+        customAction={handleConfirm}
+        mode="confirm-projection"
+      />
     </>
   )
 }

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 import { UserAvatarBadge } from "@/components/ui/identity-badges"
 import { RoleBadge } from "@/components/ui/identity-badges"
 import { updateUserRole, deactivateUser, resetUserPassword, type Profile } from "@/lib/actions/profiles"

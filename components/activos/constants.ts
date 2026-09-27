@@ -60,6 +60,10 @@ export function fmtArs(n: number): string {
   return `$${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+export function fmtByCurrency(currency: "ARS" | "USD", amount: number): string {
+  return currency === "ARS" ? fmtArs(amount) : fmtUsd(amount)
+}
+
 export function fmtSignedUsd(n: number): string {
   const sign = n >= 0 ? "+" : "-"
   return `${sign}US$${Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

@@ -2,10 +2,10 @@
 
 import { useState } from "react"
 import { Card } from "@/components/ui/card"
-import { SettingsVeraz } from "@/components/configuracion/settings-veraz"
+import { SettingsVeraz } from "@/components/configuracion/settings-alerts"
 import { SettingsCategories } from "@/components/configuracion/settings-categories"
-import { SettingsNotifications } from "@/components/configuracion/settings-notifications"
-import { SettingsUsuarios } from "@/components/configuracion/settings-usuarios"
+import { SettingsNotifications } from "@/components/configuracion/settings-alerts"
+import { SettingsUsuarios } from "@/components/configuracion/settings-members"
 import type { Category } from "@/lib/types"
 import type { Profile } from "@/lib/actions/profiles"
 import { ShieldCheck, Tag, Bell, Users } from "lucide-react"

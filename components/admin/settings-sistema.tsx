@@ -7,7 +7,7 @@ import { SettingsProjections } from "@/components/configuracion/settings-project
 import { SettingsRates } from "@/components/configuracion/settings-rates"
 import { SettingsData } from "@/components/configuracion/settings-data"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/label"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"

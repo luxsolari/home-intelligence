@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { upsertMultipleSettings } from "@/lib/actions/settings"
 import { Loader2, Save, ExternalLink, RotateCcw, Plus, Trash2, AlertCircle } from "lucide-react"

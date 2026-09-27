@@ -13,8 +13,9 @@ Obsidian `Personal/` vault by platform, then open
   `.obsidian/` if it is absent.
 
 Verify that the project folder contains `Engineering/Agent-Working-Agreement.md`
-and `History/JOURNAL.md`. Read those plus the guide for the area being changed.
-The vault also holds the technical changelog and operating procedures. If it
+and `History/JOURNAL.md`. Read those plus `Engineering/Architecture.md`
+for the request-flow diagram and feature map, then the guide for the area being
+changed. The vault also holds the technical changelog and operating procedures. If it
 is unavailable, inspect source, tests, and migrations rather than inventing
 its contents. Shipped code and applied database state take precedence over a
 stale note.

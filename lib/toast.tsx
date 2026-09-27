@@ -1,7 +1,20 @@
-'use client'
+"use client"
 
-import { useEffect, useState } from "react"
-import { Toaster as Sonner } from 'sonner'
+import { useEffect, useState, type ReactNode } from "react"
+import { Toaster as Sonner, toast as sonnerToast, type ExternalToast } from "sonner"
+
+type ToastInput = ExternalToast & {
+  title: ReactNode
+  variant?: "destructive" | "success" | "info"
+}
+
+/** Single notification API for client components. */
+export function toast({ title, variant, ...options }: ToastInput): string | number {
+  if (variant === "destructive") return sonnerToast.error(title, options)
+  if (variant === "success") return sonnerToast.success(title, options)
+  if (variant === "info") return sonnerToast.info(title, options)
+  return sonnerToast(title, options)
+}
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 

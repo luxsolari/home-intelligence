@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/theme"
-import { Toaster as SonnerToaster } from "@/components/ui/sonner"
+import { Toaster as SonnerToaster } from "@/lib/toast"
 import { ButtonFeedback } from "@/components/ui/button"
 import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"
 import { VersionChecker } from "@/components/layout/app-effects"

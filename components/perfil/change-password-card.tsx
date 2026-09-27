@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/lib/toast"

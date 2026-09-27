@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@/components/ui/text-fields"
 import {
   Dialog,
   DialogContent,

@@ -30,8 +30,8 @@ import { daysUntilDateOnly, daysUntilDateTime, formatDateOnlyCompactAR, normaliz
 import { toMonthlyCost } from "@/lib/subscription-utils"
 import { SubscriptionDetailsModal } from "./subscription-details-modal"
 import { SubscriptionsCompactRow } from "./subscriptions-compact-row"
-import { RenewalAlertBanner } from "./renewal-alert-banner"
-import { PendingRenewalsSection } from "./pending-renewals-section"
+import { RenewalAlertBanner } from "./renewal-controls"
+import { PendingRenewalsSection } from "./renewal-controls"
 
 const VIEW_MODE_KEY = "subs_view_mode"
 type ViewMode = "compact" | "card"

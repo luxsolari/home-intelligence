@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/text-fields"
 
 export const AmountInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ onChange, ...props }, ref) => {

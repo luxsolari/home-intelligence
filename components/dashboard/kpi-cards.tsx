@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/popover
 import { Wallet, CircleHelp, ArrowUpRight, ArrowDownRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ProjectionModel } from "@/lib/projections"
-import { SaldoActualCard } from "@/components/dashboard/saldo-actual-card"
+import { SaldoActualCard } from "@/components/dashboard/financial-cards"
 import { ProjectionCard } from "@/components/dashboard/projection-card"
 
 interface MetricStripItem {
