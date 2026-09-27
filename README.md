@@ -64,6 +64,47 @@ las acciones y las políticas RLS siguen aplicándolos. Por ejemplo,
 `supabase/migrations/` define la base para instalaciones nuevas; `scripts/`
 contiene herramientas de desarrollo y demo.
 
+### Flujo entre módulos
+
+Cada ruta usa sólo la rama que necesita. `people` y `settings` dan identidad y
+contexto; las flechas continuas muestran datos o llamadas entre funciones.
+Las punteadas llegan a `requests` sólo cuando un cambio necesita aprobación.
+
+```mermaid
+flowchart TB
+    people["people<br/>identidad"] --> settings["settings<br/>zona, alcance y permisos de edición"]
+    settings --> accounts["accounts<br/>cuentas"]
+    settings --> subscriptions["subscriptions<br/>renovaciones"]
+    settings --> market["market<br/>cotizaciones"]
+    settings --> investments["investments<br/>carteras"]
+
+    accounts --> transactions["transactions<br/>movimientos"]
+    accounts --> balances["balances<br/>cierres"]
+    transactions --> balances
+    accounts --> projections["projections<br/>futuro"]
+    transactions --> projections
+    market --> investments
+    market --> subscriptions
+    investments -->|correcciones| transactions
+
+    accounts -.-> requests["requests<br/>aprobaciones"]
+    transactions -.-> requests
+    subscriptions -.-> requests
+    investments -.-> requests
+
+    accounts --> dashboard["dashboard<br/>resumen"]
+    transactions --> dashboard
+    projections --> dashboard
+    subscriptions --> dashboard
+    market --> dashboard
+    investments --> dashboard
+    requests --> dashboard
+```
+
+`dashboard` consulta varias funciones para resumirlas. `balances` y
+`projections` son vistas derivadas; cada operación del servidor llega a
+Supabase por `lib/supabase/` y conserva sus controles de acceso.
+
 `pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
 contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.
 Los nombres y el propósito de las variables están en [`.env.example`](.env.example).
