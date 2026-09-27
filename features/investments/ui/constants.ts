@@ -4,7 +4,7 @@ import type { RateKey } from "@/features/investments/rules"
 export { rateValue, toArs, toUsd, pnl } from "@/features/investments/rules"
 export type { RateKey } from "@/features/investments/rules"
 
-// Etiquetas y estilos compartidos por el módulo de inversiones.
+// Shared investment labels and styles.
 
 export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
   crypto: "Cripto",
@@ -65,14 +65,14 @@ export function fmtSignedUsd(n: number): string {
   return `${sign}US$${Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-/** Clase de color para una cifra de P&L. */
+/** Color class for a P&L value. */
 export function pnlColor(n: number): string {
   if (n > 0) return "text-income"
   if (n < 0) return "text-destructive"
   return "text-muted-foreground"
 }
 
-/** Fecha local de hoy en formato YYYY-MM-DD (sin parseo de strings de fecha). */
+/** Today's local YYYY-MM-DD date without parsing a date-only string. */
 export function todayDateOnly(): string {
   // date-contract-allow: only client components call this; use the viewer's local date.
   return new Date().toLocaleDateString("en-CA")

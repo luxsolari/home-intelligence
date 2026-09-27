@@ -156,8 +156,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
             </p>
 
             <div className="space-y-3">
-              {/* Cifras de apoyo con peso real: antes eran renglones de 10px
-                  que obligaban a entrecerrar los ojos. */}
+              {/* Keep supporting figures large enough to read. */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 pt-3">
                 <div className="min-w-0">
                   <p className="tri-label">USD Of.</p>
@@ -172,9 +171,8 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                   </p>
                 </div>
 
-                {/* El cierre del mes previo no aparece en ninguna otra parte del
-                    resumen, a diferencia del neto del mes, que "Balance del mes"
-                    ya muestra como cifra principal. */}
+                {/* Previous-month closing balance appears only here; the
+                    current monthly net already has its own main card. */}
                 {showPrevClosing && (
                   <div className="col-span-2 min-w-0">
                     <p className="tri-label">Cierre {prevMonthLabel}</p>
@@ -199,7 +197,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
 }
 
 // Projection and savings summary
-/** Orden en que la ficha del modelo recorre las tres opciones. */
+/** Cycle order for the three projection models. */
 const MODEL_CYCLE: ProjectionModel[] = ["prorated_current", "actual_to_date", "last_month"]
 
 const CHIP_HINT: Record<string, string> = {
@@ -234,16 +232,14 @@ const formatCurrency = (value: number) =>
 
 const formatPercent = (value: number) => `${value.toFixed(2)}%`
 
-// Explicación del modelo activo para el tooltip: qué representa cada uno de
-// los tres modelos posibles de proyección.
+// Explain each projection model in the tooltip.
 const projectionModelExplanation: Record<ProjectionModel, string> = {
   prorated_current: "Extrapolación mensual: toma el ritmo de ingresos y gastos de lo que va del mes y lo proyecta al mes completo",
   actual_to_date: "Sin proyección: muestra solo los montos reales ocurridos hasta hoy, sin estimar el resto del mes",
   last_month: "Mes anterior: usa el resultado del mes anterior como estimación de cierre",
 }
 
-// Barra dividida ahorro/gasto. En modo "amounts" no hay 100% que dividir,
-// así que se muestran los montos en pesos en su lugar.
+// Amounts mode shows ARS values when a percentage split has no valid basis.
 function SplitBar({
   split,
   height,
@@ -251,8 +247,7 @@ function SplitBar({
 }: {
   split: ProjectionSplit
   height: "thick" | "thin"
-  // Cuando la fila no tiene ya una etiqueta visible propia (como el bloque
-  // "A la fecha"), agrega etiquetas para lectores de pantalla.
+  // Add screen-reader labels when the row has no visible label of its own.
   labeled?: boolean
 }) {
   if (split.mode === "amounts") {

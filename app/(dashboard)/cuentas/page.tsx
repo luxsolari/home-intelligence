@@ -34,11 +34,10 @@ export default async function CuentasPage() {
   const isViewer = profile?.role === "viewer"
   const exchangeRates = exchangeRatesResult.data ?? []
 
-  // Solo cuentas líquidas dentro del perímetro de balance.
+  // Include liquid accounts inside the global balance perimeter.
   const includedAccounts = accounts.filter((a) => a.impacts_balance)
   const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card")
-  // Las tarjetas de crédito se toman de todos los accounts (independientemente de impacts_balance)
-  // porque la deuda existe aunque la cuenta esté excluida del balance neto.
+  // Credit card debt exists even when an account is outside the global balance.
   const creditCardsARS = accounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")
   const creditCardsUSD = accounts.filter((a) => a.type === "credit_card" && a.currency === "USD")
 

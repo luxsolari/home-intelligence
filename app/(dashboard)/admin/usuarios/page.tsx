@@ -10,9 +10,8 @@ export default async function UsuariosAdminPage() {
     listInvites(),
   ])
 
-  // En una request no autenticada, esta página se renderiza en paralelo con el
-  // redirect del layout, por lo que currentProfile puede ser null. Replicamos
-  // el guard de los layouts en vez de asumir que nunca lo es.
+  // This page may render before the layout redirects an anonymous request.
+  // Guard the nullable profile here as well.
   if (!currentProfile) {
     redirect("/auth/login")
   }

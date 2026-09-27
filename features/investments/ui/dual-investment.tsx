@@ -54,7 +54,7 @@ function sourceLabel(di: DualInvestment) {
 
 interface DualInvestmentCardProps {
   dualInvestment: DualInvestmentView
-  heldAssets: AssetView[] // posiciones cripto abiertas en la misma cartera, para el diálogo de liquidación
+  heldAssets: AssetView[] // open crypto positions in this portfolio for settlement
   isViewer: boolean
   canMutate: boolean
   rate: number
@@ -212,7 +212,7 @@ interface DualInvestmentClosedRowProps {
   canDeleteDirectly: boolean
 }
 
-/** Fila de solo lectura para contratos liquidados/cancelados, con detalle expandible y eliminación. */
+/** Read-only settled/cancelled contract row with detail and deletion controls. */
 export function DualInvestmentClosedRow({ dualInvestment: di, canMutate, canDeleteDirectly }: DualInvestmentClosedRowProps) {
   const router = useRouter()
   const [detailOpen, setDetailOpen] = useState(false)
@@ -300,7 +300,7 @@ export function DualInvestmentClosedRow({ dualInvestment: di, canMutate, canDele
 
 // Open a contract
 interface DualInvestmentFormProps {
-  accounts: Account[] // carteras de inversión activas
+  accounts: Account[] // active investment portfolios
   assets: AssetView[] // posiciones abiertas (se filtran a cripto con cantidad)
   defaultAccountId?: string
   trigger?: ReactNode
@@ -536,13 +536,13 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
 // Settle a contract
 interface DualInvestmentSettleDialogProps {
   dualInvestment: DualInvestmentView
-  heldAssets: AssetView[] // posiciones cripto abiertas en la misma cartera
+  heldAssets: AssetView[] // open crypto positions in this portfolio
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-// Mismo par únicamente: si se ejecuta, el próximo ciclo apunta de vuelta al
-// activo origen; si no, sigue apuntando a la misma contraparte.
+// Keep the same pair: exercise returns to the source asset; otherwise
+// the next cycle still points to the same counterasset.
 function nextCyclePairLabel(dualInvestment: DualInvestmentView, exercised: boolean) {
   if (exercised) {
     const label = dualInvestment.source_asset?.ticker || dualInvestment.source_asset?.name || "el activo origen"

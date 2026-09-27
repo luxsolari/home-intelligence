@@ -216,8 +216,7 @@ export async function registerCashExpense(
 }
 
 /**
- * Ingreso (cashback) acreditado como efectivo sin desplegar en la cartera,
- * sin pasar por una posición puntual. Simple insert, igual que un depósito.
+ * Credit cashback to uninvested portfolio cash without changing a position.
  */
 export async function registerCashIncome(
   input: z.infer<typeof cashCardSchema>,
@@ -291,7 +290,7 @@ export async function transferBetweenInvestmentAccounts(
       return { success: false, error: `Efectivo insuficiente en la cartera de origen (${d.currency})` }
     }
 
-    // Categoría "Transf. entre carteras" (links origen y destino = investment).
+    // The portfolio-transfer category links two investment accounts.
     const result = await createTransferTransaction({
       operation: "between",
       categoryId: INVESTMENT_CATEGORY_IDS.between,
@@ -307,7 +306,7 @@ export async function transferBetweenInvestmentAccounts(
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
-    logServerError("Error transferring between carteras:", error)
+    logServerError("Error transferring between portfolios:", error)
     return { success: false, error: getErrorMessage(error, "Error al transferir entre carteras") }
   }
 }

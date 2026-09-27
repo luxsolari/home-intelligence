@@ -1,21 +1,21 @@
 # Home Intelligence
 
-Aplicación de finanzas familiares para Argentina: cuentas, transacciones,
-balances, suscripciones y carteras en ARS y USD. Está construida con Next.js 16,
-React 19, TypeScript y Supabase.
+A family finance app for Argentina, covering accounts, transactions,
+balances, subscriptions, and portfolios in ARS and USD. Built with Next.js 16,
+React 19, TypeScript, and Supabase.
 
-**[Probar la demo](https://home-intelligence-demo.vercel.app)** ·
-[Ver cambios publicados](https://home-intelligence-demo.vercel.app/about)
+**[Try the demo](https://home-intelligence-demo.vercel.app)** ·
+[View published changes](https://home-intelligence-demo.vercel.app/about)
 
-La demo usa un hogar inventado y se restablece cada hora. Entrá con
-`bruno@ejemplo.com` (miembro que puede operar sobre sus registros) o
-`clara@ejemplo.com` (sólo lectura); la clave para ambos es `demo-1234`.
+The demo uses a fictional household and resets every hour. Sign in as
+`bruno@ejemplo.com` (member, can work with his own records) or
+`clara@ejemplo.com` (read-only viewer). Both use `demo-1234`.
 
-## Ejecutar localmente
+## Run locally
 
-Necesitás Node 20.9+, pnpm, Supabase CLI y Docker Desktop, Colima o Podman.
-Con Colima, exportá `DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"`.
-Con Podman rootless, creá `supabase/{snippets,functions,schemas}` y exportá
+You need Node 20.9+, pnpm, Supabase CLI, and Docker Desktop, Colima, or Podman.
+For Colima, export `DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"`.
+For rootless Podman, create `supabase/{snippets,functions,schemas}` and export
 `DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"`.
 
 ```sh
@@ -25,8 +25,8 @@ cp .env.example .env.local
 supabase status -o env
 ```
 
-En `.env.local`, usá la URL local y copiá las dos claves mostradas por
-`supabase status -o env` con estos nombres del proyecto:
+In `.env.local`, use the local URL and copy the two keys from
+`supabase status -o env` under this project's variable names:
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
@@ -34,33 +34,33 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<ANON_KEY>
 SUPABASE_SECRET_KEY=<SERVICE_ROLE_KEY>
 ```
 
-Después ejecutá `pnpm dev`. En una base nueva, `/auth/setup` crea la primera
-cuenta administradora. Si querés datos ficticios, `pnpm seed:demo` los agrega
-a la base **local**; el script rechaza un destino remoto salvo que se lo
-solicite expresamente. `supabase start` aplica las migraciones en una base
-nueva: no hace falta borrar datos con `supabase db reset`.
+Then run `pnpm dev`. On a new database, `/auth/setup` creates the first
+administrator. For fictional data, `pnpm seed:demo` seeds the **local**
+database; the script refuses a remote target unless explicitly requested.
+`supabase start` applies migrations on first start, so there is no reason
+to erase local data with `supabase db reset`.
 
-## Recorrer el código
+## Explore the code
 
-### De la pantalla a los datos
+### From screen to database
 
 ```mermaid
 flowchart TB
-    browser["Navegador"] --> proxy["proxy.ts<br/>renueva la sesión"]
-    proxy --> route["app/<br/>elige la ruta y comprueba el acceso"]
-    route --> ui["features/<br/>pantallas y formularios"]
-    route --> operations["features/ o app/api/<br/>consultas y cambios"]
+    browser["Browser"] --> proxy["proxy.ts<br/>refreshes the session"]
+    proxy --> route["app/<br/>resolves the route and checks access"]
+    route --> ui["features/<br/>screens and forms"]
+    route --> operations["features/ or app/api/<br/>reads and mutations"]
     ui --> operations
-    operations --> client["lib/supabase/<br/>cliente de base de datos"]
-    client --> database["Supabase<br/>tablas, RLS y RPC"]
+    operations --> client["lib/supabase/<br/>database client"]
+    client --> database["Supabase<br/>tables, RLS, and RPCs"]
 ```
 
-Una página carga sus datos en `app/`; un formulario envía los cambios a la
-operación de su área en `features/`. `lib/supabase/` conecta esas operaciones
-con la base. Por ejemplo, `/activos` entra por
-`app/(dashboard)/activos/page.tsx` y sigue en `features/investments/`.
+A page loads its initial data in `app/`; a form sends changes to its
+feature's server operation. `lib/supabase/` connects those operations to
+the database. For example, `/activos` enters through
+`app/(dashboard)/activos/page.tsx` and uses `features/investments/`.
 
-### Cómo se conectan las áreas
+### How the areas connect
 
 ```mermaid
 flowchart TB
@@ -92,42 +92,42 @@ flowchart TB
     requests --> admin
 ```
 
-Las flechas continuas muestran qué área usa datos o contexto de otra. Las
-punteadas llevan cambios a `Solicitudes`, donde `Administración` los revisa.
-`Resumen` combina lecturas; `Balances` tiene su propia pantalla. `/about`
-muestra el historial de versiones y queda fuera del flujo financiero.
+Solid arrows show data or context used by another area. Dotted arrows show
+changes sent to `Solicitudes` for review in `Administración`. `Resumen`
+combines reads from several areas; `Balances` is its own view. `/about`
+shows release history and is outside the financial flow.
 
-### Qué hace cada área
+### What each area does
 
-- **Personas y Configuración:** `features/people` gestiona el acceso;
-  `features/settings` guarda preferencias y permisos de edición.
-- **Cuentas y Transacciones:** `features/accounts` describe dónde está el dinero;
-  `features/transactions` registra ingresos, gastos y transferencias.
-  `features/balances` muestra los resultados por período y
-  `features/projections` los movimientos previstos.
-- **Cotizaciones y Activos:** `features/market` obtiene precios y tipos de cambio;
-  `features/investments` los usa para mostrar carteras y posiciones.
-- **Suscripciones:** `features/subscriptions` registra pagos periódicos y
-  vencimientos.
-- **Solicitudes:** `features/requests` lleva los cambios que necesitan
-  aprobación.
-- **Resumen:** `features/dashboard` reúne datos de las áreas anteriores.
+- **Identity and Configuración:** `features/people` manages access;
+  `features/settings` stores preferences and edit permissions.
+- **Cuentas and Transacciones:** `features/accounts` defines where money sits;
+  `features/transactions` records income, expenses, and transfers.
+  `features/balances` shows period results, and `features/projections`
+  shows planned movements.
+- **Cotizaciones and Activos:** `features/market` fetches rates and prices;
+  `features/investments` uses them to value portfolios and positions.
+- **Suscripciones:** `features/subscriptions` tracks recurring costs and
+  renewal dates.
+- **Solicitudes:** `features/requests` holds changes requiring approval.
+- **Resumen:** `features/dashboard` combines data from the other areas.
 
-Las páginas de Administración usan Personas, Configuración y Solicitudes;
-`/about` muestra el historial de versiones. `components/` y `lib/` contienen
-piezas compartidas; `supabase/migrations/` define la base para instalaciones
-nuevas.
+Administración pages use identity, settings, and requests. `components/`
+and `lib/` hold shared code; `supabase/migrations/` defines the database for
+new installations.
 
-`pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
-contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.
-Los nombres y el propósito de las variables están en [`.env.example`](.env.example).
-El historial público de versiones se ve en `/about`.
+`pnpm typecheck` checks TypeScript; `pnpm lint` runs ESLint and the date
+contract; `pnpm test` runs Vitest; `pnpm build` builds the app. Variable
+names and purposes are in [`.env.example`](.env.example). Published
+release notes are in `/about`.
 
-## Contribuir
+## Contribute
 
-Las ramas de trabajo salen de `develop`; `main` se reserva para releases.
-Los PR apuntan a `develop` y requieren revisión. Los commits usan Conventional
-Commits. Consultá [AGENTS.md](AGENTS.md) para las invariantes de seguridad,
-permisos, dinero y fechas antes de cambiar esos flujos.
+Work branches start from `develop`; `main` is reserved for releases. PRs
+target `develop` and require review. Commits use Conventional Commits.
+Write code comments and developer docs in English; keep app copy and the
+in-app changelog in Rioplatense Spanish.
+Read [AGENTS.md](AGENTS.md) for security, permission, money, and date
+invariants before changing those flows.
 
-Licencia MIT: [LICENSE](LICENSE).
+MIT license: [LICENSE](LICENSE).

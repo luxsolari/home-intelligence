@@ -1,17 +1,17 @@
 /** Strip PostgREST separators and ilike wildcards from free-text search. */
 
-/** Caracteres con significado en la sintaxis `or(...)` de PostgREST o en `ilike`. */
+/** Characters reserved by PostgREST `or(...)` or `ilike`. */
 const RESERVED = /[,()*%_\\"'.:]/g
 
-/** Máximo de términos considerados; evita una consulta por cada palabra tipeada. */
+/** Limit search terms to bound the generated query. */
 export const MAX_SEARCH_TOKENS = 5
 
-/** Largo máximo de cada término, para acotar el patrón enviado a la base. */
+/** Bound each term sent to the database. */
 const MAX_TOKEN_LENGTH = 40
 
 /**
- * Convierte un término de búsqueda en la lista de tokens a aplicar.
- * Cada token debe aparecer en algún campo (AND entre tokens, OR entre campos).
+ * Tokenize free-text search. Each token must match some field:
+ * AND across tokens, OR across fields.
  */
 export function tokenizeSearch(value: string | null | undefined): string[] {
   if (!value) return []
@@ -27,7 +27,7 @@ export function tokenizeSearch(value: string | null | undefined): string[] {
   return tokens
 }
 
-/** Normaliza el valor que viaja en la URL (`?q=`), o `undefined` si queda vacío. */
+/** Normalize the `?q=` URL value, or return `undefined` when empty. */
 export function normalizeSearchParam(value: string | null | undefined): string | undefined {
   const trimmed = value?.trim()
   if (!trimmed) return undefined

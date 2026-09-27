@@ -517,7 +517,7 @@ async function findOpenAsset(
   return (data as Asset) ?? null
 }
 
-/** Estado absoluto del activo origen tras retirarle una porción. */
+/** Absolute source position state after removing a fraction. */
 function reducedSourcePayload(asset: Asset, fraction: number, qtySold: number, userId: string, date: string) {
   const close = fraction >= 1 - 1e-9
   const totalQty = Number(asset.quantity ?? 0)
@@ -536,7 +536,7 @@ function reducedSourcePayload(asset: Asset, fraction: number, qtySold: number, u
 const swapSchema = z.object({
   fromAssetId: z.string().uuid(),
   quantityFrom: z.number().positive(),
-  // destino: cripto nueva o ticker/tipo
+  // Destination: new crypto or a matching ticker/type.
   toType: z.enum(["crypto", "stock", "cedear", "bond", "fci"]),
   toName: z.string().trim().min(1).max(120),
   toTicker: z.string().trim().max(30).nullable().optional(),

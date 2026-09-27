@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const scope = searchParams.get("scope") === "all" ? "all" : "month"
 
-    // El mes y año del hogar, no los del servidor. Ver TD-003.
+    // Use the household month and year. See TD-003.
     const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
     const currentYear = today.year
     const currentMonth = today.month

@@ -413,7 +413,7 @@ export interface InvestmentMovement {
   updated_at: string
 }
 
-/** Precio unitario vigente de un activo, en la moneda en que se cotiza. */
+  /** Current unit price in the asset's quoted currency. */
 export interface LiveUnitPrice {
   currency: "ARS" | "USD"
   price: number

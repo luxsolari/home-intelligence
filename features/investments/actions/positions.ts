@@ -20,7 +20,7 @@ import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 import type { Asset, DualInvestment } from "@/lib/types"
 
-/** Provisiona (idempotente) la cartera "Patrimonio" para activos sin plataforma. */
+/** Idempotently create the Patrimonio portfolio for platform-free assets. */
 async function ensurePatrimonioAccount(userId: string): Promise<void> {
   const supabase = await createClient()
   const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
@@ -77,7 +77,7 @@ export async function createAsset(
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
     const d = parsed.data
 
-    // Activos sin plataforma (inmuebles, físicos, coleccionables) → cartera Patrimonio.
+    // Real estate and physical assets belong to the Patrimonio portfolio.
     if (d.accountId === PATRIMONIO_ACCOUNT_ID) {
       await ensurePatrimonioAccount(profile.id)
     }
@@ -88,9 +88,8 @@ export async function createAsset(
     const costArs = d.costCurrency === "ARS" ? d.costAmount : 0
     const costUsd = d.costCurrency === "USD" ? d.costAmount : 0
 
-    // Chequeo de plausibilidad: si se conoce el precio de mercado actual (misma moneda
-    // que el costo), el costo por unidad no debería desviarse en órdenes de magnitud.
-    // Detecta errores de tipeo/moneda como un costo pesos-escala cargado en el campo USD.
+    // Reject unit costs orders of magnitude from a same-currency market quote;
+    // this catches mistyped amounts and ARS values entered in USD fields.
     if (d.quantity && d.quantity > 0) {
       const referencePrice = d.costCurrency === "ARS" ? d.currentUnitPriceArs : d.currentUnitPriceUsd
       if (referencePrice && referencePrice > 0) {
@@ -105,7 +104,7 @@ export async function createAsset(
       }
     }
 
-    // Validar efectivo suficiente para compras financiadas con caja.
+    // Validate available cash before a cash-funded purchase.
     if (d.funding === "cash") {
       const cash = await getAccountCash(d.accountId)
       const available = d.costCurrency === "ARS" ? cash.ars : cash.usd
@@ -114,14 +113,14 @@ export async function createAsset(
       }
     }
 
-    // Auto-tracking de cripto desconocida.
+    // Start tracking a previously unknown crypto asset.
     if (d.type === "crypto" && d.coinId && d.coinSymbol) {
       await addCryptoToTracked(d.coinId, d.coinSymbol, d.coinName ?? d.coinSymbol)
     }
 
     const supabase = await createClient()
 
-    // Promedio ponderado: fusionar en una posición abierta existente del mismo activo.
+    // Merge with an existing own open position using weighted average cost.
     let mergeTarget: Asset | null = null
     if (QUANTITY_ASSET_TYPES.includes(d.type)) {
       let mergeQuery = supabase
@@ -136,7 +135,7 @@ export async function createAsset(
         : mergeQuery.eq("ticker", d.ticker ?? "")
       const { data: found } = await mergeQuery.maybeSingle()
       mergeTarget = (found as Asset) ?? null
-      // No fusionar en una posición ajena: crear una nueva propia.
+      // Never merge into another member's position.
       if (mergeTarget && !memberOwnsOrAdmin(profile, mergeTarget.created_by)) mergeTarget = null
     }
 
@@ -283,8 +282,7 @@ export async function sellAsset(
 const assetExpenseSchema = z.object({
   assetId: z.string().uuid(),
   quantitySpent: z.number().positive(),
-  // Opcionales: si no vienen, el monto se deriva de cantidad × precio en vivo.
-  // Sirven como override cuando la operación se liquidó a un precio distinto al spot.
+  // Optional amounts override quantity × live price when settlement differs.
   spendCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
   spendAmount: z.number().nonnegative().nullable().optional(),
   categoryId: z.string().uuid(),
@@ -299,7 +297,7 @@ export async function registerAssetExpense(
   success: boolean
   error?: string
   amount?: MovementAmount
-  /** El cliente debe revelar los campos de monto: no hubo precio para derivarlo. */
+  /** Tell the client to request an amount when no price is available. */
   needsManualAmount?: boolean
 }> {
   try {
@@ -329,7 +327,7 @@ export async function registerAssetExpense(
       return { success: false, error: "No podés gastar más cantidad de la que tenés" }
     }
 
-    // Monto fiat: override manual si vino, si no cantidad × precio en vivo.
+    // Use the manual fiat amount or derive it from quantity and live price.
     const override =
       d.spendCurrency != null && d.spendAmount != null
         ? { currency: d.spendCurrency, amount: d.spendAmount }
@@ -384,9 +382,7 @@ export async function registerAssetExpense(
     if (error) return { success: false, error: error.message }
 
     revalidateInvestmentPaths()
-    // Se devuelve el monto efectivamente registrado: cuando se deriva del
-    // precio en vivo puede diferir del estimado que vio el cliente si hubo un
-    // sync entremedio, así que la UI muestra el valor real, no el previsto.
+    // Return the recorded amount; a price sync may change it after UI preview.
     return { success: true, amount: spend }
   } catch (error: unknown) {
     logServerError("Error registering asset expense:", error)
@@ -397,7 +393,7 @@ export async function registerAssetExpense(
 const assetIncomeSchema = z.object({
   assetId: z.string().uuid(),
   quantityReceived: z.number().positive(),
-  // Opcionales: si no vienen, el valor se deriva de cantidad × precio en vivo.
+  // Derive the value from quantity and live price unless overridden.
   valueCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
   valueAmount: z.number().nonnegative().nullable().optional(),
   categoryId: z.string().uuid(),
@@ -412,7 +408,7 @@ export async function registerAssetIncome(
   success: boolean
   error?: string
   amount?: MovementAmount
-  /** El cliente debe revelar los campos de monto: no hubo precio para derivarlo. */
+  /** Tell the client to request an amount when no price is available. */
   needsManualAmount?: boolean
 }> {
   try {
@@ -437,7 +433,7 @@ export async function registerAssetIncome(
     const accountPermission = await canMutateInvestmentAccount(a.account_id, profile)
     if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
-    // Valor fiat acreditado: override manual si vino, si no cantidad × precio en vivo.
+    // Credit the manual fiat value or derive it from quantity and live price.
     const override =
       d.valueCurrency != null && d.valueAmount != null
         ? { currency: d.valueCurrency, amount: d.valueAmount }
@@ -480,7 +476,7 @@ export async function registerAssetIncome(
     if (error) return { success: false, error: error.message }
 
     revalidateInvestmentPaths()
-    // Ver la nota en registerAssetExpense: se devuelve el valor real registrado.
+    // Return the recorded value, as in registerAssetExpense.
     return { success: true, amount: value }
   } catch (error: unknown) {
     logServerError("Error registering asset income:", error)
@@ -521,7 +517,7 @@ export async function revalueAsset(params: {
       .eq("id", params.assetId)
     if (error) return { success: false, error: error.message }
 
-    // Historial de valuación (movimiento sin efecto sobre el efectivo: monto 0).
+    // A valuation-history movement does not change cash.
     const parts: string[] = []
     if (params.currentUnitPriceUsd != null) parts.push(`Precio US$${params.currentUnitPriceUsd}`)
     if (params.currentUnitPriceArs != null) parts.push(`Precio $${params.currentUnitPriceArs}`)

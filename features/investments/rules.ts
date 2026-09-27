@@ -138,7 +138,7 @@ export function isAssetLinkedCardMovement(type: string, assetId: string | null):
   return (type === "expense" || type === "income") && assetId != null
 }
 
-/** Efectivo disponible de una cartera: movimientos internos + transferencias, excluyendo gasto/ingreso ligado a un activo. */
+/** Portfolio cash combines internal movements and transfers, excluding asset-linked expenses and income. */
 export function computeAccountCash(
   accountId: string,
   movements: CashMovementRow[],

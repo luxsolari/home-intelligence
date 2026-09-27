@@ -84,12 +84,11 @@ interface PageProps {
 
 export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const params = await searchParams
-  // El mes "actual" es el del hogar, no el del servidor: en UTC las últimas
-  // tres horas de cada mes ya pertenecen al siguiente. Ver TD-003.
+  // Use the household month; UTC can reach the next month three hours early.
   const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
   const isDecember = today.month === 12
 
-  // Por defecto: el mes siguiente al actual
+  // Default to the next household month.
   const defaultMonth = isDecember ? 1 : today.month + 1
   const defaultYear = isDecember ? today.year + 1 : today.year
 

@@ -25,10 +25,10 @@ export async function getTransactions(params?: {
   createdBy?: string
   updatedBy?: string
   accountId?: string
-  dateFrom?: string // YYYY-MM-DD; cuando está presente, anula los filtros year/month
-  dateTo?: string   // YYYY-MM-DD; cuando está presente, anula los filtros year/month
-  includeProjected?: boolean  // si false (default), excluye filas con is_projected=true
-  search?: string   // búsqueda libre sobre descripción, notas, categoría, cuenta y persona
+  dateFrom?: string // YYYY-MM-DD; overrides year/month when present
+  dateTo?: string   // YYYY-MM-DD; overrides year/month when present
+  includeProjected?: boolean // false by default; excludes is_projected rows
+  search?: string // free text across description, notes, category, account, and person
 }) {
   try {
     const supabase = await createClient()
@@ -49,13 +49,13 @@ export async function getTransactions(params?: {
       .order("transaction_date", { ascending: false })
       .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
 
-    // Excluir proyecciones por defecto; incluirlas solo si se solicita explícitamente
+    // Exclude projections unless explicitly requested.
     if (!params?.includeProjected) {
       query = query.eq("is_projected", false)
     }
 
     if (hasDateRange) {
-      // El rango de fechas reemplaza los filtros de año/mes
+      // A date range overrides year and month filters.
       if (params?.dateFrom) query = query.gte("transaction_date", params.dateFrom)
       if (params?.dateTo) query = query.lte("transaction_date", params.dateTo)
     } else {
@@ -79,9 +79,7 @@ export async function getTransactions(params?: {
       query = query.or(`account_id.eq.${params.accountId},destination_account_id.eq.${params.accountId}`)
     }
 
-    // Búsqueda libre: cada término debe aparecer en algún campo (AND entre
-    // términos, OR entre campos). Los nombres de categoría, cuenta y persona
-    // viven en otras tablas, así que primero se resuelven a ids.
+    // Match every term across fields. Resolve related names to IDs first.
     const searchTokens = tokenizeSearch(params?.search)
     for (const token of searchTokens) {
       const pattern = `%${token}%`

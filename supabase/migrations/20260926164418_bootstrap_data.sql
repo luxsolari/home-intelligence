@@ -102,7 +102,7 @@ VALUES
   ('Inversiones e Intereses',     'income', '#0EA5E9', 'trending-up',  6, true, false),
   ('Extraordinarios',             'income', '#FBBF24', 'sparkles',     7, true, false),
 
-  -- ── TRANSFERENCIAS (usuario) — las del sistema ya cubren cuentas propias ───
+  -- User transfers; system categories already cover own-account transfers.
   ('Transf. a terceros',   'transfer', '#0EA5E9', 'arrow-right', 1, true, false),
   ('Transf. de terceros',  'transfer', '#22D3EE', 'arrow-left',  2, true, false);
 

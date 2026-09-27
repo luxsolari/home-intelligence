@@ -132,9 +132,7 @@ export default async function DashboardPage() {
     getCryptoPriceHistory(5000),
     getAccountsWithBalances(),
     getCumulativeBalance(),
-    // `getSetting` resuelve primero la preferencia de quien mira y cae al valor
-    // del hogar: la configuración de administración fija el predeterminado y
-    // cada integrante puede apartarse desde las fichas del resumen.
+    // Personal preference overrides the admin's household default.
     getSetting("projection_model"),
     getSetting("projection_sensitivity"),
     getSetting("projection_include_transfers"),
@@ -158,7 +156,6 @@ export default async function DashboardPage() {
 
   const exchangeRatesResult = initialExchangeRatesResult
 
-  // Cuentas con saldos calculados para el widget del dashboard
   const dashboardAccounts = accountsResult.accounts.map((account) => ({
     ...account,
     balance: accountsResult.balances[account.id] ?? Number(account.initial_balance),
@@ -195,8 +192,7 @@ export default async function DashboardPage() {
   const balance = currentIncome - currentBalanceExpenses
   const lastIncome = lastMonthTotals?.income.ars || 0
   const lastOperatingExpenses = lastMonthTotals?.expense.ars || 0
-  // Neto del mes anterior, con la misma definición que `balance`, para que la
-  // ficha del mes tenga contra qué compararse.
+  // Use the same balance definition for the previous-month comparison.
   const lastMonthNetARS =
     lastIncome - lastOperatingExpenses - (lastMonthTotals?.transfer_deducting?.ars || 0)
 
@@ -220,11 +216,11 @@ export default async function DashboardPage() {
     ? lastBalanceExpensesNonSavings
     : lastOperatingExpenses
 
-  // Movimientos programados (Bola de Cristal) del mes en curso, mismo criterio de transferencias
+  // Current-month scheduled movements use the same transfer rule.
   const scheduledOperatingExpenses = scheduledMonthTotals?.expense.ars || 0
   const scheduledNonSavingsDeductingTransfers = scheduledMonthTotals?.transfer_deducting_non_savings?.ars || 0
   const scheduledBalanceExpensesNonSavings = scheduledOperatingExpenses + scheduledNonSavingsDeductingTransfers
-  // Incluye programados con fecha ya pasada pero no confirmados/eliminados: no hay concepto de "vencido" para movimientos programados.
+  // A past scheduled date stays included until confirmed or deleted.
   const scheduledExpensesRemaining = projectionIncludesTransfers
     ? scheduledBalanceExpensesNonSavings
     : scheduledOperatingExpenses

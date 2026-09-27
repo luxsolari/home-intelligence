@@ -106,7 +106,7 @@ function getCryptoUnitPriceUsd(
 
 
 function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): number | null {
-  // Los FCI se buscan por nombre de fondo; el resto, por ticker.
+  // Match FCI by fund name and other listed assets by ticker.
   const symbol = asset.type === "fci" ? asset.name : asset.ticker
   if (!symbol) return null
   const live = marketPrices.get(marketPriceKey(asset.type, symbol))
@@ -148,7 +148,7 @@ async function querySyncedUnitPrice(
     return null
   }
 
-  // Los FCI se buscan por nombre de fondo; el resto, por ticker.
+  // Match FCI by fund name and other listed assets by ticker.
   const symbol = asset.type === "fci" ? asset.name : asset.ticker
   if (!symbol?.trim()) return null
   const { data } = await supabase
@@ -220,7 +220,7 @@ function computeAssetCurrentValue(
       ? { value_ars: 0, value_usd: unit.price * qty }
       : { value_ars: unit.price * qty, value_usd: 0 }
   }
-  // Sin precio disponible: usar costo como fallback.
+  // Fall back to cost when no price is available.
   return costFallback
 }
 

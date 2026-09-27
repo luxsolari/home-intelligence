@@ -51,8 +51,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
 
-  // El saldo de cierre depende de qué fechas quedaron a la vista, así que se
-  // resuelve después de la consulta de transacciones.
+  // Resolve closing balances after the transaction query identifies visible dates.
   const visibleDates = [...new Set(transactions.map((transaction) => transaction.transaction_date))]
   const dayBalances = await getDayEndBalances({ dates: visibleDates, accountId })
 

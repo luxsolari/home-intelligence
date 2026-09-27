@@ -32,9 +32,8 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
   const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
   const transactionDateTime = transaction.transaction_occurred_at || normalizedTransactionDate
-  // `new Date("YYYY-MM-DD")` daría medianoche UTC y nunca sería NaN, así que el
-  // respaldo anterior jamás corría; parseFlexibleDateTime ancla el date-only al
-  // mediodía local y deja el ISO intacto.
+  // `new Date("YYYY-MM-DD")` silently uses UTC midnight. The helper anchors
+  // date-only values at local noon while preserving ISO instants.
   const transactionLocalDate = parseFlexibleDateTime(transactionDateTime)
   const createdAtDate = new Date(transaction.created_at)
   const isEarlyRegistration =

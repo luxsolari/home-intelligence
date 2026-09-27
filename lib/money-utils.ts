@@ -71,9 +71,8 @@ function applyTransactionToBalances(
     }
   }
 
-  // Un gasto con cuenta destino es una "pseudotransferencia" (ej. pago de
-  // tarjeta de crédito): gasto en lo contable, pero también acredita la
-  // cuenta destino como una transferencia lo haría.
+  // An expense with a destination account also credits that account,
+  // as with a credit-card payment.
   if (
     (transaction.transaction_type === "transfer" || transaction.transaction_type === "expense") &&
     transaction.destination_account_id
@@ -101,7 +100,7 @@ export function calculateAccountBalances(
   return balances
 }
 
-/** Saldo de cierre de un día, separado por moneda de la cuenta. */
+/** End-of-day balance split by account currency. */
 export interface DayEndBalance {
   ars: number
   usd: number
@@ -264,8 +263,8 @@ export function aggregateGlobalTotals(
       totals.income[currency] - totals.expense[currency] - totals.balance[currency]
   }
 
-  // Las transferencias de ahorro históricas siguen excluyéndose de las
-  // proyecciones opcionales, pero todo ajuste de perímetro moderno se conserva.
+  // Exclude historical savings transfers from optional projections while
+  // retaining current balance-perimeter adjustments.
   const nonSavingsTransactions = globalTransactions.filter(
     (transaction) =>
       !transaction.category?.is_savings_transfer

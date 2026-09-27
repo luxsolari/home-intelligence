@@ -1695,8 +1695,8 @@ CREATE OR REPLACE FUNCTION "public"."protect_account_opening_balance_transaction
     SET "search_path" TO 'public'
     AS $$
 BEGIN
-  -- Las mutaciones iniciadas por el trigger de accounts tienen profundidad 2.
-  -- Toda mutación directa (PostgREST, SQL o flujo de aprobación) se rechaza.
+  -- Account-trigger writes have depth 2. Reject direct writes from
+  -- PostgREST, SQL, or approval flows.
   IF OLD.is_account_opening_balance AND pg_trigger_depth() < 2 THEN
     RAISE EXCEPTION 'La conciliación inicial se administra desde la cuenta';
   END IF;
@@ -1913,10 +1913,9 @@ BEGIN
   END IF;
 
   IF COALESCE(category_internal, false) THEN
-    -- category_type ya fue validado contra NEW.transaction_type arriba, así
-    -- que category_internal solo puede ser true cuando la categoría es de
-    -- transferencia o de gasto (pseudotransferencia) — no hace falta volver
-    -- a exigir transaction_type = 'transfer' acá.
+    -- category_type was checked against NEW.transaction_type above.
+    -- An internal category may be a transfer or pseudo-transfer expense;
+    -- requiring transaction_type = 'transfer' again would reject the latter.
     IF NEW.account_id IS NULL OR NEW.destination_account_id IS NULL THEN
       RAISE EXCEPTION 'La transferencia interna requiere cuenta origen y destino';
     END IF;

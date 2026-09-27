@@ -170,7 +170,7 @@ export function CarteraDetailClient({
     [accounts],
   )
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
-  // El selector puede cambiar de cartera; el detalle ya incluye los saldos de todas las visibles.
+  // The selector can switch portfolios; detail data includes all visible balances.
   const investmentCashByAccount = detail.cash_by_account
 
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
@@ -183,8 +183,7 @@ export function CarteraDetailClient({
     summary.realized_proceeds_ars + summary.realized_proceeds_usd +
     summary.realized_cost_ars + summary.realized_cost_usd !== 0
 
-  // La sección de duales activas es condicional; los índices se calculan para
-  // que la numeración no deje huecos cuando no se muestra.
+  // Compute section indices after filtering so optional duals leave no gaps.
   const hasActiveDuals = detail.dual_investments.length > 0
   const sectionIndex = {
     resumen: "01",

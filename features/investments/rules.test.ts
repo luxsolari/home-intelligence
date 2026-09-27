@@ -157,68 +157,67 @@ describe("investment transfer helpers", () => {
 })
 
 describe("QUANTITY_ASSET_TYPES", () => {
-  it("incluye solo los tipos que se miden por cantidad", () => {
+  it("includes only quantity-based asset types", () => {
     expect(QUANTITY_ASSET_TYPES).toEqual(["crypto", "stock", "cedear", "fci", "bond"])
   })
 })
 
 describe("resolveAssetUnitPrice", () => {
-  it("usa el precio cripto sincronizado, en USD", () => {
+  it("uses the synced USD crypto price", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: 65000 })).toEqual({
       currency: "USD",
       price: 65000,
     })
   })
 
-  it("no cae al precio manual para cripto (espeja computeAssetCurrentValue)", () => {
+  it("does not fall back to a manual crypto price, matching computeAssetCurrentValue", () => {
     expect(
       resolveAssetUnitPrice("crypto", { manualUnitPriceUsd: 100, manualUnitPriceArs: 200 }),
     ).toBeNull()
   })
 
-  it("devuelve null para cripto sin precio sincronizado", () => {
+  it("returns null for crypto without a synced price", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: null })).toBeNull()
   })
 
-  // Divergencia deliberada respecto de < 0.25.0, donde un precio sincronizado
-  // de 0 pasaba el chequeo `!= null` y valuaba la posición en 0. Ahora cuenta
-  // como "sin precio" y cae al costo. Ver la nota en positive().
-  it("trata un precio sincronizado de 0 como ausente, no como valor cero", () => {
+  // Before 0.25.0, a synced zero passed `!= null` and valued a position at
+  // zero. It now counts as unavailable and falls back to cost.
+  it("treats a synced zero price as unavailable", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: 0 })).toBeNull()
     expect(resolveAssetUnitPrice("stock", { marketPriceArs: 0 })).toBeNull()
   })
 
-  it("descarta precios negativos", () => {
+  it("rejects negative prices", () => {
     expect(resolveAssetUnitPrice("crypto", { cryptoPriceUsd: -1 })).toBeNull()
     expect(resolveAssetUnitPrice("stock", { marketPriceArs: -5 })).toBeNull()
   })
 
-  it("un precio de mercado en 0 cae al precio manual, no a cero", () => {
+  it("falls back to the manual price when the market price is zero", () => {
     expect(
       resolveAssetUnitPrice("stock", { marketPriceArs: 0, manualUnitPriceUsd: 12 }),
     ).toEqual({ currency: "USD", price: 12 })
   })
 
-  it("prioriza el precio de mercado en ARS para activos bursátiles", () => {
+  it("prefers the ARS market price for listed assets", () => {
     expect(
       resolveAssetUnitPrice("stock", { marketPriceArs: 1500, manualUnitPriceUsd: 9 }),
     ).toEqual({ currency: "ARS", price: 1500 })
   })
 
-  it("cae al precio manual en USD cuando no hay precio de mercado", () => {
+  it("falls back to the manual USD price without a market quote", () => {
     expect(
       resolveAssetUnitPrice("cedear", { manualUnitPriceUsd: 9, manualUnitPriceArs: 8000 }),
     ).toEqual({ currency: "USD", price: 9 })
   })
 
-  it("cae al precio manual en ARS como última opción", () => {
+  it("uses the manual ARS price as the last fallback", () => {
     expect(resolveAssetUnitPrice("bond", { manualUnitPriceArs: 8000 })).toEqual({
       currency: "ARS",
       price: 8000,
     })
   })
 
-  it("devuelve null para tipos de valor declarado", () => {
+  it("returns null for declared-value asset types", () => {
     expect(resolveAssetUnitPrice("real_estate", { marketPriceArs: 1000 })).toBeNull()
     expect(resolveAssetUnitPrice("hard_asset", { manualUnitPriceUsd: 1000 })).toBeNull()
   })
@@ -227,29 +226,29 @@ describe("resolveAssetUnitPrice", () => {
 describe("resolveMovementAmount", () => {
   const price: LiveUnitPrice = { currency: "USD", price: 2 }
 
-  it("deriva cantidad × precio cuando no hay override", () => {
+  it("derives quantity times price without an override", () => {
     expect(resolveMovementAmount(3, price)).toEqual({ currency: "USD", amount: 6 })
   })
 
-  it("respeta el override manual por encima del precio en vivo", () => {
+  it("prefers a manual override over the live price", () => {
     expect(resolveMovementAmount(3, price, { currency: "ARS", amount: 5000 })).toEqual({
       currency: "ARS",
       amount: 5000,
     })
   })
 
-  it("acepta un override en cero (gasto sin valor fiat)", () => {
+  it("accepts a zero override for an expense without fiat value", () => {
     expect(resolveMovementAmount(3, price, { currency: "USD", amount: 0 })).toEqual({
       currency: "USD",
       amount: 0,
     })
   })
 
-  it("devuelve null sin precio en vivo ni override", () => {
+  it("returns null without a live price or override", () => {
     expect(resolveMovementAmount(3, null)).toBeNull()
   })
 
-  it("acepta un override cuando no hay precio en vivo", () => {
+  it("accepts an override when no live price exists", () => {
     expect(resolveMovementAmount(3, null, { currency: "ARS", amount: 100 })).toEqual({
       currency: "ARS",
       amount: 100,
@@ -258,8 +257,8 @@ describe("resolveMovementAmount", () => {
 })
 
 describe("resolveDualInvestmentLockedValue", () => {
-  // El contrato real que disparó el bug de la 0.26.2: 10.689 USDT bloqueados
-  // contra un strike de BTC en 78.500.
+  // Regression case from 0.26.2: 10,689 USDT locked against a BTC strike
+  // of 78,500.
   const buyLow = {
     direction: "buy_low" as const,
     principalQuantity: 10689,
@@ -276,26 +275,26 @@ describe("resolveDualInvestmentLockedValue", () => {
     principalCostBasisUsd: 30000,
   }
 
-  it("no multiplica el principal de un buy_low por el strike de la contraparte", () => {
+  it("does not multiply buy_low principal by the counterasset strike", () => {
     const value = resolveDualInvestmentLockedValue(buyLow, {
       sourceUnitPriceUsd: 1,
       counterUnitPriceUsd: 85000,
     })
-    // Regresión directa: el bug devolvía max(1, 78500) × 10689 = 839.086.500.
+    // The bug returned max(1, 78500) × 10689 = 839,086,500.
     expect(value.value_usd).toBeCloseTo(10689, 2)
     expect(value.value_usd).toBeLessThan(11000)
   })
 
-  it("buy_low fuera del strike conserva el principal intacto", () => {
+  it("keeps buy_low principal intact outside the strike", () => {
     expect(
       resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: 85000 })
         .value_usd,
     ).toBeCloseTo(10689, 2)
   })
 
-  it("buy_low dentro del strike vale lo que vale la contraparte asignada", () => {
-    // Con BTC en 70.000 te asignan a 78.500: recibís 10689/78500 = 0,13617 BTC,
-    // que a precio de mercado valen 10689 × (70000/78500).
+  it("values buy_low inside the strike at the assigned counterasset value", () => {
+    // At a 70,000 BTC spot and 78,500 strike, 10,689/78,500 BTC is worth
+    // 10,689 × (70,000/78,500) at spot.
     const value = resolveDualInvestmentLockedValue(buyLow, {
       sourceUnitPriceUsd: 1,
       counterUnitPriceUsd: 70000,
@@ -304,26 +303,26 @@ describe("resolveDualInvestmentLockedValue", () => {
     expect(value.value_usd).toBeCloseTo(9531.59, 2)
   })
 
-  it("buy_low sin precio de contraparte cae al principal a su propio spot", () => {
+  it("falls back to principal spot when buy_low has no counterasset quote", () => {
     expect(
       resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: null })
         .value_usd,
     ).toBeCloseTo(10689, 2)
   })
 
-  it("sell_high clampea contra el strike, que cotiza el activo bloqueado", () => {
+  it("caps sell_high at the strike that quotes the locked asset", () => {
     expect(
       resolveDualInvestmentLockedValue(sellHigh, { sourceUnitPriceUsd: 100000 }).value_usd,
     ).toBeCloseTo(45000, 6)
   })
 
-  it("sell_high por debajo del strike usa el spot", () => {
+  it("uses spot below the sell_high strike", () => {
     expect(
       resolveDualInvestmentLockedValue(sellHigh, { sourceUnitPriceUsd: 80000 }).value_usd,
     ).toBeCloseTo(40000, 6)
   })
 
-  it("sell_high ignora el precio de la contraparte", () => {
+  it("ignores the counterasset price for sell_high", () => {
     expect(
       resolveDualInvestmentLockedValue(sellHigh, {
         sourceUnitPriceUsd: 80000,
@@ -332,28 +331,28 @@ describe("resolveDualInvestmentLockedValue", () => {
     ).toBeCloseTo(40000, 6)
   })
 
-  it("sin precio del activo bloqueado cae al costo base", () => {
+  it("falls back to cost basis without a locked-asset price", () => {
     expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: null })).toEqual({
       value_ars: 0,
       value_usd: 8882.17,
     })
   })
 
-  it("trata un precio sincronizado en cero como sin precio", () => {
+  it("treats a synced zero as no price", () => {
     expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 0 })).toEqual({
       value_ars: 0,
       value_usd: 8882.17,
     })
   })
 
-  it("un strike no positivo no valua la posicion en cero", () => {
+  it("does not value the position at zero for a nonpositive strike", () => {
     expect(
       resolveDualInvestmentLockedValue({ ...sellHigh, strikePrice: 0 }, { sourceUnitPriceUsd: 80000 })
         .value_usd,
     ).toBeCloseTo(40000, 6)
   })
 
-  it("el valor siempre queda en el balde USD", () => {
+  it("always assigns the value to the USD bucket", () => {
     expect(
       resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: 70000 })
         .value_ars,

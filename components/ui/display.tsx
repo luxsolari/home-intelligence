@@ -264,12 +264,12 @@ export function UserAvatarBadge({ name, color, avatarUrl, size = "md", className
 
 interface SparklineChartProps {
   data: Array<{ value: number; date?: string }>
-  /** Trazo del sparkline. Por defecto hereda el color de texto del contenedor. */
+  /** Sparkline stroke; defaults to the container text color. */
   color?: string
   height?: number
-  /** Mantiene visible una serie plana en lugar de dejarla degenerada. */
+  /** Keep a flat series visible. */
   emphasizeVariation?: boolean
-  /** Descripción para lectores de pantalla. Sin esto se arma una a partir de los datos. */
+  /** Screen-reader label; defaults to a summary of the data. */
   label?: string
 }
 
@@ -277,7 +277,7 @@ function formatValue(value: number): string {
   return new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(value)
 }
 
-/** Resumen en texto de la serie, para quien no puede ver el trazo. */
+/** Text summary for readers who cannot see the line. */
 function describeSeries(values: number[]): string {
   const first = values[0]
   const last = values[values.length - 1]
@@ -322,7 +322,7 @@ export function SparklineChart({
     (point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`,
   )
 
-  // Con un solo punto no hay segmento que trazar; se estira para que se vea.
+  // Stretch a one-point series so it remains visible.
   const linePoints =
     points.length === 1
       ? [points[0], `${SPARKLINE_VIEWBOX_WIDTH},${points[0].split(",")[1]}`]
@@ -346,8 +346,8 @@ export function SparklineChart({
         strokeLinecap="square"
         strokeLinejoin="miter"
         vectorEffect="non-scaling-stroke"
-        // `emphasizeVariation` sólo cambia el trato de la serie plana; con
-        // rango real el mapeo min–max ya ocupa todo el alto disponible.
+        // Variation affects flat series only; min-max scaling already
+        // fills the available height for non-flat data.
         opacity={isFlat && !emphasizeVariation ? 0.6 : 1}
       />
     </svg>
@@ -395,7 +395,7 @@ interface OwnerBadgeProps {
   className?: string
 }
 
-/** Badge de propietario, mismo estilo que el resto de la app. */
+/** Owner badge styled like the rest of the app. */
 export function OwnerBadge({ creator, className }: OwnerBadgeProps) {
   if (!creator) return null
   return (

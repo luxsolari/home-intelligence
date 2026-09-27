@@ -507,7 +507,7 @@ export async function requestEdit(
       }
     }
 
-    // Prevenir solicitudes duplicadas para el mismo recurso
+    // Reject duplicate pending requests for the same resource.
     const { data: existing } = await supabase
       .from("pending_edits")
       .select("id")

@@ -561,7 +561,7 @@ export function RenewalAlertBanner({ subscriptions, alertDays }: RenewalAlertBan
 
   if (dismissed === null || dismissed) return null
 
-  // Solo considera suscripciones activas o en prueba
+  // Include only active or trial subscriptions.
   const alertable = subscriptions.filter(
     (s) => s.status === "activo" || s.status === "en_prueba",
   )
@@ -685,7 +685,7 @@ export function PendingRenewalsSection({ overdueSubscriptions }: PendingRenewals
           const isLoading = isRenewing || isDeactivating
           const renewalValue = s.renewal_at || s.renewal_date
 
-          // Calcular días vencidos desde el valor de renovación
+          // Calculate overdue days from the renewal date.
           let daysOverdue = 0
           if (renewalValue) {
             const renewDate = new Date(renewalValue.includes("T") ? renewalValue : `${renewalValue}T00:00:00`)

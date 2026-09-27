@@ -244,7 +244,7 @@ describe("computeProjectedKpis", () => {
 })
 
 describe("resolveProjectionSplit", () => {
-  it("divide la barra segun la tasa de ahorro en un mes normal", () => {
+  it("splits the bar by savings rate in a normal month", () => {
     const split = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: 34.97,
@@ -258,7 +258,7 @@ describe("resolveProjectionSplit", () => {
     expect(split.expenseBarWidth).toBeCloseTo(65.03)
   })
 
-  it("las dos porciones de la barra siempre suman 100", () => {
+  it("keeps both bar segments totaling 100", () => {
     const split = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: 12.5,
@@ -270,7 +270,7 @@ describe("resolveProjectionSplit", () => {
     expect(split.savingsBarWidth + split.expenseBarWidth).toBeCloseTo(100)
   })
 
-  it("clampea la barra a 100% gasto cuando se gasta de mas", () => {
+  it("clamps the bar to 100% expense when spending exceeds income", () => {
     const split = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: -12.4,
@@ -284,7 +284,7 @@ describe("resolveProjectionSplit", () => {
     expect(split.expenseBarWidth).toBe(100)
   })
 
-  it("conserva los porcentajes reales sin clampear para las etiquetas", () => {
+  it("keeps unclamped percentages for labels", () => {
     const split = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: -12.4,
@@ -297,7 +297,7 @@ describe("resolveProjectionSplit", () => {
     expect(split.expensePercent).toBeCloseTo(112.4)
   })
 
-  it("clampea la barra a 100% ahorro cuando los gastos son negativos", () => {
+  it("clamps the bar to 100% savings when expenses are negative", () => {
     const split = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: 130,
@@ -310,7 +310,7 @@ describe("resolveProjectionSplit", () => {
     expect(split.expenseBarWidth).toBe(0)
   })
 
-  it("cambia a modo montos cuando la proyeccion es degenerada", () => {
+  it("switches to amounts mode for a degenerate projection", () => {
     const split = resolveProjectionSplit({
       isDegenerate: true,
       savingsRate: 0,
@@ -326,9 +326,9 @@ describe("resolveProjectionSplit", () => {
     expect(split.expenseAmount).toBe(5_000)
   })
 
-  it("resuelve cada fila de forma independiente: proyectado y a la fecha pueden diferir", () => {
-    // Caso real a principio de mes: todavia no entro el sueldo, asi que lo real
-    // es degenerado, pero la proyeccion ya tiene sentido.
+  it("resolves projected and actual-to-date rows independently", () => {
+  // Early-month case: salary has not arrived, so actuals are degenerate
+  // while the projection remains meaningful.
     const projected = resolveProjectionSplit({
       isDegenerate: false,
       savingsRate: 30,
@@ -350,7 +350,7 @@ describe("resolveProjectionSplit", () => {
 })
 
 describe("buildProjectionConfigChips", () => {
-  it("arma los tres chips para el modelo de extrapolacion", () => {
+  it("builds three chips for the extrapolation model", () => {
     const chips = buildProjectionConfigChips("prorated_current", true, true)
 
     expect(chips.map((chip) => chip.label)).toEqual([
@@ -360,7 +360,7 @@ describe("buildProjectionConfigChips", () => {
     ])
   })
 
-  it("marca la exclusion de transferencias y programados", () => {
+  it("marks transfers and scheduled expenses as excluded", () => {
     const chips = buildProjectionConfigChips("last_month", false, false)
 
     expect(chips.map((chip) => chip.label)).toEqual([
@@ -370,20 +370,20 @@ describe("buildProjectionConfigChips", () => {
     ])
   })
 
-  it("omite el chip de programados cuando no hay proyeccion", () => {
+  it("omits the scheduled-expense chip without a projection", () => {
     const chips = buildProjectionConfigChips("actual_to_date", true, true)
 
     expect(chips.map((chip) => chip.label)).toEqual(["SIN PROYECCIÓN", "+TRANSF"])
     expect(chips.some((chip) => chip.key === "scheduled")).toBe(false)
   })
 
-  it("devuelve claves estables para usar como React key", () => {
+  it("returns stable React keys", () => {
     const chips = buildProjectionConfigChips("prorated_current", true, true)
 
     expect(chips.map((chip) => chip.key)).toEqual(["model", "transfers", "scheduled"])
   })
 
-  it("combina transferencias incluidas con programados excluidos", () => {
+  it("combines included transfers with excluded scheduled expenses", () => {
     const chips = buildProjectionConfigChips("prorated_current", true, false)
 
     expect(chips.map((chip) => chip.label)).toEqual([
@@ -393,7 +393,7 @@ describe("buildProjectionConfigChips", () => {
     ])
   })
 
-  it("combina transferencias excluidas con programados incluidos", () => {
+  it("combines excluded transfers with included scheduled expenses", () => {
     const chips = buildProjectionConfigChips("last_month", false, true)
 
     expect(chips.map((chip) => chip.label)).toEqual([

@@ -201,12 +201,12 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
                     {formatDateOnlyCompactAR(transaction.transaction_date, { includeYear: false })}
                   </TableCell>
 
-                  {/* Descripción */}
+                  {/* Description */}
                   <TableCell className="max-w-[180px] truncate text-sm">
                     {transaction.description ?? <span className="text-muted-foreground/60 italic">Sin descripción</span>}
                   </TableCell>
 
-                  {/* Categoría */}
+                  {/* Category */}
                   <TableCell>
                     {transaction.category ? (
                       <Badge variant="outline" className="text-xs border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border">
@@ -273,7 +273,7 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
         </Table>
       </div>
 
-      {/* Diálogo de confirmación de eliminación */}
+      {/* Deletion confirmation dialog */}
       <AlertDialog open={!!deletingTransaction} onOpenChange={(open) => { if (!open) setDeletingTransaction(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>

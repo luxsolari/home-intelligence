@@ -75,13 +75,13 @@ interface TransactionsTableProps {
   accounts?: Account[]
   largeAmountThreshold?: number
   exchangeRates?: ExchangeRate[]
-  /** Saldo de cierre por fecha para las cuentas en vista. */
+  /** Closing balance by date for visible accounts. */
   dayBalances?: Record<string, DayEndBalance>
   hasArs?: boolean
   hasUsd?: boolean
 }
 
-/** Agrupa la lista, ya ordenada por fecha, en tramos de un día. */
+/** Group the date-sorted list into day sections. */
 function groupByDay(transactions: TransactionWithCategory[]) {
   const groups: Array<{ date: string; rows: TransactionWithCategory[] }> = []
   for (const transaction of transactions) {
@@ -201,13 +201,9 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           </Button>
         </div>
       )}
-      {/* El ancho útil lo define este contenedor, no la ventana: la barra lateral
-          se lleva casi 300px, así que las columnas secundarias deben aparecer
-          según el espacio real y no según el viewport. */}
+      {/* Use container width for columns; the sidebar consumes almost 300px. */}
       <div className="@container border dark:border-border/50">
-        {/* Abajo de @2xl las filas son fichas en grilla, así que la tabla y su
-              cuerpo dejan el modelo de columnas para que cada ficha ocupe el
-              ancho real del contenedor. */}
+        {/* Below @2xl, rows become cards and no longer use table columns. */}
           <Table className="[&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-1.5 @max-2xl:block">
           <TableHeader className="@max-2xl:hidden">
             <TableRow>
@@ -242,8 +238,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                 <Fragment key={group.date}>
                   <TableRow className="hover:bg-transparent @max-2xl:block">
                     <TableCell colSpan={11} className="border-t-2 border-border px-2 pb-1 pt-3 @max-2xl:block">
-                      {/* La tabla desplaza en horizontal; el resumen queda fijo
-                          a la izquierda para no perderse fuera de la vista. */}
+                      {/* Keep the day summary visible while the table scrolls horizontally. */}
                       <div className="sticky left-2 inline-flex flex-col items-start gap-x-4 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
                         <span className="font-mono text-xs font-bold uppercase tracking-[0.14em]">
                           {formatDateOnlyCompactAR(group.date)}
@@ -476,21 +471,21 @@ interface TransactionsFiltersProps {
   resultCount: number
 }
 
-/** Espera antes de navegar mientras se escribe en la búsqueda. */
+/** Delay navigation while the user types. */
 const SEARCH_DEBOUNCE_MS = 350
 
-// Parsea "YYYY-MM-DD" como fecha local (sin conversión UTC)
+// Parse YYYY-MM-DD as a local date without UTC conversion.
 function parseDateOnly(dateStr: string): Date {
   const [year, month, day] = dateStr.split("-").map(Number)
   return new Date(year, month - 1, day)
 }
 
-// Formatea Date a "YYYY-MM-DD" para URL params
+// Format a Date for YYYY-MM-DD URL parameters.
 function formatDateOnlyForURL(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
 
-// Formatea "YYYY-MM-DD" a "DD/MM/YY" para mostrar en el botón
+// Format YYYY-MM-DD as DD/MM/YY for the button.
 function formatDateOnlyCompact(dateStr: string): string {
   const [year, month, day] = dateStr.split("-")
   return `${day}/${month}/${year.slice(2)}`
@@ -517,10 +512,10 @@ const TYPE_LABELS: Record<string, string> = {
   transfer: "Transferencias",
 }
 
-/** Filtros que viven en el panel desplegable, no en la barra principal. */
+/** Filters shown in the disclosure panel rather than the main bar. */
 const ADVANCED_KEYS = ["type", "category", "account", "createdBy", "updatedBy"] as const
 
-/** Campo etiquetado del panel desplegable. */
+/** Labeled field in the disclosure panel. */
 function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
@@ -530,7 +525,7 @@ function FilterField({ label, children }: { label: string; children: React.React
   )
 }
 
-/** Resumen removible de un filtro activo. */
+/** Removable summary of an active filter. */
 function ActiveChip({ label, value, onRemove, pending }: { label: string; value: string; onRemove: () => void; pending: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 border border-border bg-muted/40 py-1 pl-2 pr-1 text-xs">
@@ -574,13 +569,11 @@ export function TransactionsFilters({
 
   const hasDateRange = !!(currentDateFrom || currentDateTo)
 
-  // El input se maneja localmente para que escribir no espere al servidor; la
-  // URL se actualiza con un pequeño retraso.
+  // Keep typing local; update the URL after a short delay.
   const [searchDraft, setSearchDraft] = useState(currentSearch)
   const lastPushedSearch = useRef(currentSearch)
 
-  // Si la URL cambia por fuera del input (limpiar filtros, volver atrás),
-  // el borrador se resincroniza.
+  // Resync the draft after external URL changes, including back navigation.
   useEffect(() => {
     if (currentSearch !== lastPushedSearch.current) {
       lastPushedSearch.current = currentSearch
@@ -600,7 +593,7 @@ export function TransactionsFilters({
     })
   }
 
-  // Navegación diferida de la búsqueda.
+  // Debounced search navigation.
   useEffect(() => {
     if (searchDraft === lastPushedSearch.current) return
     const timer = setTimeout(() => {
@@ -611,7 +604,7 @@ export function TransactionsFilters({
       })
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-    // `pushParams` se recrea en cada render; el efecto sólo depende del borrador.
+    // `pushParams` changes each render; this effect depends only on the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchDraft])
 
@@ -619,7 +612,7 @@ export function TransactionsFilters({
     pushParams((params) => {
       if (value && value !== "all") params.set(key, value)
       else params.delete(key)
-      // Al cambiar año o mes, limpiar el rango de fechas
+      // Changing year or month clears the explicit date range.
       if (key === "year" || key === "month") {
         params.delete("dateFrom")
         params.delete("dateTo")
@@ -716,7 +709,7 @@ export function TransactionsFilters({
 
   return (
     <div className="space-y-3">
-      {/* Barra principal: búsqueda y período */}
+      {/* Main bar: search and period */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -798,7 +791,7 @@ export function TransactionsFilters({
         </div>
       </div>
 
-      {/* Panel desplegable con los filtros de detalle */}
+      {/* Detail filters in a disclosure panel */}
       {advancedOpen && (
         <div className="grid gap-3 border border-border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <FilterField label="Tipo">
@@ -865,7 +858,7 @@ export function TransactionsFilters({
         </div>
       )}
 
-      {/* Resumen del recorte activo */}
+      {/* Summary of the active filter set */}
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
         <span className="tri-label shrink-0">
           {resultCount} {resultCount === 1 ? "registro" : "registros"}

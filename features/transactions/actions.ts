@@ -337,7 +337,7 @@ export async function createTransaction(formData: FormData) {
   return { success: true }
 }
 
-/** Extrae y procesa todos los campos del formulario en un objeto listo para almacenar. */
+/** Parse form fields into a validated transaction update. */
 export async function buildTransactionUpdateData(id: string, formData: FormData, userId: string) {
   const supabase = await createClient()
   const { data: tzData } = await supabase.from("settings").select("value").eq("key", "user_timezone").maybeSingle()
@@ -436,7 +436,7 @@ export async function updateTransaction(id: string, formData: FormData): Promise
     return { success: false, error: "La conciliación inicial se modifica desde la cuenta" }
   }
 
-  // Construir el objeto de actualización (compartido entre update directo y solicitud pendiente)
+  // Direct edits and pending requests use the same update payload.
   const built = await buildTransactionUpdateData(id, formData, user.id)
   if ("error" in built) return { success: false, error: built.error }
   const updateData = built.data

@@ -129,9 +129,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
   // Load all settings at once for efficiency
   const settings = await getSettingsMap()
 
-  // "Hoy" y "este mes" son los del hogar, no los del servidor: en UTC las
-  // últimas tres horas de cada día ya pertenecen al siguiente, lo que corría
-  // los umbrales de notificación un día. Ver TD-003.
+  // Use household dates; UTC can shift notification thresholds by a day.
   const timezone = await getHouseholdTimezone()
   const today = getDatePartsInTZ(now, timezone)
 
@@ -359,7 +357,7 @@ export async function getUpcomingMilestones(options?: {
     const today = getDateOnlyInTZ(new Date(), timezone)
     const horizon = addDaysToDateOnly(today, days) ?? today
 
-    // El alcance de datos vale acá igual que en el resto del resumen.
+    // Apply the same data scope as the rest of Resumen.
     const scope = await getDataScope()
     const profile = scope === "mine" ? await getCurrentProfile() : null
     const scopeUserId = profile?.id ?? null
@@ -439,7 +437,7 @@ export async function getUpcomingMilestones(options?: {
       })
     }
 
-    // 4. Próximo chequeo de Veraz
+    // 4. Next Veraz check
     const lastVeraz = toDateOnly(settings.ultimo_veraz, timezone)
     const verazInterval = Number.parseInt(settings.veraz_interval_days || "90", 10)
     if (lastVeraz && Number.isFinite(verazInterval)) {

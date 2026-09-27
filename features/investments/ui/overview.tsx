@@ -112,7 +112,7 @@ export function ActivosClient({
     () => Object.fromEntries(accounts.map((a) => [a.id, a.name])),
     [accounts],
   )
-  // Efectivo por cartera de inversión, para mostrar saldo disponible en los diálogos de movimiento.
+  // Supply available cash per portfolio to movement dialogs.
   const investmentCashByAccount = useMemo(
     () => Object.fromEntries(overview.accounts.map((s) => [s.account.id, { ars: s.cash_ars, usd: s.cash_usd }])),
     [overview.accounts],

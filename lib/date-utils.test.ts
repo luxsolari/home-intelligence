@@ -141,8 +141,8 @@ describe("date-utils", () => {
     expect(formatDateTimeInTZ("not-a-date", "America/Argentina/Buenos_Aires")).toBe("-")
   })
 
-  // Un date-only no denota un instante. Leerlo como medianoche UTC lo corría al
-  // día anterior en Buenos Aires y le inventaba una hora.
+  // A date-only value is not an instant. UTC midnight shifted it to the
+  // previous day in Buenos Aires and invented a time.
   it("formatDateTimeInTZ keeps a date-only value on its own day", () => {
     expect(formatDateTimeInTZ("2026-09-15", "America/Argentina/Buenos_Aires")).toBe("15 sep 2026")
   })
@@ -159,7 +159,7 @@ describe("date-utils", () => {
   })
 
   it("formatDateTimeInTZ keeps converting a real timestamp to the target zone", () => {
-    // 2026-09-16T01:30Z es todavía el 15 por la noche en Buenos Aires.
+    // 2026-09-16T01:30Z is still the evening of the 15th in Buenos Aires.
     expect(
       formatDateTimeInTZ("2026-09-16T01:30:00.000Z", "America/Argentina/Buenos_Aires"),
     ).toBe("15 sep 2026 22:30")
@@ -378,32 +378,31 @@ function milestone(overrides: Partial<Milestone> & { id: string; date: string })
 }
 
 describe("getMilestoneProximity", () => {
-  it("reconoce lo vencido", () => {
+  it("recognizes overdue dates", () => {
     expect(getMilestoneProximity("2026-09-16", TODAY)).toBe("overdue")
   })
 
-  it("reconoce el día de hoy", () => {
+  it("recognizes today", () => {
     expect(getMilestoneProximity(TODAY, TODAY)).toBe("today")
   })
 
-  it("agrupa la semana entrante", () => {
+  it("groups dates in the coming week", () => {
     expect(getMilestoneProximity("2026-09-18", TODAY)).toBe("week")
     expect(getMilestoneProximity("2026-09-24", TODAY)).toBe("week")
   })
 
-  it("deja fuera de la semana lo que cae al octavo día", () => {
+  it("excludes the eighth day from the coming week", () => {
     expect(getMilestoneProximity("2026-09-25", TODAY)).toBe("later")
   })
 
-  it("no depende de la hora a la que se mire", () => {
-    // El cálculo se ancla al mediodía local, así que el resultado es el mismo
-    // se mire a las 00:30 o a las 23:30.
+  it("does not depend on the time of day", () => {
+    // Local noon keeps the result stable at both 00:30 and 23:30.
     expect(getMilestoneProximity("2026-09-18", TODAY)).toBe("week")
   })
 })
 
 describe("sortMilestones", () => {
-  it("ordena por fecha", () => {
+  it("sorts by date", () => {
     const out = sortMilestones([
       milestone({ id: "b", date: "2026-10-01" }),
       milestone({ id: "a", date: "2026-09-20" }),
@@ -411,18 +410,18 @@ describe("sortMilestones", () => {
     expect(out.map((m) => m.id)).toEqual(["a", "b"])
   })
 
-  it("desempata de forma estable dentro del mismo día", () => {
+  it("breaks same-day ties stably", () => {
     const input = [
       milestone({ id: "2", date: TODAY, kind: "veraz", label: "Chequeo" }),
       milestone({ id: "1", date: TODAY, kind: "subscription", label: "Netflix" }),
       milestone({ id: "3", date: TODAY, kind: "subscription", label: "Adobe" }),
     ]
-    // Mismo resultado sin importar el orden de entrada.
+    // Input order does not change the result.
     expect(sortMilestones(input).map((m) => m.id)).toEqual(["3", "1", "2"])
     expect(sortMilestones([...input].reverse()).map((m) => m.id)).toEqual(["3", "1", "2"])
   })
 
-  it("no muta la lista recibida", () => {
+  it("does not mutate the input list", () => {
     const input = [milestone({ id: "b", date: "2026-10-01" }), milestone({ id: "a", date: "2026-09-20" })]
     sortMilestones(input)
     expect(input.map((m) => m.id)).toEqual(["b", "a"])
@@ -430,29 +429,29 @@ describe("sortMilestones", () => {
 })
 
 describe("withinWindow", () => {
-  it("deja lo que cae dentro de la ventana", () => {
+  it("keeps dates inside the window", () => {
     const out = withinWindow([milestone({ id: "a", date: "2026-10-01" })], TODAY, 45)
     expect(out).toHaveLength(1)
   })
 
-  it("descarta lo que cae más allá", () => {
+  it("discards dates beyond the window", () => {
     const out = withinWindow([milestone({ id: "a", date: "2026-12-01" })], TODAY, 45)
     expect(out).toHaveLength(0)
   })
 
-  it("conserva lo vencido, que importa justamente por estarlo", () => {
+  it("keeps overdue dates because their overdue state matters", () => {
     const out = withinWindow([milestone({ id: "a", date: "2026-08-01" })], TODAY, 45)
     expect(out).toHaveLength(1)
   })
 
-  it("incluye el último día de la ventana", () => {
+  it("includes the final day of the window", () => {
     const out = withinWindow([milestone({ id: "a", date: "2026-11-01" })], TODAY, 45)
     expect(out).toHaveLength(1)
   })
 })
 
 describe("prepareMilestones", () => {
-  it("recorta antes de limitar, para que lo cercano no quede afuera", () => {
+  it("filters before limiting so nearby dates remain", () => {
     const items = [
       milestone({ id: "lejano", date: "2026-12-25" }),
       milestone({ id: "cercano", date: "2026-09-19" }),
@@ -462,7 +461,7 @@ describe("prepareMilestones", () => {
     expect(out.map((m) => m.id)).toEqual(["cercano", "medio"])
   })
 
-  it("devuelve todo lo de la ventana sin límite", () => {
+  it("returns the full window without a limit", () => {
     const items = [
       milestone({ id: "a", date: "2026-09-19" }),
       milestone({ id: "b", date: "2026-10-05" }),
@@ -470,7 +469,7 @@ describe("prepareMilestones", () => {
     expect(prepareMilestones(items, TODAY, { days: 45 })).toHaveLength(2)
   })
 
-  it("tolera una lista vacía", () => {
+  it("handles an empty list", () => {
     expect(prepareMilestones([], TODAY)).toEqual([])
   })
 })

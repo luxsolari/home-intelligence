@@ -55,8 +55,7 @@ export function CashFlowDialog({
   const [counterpartyBalance, setCounterpartyBalance] = useState<{ accountId: string; balance: number | null } | null>(null)
 
   const isDeposit = mode === "deposit"
-  // La moneda la define la cuenta (banco/efectivo) que es monomoneda; la cartera
-  // multi-moneda acepta cualquiera de las dos.
+  // Bank/cash accounts define one currency; portfolios accept ARS and USD.
   const currency = (counterpartyAccounts.find((a) => a.id === counterpartyId)?.currency ?? "ARS") as "ARS" | "USD"
 
   useEffect(() => {
@@ -76,9 +75,8 @@ export function CashFlowDialog({
   const investmentAvailable = investmentCash != null ? (currency === "ARS" ? investmentCash.ars : investmentCash.usd) : null
   const selectedCounterpartyBalance = counterpartyBalance?.accountId === counterpartyId ? counterpartyBalance.balance : null
   const amountNum = Number.parseFloat(amount) || 0
-  // El retiro de la cartera se valida server-side (getAccountCash) — acá replicamos
-  // el mismo chequeo para avisar antes de enviar. El depósito no exige saldo mínimo
-  // en la cuenta de origen, así que del lado del depósito es solo informativo.
+  // Mirror the server withdrawal check for early feedback. Deposit balance
+  // hints are informational because deposits have no source minimum.
   const overBudget = !isDeposit && investmentAvailable != null && amountNum > investmentAvailable + 1e-6
   const counterpartyLow = isDeposit && selectedCounterpartyBalance != null && amountNum > selectedCounterpartyBalance + 1e-6
 
@@ -335,8 +333,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
   const amountFromNum = Number.parseFloat(amountFrom) || 0
   const overBudget = available != null && amountFromNum > available + 1e-6
 
-  // Rellena "Recibís" a partir de "Entregás" usando una cotización, para no
-  // obligar al usuario a calcular la conversión a mano.
+  // Derive the receiving amount from the entered amount and selected rate.
   function applyRate(key: RateKey) {
     const rate = rates[key]
     if (!rate || rate <= 0 || amountFromNum <= 0) return

@@ -25,7 +25,7 @@ describe("getTransactionTypeBadgeStyle", () => {
 })
 
 describe("getSeverityBadgeStyle", () => {
-  it("no usa ningún color crudo de la paleta de Tailwind", () => {
+  it("does not use raw Tailwind palette colors", () => {
     for (const level of ["neutral", "success", "warning", "danger"] as const) {
       expect(getSeverityBadgeStyle(level)).not.toMatch(
         /-(red|green|blue|sky|emerald|amber|yellow|orange|purple|pink|indigo|teal|cyan|violet|slate)-\d/,
@@ -33,37 +33,37 @@ describe("getSeverityBadgeStyle", () => {
     }
   })
 
-  it("distingue la advertencia por trazo y no por color", () => {
-    // El rojo queda para lo destructivo; la advertencia se lee por el guionado.
+  it("distinguishes warnings by border pattern rather than color", () => {
+    // Red is reserved for destructive states; the border pattern carries warning.
     expect(getSeverityBadgeStyle("warning")).toContain("border-dashed")
     expect(getSeverityBadgeStyle("warning")).not.toContain("destructive")
   })
 
-  it("reserva el relleno destructivo para el peligro", () => {
+  it("reserves destructive fill for danger", () => {
     expect(getSeverityBadgeStyle("danger")).toContain("bg-destructive")
     expect(getSeverityBadgeStyle("success")).not.toContain("destructive")
   })
 })
 
 describe("getSubscriptionStatusStyle", () => {
-  it("marca la prueba como advertencia, porque pasa a cobrarse", () => {
+  it("marks a trial as a warning because billing will begin", () => {
     expect(getSubscriptionStatusStyle("en_prueba")).toBe(getSeverityBadgeStyle("warning"))
   })
 
-  it("deja neutros los estados que sólo describen la suscripción", () => {
+  it("keeps descriptive subscription states neutral", () => {
     for (const status of ["gratis", "exploracion", "cancelado_pagado"]) {
       expect(getSubscriptionStatusStyle(status)).toBe(getSeverityBadgeStyle("neutral"))
     }
   })
 
-  it("conserva la lectura de activo e inactivo", () => {
+  it("keeps active and inactive states legible", () => {
     expect(getSubscriptionStatusStyle("activo")).toBe(getSeverityBadgeStyle("success"))
     expect(getSubscriptionStatusStyle("inactivo")).toBe(getSeverityBadgeStyle("danger"))
   })
 })
 
 describe("getAlertBadgeStyle", () => {
-  it("no trata la información como una severidad", () => {
+  it("does not treat information as a severity", () => {
     expect(getAlertBadgeStyle("info")).toBe(getSeverityBadgeStyle("neutral"))
   })
 })
@@ -73,22 +73,22 @@ afterEach(() => {
 })
 
 describe("isMissingAuthSessionError", () => {
-  it("reconoce la visita sin sesión", () => {
-    // Lo que devuelve Supabase cuando entra alguien sin autenticar.
+  it("recognizes an anonymous visit", () => {
+    // Supabase's response for an anonymous visitor.
     expect(isMissingAuthSessionError({ name: "AuthSessionMissingError", status: 400 })).toBe(true)
   })
 
-  it("reconoce la cookie de sesión vencida", () => {
+  it("recognizes an expired session cookie", () => {
     expect(isMissingAuthSessionError({ code: "refresh_token_not_found", status: 400 })).toBe(true)
   })
 
-  it("no reconoce fallas reales de autenticación", () => {
-    // Un límite de tasa sí es señal: hay que seguir viéndolo.
+  it("does not suppress real authentication failures", () => {
+    // A rate limit is a real error and must remain visible.
     expect(isMissingAuthSessionError({ code: "over_request_rate_limit", status: 429 })).toBe(false)
     expect(isMissingAuthSessionError({ name: "AuthApiError", code: "invalid_credentials" })).toBe(false)
   })
 
-  it("tolera valores que no son objetos", () => {
+  it("tolerates non-object values", () => {
     expect(isMissingAuthSessionError(null)).toBe(false)
     expect(isMissingAuthSessionError(undefined)).toBe(false)
     expect(isMissingAuthSessionError("boom")).toBe(false)
@@ -96,21 +96,21 @@ describe("isMissingAuthSessionError", () => {
 })
 
 describe("logServerError", () => {
-  it("calla la visita anónima y la cookie vencida", () => {
+  it("suppresses anonymous visits and expired cookies", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})
     logServerError("ctx", { name: "AuthSessionMissingError" })
     logServerError("ctx", { code: "refresh_token_not_found" })
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it("sigue callando el uso dinámico del servidor", () => {
+  it("still suppresses dynamic server usage errors", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})
     logServerError("ctx", { digest: "DYNAMIC_SERVER_USAGE" })
     expect(spy).not.toHaveBeenCalled()
     expect(isDynamicServerUsageError({ digest: "DYNAMIC_SERVER_USAGE" })).toBe(true)
   })
 
-  it("registra cualquier otro error", () => {
+  it("logs other errors", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})
     const error = new Error("algo se rompió")
     logServerError("ctx", error)
@@ -121,52 +121,52 @@ describe("logServerError", () => {
 const HEIGHT = 40
 
 describe("buildSparklinePoints", () => {
-  it("reparte los puntos a lo ancho completo del viewBox", () => {
+  it("spreads points across the full viewBox width", () => {
     const points = buildSparklinePoints([1, 2, 3], HEIGHT)
     expect(points[0].x).toBe(0)
     expect(points[points.length - 1].x).toBe(SPARKLINE_VIEWBOX_WIDTH)
   })
 
-  it("pone el valor más alto arriba, porque el eje del SVG crece hacia abajo", () => {
+  it("places the highest value at the top of the downward SVG axis", () => {
     const [first, second] = buildSparklinePoints([10, 20], HEIGHT)
     expect(second.y).toBeLessThan(first.y)
   })
 
-  it("deja aire arriba y abajo en lugar de tocar el borde", () => {
+  it("keeps vertical space above and below the line", () => {
     const ys = buildSparklinePoints([0, 100], HEIGHT).map((p) => p.y)
     expect(Math.min(...ys)).toBeCloseTo(HEIGHT * SPARKLINE_VERTICAL_PADDING, 5)
     expect(Math.max(...ys)).toBeCloseTo(HEIGHT * (1 - SPARKLINE_VERTICAL_PADDING), 5)
   })
 
-  it("centra una serie plana en vez de dejarla degenerada", () => {
+  it("centers a flat series", () => {
     for (const point of buildSparklinePoints([7, 7, 7], HEIGHT)) {
       expect(point.y).toBeCloseTo(HEIGHT / 2, 5)
     }
   })
 
-  it("mantiene la proporción de los valores intermedios", () => {
+  it("preserves proportions between intermediate values", () => {
     const [low, mid, high] = buildSparklinePoints([0, 10, 20], HEIGHT)
     expect(mid.y).toBeCloseTo((low.y + high.y) / 2, 5)
   })
 
-  it("tolera valores negativos", () => {
+  it("handles negative values", () => {
     const [first, mid, last] = buildSparklinePoints([-10, 0, 10], HEIGHT)
     expect(first.y).toBeGreaterThan(last.y)
     expect(mid.y).toBeCloseTo(HEIGHT / 2, 5)
   })
 
-  it("coloca un único punto al inicio, sin dividir por cero", () => {
+  it("places a single point at the start without dividing by zero", () => {
     const points = buildSparklinePoints([5], HEIGHT)
     expect(points).toHaveLength(1)
     expect(points[0].x).toBe(0)
     expect(Number.isFinite(points[0].y)).toBe(true)
   })
 
-  it("devuelve una lista vacía sin valores", () => {
+  it("returns an empty list without values", () => {
     expect(buildSparklinePoints([], HEIGHT)).toEqual([])
   })
 
-  it("conserva el orden relativo sin importar el alto", () => {
+  it("preserves relative order regardless of height", () => {
     const small = buildSparklinePoints([1, 5, 3], 24)
     const large = buildSparklinePoints([1, 5, 3], 80)
     expect(small[1].y < small[0].y).toBe(large[1].y < large[0].y)
@@ -175,16 +175,16 @@ describe("buildSparklinePoints", () => {
 })
 
 describe("isFlatSeries", () => {
-  it("reconoce una serie sin variación", () => {
+  it("recognizes a flat series", () => {
     expect(isFlatSeries([3, 3, 3])).toBe(true)
     expect(isFlatSeries([3])).toBe(true)
   })
 
-  it("reconoce una serie con rango real", () => {
+  it("recognizes a series with a real range", () => {
     expect(isFlatSeries([3, 4])).toBe(false)
   })
 
-  it("trata la serie vacía como plana", () => {
+  it("treats an empty series as flat", () => {
     expect(isFlatSeries([])).toBe(true)
   })
 })

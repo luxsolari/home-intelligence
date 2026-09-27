@@ -92,13 +92,13 @@ export function AssetActions({
   const isStated = asset.type === "real_estate" || asset.type === "hard_asset"
   const otherCarteras = investmentAccounts.filter((a) => a.id !== asset.account_id)
 
-  // Vender
+  // Sell
   const [qtySold, setQtySold] = useState(asset.quantity != null ? String(asset.quantity) : "")
   const [proceedsCurrency, setProceedsCurrency] = useState<"ARS" | "USD">("USD")
   const [proceeds, setProceeds] = useState("")
   const [sellDate, setSellDate] = useState(todayDateOnly())
 
-  // Revaluar
+  // Revalue
   const [unitPriceCurrency, setUnitPriceCurrency] = useState<"ARS" | "USD">("ARS")
   const [unitPrice, setUnitPrice] = useState("")
   const [statedUsd, setStatedUsd] = useState(asset.stated_value_usd != null ? String(asset.stated_value_usd) : "")
@@ -113,14 +113,14 @@ export function AssetActions({
   const [swapResults, setSwapResults] = useState<CoinResult[]>([])
   const [searching, setSearching] = useState(false)
 
-  // Mover
+  // Move
   const [moveQty, setMoveQty] = useState("")
   const [moveFee, setMoveFee] = useState("")
   const [moveTarget, setMoveTarget] = useState(otherCarteras[0]?.id ?? "")
   const [moveDate, setMoveDate] = useState(todayDateOnly())
   const moveReceived = Math.max(0, (Number.parseFloat(moveQty) || 0) - (Number.parseFloat(moveFee) || 0))
 
-  // Comprar más
+  // Buy more
   const [buyQty, setBuyQty] = useState("")
   const [buyCostCurrency, setBuyCostCurrency] = useState<"ARS" | "USD">("USD")
   const [buyCostAmount, setBuyCostAmount] = useState("")
@@ -131,12 +131,11 @@ export function AssetActions({
   const buyOverBudget =
     buyFunding === "cash" && buyAvailableCash != null && buyCostAmountNum > buyAvailableCash + 1e-6
 
-  // Precio unitario vigente del activo. Si existe, el monto fiat se deriva de
-  // la cantidad y los campos de monto quedan detrás de un override opcional.
+  // With a live unit price, derive fiat from quantity unless overridden.
   const livePrice = asset.live_unit_price
   const priceCurrency = livePrice?.currency ?? "USD"
 
-  // Gasto (tarjeta virtual)
+  // Expense through a virtual card
   const [expenseQty, setExpenseQty] = useState("")
   const [expenseOverride, setExpenseOverride] = useState(false)
   const [expenseCurrency, setExpenseCurrency] = useState<"ARS" | "USD">(priceCurrency)
@@ -145,7 +144,7 @@ export function AssetActions({
   const [expenseDate, setExpenseDate] = useState(todayDateOnly())
   const [expenseNotes, setExpenseNotes] = useState("")
 
-  // Ingreso (cashback tarjeta virtual)
+  // Virtual-card cashback
   const [incomeQty, setIncomeQty] = useState("")
   const [incomeOverride, setIncomeOverride] = useState(false)
   const [incomeCurrency, setIncomeCurrency] = useState<"ARS" | "USD">(priceCurrency)
@@ -154,15 +153,13 @@ export function AssetActions({
   const [incomeDate, setIncomeDate] = useState(todayDateOnly())
   const [incomeNotes, setIncomeNotes] = useState("")
 
-  // Sin precio en vivo el monto es obligatorio: no hay de dónde derivarlo.
+  // Without a live price, the user must enter the amount.
   const expenseNeedsAmount = livePrice == null || expenseOverride
   const incomeNeedsAmount = livePrice == null || incomeOverride
   const expenseDerived = livePrice != null ? (Number.parseFloat(expenseQty) || 0) * livePrice.price : null
   const incomeDerived = livePrice != null ? (Number.parseFloat(incomeQty) || 0) * livePrice.price : null
 
-  // Los diálogos se abren siempre en limpio. Sin esto el override quedaría
-  // activado entre aperturas y el gasto siguiente reutilizaría en silencio el
-  // monto manual del anterior en vez de derivarlo de la cantidad.
+  // Reset overrides on open so a later expense cannot reuse a stale amount.
   function openExpense() {
     setExpenseQty("")
     setExpenseAmount("")
@@ -312,8 +309,7 @@ export function AssetActions({
         notes: expenseNotes.trim() || null,
       })
       if (!result.success) {
-        // El servidor no pudo derivar el monto: revelar los campos en vez de
-        // pedir un valor que no está a la vista.
+        // Reveal amount fields when the server could not derive a value.
         if (result.needsManualAmount) setExpenseOverride(true)
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
@@ -321,8 +317,7 @@ export function AssetActions({
       setExpenseOpen(false); router.refresh()
       toast({
         title: "Gasto registrado",
-        // El monto llega del servidor: si se derivó del precio en vivo puede
-        // diferir del estimado que mostraba el diálogo.
+        // Show the server's recorded amount, which may differ after price sync.
         description: result.amount
           ? `${fmtByCurrency(result.amount.currency, result.amount.amount)} · ${expenseQty} ${asset.ticker ?? "unidades"}`
           : undefined,
@@ -344,7 +339,7 @@ export function AssetActions({
         notes: incomeNotes.trim() || null,
       })
       if (!result.success) {
-        // Ver la nota en handleExpense.
+        // See handleExpense for the same result handling.
         if (result.needsManualAmount) setIncomeOverride(true)
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
@@ -558,7 +553,7 @@ export function AssetActions({
         </DialogContent>
       </Dialog>
 
-      {/* Comprar más */}
+      {/* Buy more */}
       <Dialog open={buyMoreOpen} onOpenChange={setBuyMoreOpen}>
         <DialogContent className="app-privacy-scope max-w-md">
           <DialogHeader><DialogTitle className="font-display">Comprar más {asset.name}</DialogTitle></DialogHeader>
@@ -626,8 +621,7 @@ export function AssetActions({
                     type="button"
                     className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                     onClick={() => {
-                      // Al abrir el override, partir del valor estimado: normalmente
-                      // se ajusta, no se recalcula desde cero.
+                      // Seed the override with the estimate for small adjustments.
                       if (!expenseOverride && !expenseAmount && expenseDerived) {
                         setExpenseAmount(expenseDerived.toFixed(2))
                         setExpenseCurrency(livePrice.currency)
@@ -692,8 +686,7 @@ export function AssetActions({
                     type="button"
                     className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                     onClick={() => {
-                      // Al abrir el override, partir del valor estimado: normalmente
-                      // se ajusta, no se recalcula desde cero.
+                      // Seed the override with the estimate for small adjustments.
                       if (!incomeOverride && !incomeAmount && incomeDerived) {
                         setIncomeAmount(incomeDerived.toFixed(2))
                         setIncomeCurrency(livePrice.currency)

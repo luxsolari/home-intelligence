@@ -205,7 +205,7 @@ export async function updateProjectedTransaction(
       return { success: false, error: "Sin permisos" }
     }
 
-    // Verificar que la proyección existe y pertenece al usuario (si es member)
+    // Members may edit only their own projected records.
     const { data: existing } = await supabase
       .from("transactions")
       .select("id, created_by, is_projected")

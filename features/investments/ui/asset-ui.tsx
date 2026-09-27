@@ -37,7 +37,7 @@ import {
 } from "./constants"
 
 interface AssetFormProps {
-  accounts: Account[] // carteras de inversión
+  accounts: Account[] // investment portfolios
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultAccountId?: string
   trigger?: ReactNode
@@ -53,7 +53,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
   const [accountId, setAccountId] = useState(defaultAccountId ?? accounts[0]?.id ?? PATRIMONIO_ACCOUNT_ID)
   const [type, setType] = useState<AssetType>("crypto")
 
-  // Carteras + opción Patrimonio para activos sin plataforma.
+  // Offer Patrimonio for assets without a platform account.
   const accountOptions = [
     ...accounts.map((a) => ({ id: a.id, name: a.name })),
     ...(accounts.some((a) => a.id === PATRIMONIO_ACCOUNT_ID)
@@ -75,7 +75,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
   const [openedAt, setOpenedAt] = useState(todayDateOnly())
   const [notes, setNotes] = useState("")
 
-  // Búsqueda de cripto
+  // Crypto search.
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<CoinResult[]>([])
   const [searching, setSearching] = useState(false)
@@ -196,7 +196,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
                 onValueChange={(v) => {
                   const t = v as AssetType
                   setType(t)
-                  // Inmuebles / físicos no requieren plataforma: van a Patrimonio.
+                  // Real estate and physical assets use Patrimonio.
                   if (t === "real_estate" || t === "hard_asset") setAccountId(PATRIMONIO_ACCOUNT_ID)
                 }}
               >

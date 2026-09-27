@@ -21,8 +21,13 @@ its contents. Shipped code and applied database state take precedence over a
 stale note.
 
 Inspect `git status` before editing and preserve existing changes. This is
-the only agent entry point; do not create a copied `CLAUDE.md`. Application
-interface and copy stay in Spanish. Use the user's language in conversation.
+the only agent entry point; do not create a copied `CLAUDE.md`.
+Developer-facing prose is English: docs, comments, tests, scripts, SQL comments,
+the technical changelog, and the private journal. Keep Spanish for app terms,
+route names, and other identifiers that describe the product. User-facing UI,
+validation and error messages, and the in-app changelog stay in Rioplatense
+Spanish. Do not translate persisted values or schema identifiers. Use the
+user's language in conversation.
 Explain consequential decisions and report what was actually verified; do
 not certify your own output. An implementation request authorizes editing.
 State a plan before changes spanning more than three files or the schema.

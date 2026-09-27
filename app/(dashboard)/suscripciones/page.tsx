@@ -41,24 +41,22 @@ export default async function SuscripcionesPage() {
 
   const activeSubs = subscriptions.filter((s) => s.status === "activo" || s.status === "en_prueba")
 
-  // Cotización tarjeta: las suscripciones en ARS son mayormente servicios extranjeros
-  // facturados por tarjeta de crédito, así que ese es el tipo de cambio real aplicado.
+  // ARS subscriptions often bill foreign services to a card; use the card rate.
   const tarjetaRate = exchangeRatesResult.success
     ? exchangeRatesResult.data.find((r) => r.rate_type === "usd_tarjeta")?.sell_rate ?? 0
     : 0
 
-  // Costo mensual estimado: solo activas y en_prueba (excluye free, gratis, inactivo, etc.)
+  // Estimated monthly cost includes only active and trial subscriptions.
   const estimatedMonthlyCost = activeSubs
     .filter((s) => s.period !== "free")
     .reduce((sum, s) => sum + toMonthlyCost(s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate), s.period), 0)
 
-  // Compromiso mensual real: solo suscripciones de facturación mensual
+  // Monthly commitment includes only monthly billing.
   const monthlyOnlyCost = activeSubs
     .filter((s) => s.period === "monthly")
     .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
-  // Suscripciones no-mensuales con vencimiento en el mes actual, resuelto en la
-  // zona del hogar y no en la del servidor. Ver TD-003.
+  // Resolve non-monthly renewals in the household timezone. See TD-003.
   const now = new Date()
   const timezone = await getHouseholdTimezone()
   const today = getDatePartsInTZ(now, timezone)
@@ -73,7 +71,7 @@ export default async function SuscripcionesPage() {
         const d = new Date(renewalValue)
         return d.getUTCFullYear() === currentYear && d.getUTCMonth() === currentMonth
       }
-      // YYYY-MM-DD: extraer partes directamente sin new Date()
+      // Read YYYY-MM-DD parts directly; do not parse as an instant.
       const parts = renewalValue.split("-")
       return parseInt(parts[0]) === currentYear && parseInt(parts[1]) - 1 === currentMonth
     })

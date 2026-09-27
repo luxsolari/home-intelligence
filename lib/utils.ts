@@ -252,10 +252,10 @@ export function logClientError(context: string, error: unknown) {
   }
 }
 
-/** Ancho interno del `viewBox`; el SVG se estira al ancho disponible. */
+/** Internal viewBox width; the SVG scales to available space. */
 export const SPARKLINE_VIEWBOX_WIDTH = 100
 
-/** Aire vertical para que los extremos no queden pegados al borde. */
+/** Vertical padding keeps extrema clear of the edges. */
 export const SPARKLINE_VERTICAL_PADDING = 0.15
 
 export interface SparklinePoint {
@@ -283,7 +283,7 @@ export function buildSparklinePoints(values: number[], height: number): Sparklin
   })
 }
 
-/** `true` cuando la serie no varía y hay que dibujarla centrada. */
+/** True when a flat series should be centered. */
 export function isFlatSeries(values: number[]): boolean {
   if (values.length === 0) return true
   const range = Math.max(...values) - Math.min(...values)

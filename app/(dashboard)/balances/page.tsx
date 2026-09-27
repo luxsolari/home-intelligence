@@ -22,7 +22,7 @@ interface PageProps {
 export default async function BalancesPage({ searchParams }: PageProps) {
   const params = await searchParams
   const tab = params.tab === "anual" ? "anual" : "mensual"
-  // El año del hogar, no el del servidor. Ver TD-003.
+  // Use the household year, not the server year. See TD-003.
   const currentYear = getDatePartsInTZ(new Date(), await getHouseholdTimezone()).year
   const selectedYear = params.year ? Number.parseInt(params.year, 10) : currentYear
 
@@ -124,7 +124,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
     )
   }
 
-  // Tab: mensual
+  // Monthly tab.
   const [result, carryInResult, accountBreakdown] = await Promise.all([
     getMonthlyBalanceByYear(selectedYear),
     getCumulativeBalance({ upToDate: `${selectedYear}-01-01` }),

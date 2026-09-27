@@ -428,7 +428,7 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
             </thead>
 
             <tbody>
-              {/* BALANCE DEL MES */}
+              {/* Monthly balance row */}
               <tr className="border-b-4 border-border bg-muted/50 font-bold">
                 <td className="sticky left-0 z-10 bg-muted/50 px-4 py-3 font-display uppercase">
                   Balance del Mes
@@ -685,7 +685,7 @@ function formatAmount(value: number, currency: string) {
 }
 
 export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: AccountMonthlyBreakdownProps) {
-  // Excluir cuentas sin movimiento en el año
+  // Exclude accounts without movement in the selected year.
   const activeAccounts = accounts.filter((acc) => {
     const nets = monthlyNets[acc.id]
     return nets && Object.values(nets).some((v) => v !== 0)

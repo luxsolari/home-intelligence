@@ -463,7 +463,7 @@ export function advancePeriod(isoTimestamp: string, period: string): string {
       break
     case "free":
     default:
-      console.warn(`[subscription-utils] advancePeriod: período desconocido "${period}", avanzando +30d`)
+      console.warn(`[subscription-utils] advancePeriod: unknown period "${period}", advancing 30 days`)
       date.setDate(date.getDate() + 30)
       break
   }

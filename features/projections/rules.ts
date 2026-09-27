@@ -141,8 +141,7 @@ export function computeProjectedKpis(
   }
 }
 
-// Modo de presentación de la proyección: "ratio" dibuja la barra dividida,
-// "amounts" muestra montos en pesos cuando no hay un 100% con sentido.
+// Use amounts when a ratio cannot express a meaningful 100% split.
 export type ProjectionSplitMode = "ratio" | "amounts"
 
 export interface ProjectionSplitInput {
@@ -155,11 +154,10 @@ export interface ProjectionSplitInput {
 
 export interface ProjectionSplit {
   mode: ProjectionSplitMode
-  // Porcentajes reales, sin clampear: las etiquetas muestran la cifra verdadera
-  // (puede ser negativa al gastar de más, o mayor a 100).
+  // Display actual percentages, including negatives and values above 100.
   savingsPercent: number
   expensePercent: number
-  // Anchos de la barra, clampeados a 0..100 y garantizados a sumar 100 en modo ratio.
+  // Bar widths are clamped and sum to 100 in ratio mode.
   savingsBarWidth: number
   expenseBarWidth: number
   savingsAmount: number
@@ -190,13 +188,12 @@ export function resolveProjectionSplit(input: ProjectionSplitInput): ProjectionS
     expenseAmount: input.expenseAmount,
   }
 
-  // Sin un ingreso proyectado con sentido no hay un 100% para dividir.
+  // Without meaningful projected income, there is no 100% to divide.
   if (input.isDegenerate) {
     return { ...base, mode: "amounts", savingsBarWidth: 0, expenseBarWidth: 0 }
   }
 
-  // La barra se deriva solo de la tasa de ahorro: al ser complementarias por
-  // construcción, derivar el gasto como el resto garantiza que sumen 100.
+  // Derive expense width as the remainder so the bar sums to 100.
   const savingsBarWidth = clampPercent(input.savingsRate)
 
   return {
@@ -217,7 +214,7 @@ export function buildProjectionConfigChips(
     { key: "transfers", label: includesTransfers ? "+TRANSF" : "SIN TRANSF" },
   ]
 
-  // Sin proyección no hay gastos programados futuros que sumar.
+  // Actual-to-date mode has no future scheduled expenses.
   if (model !== "actual_to_date") {
     chips.push({ key: "scheduled", label: includesScheduledExpenses ? "+PROGRAM" : "SIN PROGRAM" })
   }

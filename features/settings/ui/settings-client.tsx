@@ -526,8 +526,7 @@ interface SettingsPermissionsProps {
 type ResourceType = (typeof RESOURCE_TYPES)[number]
 type PermField = "own" | "others_member" | "others_admin"
 
-// Cada fila es su propia grilla dentro del scroller horizontal, así que las
-// columnas sólo se alinean entre filas si todas resuelven el mismo ancho.
+// Each row uses its own grid; fixed widths keep columns aligned while scrolling.
 const PERM_GRID = "grid min-w-[50rem] grid-cols-[minmax(9rem,1fr)_12.5rem_12.5rem_12.5rem] items-center gap-x-3 px-4"
 
 // ── Reusable mode selector ────────────────────────────────────────────────────

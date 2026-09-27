@@ -67,7 +67,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
   const [detailSubscription, setDetailSubscription] = useState<Subscription | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("compact")
 
-  // Hidratar viewMode desde localStorage
+  // Restore view mode from localStorage after hydration.
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
     if (saved === "card" || saved === "compact") setViewMode(saved)
@@ -135,7 +135,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
 
   const overdueIds = new Set(overdueSubscriptions.map((s) => s.id))
 
-  // Para la vista principal, excluye las vencidas de las activas (se muestran en PendingRenewals)
+  // Overdue subscriptions appear in PendingRenewals, not the active list.
   const activeSubscriptions = subscriptions.filter((s) => s.status !== "inactivo" && !overdueIds.has(s.id))
   const inactiveSubscriptions = subscriptions.filter((s) => s.status === "inactivo")
 
@@ -322,7 +322,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
 
   return (
     <div className="space-y-6">
-      {/* Banner de alertas de renovación */}
+      {/* Renewal alert banner */}
       <RenewalAlertBanner subscriptions={subscriptions} alertDays={alertDays} />
 
       {/* Renovaciones pendientes */}

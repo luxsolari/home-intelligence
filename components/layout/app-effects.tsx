@@ -122,7 +122,7 @@ export function VersionChecker({ initialVersion }: VersionCheckerProps) {
         }
       } catch (error) {
         // Ignore errors, could be temporary network failure
-        console.error("Error al verificar actualizaciones:", error);
+        console.error("Error checking for updates:", error);
       }
     }, 300000);
 

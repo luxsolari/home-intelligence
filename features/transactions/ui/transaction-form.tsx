@@ -127,8 +127,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     : accounts.filter((a) => {
         const isActiveOrExisting = a.is_active || a.id === transaction?.account_id
         if (!matchesTransferCounterparty(a.type, linkedDestinationAccountType)) return false
-        // Las carteras de inversión sólo participan en transferencias (su efectivo
-        // se gestiona desde /activos); no como cuenta de un gasto/ingreso directo.
+        // Portfolio cash is managed in /activos; use it here only for transfers.
         if (a.type === "investment" && selectedType !== "transfer") return false
         return isActiveOrExisting
       })
@@ -191,10 +190,10 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
   const [primaryRateType, setPrimaryRateType] = useState<string>("usd_oficial")
   const [originAmount, setOriginAmount] = useState<string>("")
-  // Mapa de montos para la tasa primaria (amount_usd_oficial en ARS→USD, amount_ars en USD→ARS)
+  // Primary-rate amounts: amount_usd_oficial for ARS→USD, amount_ars for USD→ARS.
   const [primaryAmounts, setPrimaryAmounts] = useState<Record<string, string>>({})
   const [primaryManualRates, setPrimaryManualRates] = useState<Set<string>>(new Set())
-  // Mapa de montos para la tasa secundaria en ARS→USD (guarda en amount_usd_crypto)
+  // Secondary ARS→USD rate writes amount_usd_crypto.
   const [secondaryRateType, setSecondaryRateType] = useState<string>("usd_crypto")
   const [secondaryAmounts, setSecondaryAmounts] = useState<Record<string, string>>({})
   const [secondaryManualRates, setSecondaryManualRates] = useState<Set<string>>(new Set())
@@ -208,7 +207,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const secondaryAmount = secondaryAmounts[secondaryRateType] ?? ""
   const isSecondaryManual = secondaryManualRates.has(secondaryRateType)
 
-  // Poblar montos al editar una transferencia cruzada existente
+  // Restore amounts when editing an existing cross-currency transfer.
   useEffect(() => {
     if (!isEditing || !transaction || !isCrossCurrency) return
     const isArsToUsd = originCurrency === "ARS" && destinationCurrency === "USD"
@@ -218,7 +217,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     setOriginAmount(String(originAmt || ""))
 
     if (isArsToUsd) {
-      // Cargar los dos montos USD por separado
+      // Load the two USD amounts separately.
       const primaryAmt = Math.abs(Number(transaction.amount_usd_oficial)) || 0
       if (primaryAmt > 0) {
         setPrimaryAmounts({ usd_oficial: String(primaryAmt) })
@@ -236,7 +235,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
         setSecondaryManualRates(new Set())
       }
     } else {
-      // USD→ARS: destino único en ARS
+      // USD→ARS has one ARS destination amount.
       const destAmt = Math.abs(Number(transaction.amount_ars)) || 0
       if (destAmt > 0) {
         setPrimaryAmounts({ usd_oficial: String(destAmt) })
@@ -251,7 +250,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, isCrossCurrency])
 
-  // Auto-fill: calcula el monto destino primario cuando no hay un valor guardado para esa tasa
+  // Derive the primary destination amount when that rate has no saved value.
   useEffect(() => {
     if (!isCrossCurrency || !primaryRate || primaryAmounts[primaryRateType] !== undefined) return
     const origin = parseFloat(originAmount) || 0
@@ -262,7 +261,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     setPrimaryAmounts((prev) => ({ ...prev, [primaryRateType]: computed.toFixed(2) }))
   }, [originAmount, primaryRateType, primaryAmounts, isCrossCurrency, primaryRate, originCurrency])
 
-  // Auto-fill: calcula el monto destino secundario (USD Crypto) para transferencias ARS→USD
+  // Derive the secondary USD Crypto amount for ARS→USD transfers.
   useEffect(() => {
     if (!isCrossCurrencyArsToUsd || !secondaryRate || secondaryAmounts[secondaryRateType] !== undefined) return
     const origin = parseFloat(originAmount) || 0
@@ -576,7 +575,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
           ) : !isInternalTransfer ? (
             <input type="hidden" name="is_balance_deducting" value="false" />
           ) : (
-            // Transferencia entre cuentas propias: el impacto de balance es implícito
+            // Own-account transfers have implicit balance impact.
             <input type="hidden" name="is_balance_deducting" value="false" />
           )}
 
@@ -729,7 +728,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                 </div>
               </div>
             ) : (
-              // Transferencia USD→ARS: cotización única, destino en ARS
+              // USD→ARS uses one rate and an ARS destination.
               <div className="space-y-1.5">
                 <div className="grid gap-3 grid-cols-[1fr_auto_1fr]">
                   <div className="space-y-2">

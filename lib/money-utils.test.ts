@@ -191,7 +191,7 @@ describe("calculateAccountBalances", () => {
     expect(balances["account-1"]).toBe(100_000)
   })
 
-  it("credits the destination account for an expense pseudotransfer (ej. pago de tarjeta)", () => {
+  it("credits the destination account for an expense pseudotransfer such as a card payment", () => {
     const balances = calculateAccountBalances(
       [
         account({ id: "bank", initial_balance: 100_000 }),
@@ -241,42 +241,42 @@ describe("calculateDayEndBalances", () => {
     { transaction_type: "expense" as const, transaction_date: "2026-03-04", account_id: "usd-1", destination_account_id: null, amount_ars: 0,   amount_usd_oficial: 20 },
   ]
 
-  it("acumula el saldo de cierre de cada día pedido", () => {
+  it("accumulates the closing balance for each requested day", () => {
     const result = calculateDayEndBalances([ars], movements, ["2026-03-02", "2026-03-04"])
     expect(result["2026-03-02"].ars).toBe(800)
     expect(result["2026-03-04"].ars).toBe(1300)
   })
 
-  it("arrastra el saldo a un día sin movimientos", () => {
+  it("carries the balance across a day without movements", () => {
     const result = calculateDayEndBalances([ars], movements, ["2026-03-03"])
     expect(result["2026-03-03"].ars).toBe(800)
   })
 
-  it("devuelve el saldo inicial para una fecha anterior a todo movimiento", () => {
+  it("returns the opening balance before any movement", () => {
     const result = calculateDayEndBalances([ars], movements, ["2026-02-01"])
     expect(result["2026-02-01"].ars).toBe(1000)
   })
 
-  it("mantiene cada moneda separada, sin convertir", () => {
+  it("keeps currencies separate without conversion", () => {
     const result = calculateDayEndBalances([ars, usd], movements, ["2026-03-04"])
     expect(result["2026-03-04"]).toEqual({ ars: 1300, usd: 30 })
   })
 
-  it("no depende del orden en que lleguen las fechas ni las transacciones", () => {
+  it("does not depend on input order for dates or transactions", () => {
     const shuffled = [movements[2], movements[0], movements[1]]
     const result = calculateDayEndBalances([ars], shuffled, ["2026-03-04", "2026-03-02"])
     expect(result["2026-03-02"].ars).toBe(800)
     expect(result["2026-03-04"].ars).toBe(1300)
   })
 
-  it("ignora movimientos anteriores a la fecha de saldo inicial de la cuenta", () => {
+  it("ignores movements before the account opening-balance date", () => {
     const late = account({ id: "ars-1", currency: "ARS", initial_balance: 1000, initial_balance_date: "2026-03-03" })
     const result = calculateDayEndBalances([late], movements, ["2026-03-04"])
-    // El gasto del 02 queda fuera del perímetro; sólo entra el ingreso del 04.
+    // The expense on day 02 is outside the perimeter; only day 04 income counts.
     expect(result["2026-03-04"].ars).toBe(1500)
   })
 
-  it("ignora la conciliación inicial, que ya está en el saldo inicial", () => {
+  it("ignores the opening reconciliation already included in the opening balance", () => {
     const opening = [
       { transaction_type: "income" as const, transaction_date: "2026-01-01", account_id: "ars-1", destination_account_id: null, amount_ars: 1000, amount_usd_oficial: 0, is_account_opening_balance: true },
     ]
@@ -284,17 +284,17 @@ describe("calculateDayEndBalances", () => {
     expect(result["2026-01-01"].ars).toBe(1000)
   })
 
-  it("acredita la cuenta destino de una pseudotransferencia", () => {
+  it("credits the destination account of a pseudotransfer", () => {
     const target = account({ id: "ars-2", currency: "ARS", initial_balance: 0, initial_balance_date: "2026-01-01" })
     const payment = [
       { transaction_type: "expense" as const, transaction_date: "2026-03-05", account_id: "ars-1", destination_account_id: "ars-2", amount_ars: 300, amount_usd_oficial: 0 },
     ]
     const result = calculateDayEndBalances([ars, target], payment, ["2026-03-05"])
-    // Sale de una cuenta y entra en la otra: el total combinado no se mueve.
+    // It leaves one account and enters another; the combined total is unchanged.
     expect(result["2026-03-05"].ars).toBe(1000)
   })
 
-  it("devuelve un objeto vacío sin cuentas o sin fechas", () => {
+  it("returns an empty object without accounts or dates", () => {
     expect(calculateDayEndBalances([], movements, ["2026-03-04"])).toEqual({})
     expect(calculateDayEndBalances([ars], movements, [])).toEqual({})
   })

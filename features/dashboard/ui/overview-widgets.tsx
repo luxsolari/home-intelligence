@@ -195,7 +195,7 @@ function formatArs(value: number): string {
   }).format(value)
 }
 
-/** Cuántos días faltan, dicho en palabras en lugar de repetir la fecha. */
+/** Express time remaining in words instead of repeating the date. */
 function relativeLabel(date: string, today: string): string {
   const proximity = getMilestoneProximity(date, today)
   if (proximity === "overdue") return "Vencido"
@@ -235,8 +235,7 @@ export function UpcomingMilestones({ milestones, today }: UpcomingMilestonesProp
                 <span
                   className={cn(
                     "flex h-8 w-8 shrink-0 items-center justify-center border",
-                    // El rojo queda para lo vencido, que es lo único acá que
-                    // reclama algo de quien mira.
+                    // Reserve red for overdue items, which need attention.
                     proximity === "overdue"
                       ? "border-destructive text-destructive"
                       : "border-border text-muted-foreground",
@@ -305,8 +304,7 @@ interface MetricStripProps {
 }
 
 function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "end" }) {
-  // Se copia a una const local para que TypeScript estreche el tipo: el
-  // estrechamiento sobre item.change (acceso a propiedad) es mas fragil.
+  // TypeScript narrows a local constant more reliably than item.change.
   const change = item.change
   const hasNumericChange = change !== null
   const isPositive = hasNumericChange && change > 0
@@ -350,7 +348,7 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
           className={cn(
             "privacy-sensitive",
             !hasNumericChange && "text-muted-foreground",
-            // Sin color cuando change es exactamente 0: ni favorable ni desfavorable.
+            // Zero change is neither favorable nor unfavorable.
             (isPositive || isNegative) && (isFavorable ? "text-income" : "text-expense"),
           )}
         >
@@ -364,7 +362,7 @@ function StripHalf({ item, align }: { item: MetricStripItem; align: "start" | "e
 
 export function MetricStrip({ left, right }: MetricStripProps) {
   return (
-    // py-0 es necesario: Card trae py-6 propio, que haria la franja ~48px mas alta.
+    // Override Card padding so the strip does not grow by roughly 48px.
     <Card className="border border-border py-0">
       <CardContent className="grid grid-cols-2 items-center gap-0 p-0">
         <div className="px-4 py-3">
@@ -379,7 +377,7 @@ export function MetricStrip({ left, right }: MetricStripProps) {
 }
 
 interface KPICardProps {
-  // string, no ReactNode: los títulos son de una sola línea por contrato de diseño.
+  // Titles are single-line strings by the design contract.
   title: string
   titleHelp?: React.ReactNode
   value: string
@@ -503,7 +501,7 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
 
   return (
     <div className="space-y-4">
-      {/* Tier 1: nivel, resultado del mes, proyección */}
+      {/* Tier 1: balance, monthly result, projection */}
       <div className="grid gap-4 auto-rows-fr md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
         <SaldoActualCard
           cumulativeBalance={cumulativeBalance ?? null}
@@ -517,9 +515,7 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
           subtitle={
             <div className="space-y-2">
               <span>{data.balance >= 0 ? "Superávit" : "Déficit"}</span>
-              {/* Antes se mostraban dos importes y una flecha sin decir cuál era
-                  cuál. La comparación va en palabras: un solo número, y la frase
-                  dice de qué mes habla y en qué dirección. */}
+              {/* One value and a sentence name the comparison month and direction. */}
               {lastMonthNetARS !== undefined && lastMonthNetARS !== data.balance && (
                 <div className="flex items-start gap-1.5 border-t border-border/60 pt-2">
                   {data.balance > lastMonthNetARS ? (
@@ -559,7 +555,7 @@ export function KPICards({ data, cumulativeBalance, prevMonthLabel = "", prevMon
         />
       </div>
 
-      {/* Tier 2: los dos componentes que alimentan el balance del mes */}
+      {/* Tier 2: the components of the monthly balance */}
       <MetricStrip
         left={{
           label: "Ingresos",
