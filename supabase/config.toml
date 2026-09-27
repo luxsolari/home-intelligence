@@ -58,7 +58,7 @@ enabled = true
 schema_paths = []
 
 [db.seed]
-# Seed data is baked into the numbered migrations (002, 003, 004, 025, 026).
+# Deterministic bootstrap rows live in the second consolidated migration.
 enabled = false
 # sql_paths = ["./seed.sql"]
 

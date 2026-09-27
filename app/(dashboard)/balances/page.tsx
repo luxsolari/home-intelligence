@@ -1,16 +1,17 @@
-import { Header } from "@/components/layout/header"
-import { getMonthlyBalanceByYear } from "@/lib/actions/balance"
-import { getCumulativeBalance } from "@/lib/actions/transactions"
-import { getHouseholdTimezone } from "@/lib/actions/settings"
+import { Header } from "@/components/layout/navigation"
+import { getMonthlyBalanceByYear, getAnnualBalanceComparison } from "@/features/balances/actions"
+import { getCumulativeBalance } from "@/features/transactions/queries"
+import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
-import { getAccountMonthlyBreakdown } from "@/lib/actions/accounts"
-import { getAnnualBalanceComparison } from "@/lib/actions/balance"
-import { MonthlyBalanceTable } from "@/components/balance/monthly-balance-table"
-import { AccountMonthlyBreakdown } from "@/components/balance/account-monthly-breakdown"
-import { AnnualBalanceTable } from "@/components/balance/annual-balance-table"
-import { BalanceTabs } from "@/components/balance/balance-tabs"
-import { YearSelector } from "@/components/balance/year-selector"
-import { Card } from "@/components/ui/card"
+import { getAccountMonthlyBreakdown } from "@/features/accounts/actions"
+import {
+  AccountMonthlyBreakdown,
+  AnnualBalanceTable,
+  BalanceTabs,
+  MonthlyBalanceTable,
+  YearSelector,
+} from "@/features/balances/ui"
+import { Card } from "@/components/ui/display"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import Link from "next/link"
 
@@ -21,7 +22,7 @@ interface PageProps {
 export default async function BalancesPage({ searchParams }: PageProps) {
   const params = await searchParams
   const tab = params.tab === "anual" ? "anual" : "mensual"
-  // El año del hogar, no el del servidor. Ver TD-003.
+  // Use the household year, not the server year. See TD-003.
   const currentYear = getDatePartsInTZ(new Date(), await getHouseholdTimezone()).year
   const selectedYear = params.year ? Number.parseInt(params.year, 10) : currentYear
 
@@ -123,7 +124,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
     )
   }
 
-  // Tab: mensual
+  // Monthly tab.
   const [result, carryInResult, accountBreakdown] = await Promise.all([
     getMonthlyBalanceByYear(selectedYear),
     getCumulativeBalance({ upToDate: `${selectedYear}-01-01` }),

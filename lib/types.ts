@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment" | "legacy"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -30,10 +30,7 @@ export interface SubscriptionCategory {
 }
 export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonus" | "other"
 
-// ─── Roles & Permissions ───────────────────────────────────────────────────
-// admin  – full access; manages users, settings, and all data
-// member – can create/edit their own records and request deletions
-// viewer – read-only access to all shared data
+// Roles: admin manages the household; member writes by grant; viewer reads.
 export type UserRole = "admin" | "member" | "viewer"
 
 /** Roles an invite can grant. 'admin' is deliberately absent: the only path to
@@ -244,8 +241,6 @@ export interface Subscription {
   renewal_date: string | null
   renewal_at?: string | null
   status: SubscriptionStatus
-  is_active: boolean
-  is_trial: boolean
   is_shared: boolean
   trial_end_date: string | null
   trial_end_at?: string | null
@@ -304,7 +299,6 @@ export interface KPIData {
 }
 
 // ─── Investments module ──────────────────────────────────────────────────────
-// See docs/16-investments-module-design.md
 
 export type AssetType =
   | "crypto"
@@ -419,7 +413,7 @@ export interface InvestmentMovement {
   updated_at: string
 }
 
-/** Precio unitario vigente de un activo, en la moneda en que se cotiza. */
+  /** Current unit price in the asset's quoted currency. */
 export interface LiveUnitPrice {
   currency: "ARS" | "USD"
   price: number

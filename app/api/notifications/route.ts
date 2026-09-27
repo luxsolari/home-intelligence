@@ -1,5 +1,5 @@
-import { getNotifications } from "@/lib/actions/notifications"
-import { logClientError } from "@/lib/server-error-utils"
+import { getNotifications } from "@/features/dashboard/attention"
+import { logClientError } from "@/lib/utils"
 import { NextResponse } from "next/server"
 
 function getErrorMessage(error: unknown) {

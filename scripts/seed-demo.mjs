@@ -1,56 +1,6 @@
 /**
- * seed-demo.mjs
- *
- * Fills a LOCAL Supabase stack with a fabricated household so the app can be
- * demoed and screenshotted without touching anyone's real finances.
- *
- * ── Safety ───────────────────────────────────────────────────────────────────
- * This script writes with the service-role key and bypasses RLS, so it refuses
- * to run against anything that is not a local stack: NEXT_PUBLIC_SUPABASE_URL
- * must resolve to localhost or 127.0.0.1. There is no flag to override that.
- * It also refuses to run against a database that already has profiles, unless
- * you pass --reset, so a local instance you are actually working in is safe.
- *
- * ── Usage ────────────────────────────────────────────────────────────────────
- *   supabase start && supabase db reset     # fresh schema
- *   pnpm seed:demo                          # fill it
- *   pnpm seed:demo --reset                  # wipe demo data first, then fill
- *   pnpm seed:demo --demo                   # also create the public demo account
- *   pnpm seed:demo --demo --remote          # a hosted demo project, which must be empty
- *
- * Reads credentials from the environment, falling back to .env.local. Afterwards,
- * sign in as any of:
- *
- *   ana@ejemplo.com     admin    — sees everything, manages users and invites
- *   bruno@ejemplo.com   member   — own records, requests deletions
- *   clara@ejemplo.com   viewer   — read-only
- *
- * On a local stack all three share DEMO_PASSWORD, which is convenience: that
- * data never leaves the machine and the README publishes the password.
- *
- * Under --demo, bruno and clara keep it and become the accounts published on the
- * public demo; ana does not. There used to be a fourth, demo@ejemplo.com, a
- * viewer that owned nothing — necessary while the reset worked by deleting rows
- * the published account had created, since publishing a persona that authors
- * seeded data would have emptied the demo. supabase/demo/04-baseline-reset.sql
- * restores a captured baseline instead, so that constraint is gone and the demo
- * can publish a real member. It is not created any more.
- *
- * ana stays private under --demo, on a password that is generated, used once and
- * never printed. Not because a restore could not undo her deletions — it can —
- * but because an admin can change household `settings`, which the baseline does
- * not cover, and can mint an invite, and a code redeemed inside the hour creates
- * an auth.users row the reset reports rather than removes.
- *
- * --demo also seeds member_permissions: own records `allow`, anything belonging
- * to someone else `request`, categories `block`. That is what makes bruno useful
- * without letting a visitor touch ana's records or the shared taxonomy.
- *
- * ── Dates ────────────────────────────────────────────────────────────────────
- * Per docs/14-date-handling-contract.md, date-only values are built as
- * YYYY-MM-DD strings with integer arithmetic. Nothing here parses a date-only
- * string with new Date(). "Today" is resolved in the household's timezone via
- * Intl, not via the host's local clock.
+ * Seed a fabricated household. Local by default; --demo --remote requires an
+ * empty hosted target. Service-role writes bypass RLS; --reset is local only.
  */
 
 import fs from "node:fs"
@@ -61,12 +11,7 @@ import { createClient } from "@supabase/supabase-js"
 
 const DEMO_PASSWORD = "demo-1234"
 
-/**
- * A password nobody holds. Used for the household accounts when seeding a
- * public demo: they are privileged (admin and member) and the reset job does
- * not undo what they do, so the published password must not open them. Nothing
- * needs to log in as them afterwards — re-run the seed to get a fresh household.
- */
+/** Keep the demo admin password unpublished. */
 function unguessablePassword() {
   return crypto.randomUUID() + crypto.randomUUID()
 }
@@ -74,14 +19,9 @@ const TIMEZONE = "America/Argentina/Buenos_Aires"
 const HOUSEHOLD = "Casa Ejemplo"
 export const MONTHS_OF_HISTORY = 12
 
-// ─── Environment ─────────────────────────────────────────────────────────────
+// Environment
 
-/**
- * Real environment variables win over `.env.local`, so a one-off run against a
- * hosted demo project does not need the file edited — and cannot silently use
- * the wrong project because the file said otherwise. `.env.local` is only
- * required when the environment does not already carry both values.
- */
+/** Environment values take precedence over .env.local. */
 function readConfig() {
   const fromEnv = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -119,14 +59,7 @@ function isLocal(url) {
   return host === "localhost" || host === "127.0.0.1" || host === "::1"
 }
 
-/**
- * The public demo lives on a hosted project, so "localhost only" cannot be
- * absolute — but the escape hatch is narrow rather than a way to switch the
- * guard off. A remote target must be named explicitly with --remote, and must
- * be empty of real profiles; --reset, which exists to overwrite, is refused
- * outright. So the one thing this must never do — write over a household that
- * already has accounts in it — stays impossible regardless of flags.
- */
+/** Remote seeding requires --remote, an empty project, and no --reset. */
 function assertTargetAllowed(url, { remote, reset }) {
   if (isLocal(url)) return
   if (!remote) {
@@ -146,7 +79,7 @@ function fail(message) {
   process.exit(1)
 }
 
-// ─── Dates (contract-safe: integer arithmetic, no date-only parsing) ─────────
+// Dates: integer arithmetic, no DateOnly parsing
 
 export function todayIn(timeZone) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -179,7 +112,7 @@ export function isoAt(dateOnly, hour, minute) {
   return `${dateOnly}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00-03:00`
 }
 
-// ─── Deterministic randomness ────────────────────────────────────────────────
+// Deterministic randomness
 
 function mulberry32(seed) {
   return function next() {
@@ -196,7 +129,7 @@ const jitter = (base, spread) => Math.round(base * (1 + (random() - 0.5) * sprea
 const pick = (list) => list[Math.floor(random() * list.length)]
 const round2 = (value) => Math.round(value * 100) / 100
 
-// ─── Fabricated household ────────────────────────────────────────────────────
+// Fabricated household
 
 export /** The published demo account. Kept out of USERS so it authors nothing. */
 
@@ -244,28 +177,18 @@ const SUBSCRIPTIONS = [
   { service_name: "Spotify Familiar", category: "Música", cost_ars: 9800, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 15 },
   { service_name: "iCloud 200 GB", category: "Storage / AI", cost_usd: 2.99, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 2 },
   { service_name: "GitHub Pro", category: "Programación", cost_usd: 4, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 20 },
-  { service_name: "Disney+", category: "Streaming", cost_ars: 8600, period: "monthly", status: "inactivo", payment_method: "Visa Santander", day: 11, is_active: false },
-  { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26, is_trial: true },
+  { service_name: "Disney+", category: "Streaming", cost_ars: 8600, period: "monthly", status: "inactivo", payment_method: "Visa Santander", day: 11 },
+  { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26 },
 ]
 
-/**
- * Positions are USD-denominated end to end. That is not cosmetic: the app's
- * buckets are single-currency by design — `createAsset` writes
- * `cost_basis_ars = costCurrency === "ARS" ? amount : 0` and the mirror for
- * USD, and `deriveInvestmentData` adds both legs into one cost. Filling both
- * for the same purchase counts it twice and reports a loss that never happened.
- *
- * `unit_usd` is the price per unit *as held*: for a CEDEAR that is the price of
- * one CEDEAR, not of the underlying share — `computeAssetCurrentValue` does
- * quantity × unit price and never divides by `cedear_ratio`.
- */
+/** USD cost occupies one currency bucket; CEDEAR unit price is per receipt. */
 export const ASSETS = [
   { key: "aapl", type: "cedear", name: "Apple Inc.", ticker: "AAPL", quantity: 40, cost_basis_usd: 980, cedear_ratio: 20, unit_usd: 28.4 },
   { key: "al30", type: "bond", name: "Bonar 2030", ticker: "AL30", quantity: 1500, cost_basis_usd: 840, unit_usd: 0.62 },
   { key: "btc", type: "crypto", name: "Bitcoin", ticker: "BTC", coin_id: "bitcoin", quantity: 0.018, cost_basis_usd: 960, unit_usd: 59500 },
 ]
 
-/** Opening USD funding of the cartera. Above the deployed cost, so some sits idle. */
+
 export const CARTERA_OPENING_USD = 3400
 
 /** Rate path, oldest → newest, ending at values close to the app's defaults. */
@@ -282,16 +205,13 @@ export function rateForMonthsAgo(monthsAgo) {
 /** Older months carry smaller nominal ARS amounts: ~3.5% monthly drift. */
 const inflate = (amount, monthsAgo) => Math.round(amount * Math.pow(1.035, -monthsAgo))
 
-// ─── Row builders ────────────────────────────────────────────────────────────
+// Row builders
 
 export function buildTransactions({ categoryIds, accountIds, authorIds, today }) {
   const rows = []
   const push = (row) => rows.push(row)
 
-  // The loop runs one month past today: /proyecciones opens on next month, and
-  // with nothing there the whole screen is an empty state. Projected rows are
-  // ordinary transactions carrying is_projected — only the commitments a
-  // household would actually plan ahead, not its impulse purchases.
+  // Include next month so /proyecciones has planned commitments to show.
   for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= -1; monthsAgo--) {
     const projected = monthsAgo < 0
     const { year, month } = shiftMonth(today.year, today.month, -monthsAgo)
@@ -307,8 +227,7 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
         category_id: categoryId,
         description,
         amount_ars: amount,
-        // Transfers touching an investment account must move exactly one
-        // currency — validate_transaction_account_semantics() enforces it.
+        // Investment transfers move one currency; the database enforces it.
         amount_usd_oficial: singleCurrency ? 0 : round2(amount / rates.usd_oficial),
         amount_usd_crypto: singleCurrency ? 0 : round2(amount / rates.usd_crypto),
         transaction_type: type,
@@ -351,8 +270,7 @@ export function buildTransactions({ categoryIds, accountIds, authorIds, today })
       })
     }
 
-    // Everything from here down is what actually happened, so a projected month
-    // stops at the fixed commitments above.
+    // Projected months stop before the variable spending below.
     if (projected) continue
 
     // Groceries and outings, spread through the month.
@@ -417,10 +335,8 @@ export function buildSubscriptions({ today, authorId }) {
       renewal_date: renewal,
       renewal_at: isoAt(renewal, 9, 0),
       status: subscription.status,
-      is_active: subscription.is_active ?? true,
-      is_trial: subscription.is_trial ?? false,
       is_shared: true,
-      trial_end_date: subscription.is_trial ? renewal : null,
+      trial_end_date: subscription.status === "en_prueba" ? renewal : null,
       created_by: authorId,
       updated_by: authorId,
     }
@@ -465,16 +381,8 @@ export function buildPortfolio({ accountId, authorId, today }) {
   return { assets, opening }
 }
 
-/**
- * The valuation series has to land on the same number the app's own
- * `snapshotInvestmentValuations` would write today — cartera cash plus position
- * value, not deployed cost — or the first live snapshot draws a cliff where the
- * fabricated history meets reality. `startUsd` is what the cartera was worth on
- * day one (all cash, before the buys); `endUsd` is what it is worth now.
- *
- * Like the app's writer, `value_ars`/`value_usd` are the same total expressed in
- * both currencies rather than two independent legs.
- */
+/** End at today's cartera value so the first live snapshot has no jump.
+ * ARS/USD columns express one total in two currencies. */
 export function buildSnapshots({ accountId, today, costUsd, startUsd, endUsd }) {
   const rows = []
   for (let monthsAgo = MONTHS_OF_HISTORY; monthsAgo >= 0; monthsAgo--) {
@@ -482,8 +390,7 @@ export function buildSnapshots({ accountId, today, costUsd, startUsd, endUsd }) 
     const day = monthsAgo === 0 ? today.day : daysInMonth(year, month)
     const elapsed = MONTHS_OF_HISTORY - monthsAgo
     const progress = elapsed / MONTHS_OF_HISTORY
-    // Interpolate start → end, with a visible wobble so the chart is not a line.
-    // The wobble is damped at both ends so the series still hits `endUsd` exactly.
+    // Dampen the wobble at both ends to reach endUsd exactly.
     const wobble = Math.sin(elapsed / 1.7) * 0.035 * Math.sin(Math.PI * progress)
     const valueUsd = round2(startUsd + (endUsd - startUsd) * progress + endUsd * wobble)
     const rate = rateForMonthsAgo(monthsAgo).usd_oficial
@@ -499,7 +406,7 @@ export function buildSnapshots({ accountId, today, costUsd, startUsd, endUsd }) 
   return rows
 }
 
-// ─── Insertion ───────────────────────────────────────────────────────────────
+// Insertion
 
 async function insert(supabase, table, rows, { chunk = 500 } = {}) {
   for (let i = 0; i < rows.length; i += chunk) {
@@ -519,16 +426,14 @@ async function main() {
   const demo = process.argv.includes("--demo")
   assertTargetAllowed(url, { remote, reset })
 
-  // A script that bypasses RLS says what it is about to write to, every time,
-  // before it does anything. Silence here is how the wrong database gets seeded.
+  // Print the target before any service-role write.
   const host = new URL(url).hostname
   console.log(`\nTarget: ${url}${isLocal(url) ? "  (local stack)" : "  (REMOTE)"}`)
 
   const supabase = createClient(url, key, { auth: { persistSession: false } })
   const today = todayIn(TIMEZONE)
 
-  // Guard: never clobber a local instance someone is working in.
-  const { data: existing, error: profilesError } = await supabase.from("profiles").select("id")
+  const { data: existing, error: profilesError } = await supabase.from("profiles").select("id, is_system")
   if (profilesError) {
     const unreachable = /fetch failed|ECONNREFUSED|ENOTFOUND/i.test(profilesError.message)
     fail(
@@ -544,15 +449,9 @@ async function main() {
             : "Check that SUPABASE_SECRET_KEY belongs to this project."),
     )
   }
-  // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
-  // is a .mjs script and cannot import the TypeScript module. It is the
-  // "Usuario Eliminado" account that inherits records whose creator was
-  // deleted, created by 20230101000038_deleted_user_placeholder.sql — which
-  // inserts an auth.users row too, not only a profile. So it must be excluded
-  // both here (it is not a real account) and from the user deletion below (it
-  // is not ours to delete).
-  const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000001"
-  const realProfiles = existing.filter((profile) => profile.id !== SYSTEM_USER_ID)
+  // Older installations may still hold a system profile. It is not seed data.
+  const systemProfileIds = new Set(existing.filter((profile) => profile.is_system).map((profile) => profile.id))
+  const realProfiles = existing.filter((profile) => !profile.is_system)
   if (realProfiles.length > 0 && remote) {
     fail(
       `Refusing: ${new URL(url).hostname} already has ${realProfiles.length} account(s).\n` +
@@ -566,30 +465,21 @@ async function main() {
 
   if (reset) {
     console.log("\nClearing existing data…")
-    // `accounts` is cleared before `transactions` on purpose. An account's
-    // "Conciliación inicial" row is owned by the account: deleting it directly
-    // raises from protect_account_opening_balance_transaction(), which only
-    // allows the mutation at pg_trigger_depth() >= 2 — that is, as a cascade
-    // from the accounts trigger. Dropping the account sweeps the row first.
+    // Delete accounts first; their opening-balance rows require cascade cleanup.
     for (const table of ["investment_valuation_snapshots", "investment_movements", "assets", "accounts", "transactions", "subscriptions", "exchange_rates", "invites"]) {
       const { error } = await supabase.from(table).delete().not("id", "is", null)
       if (error) fail(`Could not clear ${table}: ${error.message}`)
     }
     const { data: users } = await supabase.auth.admin.listUsers()
     for (const user of users?.users ?? []) {
-      // Deleting the placeholder cascades its profile away, and nothing
-      // recreates it short of replaying the migrations.
-      if (user.id === SYSTEM_USER_ID) continue
+      if (systemProfileIds.has(user.id)) continue
       await supabase.auth.admin.deleteUser(user.id)
     }
   }
 
   console.log(`\nSeeding "${HOUSEHOLD}" — ${MONTHS_OF_HISTORY} months of history\n`)
 
-  // 1. Users. handle_new_user creates the profile and makes the first one admin.
-  // Under --demo the admin alone gets an unguessable password; bruno and clara
-  // are the published accounts. See the header for why the admin is the only one
-  // held back.
+  // The first user becomes admin; --demo keeps that password private.
   const adminPassword = demo ? unguessablePassword() : DEMO_PASSWORD
   const authorIds = {}
   for (const user of USERS) {
@@ -606,7 +496,6 @@ async function main() {
     console.log(`  ${user.email.padEnd(32)} ${user.role}`)
   }
 
-  // 2. Household settings, including the ones the first-run wizard writes.
   for (const [key, value, description] of [
     ["household_name", HOUSEHOLD, "Nombre del hogar"],
     ["user_timezone", TIMEZONE, "Zona horaria del hogar"],
@@ -618,7 +507,6 @@ async function main() {
   }
   console.log(`  ${"settings".padEnd(32)} 4`)
 
-  // 3. Accounts.
   const opened = shiftMonth(today.year, today.month, -MONTHS_OF_HISTORY)
   const accountRows = ACCOUNTS.map((account) => ({
     name: account.name,
@@ -641,12 +529,10 @@ async function main() {
   }
   console.log(`  ${"accounts".padEnd(32)} ${insertedAccounts.length}`)
 
-  // 4. Categories already ship with the migrations; map them by name.
   const { data: categories, error: categoryError } = await supabase.from("categories").select("id, name")
   if (categoryError) fail(`Cannot read categories: ${categoryError.message}`)
   const categoryIds = new Map(categories.map((category) => [category.name, category.id]))
 
-  // 5. The rest.
   await insert(supabase, "exchange_rates", buildExchangeRates({ today }))
   const transactions = buildTransactions({ categoryIds, accountIds, authorIds, today })
   await insert(supabase, "transactions", transactions)
@@ -666,8 +552,7 @@ async function main() {
       account_id: carteraId,
       type: "buy",
       asset_id: assetId,
-      // Negative and USD-only, exactly as createAsset writes a cash-funded buy:
-      // a purchase takes money out of the cartera's cash in one currency.
+      // A buy removes USD cash from the cartera.
       amount_usd: -asset.cost_basis_usd,
       amount_ars: 0,
       quantity_delta: asset.quantity,
@@ -679,9 +564,7 @@ async function main() {
   }
   await insert(supabase, "investment_movements", movements)
 
-  // Mirror deriveInvestmentData: cash is the opening funding less the buys plus
-  // the pesos transferred in over the period; value is quantity x unit price,
-  // which for every position here resolves in USD.
+  // Match deriveInvestmentData's cash and quantity × price totals.
   const costUsd = ASSETS.reduce((total, asset) => total + asset.cost_basis_usd, 0)
   const positionsUsd = ASSETS.reduce((total, asset) => total + asset.quantity * asset.unit_usd, 0)
   const carteraCashArs = transactions
@@ -701,12 +584,7 @@ async function main() {
     }),
   )
 
-  // The demo's permission defaults. Global rows (user_id null) so they apply to
-  // whoever is signed in, and so a re-seed cannot leave a stale per-user grant
-  // behind. Categories are blocked rather than allowed: they are admin-managed
-  // taxonomy, lib/actions/categories.ts still routes deletions through the admin
-  // client (which a demo deployment has no key for), and a visitor clearing the
-  // taxonomy would spoil the demo until the next reset.
+  // Global grants: own allow, others request, categories block. No admin key in demo.
   if (demo) {
     const { error } = await supabase.from("member_permissions").insert(
       [

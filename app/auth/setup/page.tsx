@@ -1,23 +1,15 @@
 import { redirect } from "next/navigation"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
-import { getCurrentProfile } from "@/lib/actions/profiles"
-import { getGlobalSetting } from "@/lib/actions/settings"
+import { isOnboardingComplete } from "@/features/people/auth"
+import { getCurrentProfile } from "@/features/people/profiles"
+import { getGlobalSetting } from "@/features/settings/actions"
 import { SETUP_COMPLETED_KEY } from "@/lib/constants"
-import { FirstAdminForm } from "@/components/setup/first-admin-form"
-import { SetupWizard } from "@/components/setup/setup-wizard"
+import { FirstAdminForm, SetupWizard } from "@/features/people/ui/setup-flow"
 
 export const metadata = {
   title: "Configuración inicial",
 }
 
-/**
- * First-run setup, in two halves.
- *
- * While no profile exists the page is public and creates the household's
- * admin. Once one does, the same URL continues as the admin-only wizard, and
- * it stops being reachable at all once SETUP_COMPLETED_KEY is set — so an
- * interrupted setup can be resumed by coming back here.
- */
+/** Public admin creation, then resumable admin setup until setup_completed. */
 export default async function SetupPage({
   searchParams,
 }: {

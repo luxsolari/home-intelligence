@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { logClientError } from "@/lib/server-error-utils"
+import { logClientError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -75,13 +75,7 @@ export async function GET(request: Request) {
     const queryCoins = searchParams.get("coins")
     let coins = queryCoins || DEFAULT_COINS
 
-    // The cookie-aware client, not the service-role one: this only reads the
-    // household-global `custom_cryptos` setting, and settings_select_all already
-    // grants that to any authenticated caller. Escalating here put a
-    // service-role client on a GET route that a read-only account reaches, which
-    // is more privilege than the job needs and is what forced the public demo to
-    // carry a secret key. An unauthenticated caller simply reads nothing and
-    // falls through to the default metadata below.
+    // The authenticated settings read needs no service-role key.
     const supabase = await createClient()
     const { data: customMetaSetting } = await supabase
       .from("settings")

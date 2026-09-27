@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
-import { syncExchangeRatesFromAPI } from "@/lib/actions/exchange-rates"
-import { syncCryptoPricesFromAPI } from "@/lib/actions/crypto-prices"
-import { syncMarketPricesFromAPI, syncFciPricesFromAPI } from "@/lib/actions/market-prices"
-import { snapshotInvestmentValuations } from "@/lib/actions/investments"
+import {
+  syncExchangeRatesFromAPI,
+  syncCryptoPricesFromAPI,
+  syncMarketPricesFromAPI,
+  syncFciPricesFromAPI,
+} from "@/features/market/actions"
+import { snapshotInvestmentValuations } from "@/features/investments/actions/portfolio"
+import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 export const dynamic = "force-dynamic"
@@ -64,6 +68,12 @@ async function shouldSyncByInterval(lastSyncKey: string, refreshIntervalMinutes:
 
 export async function POST(request: Request) {
   try {
+    const supabase = await createClient()
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError || !user) {
+      return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 })
+    }
+
     const body = ((await request.json().catch(() => ({}))) || {}) as SyncRequestBody
     const force = body.force === true
     const now = new Date()

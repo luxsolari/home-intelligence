@@ -1,29 +1,5 @@
-/**
- * Regenerates the favicon set in `public/` from one source of geometry.
- *
- *   pnpm icons
- *
- * Why this exists: until 0.33.0 the application shipped two different logos.
- * The sidebar and login showed the `HI` ledger monogram; the favicon — so the
- * browser tab, the bookmark and the phone home screen — showed an unrelated
- * house-with-bars pictogram in `#8b2e2e`, a red that appears nowhere in the
- * palette. They diverged because nothing generated one from the other. This
- * script is that missing link: edit MONOGRAM below, run it, and every raster
- * follows.
- *
- * The favicon monogram is deliberately NOT the full mark. The sidebar version
- * carries a ruled frame, a centre crosshair and a register tick, and all three
- * collapse into noise at 16px — rendered side by side, the framed version is
- * unreadable at that size while this one is not. A favicon that cannot be read
- * at 16px has failed at its only job, so the frame and the tick are dropped and
- * the monogram fills the plate instead.
- *
- * Colour inverts against the browser chrome rather than following the app's
- * theme: a light chrome gets a dark plate and vice versa, which is what the
- * previous favicon did and what keeps the tab legible. `apple-icon.png` is a
- * full-bleed square because iOS applies its own corner mask; baking rounded
- * corners in would round it twice.
- */
+/** Generate favicon rasters from MONOGRAM. Run `pnpm icons` after editing it.
+ * The small mark omits frame details that disappear at 16px. */
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { chromium } from "playwright"
@@ -94,4 +70,4 @@ await browser.close()
 const { writeFile } = await import("node:fs/promises")
 await writeFile(path.join(OUT, "icon.svg"), themeable() + "\n")
 console.log(`  ${"icon.svg".padEnd(24)} vector   follows prefers-color-scheme`)
-console.log("\nFavicons regenerated. lib/favicon.ts cache-busts them with APP_VERSION.")
+console.log("\nFavicons regenerated. app/layout.tsx cache-busts them with APP_VERSION.")

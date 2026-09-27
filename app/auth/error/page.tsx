@@ -1,7 +1,7 @@
 import Link from "next/link"
 
-import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
-import { Button } from "@/components/ui/button"
+import { HomeIntelligenceMark } from "@/components/ui/display"
+import { Button } from "@/components/ui/form-basics"
 
 export default function AuthErrorPage() {
   return (

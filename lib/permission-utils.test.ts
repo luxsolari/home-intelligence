@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { resolveEditMode } from "./permission-utils"
-import type { MemberPermission } from "./types"
+import { resolveEditMode } from "@/lib/permission-utils"
+import type { MemberPermission } from "@/lib/types"
 
 function perm(overrides: Partial<MemberPermission>): MemberPermission {
   return {

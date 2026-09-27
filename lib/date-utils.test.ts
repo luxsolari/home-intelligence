@@ -17,8 +17,17 @@ import {
   parseDateOnlyToLocalDate,
   toDateOnlyStringFromDate,
   toTimeHHmmFromDate,
-} from "./date-utils"
-import { COMMON_TIMEZONES } from "./timezones"
+  arsToUsd,
+  buildSubscriptionProjection,
+  toMonthlyCost,
+  getMilestoneProximity,
+  prepareMilestones,
+  sortMilestones,
+  withinWindow,
+  type Milestone,
+} from "@/lib/date-utils"
+import { COMMON_TIMEZONES } from "@/lib/constants"
+import type { Subscription } from "@/lib/types"
 
 describe("date-utils", () => {
   it("detects valid date-only strings", () => {
@@ -132,8 +141,8 @@ describe("date-utils", () => {
     expect(formatDateTimeInTZ("not-a-date", "America/Argentina/Buenos_Aires")).toBe("-")
   })
 
-  // Un date-only no denota un instante. Leerlo como medianoche UTC lo corría al
-  // día anterior en Buenos Aires y le inventaba una hora.
+  // A date-only value is not an instant. UTC midnight shifted it to the
+  // previous day in Buenos Aires and invented a time.
   it("formatDateTimeInTZ keeps a date-only value on its own day", () => {
     expect(formatDateTimeInTZ("2026-09-15", "America/Argentina/Buenos_Aires")).toBe("15 sep 2026")
   })
@@ -150,7 +159,7 @@ describe("date-utils", () => {
   })
 
   it("formatDateTimeInTZ keeps converting a real timestamp to the target zone", () => {
-    // 2026-09-16T01:30Z es todavía el 15 por la noche en Buenos Aires.
+    // 2026-09-16T01:30Z is still the evening of the 15th in Buenos Aires.
     expect(
       formatDateTimeInTZ("2026-09-16T01:30:00.000Z", "America/Argentina/Buenos_Aires"),
     ).toBe("15 sep 2026 22:30")
@@ -249,10 +258,7 @@ describe("date-utils", () => {
   })
 
   it("daysUntilDateOnly stays exact across a DST fall-back", () => {
-    // US DST ends 1 Nov 2026, making local midnight to local midnight 25 hours
-    // apart. The previous implementation subtracted two local midnights and
-    // took the ceiling, so 31 Oct -> 2 Nov measured 49h and reported 3 days.
-    // Anchoring both ends at UTC midnight keeps the difference a whole number.
+    // Local-midnight subtraction crosses a 25-hour DST day; UTC dates do not.
     const NY = "America/New_York"
     const now = new Date("2026-10-31T16:00:00.000Z") // noon on 31 Oct in New York
     expect(daysUntilDateOnly("2026-10-31", now, NY)).toBe(0)
@@ -280,5 +286,190 @@ describe("date-utils", () => {
     for (const tz of COMMON_TIMEZONES) {
       expect(isValidTimeZone(tz.value), `${tz.value} (${tz.label})`).toBe(true)
     }
+  })
+})
+
+function makeSubscription(overrides: Partial<Subscription>): Subscription {
+  return {
+    id: "sub-1",
+    service_name: "Test",
+    category: null,
+    description: null,
+    cost_usd: 0,
+    cost_ars: 0,
+    period: "monthly",
+    payment_method: null,
+    renewal_date: null,
+    renewal_at: null,
+    status: "activo",
+    is_shared: false,
+    trial_end_date: null,
+    trial_end_at: null,
+    created_by: null,
+    updated_by: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+describe("arsToUsd", () => {
+  it("converts pesos to dollars using the real tarjeta rate, not a fixed 1000", () => {
+    // Regression: peso subscriptions were being divided by a hardcoded 1000,
+    // which understated the real ARS/USD tarjeta rate (~1976 on 2026-07-27)
+    // and doubled the reported USD cost.
+    expect(arsToUsd(430_000, 1_976)).toBeCloseTo(217.61, 2)
+  })
+
+  it("returns 0 when no rate is available instead of inventing a conversion", () => {
+    expect(arsToUsd(430_000, 0)).toBe(0)
+    expect(arsToUsd(430_000, -5)).toBe(0)
+    expect(arsToUsd(430_000, Number.NaN)).toBe(0)
+  })
+})
+
+describe("toMonthlyCost", () => {
+  it("normalizes non-monthly periods to a monthly equivalent", () => {
+    expect(toMonthlyCost(1200, "annual")).toBeCloseTo(100, 6)
+  })
+})
+
+describe("buildSubscriptionProjection", () => {
+  it("prices ARS-only monthly subscriptions using the tarjeta rate", () => {
+    const subs = [makeSubscription({ cost_ars: 19_760, cost_usd: 0, period: "monthly" })]
+
+    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 1_976, "America/Argentina/Buenos_Aires")
+
+    expect(data[0].base).toBeCloseTo(10, 6)
+  })
+
+  it("does not silently fall back to the old /1000 approximation when the rate is missing", () => {
+    const subs = [makeSubscription({ cost_ars: 19_760, cost_usd: 0, period: "monthly" })]
+
+    const { data } = buildSubscriptionProjection(subs, new Date("2026-07-28T12:00:00.000Z"), 0, "America/Argentina/Buenos_Aires")
+
+    expect(data[0].base).toBe(0)
+  })
+  it("starts the projection in the household's month, not the server's", () => {
+    // 22:30 on 30 Sep in Buenos Aires is already 1 Oct in UTC, so a server-zone
+    // read would start the twelve-month window a month early. See TD-003.
+    const subs = [{ period: "monthly", cost_usd: 10, cost_ars: 0, status: "activa" }] as never
+    const instant = new Date("2026-10-01T01:30:00.000Z")
+
+    const ar = buildSubscriptionProjection(subs, instant, 1_976, "America/Argentina/Buenos_Aires")
+    expect(ar.data[0].label).toBe("sept")
+    expect(ar.data[0].year).toBe(2026)
+    expect(ar.data[0].month).toBe(8) // 0-indexed, September
+
+    const utc = buildSubscriptionProjection(subs, instant, 1_976, "UTC")
+    expect(utc.data[0].label).toBe("oct")
+    expect(utc.data[0].month).toBe(9)
+  })
+})
+
+const TODAY = "2026-09-17"
+
+function milestone(overrides: Partial<Milestone> & { id: string; date: string }): Milestone {
+  return {
+    kind: "subscription",
+    label: "Algo",
+    ...overrides,
+  }
+}
+
+describe("getMilestoneProximity", () => {
+  it("recognizes overdue dates", () => {
+    expect(getMilestoneProximity("2026-09-16", TODAY)).toBe("overdue")
+  })
+
+  it("recognizes today", () => {
+    expect(getMilestoneProximity(TODAY, TODAY)).toBe("today")
+  })
+
+  it("groups dates in the coming week", () => {
+    expect(getMilestoneProximity("2026-09-18", TODAY)).toBe("week")
+    expect(getMilestoneProximity("2026-09-24", TODAY)).toBe("week")
+  })
+
+  it("excludes the eighth day from the coming week", () => {
+    expect(getMilestoneProximity("2026-09-25", TODAY)).toBe("later")
+  })
+
+  it("does not depend on the time of day", () => {
+    // Local noon keeps the result stable at both 00:30 and 23:30.
+    expect(getMilestoneProximity("2026-09-18", TODAY)).toBe("week")
+  })
+})
+
+describe("sortMilestones", () => {
+  it("sorts by date", () => {
+    const out = sortMilestones([
+      milestone({ id: "b", date: "2026-10-01" }),
+      milestone({ id: "a", date: "2026-09-20" }),
+    ])
+    expect(out.map((m) => m.id)).toEqual(["a", "b"])
+  })
+
+  it("breaks same-day ties stably", () => {
+    const input = [
+      milestone({ id: "2", date: TODAY, kind: "veraz", label: "Chequeo" }),
+      milestone({ id: "1", date: TODAY, kind: "subscription", label: "Netflix" }),
+      milestone({ id: "3", date: TODAY, kind: "subscription", label: "Adobe" }),
+    ]
+    // Input order does not change the result.
+    expect(sortMilestones(input).map((m) => m.id)).toEqual(["3", "1", "2"])
+    expect(sortMilestones([...input].reverse()).map((m) => m.id)).toEqual(["3", "1", "2"])
+  })
+
+  it("does not mutate the input list", () => {
+    const input = [milestone({ id: "b", date: "2026-10-01" }), milestone({ id: "a", date: "2026-09-20" })]
+    sortMilestones(input)
+    expect(input.map((m) => m.id)).toEqual(["b", "a"])
+  })
+})
+
+describe("withinWindow", () => {
+  it("keeps dates inside the window", () => {
+    const out = withinWindow([milestone({ id: "a", date: "2026-10-01" })], TODAY, 45)
+    expect(out).toHaveLength(1)
+  })
+
+  it("discards dates beyond the window", () => {
+    const out = withinWindow([milestone({ id: "a", date: "2026-12-01" })], TODAY, 45)
+    expect(out).toHaveLength(0)
+  })
+
+  it("keeps overdue dates because their overdue state matters", () => {
+    const out = withinWindow([milestone({ id: "a", date: "2026-08-01" })], TODAY, 45)
+    expect(out).toHaveLength(1)
+  })
+
+  it("includes the final day of the window", () => {
+    const out = withinWindow([milestone({ id: "a", date: "2026-11-01" })], TODAY, 45)
+    expect(out).toHaveLength(1)
+  })
+})
+
+describe("prepareMilestones", () => {
+  it("filters before limiting so nearby dates remain", () => {
+    const items = [
+      milestone({ id: "lejano", date: "2026-12-25" }),
+      milestone({ id: "cercano", date: "2026-09-19" }),
+      milestone({ id: "medio", date: "2026-10-05" }),
+    ]
+    const out = prepareMilestones(items, TODAY, { days: 45, limit: 2 })
+    expect(out.map((m) => m.id)).toEqual(["cercano", "medio"])
+  })
+
+  it("returns the full window without a limit", () => {
+    const items = [
+      milestone({ id: "a", date: "2026-09-19" }),
+      milestone({ id: "b", date: "2026-10-05" }),
+    ]
+    expect(prepareMilestones(items, TODAY, { days: 45 })).toHaveLength(2)
+  })
+
+  it("handles an empty list", () => {
+    expect(prepareMilestones([], TODAY)).toEqual([])
   })
 })

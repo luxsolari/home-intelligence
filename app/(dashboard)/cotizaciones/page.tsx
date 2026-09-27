@@ -1,13 +1,10 @@
-import { Header } from "@/components/layout/header"
-import { getLatestExchangeRates, getExchangeRateHistory } from "@/lib/actions/exchange-rates"
-import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
-import { ExchangeRateForm } from "@/components/cotizaciones/exchange-rate-form"
-import { ExchangeRateHistory } from "@/components/cotizaciones/exchange-rate-history"
-import { CryptoPricesHistory } from "@/components/cotizaciones/crypto-prices-history"
-import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
-import { Card } from "@/components/ui/card"
+import { Header } from "@/components/layout/navigation"
+import { getLatestExchangeRates, getExchangeRateHistory, getCryptoPriceHistory } from "@/features/market/actions"
+import { ExchangeRateForm } from "@/features/market/ui/exchange-rate-form"
+import { ExchangeRateHistory, CryptoPricesHistory, CryptoPricesPanel } from "@/features/market/ui/price-panels"
+import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { getSetting } from "@/lib/actions/settings"
+import { getSetting } from "@/features/settings/actions"
 
 export default async function CotizacionesPage() {
   const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting, trackedCryptosSetting] = await Promise.all([

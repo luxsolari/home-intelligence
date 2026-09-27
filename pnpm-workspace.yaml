@@ -1,21 +1,14 @@
-# Autoriza los build scripts de estas tres dependencias.
+# Allow lifecycle scripts for these three dependencies. pnpm 10+ blocks
+# them by default; pnpm 11 reads this setting here or globally, not from
+# package.json or .npmrc.
 #
-# pnpm 10+ bloquea los lifecycle scripts de dependencias y falla el install con
-# ERR_PNPM_IGNORED_BUILDS hasta que se decide explícitamente. Desde pnpm 11 esta
-# configuración se lee SOLO desde este archivo o desde el config global: el campo
-# "pnpm" de package.json se ignora y .npmrc ya no se lee para settings de pnpm.
+# Railway's Railpack failed with this file in de1651d, but Vercel is now the
+# deployment target. If Railway returns, pin pnpm 10 there or configure
+# pnpm.onlyBuiltDependencies; do not remove this file without replacing the
+# setting, or clean installs fail.
 #
-# Historial: este archivo se borró en de1651d ("remove pnpm-workspace.yaml causing
-# Railpack build failure", railway-app[bot], 2026-08-30). Railway no despliega
-# desde ese mismo día y el target activo es Vercel, así que se reintroduce a
-# propósito. Si se reconecta Railway y Railpack vuelve a fallar, la alternativa es
-# fijar "packageManager": "pnpm@10.x" en package.json y usar
-# pnpm.onlyBuiltDependencies allá — no volver a borrar esto sin reemplazo, porque
-# un install limpio vuelve a romperse.
-#
-# Los tres paquetes traen binarios precompilados como optionalDependencies
-# (@esbuild/linux-x64, @img/sharp-*, unrs-resolver), así que el proyecto funciona
-# aun sin correr sus scripts; esto sólo evita que el install falle.
+# These packages ship optional prebuilt binaries, so runtime does not depend
+# on their scripts. This setting prevents install failures.
 allowBuilds:
   esbuild: true
   sharp: true
