@@ -4,22 +4,20 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getDataScope } from "@/features/settings/scope"
-import { getMemberPermissions } from "@/features/settings/member-permissions"
-import { requestDeletion } from "@/features/requests/deletions"
-import { requestEdit } from "@/features/requests/edits"
+import { getDataScope, getMemberPermissions } from "@/features/settings/actions"
+import { requestDeletion, requestEdit } from "@/features/requests/actions"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
 import {
   calculateAccountBalances,
   calculateDayEndBalances,
   type AccountBalanceTransaction,
   type DayEndBalance,
-} from "@/lib/account-balance-utils"
+  canConvertAccountType,
+} from "@/lib/money-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
-import { logServerError } from "@/lib/server-error-utils"
+import { logServerError } from "@/lib/utils"
 import type { Account, PermissionScope } from "@/lib/types"
-import { canConvertAccountType } from "@/lib/account-balance-utils"
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(100, "El nombre es demasiado largo"),

@@ -1,8 +1,8 @@
 import type { AssetType } from "@/lib/types"
-import type { RateKey } from "@/features/investments/valuation-utils"
+import type { RateKey } from "@/features/investments/rules"
 
-export { rateValue, toArs, toUsd, pnl } from "@/features/investments/valuation-utils"
-export type { RateKey } from "@/features/investments/valuation-utils"
+export { rateValue, toArs, toUsd, pnl } from "@/features/investments/rules"
+export type { RateKey } from "@/features/investments/rules"
 
 // Etiquetas y estilos compartidos por el módulo de inversiones.
 
@@ -40,8 +40,7 @@ export const ASSET_TYPE_BADGE: Record<AssetType, string> = {
   hard_asset: NEUTRAL_BADGE,
 }
 
-/** Tipos con cantidad × precio (vs. valor declarado). Definición única en lib/asset-valuation-utils. */
-export { QUANTITY_ASSET_TYPES } from "@/features/investments/valuation-utils"
+export { QUANTITY_ASSET_TYPES } from "@/features/investments/rules"
 
 export const RATE_LABELS: Record<RateKey, string> = {
   crypto: "Cripto",

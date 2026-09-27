@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation"
-import { isOnboardingComplete } from "@/features/people/registration"
+import { isOnboardingComplete } from "@/features/people/auth"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getGlobalSetting } from "@/features/settings/actions"
 import { SETUP_COMPLETED_KEY } from "@/lib/constants"
-import { FirstAdminForm } from "@/features/people/ui/setup-flow"
-import { SetupWizard } from "@/features/people/ui/setup-flow"
+import { FirstAdminForm, SetupWizard } from "@/features/people/ui/setup-flow"
 
 export const metadata = {
   title: "Configuración inicial",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { logClientError } from "@/lib/server-error-utils"
+import { logClientError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"

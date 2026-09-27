@@ -1,4 +1,4 @@
-import { aggregateGlobalTotals, buildImpactsBalanceMap } from "@/lib/account-balance-utils"
+import { aggregateGlobalTotals, buildImpactsBalanceMap } from "@/lib/money-utils"
 import type { Account, Transaction } from "@/lib/types"
 
 export type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"

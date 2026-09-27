@@ -1,18 +1,32 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/choice-controls"
-import { Textarea } from "@/components/ui/text-fields"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
+import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { toast } from "@/lib/toast"
-import { correctInvestmentHistory, editOrdinaryInvestmentTransfer, getInvestmentHistoryCorrectionContext } from "@/features/investments/actions/history"
+import {
+  correctInvestmentHistory,
+  editOrdinaryInvestmentTransfer,
+  getInvestmentHistoryCorrectionContext,
+} from "@/features/investments/actions/movements"
 import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { getInvestmentTransferUserNotes } from "@/features/investments/transfer-utils"
-import type { HistoryCorrectionAction, HistoryCorrectionContext, HistoryCorrectionInput, CorrectedPosition, LinkedHistoryMovement } from "@/features/investments/history-correction-types"
+import {
+  getInvestmentTransferUserNotes,
+  type HistoryCorrectionAction,
+  type HistoryCorrectionContext,
+  type HistoryCorrectionInput,
+  type CorrectedPosition,
+  type LinkedHistoryMovement,
+} from "@/features/investments/rules"
 import type { Account, Category, InvestmentHistoryEntry } from "@/lib/types"
 
 type EditablePosition = {

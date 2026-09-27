@@ -1,15 +1,13 @@
-import { Header } from "@/components/layout/header"
+import { Header } from "@/components/layout/navigation"
 import { getSubscriptions, getSubscriptionCategories } from "@/features/subscriptions/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getSetting, getHouseholdTimezone } from "@/features/settings/actions"
-import { getDatePartsInTZ } from "@/lib/date-utils"
-import { getLatestExchangeRates } from "@/features/market/market-data"
-import { SubscriptionForm } from "@/features/subscriptions/ui/subscription-form"
+import { getDatePartsInTZ, toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/date-utils"
+import { getLatestExchangeRates } from "@/features/market/actions"
+import { SubscriptionForm, SubscriptionProjectionChart } from "@/features/subscriptions/ui/subscription-form"
 import { SubscriptionsList } from "@/features/subscriptions/ui/subscriptions-list"
-import { SubscriptionProjectionChart } from "@/features/subscriptions/ui/subscription-timing"
 import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/schedule-utils"
 
 export default async function SuscripcionesPage() {
   const [result, categoriesResult, profile, alertDaysSetting, exchangeRatesResult] = await Promise.all([

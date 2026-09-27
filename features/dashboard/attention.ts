@@ -1,15 +1,23 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { getSettingsMap, getHouseholdTimezone } from "@/features/settings/actions"
-import { getDataScope } from "@/features/settings/scope"
+import { getSettingsMap, getHouseholdTimezone, getDataScope } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { logServerError } from "@/lib/server-error-utils"
+import { logServerError } from "@/lib/utils"
 import {
-  addDaysToDateOnly, addDaysToDateTime, daysUntilDateOnly, daysUntilDateTime,
-  getDatePartsInTZ, getDateOnlyInTZ, isDateOnlyString, normalizeDateOnly, DEFAULT_TIMEZONE,
+  addDaysToDateOnly,
+  addDaysToDateTime,
+  daysUntilDateOnly,
+  daysUntilDateTime,
+  getDatePartsInTZ,
+  getDateOnlyInTZ,
+  isDateOnlyString,
+  normalizeDateOnly,
+  DEFAULT_TIMEZONE,
+  DEFAULT_MILESTONE_WINDOW_DAYS,
+  prepareMilestones,
+  type Milestone,
 } from "@/lib/date-utils"
-import { DEFAULT_MILESTONE_WINDOW_DAYS, prepareMilestones, type Milestone } from "@/lib/schedule-utils"
 
 // Current alerts
 export interface AppNotification {

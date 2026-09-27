@@ -1,14 +1,15 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getDataScope } from "@/features/settings/scope"
+import { getDataScope } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { resolveInvestmentRates } from "@/features/investments/valuation-utils"
-import { computeAccountCash, isAssetLinkedCardMovement } from "@/features/investments/transfer-utils"
 import {
+  resolveInvestmentRates,
+  computeAccountCash,
+  isAssetLinkedCardMovement,
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
   resolveDualInvestmentLockedValue,
-} from "@/features/investments/valuation-utils"
+} from "@/features/investments/rules"
 import type {
   Account,
   Asset,

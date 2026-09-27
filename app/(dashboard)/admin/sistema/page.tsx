@@ -1,6 +1,6 @@
 import { getSetting, getSettingsMap, getDataStats, getGlobalSetting } from "@/features/settings/actions"
 import { HOUSEHOLD_NAME_KEY, TIMEZONE_KEY } from "@/lib/constants"
-import { getLargeAmountAvgsByWindow } from "@/features/transactions/reports"
+import { getLargeAmountAvgsByWindow } from "@/features/transactions/queries"
 import { SettingsSistema } from "@/features/settings/ui/settings-sistema"
 
 export default async function SistemaPage() {

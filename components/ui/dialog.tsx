@@ -6,8 +6,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { buttonVariants } from "@/components/ui/button"
-import { PendingIndicator } from "@/components/ui/button"
+import { buttonVariants, PendingIndicator } from "@/components/ui/form-basics"
 
 function Dialog({
   ...props

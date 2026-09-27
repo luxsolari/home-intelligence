@@ -214,3 +214,78 @@ export function getAlertBadgeStyle(severity: "info" | "warning" | "danger" = "in
       return getSeverityBadgeStyle("neutral")
   }
 }
+
+export function isDynamicServerUsageError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+
+  const maybeError = error as { digest?: string; message?: string; description?: string }
+
+  return (
+    maybeError.digest === "DYNAMIC_SERVER_USAGE" ||
+    (typeof maybeError.message === "string" && maybeError.message.includes("Dynamic server usage")) ||
+    (typeof maybeError.description === "string" && maybeError.description.includes("Dynamic server usage"))
+  )
+}
+
+/** Missing or expired sessions are expected anonymous requests. */
+export function isMissingAuthSessionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+
+  const maybeError = error as { name?: string; code?: string }
+
+  return (
+    maybeError.name === "AuthSessionMissingError" ||
+    maybeError.code === "refresh_token_not_found"
+  )
+}
+
+export function logServerError(context: string, error: unknown) {
+  if (isDynamicServerUsageError(error)) return
+  if (isMissingAuthSessionError(error)) return
+  console.error(context, error)
+}
+
+/** Log noncritical client errors only in development. */
+export function logClientError(context: string, error: unknown) {
+  if (process.env.NODE_ENV === "development") {
+    console.error(context, error)
+  }
+}
+
+/** Ancho interno del `viewBox`; el SVG se estira al ancho disponible. */
+export const SPARKLINE_VIEWBOX_WIDTH = 100
+
+/** Aire vertical para que los extremos no queden pegados al borde. */
+export const SPARKLINE_VERTICAL_PADDING = 0.15
+
+export interface SparklinePoint {
+  x: number
+  y: number
+}
+
+/** SVG y grows downward; flat series is centered. */
+export function buildSparklinePoints(values: number[], height: number): SparklinePoint[] {
+  if (values.length === 0) return []
+
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min
+  const isFlat = !Number.isFinite(range) || range === 0
+
+  const top = height * SPARKLINE_VERTICAL_PADDING
+  const usable = height * (1 - SPARKLINE_VERTICAL_PADDING * 2)
+
+  return values.map((value, index) => {
+    const x =
+      values.length === 1 ? 0 : (index / (values.length - 1)) * SPARKLINE_VIEWBOX_WIDTH
+    const ratio = isFlat ? 0.5 : (value - min) / range
+    return { x, y: top + (1 - ratio) * usable }
+  })
+}
+
+/** `true` cuando la serie no varía y hay que dibujarla centrada. */
+export function isFlatSeries(values: number[]): boolean {
+  if (values.length === 0) return true
+  const range = Math.max(...values) - Math.min(...values)
+  return !Number.isFinite(range) || range === 0
+}

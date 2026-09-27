@@ -3,9 +3,7 @@
 import * as React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { RotateCcw, Pin, PinOff } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/choice-controls"
-import { Input } from "@/components/ui/text-fields"
+import { Button, Label, Input } from "@/components/ui/form-basics"
 import {
   calculateEffectiveRates, currencyAmountsToDrafts, recalculateCurrencyAmounts,
   updateCurrencyAmountFromDraft, type CurrencyAmounts, type CurrencyField, type CurrencyPins,

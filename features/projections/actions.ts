@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { logServerError } from "@/lib/server-error-utils"
+import { logServerError } from "@/lib/utils"
 import {
   DEFAULT_TIMEZONE,
   combineDateOnlyAndTimeToISOString,
@@ -13,7 +13,7 @@ import {
 import { getCurrentProfile } from "@/features/people/profiles"
 import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/features/transactions/actions"
 import type { Transaction, TransactionType } from "@/lib/types"
-import { getDataScope } from "@/features/settings/scope"
+import { getDataScope } from "@/features/settings/actions"
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
   if (!value) return false

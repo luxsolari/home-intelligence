@@ -1,19 +1,24 @@
-import { Header } from "@/components/layout/header"
+import { Header } from "@/components/layout/navigation"
 import { Card } from "@/components/ui/display"
-import { DashboardRetryButton } from "@/components/layout/app-effects"
-import { KPICards } from "@/features/dashboard/ui/kpi-cards"
-import { ExchangeRatesPanel } from "@/features/dashboard/ui/exchange-rates-panel"
-import { RecentTransactions } from "@/features/dashboard/ui/transaction-panels"
-import { TopTransactions } from "@/features/dashboard/ui/transaction-panels"
-import { BalanceSummary, UpcomingMilestones, AccountsSummaryWidget } from "@/features/dashboard/ui/overview-widgets"
-import { NetWorthCard } from "@/features/dashboard/ui/financial-cards"
-import { CryptoPricesPanel } from "@/features/market/ui/crypto-prices-panel"
-import { AutoSyncOnLoad } from "@/components/layout/app-effects"
-import { isDemoMode } from "@/lib/demo"
-import { getTopTransactionsByAmount, getTransactions } from "@/features/transactions/queries"
-import { getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/features/transactions/reports"
-import { getExchangeRateHistory, getLatestExchangeRates } from "@/features/market/market-data"
-import { getCryptoPriceHistory } from "@/features/market/crypto-prices"
+import { DashboardRetryButton, AutoSyncOnLoad } from "@/components/layout/app-effects"
+import {
+  KPICards,
+  BalanceSummary,
+  UpcomingMilestones,
+  AccountsSummaryWidget,
+} from "@/features/dashboard/ui/overview-widgets"
+import { ExchangeRatesPanel, NetWorthCard } from "@/features/dashboard/ui/financial-cards"
+import { RecentTransactions, TopTransactions } from "@/features/dashboard/ui/transaction-panels"
+import { CryptoPricesPanel } from "@/features/market/ui/price-panels"
+import { isDemoMode } from "@/lib/constants"
+import {
+  getTopTransactionsByAmount,
+  getTransactions,
+  getMonthlyTotals,
+  getYearlyTotals,
+  getCumulativeBalance,
+} from "@/features/transactions/queries"
+import { getExchangeRateHistory, getLatestExchangeRates, getCryptoPriceHistory } from "@/features/market/actions"
 import { getInvestmentOverview } from "@/features/investments/actions/portfolio"
 import { getUpcomingMilestones } from "@/features/dashboard/attention"
 import { getAccountsWithBalances } from "@/features/accounts/actions"

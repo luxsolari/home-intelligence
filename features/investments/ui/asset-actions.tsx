@@ -15,24 +15,14 @@ import {
   CreditCard,
   Gift,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/choice-controls"
+import { Button, Input, Label } from "@/components/ui/form-basics"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -43,10 +33,23 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/floating"
 import { toast } from "@/lib/toast"
-import { sellAsset, revalueAsset, deleteAsset, createAsset, registerAssetExpense, registerAssetIncome } from "@/features/investments/actions/assets"
-import { swapAsset, moveAssetBetweenAccounts } from "@/features/investments/actions/mobility"
+import {
+  sellAsset,
+  revalueAsset,
+  deleteAsset,
+  createAsset,
+  registerAssetExpense,
+  registerAssetIncome,
+} from "@/features/investments/actions/positions"
+import { swapAsset, moveAssetBetweenAccounts } from "@/features/investments/actions/movements"
 import { QUANTITY_ASSET_TYPES, fmtArs, fmtUsd, todayDateOnly } from "./constants"
 import type { Account, AssetView, Category } from "@/lib/types"
 

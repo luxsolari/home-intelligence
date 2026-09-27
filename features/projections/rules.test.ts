@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest"
-import { calculateExpenseRate, calculateMonthOverMonthChange, calculateSavingsRate, getCurrentWeight, isProjectionDegenerate, resolveExpenseProjectedValue, resolveExpenseProjectedValueWithFloor, resolveIncomeProjectedValue, resolveProjectionModel, resolveProjectionSensitivity, computeProjectedKpis, buildProjectionConfigChips, resolveProjectionSplit } from "./rules"
+import {
+  calculateExpenseRate,
+  calculateMonthOverMonthChange,
+  calculateSavingsRate,
+  getCurrentWeight,
+  isProjectionDegenerate,
+  resolveExpenseProjectedValue,
+  resolveExpenseProjectedValueWithFloor,
+  resolveIncomeProjectedValue,
+  resolveProjectionModel,
+  resolveProjectionSensitivity,
+  computeProjectedKpis,
+  buildProjectionConfigChips,
+  resolveProjectionSplit,
+} from "./rules"
 import type { Account, Transaction } from "@/lib/types"
 
 describe("projections math", () => {

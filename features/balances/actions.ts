@@ -2,9 +2,9 @@
 
 import { createServerClient } from "@/lib/supabase/server"
 import type { Category } from "@/lib/types"
-import { logServerError } from "@/lib/server-error-utils"
-import { getDataScope } from "@/features/settings/scope"
-import { buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
+import { logServerError } from "@/lib/utils"
+import { getDataScope } from "@/features/settings/actions"
+import { buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/money-utils"
 
 type BalanceTransactionRow = {
   category_id: string | null

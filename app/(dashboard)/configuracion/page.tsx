@@ -1,4 +1,4 @@
-import { Header } from "@/components/layout/header"
+import { Header } from "@/components/layout/navigation"
 import { getSettingsMap } from "@/features/settings/actions"
 import { getAllCategories, getCategoryUsageCounts } from "@/features/transactions/categories"
 import { getAllProfiles, getCurrentProfile } from "@/features/people/profiles"

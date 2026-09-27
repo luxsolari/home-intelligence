@@ -5,13 +5,17 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeft, ChevronRight, Plus, Trash2, CheckCircle } from "lucide-react"
 import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { Badge } from "@/components/ui/display"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/form-basics"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { createProjectedTransaction, deleteProjectedTransaction, confirmProjectedTransaction } from "@/features/projections/actions"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/collections"
+import {
+  createProjectedTransaction,
+  deleteProjectedTransaction,
+  confirmProjectedTransaction,
+} from "@/features/projections/actions"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"

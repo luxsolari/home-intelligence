@@ -1,7 +1,7 @@
 /** Credential helpers; invite claims are called only through sign-up. */
 import { createHash, randomBytes } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { logServerError } from "@/lib/server-error-utils"
+import { logServerError } from "@/lib/utils"
 import type { InviteRole } from "@/lib/types"
 
 /** Omit easily confused characters for codes read aloud or retyped. */

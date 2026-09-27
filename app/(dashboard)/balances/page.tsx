@@ -1,14 +1,16 @@
-import { Header } from "@/components/layout/header"
-import { getMonthlyBalanceByYear } from "@/features/balances/actions"
-import { getCumulativeBalance } from "@/features/transactions/reports"
+import { Header } from "@/components/layout/navigation"
+import { getMonthlyBalanceByYear, getAnnualBalanceComparison } from "@/features/balances/actions"
+import { getCumulativeBalance } from "@/features/transactions/queries"
 import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 import { getAccountMonthlyBreakdown } from "@/features/accounts/actions"
-import { getAnnualBalanceComparison } from "@/features/balances/actions"
-import { MonthlyBalanceTable } from "@/features/balances/ui/monthly-balance"
-import { AccountMonthlyBreakdown } from "@/features/balances/ui/monthly-balance"
-import { AnnualBalanceTable } from "@/features/balances/ui/balance-overview"
-import { BalanceTabs, YearSelector } from "@/features/balances/ui/balance-overview"
+import {
+  AccountMonthlyBreakdown,
+  AnnualBalanceTable,
+  BalanceTabs,
+  MonthlyBalanceTable,
+  YearSelector,
+} from "@/features/balances/ui"
 import { Card } from "@/components/ui/display"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import Link from "next/link"

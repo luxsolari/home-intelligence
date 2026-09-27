@@ -2,12 +2,31 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, Archive, RotateCcw, Pencil, Trash2, Loader2, CreditCard, Gift, Landmark, MoreHorizontal } from "lucide-react"
-import { Card } from "@/components/ui/display"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/display"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ArrowLeftRight,
+  ArrowRightLeft,
+  Archive,
+  RotateCcw,
+  Pencil,
+  Trash2,
+  Loader2,
+  CreditCard,
+  Gift,
+  Landmark,
+  MoreHorizontal,
+} from "lucide-react"
+import { Card, Badge, OwnerBadge } from "@/components/ui/display"
+import { Button } from "@/components/ui/form-basics"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/floating"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,26 +39,24 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/dialog"
 import { toast } from "@/lib/toast"
-import { deleteInvestmentAccount, setInvestmentAccountActive } from "@/features/investments/actions/accounts"
+import { deleteInvestmentAccount, setInvestmentAccountActive } from "@/features/investments/actions/portfolio"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
-import { AssetsList } from "./asset-views"
-import { AssetDetailModal } from "./asset-views"
-import { AssetForm } from "./asset-form"
-import { DualInvestmentForm } from "./dual-investment-forms"
-import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment-card"
-import { CarteraForm } from "./portfolio-account"
-import { CarteraCardDialog } from "./cash-operations"
-import { CashFlowDialog } from "./cash-operations"
-import { ConversionDialog } from "./cash-transfers"
-import { TransferBetweenDialog } from "./cash-transfers"
+import { AssetsList, AssetDetailModal, AssetForm } from "./asset-ui"
+import { DualInvestmentForm, DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
+import { CarteraForm, ValuationChart } from "./overview"
+import { CarteraCardDialog, CashFlowDialog, ConversionDialog, TransferBetweenDialog } from "./cash-operations"
 import { HistoryCorrectionDialog } from "./history-correction-dialog"
-import { OwnerBadge } from "@/components/identity"
-import { ValuationChart } from "./portfolio-account"
-import { getActiveInvestmentOperationAccounts } from "@/features/investments/transfer-utils"
+import { getActiveInvestmentOperationAccounts, type HistoryCorrectionAction } from "@/features/investments/rules"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
-import type { Account, AssetView, Category, InvestmentAccountDetail, InvestmentHistoryEntry, ValuationSnapshotPoint } from "@/lib/types"
-import type { HistoryCorrectionAction } from "@/features/investments/history-correction-types"
+import type {
+  Account,
+  AssetView,
+  Category,
+  InvestmentAccountDetail,
+  InvestmentHistoryEntry,
+  ValuationSnapshotPoint,
+} from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 

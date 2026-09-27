@@ -1,11 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/choice-controls"
-import { Textarea } from "@/components/ui/text-fields"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
+import { Button, Input, Label, Textarea, LoadingOverlay } from "@/components/ui/form-basics"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
   Dialog,
   DialogContent,
@@ -18,15 +15,13 @@ import { createTransaction, updateTransaction } from "@/features/transactions/ac
 import { getAccountsWithBalances } from "@/features/accounts/actions"
 import { getInvestmentOverview } from "@/features/investments/actions/portfolio"
 import { toast } from "@/lib/toast"
-import { LoadingOverlay } from "@/components/ui/button"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/preferences"
-import { AmountInput } from "@/components/financial/money-inputs"
+import { AmountInput, MultiCurrencyAmounts } from "@/components/financial/money-inputs"
 import { CalendarClock, Plus } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
-import { MultiCurrencyAmounts } from "@/components/financial/money-inputs"
-import { matchesTransferCounterparty } from "@/lib/account-balance-utils"
-import { getUserSelectableTransactionCategories } from "@/features/investments/transfer-utils"
+import { matchesTransferCounterparty } from "@/lib/money-utils"
+import { getUserSelectableTransactionCategories } from "@/features/investments/rules"
 
 const RATE_LABELS: Record<string, string> = {
   usd_oficial: "Oficial",

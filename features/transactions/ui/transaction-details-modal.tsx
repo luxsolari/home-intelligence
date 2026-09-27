@@ -4,9 +4,8 @@ import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/display"
 import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
-import { formatDateTimeInTZ } from "@/lib/date-utils"
+import { formatDateTimeInTZ, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
-import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import type { Transaction } from "@/lib/types"
 
 type TransactionWithCategory = Transaction & {

@@ -4,11 +4,11 @@ import { cache } from "react"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
-import { logServerError } from "@/lib/server-error-utils"
+import { logServerError } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
 
 import { generateTemporaryPassword } from "@/features/people/credentials"
-import { isDemoMode } from "@/lib/demo"
+import { isDemoMode } from "@/lib/constants"
 
 export interface Profile {
   id: string

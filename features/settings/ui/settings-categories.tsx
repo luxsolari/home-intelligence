@@ -1,11 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/text-fields"
-import { Label } from "@/components/ui/choice-controls"
+import { Button, Input, Label } from "@/components/ui/form-basics"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@/components/ui/selections"
 import { Badge } from "@/components/ui/display"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/pickers"
 import {
   Dialog,
   DialogContent,
@@ -15,12 +13,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { createCategory, updateCategory, deleteCategory, toggleCategoryActive } from "@/features/transactions/categories"
+import {
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  toggleCategoryActive,
+} from "@/features/transactions/categories"
 import type { Category, TransactionType } from "@/lib/types"
 import type { Profile } from "@/features/people/profiles"
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { Switch } from "@/components/ui/choice-controls"
 import { getCategoryBadgeStyle, getStatusBadgeStyle, cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 

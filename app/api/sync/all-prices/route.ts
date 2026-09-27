@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
-import { syncExchangeRatesFromAPI } from "@/features/market/market-data"
-import { syncCryptoPricesFromAPI } from "@/features/market/crypto-prices"
-import { syncMarketPricesFromAPI, syncFciPricesFromAPI } from "@/features/market/market-data"
+import {
+  syncExchangeRatesFromAPI,
+  syncCryptoPricesFromAPI,
+  syncMarketPricesFromAPI,
+  syncFciPricesFromAPI,
+} from "@/features/market/actions"
 import { snapshotInvestmentValuations } from "@/features/investments/actions/portfolio"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"

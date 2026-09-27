@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { requestDeletion } from "@/features/requests/deletions"
+import { requestDeletion } from "@/features/requests/actions"
 import type { Category, TransactionType, EditMode } from "@/lib/types"
 
 /** Linked expense categories also credit a destination account (e.g. card payments). */

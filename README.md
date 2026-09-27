@@ -46,7 +46,7 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 flowchart TB
     browser["Abrís una página o hacés clic"] --> proxy["Se renueva la sesión si venció<br/>proxy.ts"]
     proxy --> page["La app abre la página y revisa tu acceso<br/>app/"]
-    page --> screen["Ves datos o completás un formulario<br/>features/*/ui"]
+    page --> screen["Ves datos o completás un formulario<br/>features/"]
     page --> work["El servidor consulta o guarda datos<br/>features/ o app/api/"]
     screen --> work
     work --> database["La base decide qué podés ver o cambiar<br/>Supabase"]
