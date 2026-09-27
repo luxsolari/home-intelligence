@@ -170,8 +170,8 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
                   </div>
                 </div>
                 <Switch
-                  checked={subscription.is_active}
-                  onCheckedChange={() => handleToggleActive(subscription.id, subscription.is_active)}
+                  checked={subscription.status !== "inactivo"}
+                  onCheckedChange={() => handleToggleActive(subscription.id, subscription.status !== "inactivo")}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -543,9 +543,9 @@ function SubscriptionsCompactRow({
                   </DropdownMenuItem>
                 }
               />
-              <DropdownMenuItem onClick={() => onToggleActive(s.id, s.is_active)}>
+              <DropdownMenuItem onClick={() => onToggleActive(s.id, s.status !== "inactivo")}>
                 <ToggleLeft className="mr-2 h-4 w-4" />
-                {s.is_active ? "Desactivar" : "Activar"}
+                {s.status !== "inactivo" ? "Desactivar" : "Activar"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

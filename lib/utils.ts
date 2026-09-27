@@ -171,14 +171,8 @@ export function getCategoryBadgeStyle() {
   return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 }
 
-export function getAccountTypeBadgeStyle(type: string | null): string {
-  // El tipo de cuenta es taxonomía, no severidad: la etiqueta ya dice
-  // "Cuenta Bancaria" o "Efectivo", así que el color no agregaba lectura.
-  if (type === "legacy") {
-    return "border-border bg-muted/60 text-muted-foreground dark:bg-muted/20"
-  }
-  return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
-}
+// Account type is taxonomy, not severity; its label carries the meaning.
+export const ACCOUNT_TYPE_BADGE_CLASS = "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 
 /**
  * Returns theme-aware badge classes for status/info badges

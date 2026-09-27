@@ -165,28 +165,20 @@ export function getCreditCardDebt(balance: number): number {
 export function getBalancePerimeterTransferFactor(
   originImpactsBalance: boolean | null,
   destinationImpactsBalance: boolean | null,
-  legacyIsBalanceDeducting: boolean,
+  isBalanceDeducting: boolean,
 ): number {
   if (originImpactsBalance === null || destinationImpactsBalance === null) {
-    return legacyIsBalanceDeducting ? -1 : 0
+    return isBalanceDeducting ? -1 : 0
   }
   if (originImpactsBalance === destinationImpactsBalance) return 0
   return originImpactsBalance ? -1 : 1
 }
 
-/**
- * "legacy" backfill accounts must never count toward global balance/report
- * totals, regardless of their stored impacts_balance value — the DB row
- * predates that column and was never corrected to impacts_balance = false.
- */
 export function buildImpactsBalanceMap(
-  accounts: Array<{ id: string; type?: string | null; impacts_balance?: boolean | null }>,
+  accounts: Array<{ id: string; impacts_balance?: boolean | null }>,
 ): Map<string, boolean> {
   return new Map(
-    accounts.map((account) => [
-      account.id,
-      account.type !== "legacy" && Boolean(account.impacts_balance),
-    ]),
+    accounts.map((account) => [account.id, Boolean(account.impacts_balance)]),
   )
 }
 
@@ -344,12 +336,6 @@ export function aggregateGlobalTotals(
   }
 
   return totals
-}
-
-export function getAccountTypeDefaults(type: AccountType): { impactsBalance: boolean } {
-  // Investment carteras and legacy backfill accounts are excluded from the
-  // global balance by default (like reservas/credit cards behaviourally).
-  return { impactsBalance: type !== "legacy" && type !== "investment" }
 }
 
 export function matchesRequiredAccountType(

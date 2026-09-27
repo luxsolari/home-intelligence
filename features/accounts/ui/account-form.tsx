@@ -34,9 +34,7 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
   const today = useMemo(() => getDateOnlyInTZ(new Date(), timezone), [timezone])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [selectedType, setSelectedType] = useState<Exclude<Account["type"], "legacy"> | "">(
-    account?.type === "legacy" ? "" : (account?.type ?? ""),
-  )
+  const [selectedType, setSelectedType] = useState<Account["type"] | "">(account?.type ?? "")
   const [selectedCurrency, setSelectedCurrency] = useState<Account["currency"]>(account?.currency ?? "ARS")
   const [impactsBalance, setImpactsBalance] = useState(account?.impacts_balance ?? true)
   const [isActive, setIsActive] = useState(account?.is_active ?? true)
@@ -53,7 +51,7 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
     const formData = new FormData(e.currentTarget)
     const data = {
       name:                 formData.get("name") as string,
-      type:                 selectedType as Exclude<Account["type"], "legacy">,
+      type:                 selectedType as Account["type"],
       currency:             selectedCurrency,
       initial_balance:      selectedCurrency === "ARS"
         ? openingAmounts.ars
@@ -132,7 +130,7 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
                 name="type"
                 value={selectedType}
                 onValueChange={(v) => {
-                  const next = v as Exclude<Account["type"], "legacy">
+                  const next = v as Account["type"]
                   setSelectedType(next)
                   if (next === "savings") setImpactsBalance(false)
                   if (next === "credit_card") setImpactsBalance(false)
@@ -143,11 +141,9 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
                   <SelectValue placeholder="Tipo de cuenta" />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(ACCOUNT_TYPE_LABELS)
-                    .filter(([value]) => value !== "legacy")
-                    .map(([value, label]) => (
-                      <SelectItem key={value} value={value}>{label}</SelectItem>
-                    ))}
+                  {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

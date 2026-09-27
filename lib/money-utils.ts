@@ -46,7 +46,7 @@ function arsToUsd(ars: number, rate: number): number {
 export function calculateLiquidNetWorthFromAccounts(accounts: NetWorthAccount[]) {
   return accounts.reduce(
     (total, account) => {
-      if (account.type === "investment" || account.type === "legacy") return total
+      if (account.type === "investment") return total
 
       if (account.currency === "USD") {
         total.usd += safeNumber(account.balance)

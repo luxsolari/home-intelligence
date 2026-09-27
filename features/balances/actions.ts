@@ -120,7 +120,7 @@ export async function getMonthlyBalanceByYear(year: number): Promise<{
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance, type")
+      .select("id, impacts_balance")
     if (accountsError) throw accountsError
     const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
@@ -239,7 +239,7 @@ export async function getAnnualBalanceComparison(years: number[]): Promise<{
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance, type")
+      .select("id, impacts_balance")
     if (accountsError) throw accountsError
     const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 

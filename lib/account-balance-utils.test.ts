@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   aggregateGlobalTotals, buildImpactsBalanceMap, calculateAccountBalances,
   calculateDayEndBalances, getBalancePerimeterTransferFactor, getCreditCardDebt,
-  getGlobalBalanceFactor, canConvertAccountType, getAccountTypeDefaults,
+  getGlobalBalanceFactor, canConvertAccountType,
   matchesRequiredAccountType, matchesTransferCounterparty, computeNetBalance,
   computeRunningBalances,
 } from "@/lib/account-balance-utils"
@@ -300,20 +300,18 @@ describe("getBalancePerimeterTransferFactor", () => {
     expect(getBalancePerimeterTransferFactor(false, true, false)).toBe(1)
   })
 
-  it("uses the legacy flag when account context is incomplete", () => {
+  it("uses the recorded transfer flag when account context is incomplete", () => {
     expect(getBalancePerimeterTransferFactor(true, null, true)).toBe(-1)
     expect(getBalancePerimeterTransferFactor(null, null, false)).toBe(0)
   })
 })
 
 describe("buildImpactsBalanceMap", () => {
-  it("forces legacy accounts to false even when impacts_balance is true in the DB", () => {
+  it("uses the stored balance perimeter for each account", () => {
     const map = buildImpactsBalanceMap([
-      { id: "legacy-1", type: "legacy", impacts_balance: true },
-      { id: "bank-1", type: "bank", impacts_balance: true },
-      { id: "reserve-1", type: "savings", impacts_balance: false },
+      { id: "bank-1", impacts_balance: true },
+      { id: "reserve-1", impacts_balance: false },
     ])
-    expect(map.get("legacy-1")).toBe(false)
     expect(map.get("bank-1")).toBe(true)
     expect(map.get("reserve-1")).toBe(false)
   })
@@ -432,13 +430,6 @@ describe("aggregateGlobalTotals", () => {
 })
 
 describe("account rules", () => {
-  it("excludes only legacy accounts from the global balance", () => {
-    expect(getAccountTypeDefaults("bank").impactsBalance).toBe(true)
-    expect(getAccountTypeDefaults("savings").impactsBalance).toBe(true)
-    expect(getAccountTypeDefaults("cash").impactsBalance).toBe(true)
-    expect(getAccountTypeDefaults("legacy").impactsBalance).toBe(false)
-  })
-
   it("matches explicit transfer endpoint account types", () => {
     expect(matchesRequiredAccountType("savings", "savings")).toBe(true)
     expect(matchesRequiredAccountType("bank", "savings")).toBe(false)
@@ -455,10 +446,6 @@ describe("account rules", () => {
     expect(matchesTransferCounterparty("bank", "investment")).toBe(true)
     expect(matchesTransferCounterparty("investment", "investment")).toBe(false)
     expect(matchesTransferCounterparty("savings", "investment")).toBe(true)
-  })
-
-  it("treats investment as off the global balance by default", () => {
-    expect(getAccountTypeDefaults("investment").impactsBalance).toBe(false)
   })
 
   it("blocks account type conversions between different types", () => {

@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/display"
-import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, getAccountTypeBadgeStyle } from "@/lib/utils"
+import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import { normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
@@ -96,7 +96,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             {transaction.account && (
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cuenta</p>
-                <Badge variant="outline" className={cn("privacy-sensitive text-sm", getAccountTypeBadgeStyle(transaction.account.type))}>
+                <Badge variant="outline" className={cn("privacy-sensitive text-sm", ACCOUNT_TYPE_BADGE_CLASS)}>
                   <span
                     className="mr-1.5 inline-block h-2 w-2 rounded-full"
                     style={{ backgroundColor: transaction.account.color }}
@@ -108,7 +108,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
             {transaction.destination_account && (
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cuenta destino</p>
-                <Badge variant="outline" className={cn("privacy-sensitive text-sm", getAccountTypeBadgeStyle(transaction.destination_account.type))}>
+                <Badge variant="outline" className={cn("privacy-sensitive text-sm", ACCOUNT_TYPE_BADGE_CLASS)}>
                   <span
                     className="mr-1.5 inline-block h-2 w-2 rounded-full"
                     style={{ backgroundColor: transaction.destination_account.color }}

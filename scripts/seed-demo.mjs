@@ -244,8 +244,8 @@ const SUBSCRIPTIONS = [
   { service_name: "Spotify Familiar", category: "Música", cost_ars: 9800, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 15 },
   { service_name: "iCloud 200 GB", category: "Storage / AI", cost_usd: 2.99, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 2 },
   { service_name: "GitHub Pro", category: "Programación", cost_usd: 4, period: "monthly", status: "activo", payment_method: "Visa Santander", day: 20 },
-  { service_name: "Disney+", category: "Streaming", cost_ars: 8600, period: "monthly", status: "inactivo", payment_method: "Visa Santander", day: 11, is_active: false },
-  { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26, is_trial: true },
+  { service_name: "Disney+", category: "Streaming", cost_ars: 8600, period: "monthly", status: "inactivo", payment_method: "Visa Santander", day: 11 },
+  { service_name: "Notion Plus", category: "Productividad", cost_usd: 10, period: "annual", status: "en_prueba", payment_method: "Visa Santander", day: 26 },
 ]
 
 /**
@@ -417,10 +417,8 @@ export function buildSubscriptions({ today, authorId }) {
       renewal_date: renewal,
       renewal_at: isoAt(renewal, 9, 0),
       status: subscription.status,
-      is_active: subscription.is_active ?? true,
-      is_trial: subscription.is_trial ?? false,
       is_shared: true,
-      trial_end_date: subscription.is_trial ? renewal : null,
+      trial_end_date: subscription.status === "en_prueba" ? renewal : null,
       created_by: authorId,
       updated_by: authorId,
     }
@@ -528,7 +526,7 @@ async function main() {
   const today = todayIn(TIMEZONE)
 
   // Guard: never clobber a local instance someone is working in.
-  const { data: existing, error: profilesError } = await supabase.from("profiles").select("id")
+  const { data: existing, error: profilesError } = await supabase.from("profiles").select("id, is_system")
   if (profilesError) {
     const unreachable = /fetch failed|ECONNREFUSED|ENOTFOUND/i.test(profilesError.message)
     fail(
@@ -544,15 +542,9 @@ async function main() {
             : "Check that SUPABASE_SECRET_KEY belongs to this project."),
     )
   }
-  // DELETED_USER_PLACEHOLDER_ID from lib/constants.ts, duplicated because this
-  // is a .mjs script and cannot import the TypeScript module. It is the
-  // "Usuario Eliminado" account that inherits records whose creator was
-  // deleted, created by bootstrap_data.sql — which
-  // inserts an auth.users row too, not only a profile. So it must be excluded
-  // both here (it is not a real account) and from the user deletion below (it
-  // is not ours to delete).
-  const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000001"
-  const realProfiles = existing.filter((profile) => profile.id !== SYSTEM_USER_ID)
+  // Older installations may still hold a system profile. It is not seed data.
+  const systemProfileIds = new Set(existing.filter((profile) => profile.is_system).map((profile) => profile.id))
+  const realProfiles = existing.filter((profile) => !profile.is_system)
   if (realProfiles.length > 0 && remote) {
     fail(
       `Refusing: ${new URL(url).hostname} already has ${realProfiles.length} account(s).\n` +
@@ -577,9 +569,7 @@ async function main() {
     }
     const { data: users } = await supabase.auth.admin.listUsers()
     for (const user of users?.users ?? []) {
-      // Deleting the placeholder cascades its profile away, and nothing
-      // recreates it short of replaying the migrations.
-      if (user.id === SYSTEM_USER_ID) continue
+      if (systemProfileIds.has(user.id)) continue
       await supabase.auth.admin.deleteUser(user.id)
     }
   }

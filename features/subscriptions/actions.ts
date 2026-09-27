@@ -8,21 +8,11 @@ import { logServerError } from "@/lib/server-error-utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly } from "@/lib/date-utils"
 import { getDataScope } from "@/features/settings/scope"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
-import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/features/settings/scope"
 import { requestDeletion } from "@/features/requests/deletions"
 import { advancePeriod } from "@/lib/schedule-utils"
 import { getMemberPermissions } from "@/features/settings/member-permissions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { requestEdit } from "@/features/requests/edits"
-
-/** Deriva los flags de compatibilidad desde el nuevo campo status */
-function statusToFlags(status: SubscriptionStatus) {
-  return {
-    is_active: status !== "inactivo",
-    is_trial:  status === "en_prueba",
-  }
-}
 
 export async function getSubscriptions(): Promise<{
   success: boolean
@@ -45,11 +35,7 @@ export async function getSubscriptions(): Promise<{
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true,created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
-        } else {
-          query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true`)
-        }
+        query = query.or(`created_by.eq.${currentProfile.id},is_shared.eq.true`)
       }
     }
 
@@ -85,7 +71,6 @@ export async function createSubscription(formData: FormData): Promise<{
       : null
 
     const status = (formData.get("status") as SubscriptionStatus) || "activo"
-    const { is_active, is_trial } = statusToFlags(status)
 
     const subscription = {
       service_name: formData.get("service_name") as string,
@@ -98,8 +83,6 @@ export async function createSubscription(formData: FormData): Promise<{
       renewal_date: renewalDateOnly || null,
       renewal_at: renewalAt,
       status,
-      is_active,
-      is_trial,
       is_shared: formData.get("is_shared") === "true",
       trial_end_date: trialDateOnly || null,
       trial_end_at: trialEndAt,
@@ -131,7 +114,6 @@ function buildSubscriptionUpdateData(
   trialEndAt: string | null,
 ) {
   const status = (formData.get("status") as SubscriptionStatus) || "activo"
-  const { is_active, is_trial } = statusToFlags(status)
   return {
     service_name: formData.get("service_name") as string,
     category: formData.get("category") as string,
@@ -143,8 +125,6 @@ function buildSubscriptionUpdateData(
     renewal_date: renewalDateOnly || null,
     renewal_at: renewalAt,
     status,
-    is_active,
-    is_trial,
     is_shared: formData.get("is_shared") === "true",
     trial_end_date: trialDateOnly || null,
     trial_end_at: trialEndAt,
@@ -302,11 +282,10 @@ export async function toggleSubscriptionActive(
   try {
     const supabase = await createServerClient()
 
-    // Sincroniza status junto con is_active para mantener consistencia
     const newStatus: SubscriptionStatus = isActive ? "activo" : "inactivo"
     const { error } = await supabase
       .from("subscriptions")
-      .update({ is_active: isActive, status: newStatus })
+      .update({ status: newStatus })
       .eq("id", id)
 
     if (error) throw error
@@ -333,11 +312,10 @@ export async function updateSubscriptionStatus(
 }> {
   try {
     const supabase = await createServerClient()
-    const { is_active, is_trial } = statusToFlags(status)
 
     const { error } = await supabase
       .from("subscriptions")
-      .update({ status, is_active, is_trial })
+      .update({ status })
       .eq("id", id)
 
     if (error) throw error

@@ -177,14 +177,14 @@ export async function getNotifications(): Promise<AppNotification[]> {
   if (subsEnabled) try {
     const { data: subscriptions } = await supabase
       .from("subscriptions")
-      .select("id, service_name, renewal_date, renewal_at, is_trial, trial_end_date, trial_end_at, is_active")
-      .eq("is_active", true)
+      .select("id, service_name, renewal_date, renewal_at, status, trial_end_date, trial_end_at")
+      .neq("status", "inactivo")
 
     if (subscriptions) {
       for (const sub of subscriptions) {
         // Trial ending soon
         const trialValue = sub.trial_end_at || sub.trial_end_date
-        if (sub.is_trial && trialValue) {
+        if (sub.status === "en_prueba" && trialValue) {
           const daysLeft = trialValue.includes("T")
             ? daysUntilDateTime(trialValue, now)
             : daysUntilDateOnly(normalizeDateOnly(trialValue), now, timezone)
@@ -371,8 +371,8 @@ export async function getUpcomingMilestones(options?: {
     // 1. Renovaciones de suscripciones activas
     let subsQuery = supabase
       .from("subscriptions")
-      .select("id, service_name, category, cost_ars, cost_usd, renewal_at, renewal_date, status, is_active")
-      .eq("is_active", true)
+      .select("id, service_name, category, cost_ars, cost_usd, renewal_at, renewal_date, status")
+      .neq("status", "inactivo")
     if (scopeUserId) subsQuery = subsQuery.eq("created_by", scopeUserId)
     const { data: subs } = await subsQuery
 

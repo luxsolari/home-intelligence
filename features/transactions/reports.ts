@@ -5,8 +5,6 @@ import type { TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/features/settings/scope"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/features/settings/scope"
 import { aggregateGlobalTotals, buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/account-balance-utils"
 import { getGlobalSetting } from "@/features/settings/actions"
 import {
@@ -48,11 +46,7 @@ export async function getMonthlyTotals(
   if (scope === "mine") {
     const currentProfile = await getCurrentProfile()
     if (currentProfile) {
-      if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-        query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
-      } else {
-        query = query.eq("created_by", currentProfile.id)
-      }
+      query = query.eq("created_by", currentProfile.id)
     }
   }
 
@@ -78,7 +72,7 @@ export async function getMonthlyTotals(
 
   const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
-    .select("id, impacts_balance, type")
+    .select("id, impacts_balance")
   if (accountsError) return null
   const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
@@ -109,11 +103,7 @@ export async function getYearlyTotals(year: number) {
   if (scope === "mine") {
     const currentProfile = await getCurrentProfile()
     if (currentProfile) {
-      if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-        yearQuery = yearQuery.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
-      } else {
-        yearQuery = yearQuery.eq("created_by", currentProfile.id)
-      }
+      yearQuery = yearQuery.eq("created_by", currentProfile.id)
     }
   }
 
@@ -139,7 +129,7 @@ export async function getYearlyTotals(year: number) {
 
   const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
-    .select("id, impacts_balance, type")
+    .select("id, impacts_balance")
   if (accountsError) return null
   const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 
@@ -179,11 +169,7 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          query = query.or(`created_by.eq.${currentProfile.id},created_by.eq.${DELETED_USER_PLACEHOLDER_ID}`)
-        } else {
-          query = query.eq("created_by", currentProfile.id)
-        }
+        query = query.eq("created_by", currentProfile.id)
       }
     }
 
@@ -207,7 +193,7 @@ export async function getCumulativeBalance(params?: { upToDate?: string }): Prom
 
     const { data: accounts, error: accountsError } = await supabase
       .from("accounts")
-      .select("id, impacts_balance, type")
+      .select("id, impacts_balance")
     if (accountsError) throw accountsError
     const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
 

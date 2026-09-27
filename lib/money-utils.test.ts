@@ -49,7 +49,6 @@ describe("net worth", () => {
       { type: "credit_card", currency: "ARS", balance: -26_039.2 },
       { type: "credit_card", currency: "USD", balance: -10 },
       { type: "investment", currency: "USD", balance: 999 },
-      { type: "legacy", currency: "ARS", balance: 999_999 },
     ])
 
     expect(liquid.ars).toBe(188_438.97)

@@ -5,7 +5,7 @@ import { getDatePartsInTZ, daysUntilDateOnly, normalizeDateOnly } from "@/lib/da
 // Subscription periods and cost forecasts
 /** Multiplicador mensual por período de facturación */
 export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
-  weekly:    52 / 12,  // ~4.33 (compatibilidad con datos existentes)
+  weekly:    52 / 12,  // ~4.33
   monthly:   1,
   bimestral: 1 / 2,   // cada 2 meses → 0.5
   quarterly: 1 / 3,

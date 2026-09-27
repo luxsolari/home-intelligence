@@ -1,7 +1,7 @@
 // Database types for Home Intelligence
 
 export type TransactionType = "expense" | "income" | "transfer"
-export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment" | "legacy"
+export type AccountType = "cash" | "bank" | "digital_wallet" | "credit_card" | "savings" | "investment"
 export type CurrencyType = "ARS" | "USD"
 export type SubscriptionStatus =
   | "activo"
@@ -244,8 +244,6 @@ export interface Subscription {
   renewal_date: string | null
   renewal_at?: string | null
   status: SubscriptionStatus
-  is_active: boolean
-  is_trial: boolean
   is_shared: boolean
   trial_end_date: string | null
   trial_end_at?: string | null

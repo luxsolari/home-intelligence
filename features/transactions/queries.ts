@@ -5,8 +5,6 @@ import type { Transaction, TransactionType } from "@/lib/types"
 import { logServerError } from "@/lib/server-error-utils"
 import { getDataScope } from "@/features/settings/scope"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
-import { getShowOrphanedRecords } from "@/features/settings/scope"
 import { tokenizeSearch } from "@/features/transactions/search"
 
 export async function getTransactions(params?: {
@@ -112,11 +110,7 @@ export async function getTransactions(params?: {
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          query = query.in("created_by", [currentProfile.id, DELETED_USER_PLACEHOLDER_ID])
-        } else {
-          query = query.eq("created_by", currentProfile.id)
-        }
+        query = query.eq("created_by", currentProfile.id)
       }
     }
 
@@ -173,13 +167,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
       if (currentProfile) {
-        if (currentProfile.role === "admin" && (await getShowOrphanedRecords())) {
-          // Usar .in() en vez de .or() para evitar conflicto con el or= del filtro de tipo:
-          // PostgREST trata múltiples parámetros or= como OR a nivel raíz, no como AND.
-          query = query.in("created_by", [currentProfile.id, DELETED_USER_PLACEHOLDER_ID])
-        } else {
-          query = query.eq("created_by", currentProfile.id)
-        }
+        query = query.eq("created_by", currentProfile.id)
       }
     }
 

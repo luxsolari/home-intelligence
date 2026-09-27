@@ -30,12 +30,10 @@ export const PERIOD_LABELS: Record<string, string> = {
   annual:    "Anual",
   bi_anual:  "Bi-Anual",
   free:      "Gratis",
-  // weekly no se muestra en el select pero se mantiene para compatibilidad
   weekly:    "Semanal",
 }
 
-// Períodos disponibles en el formulario (excluye weekly)
-const PERIOD_SELECT_OPTIONS = ["monthly", "bimestral", "quarterly", "biannual", "annual", "bi_anual", "free"] as const
+const PERIOD_SELECT_OPTIONS = ["weekly", "monthly", "bimestral", "quarterly", "biannual", "annual", "bi_anual", "free"] as const
 
 export const STATUS_LABELS: Record<string, string> = {
   activo:           "Activo",

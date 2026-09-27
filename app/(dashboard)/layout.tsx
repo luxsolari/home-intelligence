@@ -8,7 +8,6 @@ import { getGlobalSetting } from "@/features/settings/actions"
 import { HOUSEHOLD_NAME_KEY, SETUP_COMPLETED_KEY } from "@/lib/constants"
 import { getSetting } from "@/features/settings/actions"
 import { getDataScope } from "@/features/settings/scope"
-import { getShowOrphanedRecords } from "@/features/settings/scope"
 import { TimePreferencesProvider } from "@/components/providers/preferences"
 import { redirect } from "next/navigation"
 import { getAppEnvironment } from "@/lib/constants"
@@ -21,13 +20,12 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, showOrphaned, setupCompleted, householdName] = await Promise.all([
+  const [profile, userTimezone, userTimeFormat, scope, refreshIntervalRaw, setupCompleted, householdName] = await Promise.all([
     getCurrentProfile(),
     getSetting("user_timezone"),
     getSetting("time_format"),
     getDataScope(),
     getSetting("auto_refresh_interval"),
-    getShowOrphanedRecords(),
     getGlobalSetting(SETUP_COMPLETED_KEY),
     getGlobalSetting(HOUSEHOLD_NAME_KEY),
   ])
@@ -55,10 +53,10 @@ export default async function DashboardLayout({
       timeFormat={userTimeFormat || DEFAULT_TIME_FORMAT}
     >
       <div className="flex h-screen overflow-hidden">
-        <Sidebar profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
+        <Sidebar profile={profile} scope={scope} env={env} householdName={householdName} />
         <div className="flex min-w-0 flex-1 flex-col">
           {isDemoMode() && <DemoBanner />}
-          <MobileNavigation profile={profile} scope={scope} env={env} showOrphaned={showOrphaned} householdName={householdName} />
+          <MobileNavigation profile={profile} scope={scope} env={env} householdName={householdName} />
           <main className="app-privacy-scope min-w-0 flex-1 overflow-y-auto">
             {children}
           </main>

@@ -149,7 +149,7 @@ export function CarteraDetailClient({
   const accountIsActive = account.is_active
   const canOperate = accountIsActive && activeInvestmentAccounts.some((a) => a.id === account.id)
   const counterpartyAccounts = useMemo(
-    () => accounts.filter((a) => a.type !== "investment" && a.type !== "legacy" && a.is_active),
+    () => accounts.filter((a) => a.type !== "investment" && a.is_active),
     [accounts],
   )
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])

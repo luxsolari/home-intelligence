@@ -19,8 +19,6 @@ function makeSubscription(overrides: Partial<Subscription>): Subscription {
     renewal_date: null,
     renewal_at: null,
     status: "activo",
-    is_active: true,
-    is_trial: false,
     is_shared: false,
     trial_end_date: null,
     trial_end_at: null,

@@ -66,7 +66,7 @@ export function ActivosClient({
     [investmentAccounts],
   )
   const counterpartyAccounts = useMemo(
-    () => accounts.filter((a) => a.type !== "investment" && a.type !== "legacy" && a.is_active),
+    () => accounts.filter((a) => a.type !== "investment" && a.is_active),
     [accounts],
   )
   const accountNames = useMemo(

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/display"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/display"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import type { Account } from "@/lib/types"
-import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
+import { cn, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { getMilestoneProximity, type Milestone, type MilestoneKind } from "@/lib/schedule-utils"
 
 interface AccountWithBalance extends Account {
@@ -16,7 +16,7 @@ interface AccountsSummaryWidgetProps {
 }
 
 export function AccountsSummaryWidget({ accounts }: AccountsSummaryWidgetProps) {
-  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy" && a.type !== "investment")
+  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "investment")
   if (includedAccounts.length === 0) return null
 
   return (
@@ -49,7 +49,7 @@ export function AccountsSummaryWidget({ accounts }: AccountsSummaryWidgetProps) 
                     Inactiva
                   </Badge>
                 )}
-                <Badge className={cn("hidden sm:inline-flex text-[10px] h-4 shrink-0", getAccountTypeBadgeStyle(account.type))}>
+                <Badge className={cn("hidden sm:inline-flex text-[10px] h-4 shrink-0", ACCOUNT_TYPE_BADGE_CLASS)}>
                   {account.currency}
                 </Badge>
               </div>

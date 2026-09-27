@@ -125,7 +125,7 @@ export async function getDayEndBalances(params: {
 
     const scopedAccounts = params.accountId
       ? allAccounts.filter((account) => account.id === params.accountId)
-      : allAccounts.filter((account) => account.type !== "legacy" && Boolean(account.impacts_balance))
+      : allAccounts.filter((account) => Boolean(account.impacts_balance))
 
     if (scopedAccounts.length === 0) return empty
 

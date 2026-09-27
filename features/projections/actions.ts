@@ -14,8 +14,6 @@ import { getCurrentProfile } from "@/features/people/profiles"
 import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/features/transactions/actions"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { getDataScope } from "@/features/settings/scope"
-import { getShowOrphanedRecords } from "@/features/settings/scope"
-import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
   if (!value) return false
@@ -56,11 +54,7 @@ export async function getProjectedTransactions(month: number, year: number) {
       .order("transaction_date", { ascending: true })
 
     if (await getDataScope() === "mine") {
-      if (profile.role === "admin" && (await getShowOrphanedRecords())) {
-        query = query.in("created_by", [profile.id, DELETED_USER_PLACEHOLDER_ID])
-      } else {
-        query = query.eq("created_by", profile.id)
-      }
+      query = query.eq("created_by", profile.id)
     }
 
     const { data, error } = await query

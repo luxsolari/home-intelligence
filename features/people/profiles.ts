@@ -7,7 +7,6 @@ import { revalidatePath } from "next/cache"
 import { logServerError } from "@/lib/server-error-utils"
 import type { UserRole } from "@/lib/types"
 
-import { DELETED_USER_PLACEHOLDER_ID } from "@/lib/constants"
 import { generateTemporaryPassword } from "@/features/people/credentials"
 import { isDemoMode } from "@/lib/demo"
 
@@ -340,13 +339,20 @@ export async function resetUserPassword(
       }
     }
 
-    if (userId === DELETED_USER_PLACEHOLDER_ID) {
+    const adminClient = createAdminClient()
+    const { data: targetProfile, error: targetError } = await adminClient
+      .from("profiles")
+      .select("is_system")
+      .eq("id", userId)
+      .maybeSingle()
+    if (targetError || !targetProfile) {
+      return { success: false, error: "Perfil no encontrado" }
+    }
+    if (targetProfile.is_system) {
       return { success: false, error: "Ese perfil es del sistema" }
     }
 
     const password = generateTemporaryPassword()
-
-    const adminClient = createAdminClient()
     const { error } = await adminClient.auth.admin.updateUserById(userId, { password })
 
     if (error) {

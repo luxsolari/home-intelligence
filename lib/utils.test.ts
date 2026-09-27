@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  getAccountTypeBadgeStyle,
   getAlertBadgeStyle,
   getSeverityBadgeStyle,
   getSubscriptionStatusStyle,
@@ -36,19 +35,6 @@ describe("getSeverityBadgeStyle", () => {
   it("reserva el relleno destructivo para el peligro", () => {
     expect(getSeverityBadgeStyle("danger")).toContain("bg-destructive")
     expect(getSeverityBadgeStyle("success")).not.toContain("destructive")
-  })
-})
-
-describe("getAccountTypeBadgeStyle", () => {
-  it("trata el tipo de cuenta como taxonomía y no lo colorea", () => {
-    // La etiqueta ya dice "Cuenta Bancaria" o "Efectivo".
-    for (const type of ["cash", "bank", "digital_wallet", "credit_card", "savings"]) {
-      expect(getAccountTypeBadgeStyle(type)).not.toMatch(/-(red|green|blue|sky)-\d/)
-    }
-  })
-
-  it("mantiene el tratamiento apagado de las cuentas heredadas", () => {
-    expect(getAccountTypeBadgeStyle("legacy")).toContain("text-muted-foreground")
   })
 })
 

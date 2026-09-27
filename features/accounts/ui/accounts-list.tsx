@@ -31,7 +31,7 @@ import { MoreHorizontal, Pencil, Trash2, ArrowRight } from "lucide-react"
 import { AccountForm } from "./account-form"
 import { getAccountTypeLabel } from "@/lib/constants"
 import { deleteAccount } from "@/features/accounts/actions"
-import { cn, getAccountTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+import { cn, ACCOUNT_TYPE_BADGE_CLASS, getUserBadgeStyle } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 import { logClientError } from "@/lib/server-error-utils"
 import type { Account, ExchangeRate } from "@/lib/types"
@@ -42,7 +42,6 @@ const ACCOUNT_TYPE_ORDER: Account["type"][] = [
   "digital_wallet",
   "savings",
   "credit_card",
-  "legacy",
 ]
 
 const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
@@ -51,7 +50,6 @@ const ACCOUNT_TYPE_SECTION_LABELS: Record<string, string> = {
   digital_wallet: "Billeteras Digitales",
   savings:        "Reservas",
   credit_card:    "Tarjetas de Crédito",
-  legacy:         "Cuentas de Legado",
 }
 
 interface AccountsListProps {
@@ -77,7 +75,6 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
   const [isDeleting, setIsDeleting] = useState(false)
 
   const isCreditCard = account.type === "credit_card"
-  const isLegacy = account.type === "legacy"
 
   async function handleDelete() {
     setIsDeleting(true)
@@ -120,7 +117,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
             <div className="min-w-0">
               <p className="privacy-sensitive truncate font-medium text-sm">{account.name}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1">
-                <Badge className={cn("text-[10px]", getAccountTypeBadgeStyle(account.type))}>
+                <Badge className={cn("text-[10px]", ACCOUNT_TYPE_BADGE_CLASS)}>
                   {getAccountTypeLabel(account.type)}
                 </Badge>
                 {account.creator && (
@@ -137,7 +134,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
           </div>
 
           <div className="flex items-start gap-2 shrink-0">
-            {!isLegacy && balance !== undefined && (
+            {balance !== undefined && (
               <div className="text-right">
                 <p className={cn(
                   "privacy-sensitive font-mono text-sm font-semibold",
@@ -153,7 +150,7 @@ function AccountCard({ account, isAdmin, isViewer, balance, onDetails, exchangeR
                 </p>
               </div>
             )}
-            {!isViewer && !isLegacy && (
+            {!isViewer && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                   <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Acciones de la cuenta">
@@ -311,7 +308,7 @@ function AccountDetailsModal({ account, open, onOpenChange, balance }: AccountDe
           {/* Tipo + moneda + link a detalle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <Badge className={cn("text-xs", getAccountTypeBadgeStyle(account.type))}>
+              <Badge className={cn("text-xs", ACCOUNT_TYPE_BADGE_CLASS)}>
                 {getAccountTypeLabel(account.type)}
               </Badge>
               <Badge variant="outline" className="text-xs">{account.currency}</Badge>

@@ -15,8 +15,8 @@
 BEGIN;
 
 -- Refuse to run anywhere that holds an account this script did not create.
--- `is_system` marks the placeholder profile the migrations insert, which has no
--- auth.users row; everything else must be one of the seeded demo accounts.
+-- Older installations may still hold a system profile; everything else
+-- must be one of the seeded demo accounts.
 DO $$
 DECLARE
   stranger text;
@@ -53,8 +53,8 @@ DELETE FROM public.pending_edits;
 DELETE FROM public.member_permissions;
 
 -- profiles.id references auth.users ON DELETE CASCADE, so removing the accounts
--- removes their profiles. The system placeholder has no auth.users row and so is
--- not reachable from here; `settings` is left as it is because the seed upserts
+-- removes their profiles. A system profile, if present, is outside this
+-- cleanup; `settings` is left as it is because the seed upserts
 -- every key it owns, and `categories` / `subscription_categories` come from the
 -- migrations and are what the seed reads rather than writes.
 DELETE FROM auth.users

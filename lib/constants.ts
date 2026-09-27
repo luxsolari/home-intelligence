@@ -1,15 +1,5 @@
 import type { AccountType } from "@/lib/types"
 
-// Fixed UUID for the system placeholder profile.
-//
-// No longer absorbs anything: deactivateUser retains the real profile row so
-// created_by keeps pointing at the departed member (TD-001). The placeholder
-// still owns rows orphaned BEFORE that change, whose original created_by was
-// overwritten in place and cannot be recovered, so it stays — and the admin
-// "mine" scope filters in features/transactions/actions.ts still include it so
-// those rows remain visible.
-export const DELETED_USER_PLACEHOLDER_ID = "00000000-0000-0000-0000-000000000001"
-
 // Fixed UUID for the lazily-provisioned "Patrimonio" holder cartera. Illiquid /
 // physical assets (real estate, gold, collectibles) that aren't tied to a
 // platform attach here. Created on demand the first time such an asset is added.
@@ -66,7 +56,6 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   credit_card:    "Tarjeta de Crédito",
   savings:        "Reserva",
   investment:     "Cartera de Inversión",
-  legacy:         "Legado",
 }
 
 /** Etiqueta visible de un tipo de cuenta, incluso si llega un valor inesperado. */

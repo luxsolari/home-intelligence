@@ -27,7 +27,7 @@ import { deleteTransaction, deleteMultipleTransactions } from "@/features/transa
 import { useRouter } from "next/navigation"
 import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
-import { getAccountTypeBadgeStyle } from "@/lib/utils"
+import { ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { TransactionForm } from "./transaction-form"
 import { TransactionDetailsModal } from "./transaction-details-modal"
 
@@ -326,7 +326,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   </TableCell>
                   <TableCell className="hidden @7xl:table-cell">
                     {transaction.account ? (
-                      <Badge variant="outline" className={cn("text-[10px] h-5 max-w-[90px] justify-start font-normal", getAccountTypeBadgeStyle(transaction.account.type))}>
+                      <Badge variant="outline" className={cn("text-[10px] h-5 max-w-[90px] justify-start font-normal", ACCOUNT_TYPE_BADGE_CLASS)}>
                         <span className="truncate">{transaction.account.name}</span>
                       </Badge>
                     ) : (

@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MonthlyBalance } from "@/features/balances/actions"
 import { computeRunningBalances, type CurrencyBalance } from "@/lib/account-balance-utils"
 import type { Account, Category } from "@/lib/types"
-import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
+import { cn, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 
 // Household monthly results
 interface MonthlyBalanceTableProps {
@@ -357,9 +357,8 @@ function formatAmount(value: number, currency: string) {
 }
 
 export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: AccountMonthlyBreakdownProps) {
-  // Excluir legado (backfill histórico) y cuentas sin movimiento en el año
+  // Excluir cuentas sin movimiento en el año
   const activeAccounts = accounts.filter((acc) => {
-    if (acc.type === "legacy") return false
     const nets = monthlyNets[acc.id]
     return nets && Object.values(nets).some((v) => v !== 0)
   })
@@ -403,7 +402,7 @@ export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: Account
                         className="inline-block h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: account.color }}
                       />
-                      <span className={cn("privacy-sensitive font-medium truncate max-w-[120px]", getAccountTypeBadgeStyle(account.type).replace(/bg-\S+/g, "").replace(/text-\S+/g, "text-foreground"))}>
+                      <span className={cn("privacy-sensitive font-medium truncate max-w-[120px]", ACCOUNT_TYPE_BADGE_CLASS.replace(/bg-\S+/g, "").replace(/text-\S+/g, "text-foreground"))}>
                         {account.name}
                       </span>
                       <span className="text-[10px] text-muted-foreground shrink-0">{account.currency}</span>

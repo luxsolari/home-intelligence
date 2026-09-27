@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import {
   BarChart3, CalendarClock, CreditCard, DollarSign, Inbox, Info,
   LayoutDashboard, LineChart, Receipt, Settings, Shield, Wallet,
-  Users, User, UserX, LogOut, UserCircle, MoreVertical, Menu, Clock, Lock, Settings2,
+  Users, User, LogOut, UserCircle, MoreVertical, Menu, Clock, Lock, Settings2,
 } from "lucide-react"
 import { HomeIntelligenceMark } from "@/components/identity"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { signOut, type Profile } from "@/features/people/profiles"
-import { setDataScope, setShowOrphanedRecords } from "@/features/settings/scope"
+import { setDataScope } from "@/features/settings/scope"
 import { APP_NAME, APP_VERSION } from "@/lib/changelog"
 import { isDemoMode } from "@/lib/demo"
 import type { AppEnvironment } from "@/lib/constants"
@@ -50,7 +50,6 @@ interface SidebarProps {
   profile: Profile
   scope: DataScope
   env: AppEnvironment
-  showOrphaned: boolean
   /** The household's own name. Null until first-run setup has written it. */
   householdName: string | null
 }
@@ -143,7 +142,6 @@ export function SidebarNavigation({
   profile,
   scope,
   env,
-  showOrphaned,
   householdName,
   onNavigate,
 }: SidebarNavigationProps) {
@@ -178,11 +176,6 @@ export function SidebarNavigation({
 
         <div className="border-t border-border dark:border-border/55">
           <DataScopeToggle initialScope={scope} />
-          {profile.role === "admin" && scope === "mine" && (
-            <div className="px-3 pb-3">
-              <OrphanedScopeToggle initialShow={showOrphaned} />
-            </div>
-          )}
         </div>
 
         <nav className="border-t border-border py-4 dark:border-border/55" aria-label="Cuenta y administración">
@@ -288,44 +281,6 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
         </Button>
       </div>
     </div>
-  )
-}
-
-interface OrphanedScopeToggleProps {
-  initialShow: boolean
-}
-
-export function OrphanedScopeToggle({ initialShow }: OrphanedScopeToggleProps) {
-  const router = useRouter()
-  const [isPending, startTransition] = useTransition()
-  const [show, setShow] = useState(initialShow)
-
-  const handleToggle = () => {
-    if (isPending) return
-    const next = !show
-    setShow(next) // optimistic update
-    startTransition(async () => {
-      await setShowOrphanedRecords(next)
-      router.refresh()
-    })
-  }
-
-  return (
-    <Button unstyled pending={isPending}
-      type="button"
-      onClick={handleToggle}
-      disabled={isPending}
-      className={cn(
-        "flex w-full items-center gap-2 border-l-2 px-3 py-2 text-xs font-medium transition-colors",
-        show
-          ? "border-primary bg-primary/10 text-primary"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-        isPending && "opacity-60",
-      )}
-    >
-      <UserX className="h-3.5 w-3.5 shrink-0" />
-      {show ? "Incl. usuarios eliminados" : "Excl. usuarios eliminados"}
-    </Button>
   )
 }
 
