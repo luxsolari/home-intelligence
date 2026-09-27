@@ -44,61 +44,39 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 
 ```mermaid
 flowchart TB
-    browser["Navegador"] --> proxy["proxy.ts · sesión"]
-    proxy --> route["app/ · ruta y layout"]
-    route --> ui["features/área/ui · pantalla y clics"]
-    ui --> operations["features/área/ o app/api/ · operaciones del servidor"]
-    route --> operations
-    operations --> client["lib/supabase/ · acceso a datos"]
-    client --> db["Supabase · RLS, RPC y tablas"]
-    operations -.-> rules["Reglas de la función + lib/ compartida"]
+    browser["Abrís una página o hacés clic"] --> proxy["Si hace falta, se renueva tu sesión<br/>proxy.ts"]
+    proxy --> page["Se elige la página y se comprueba el acceso<br/>app/"]
+    page --> screen["Ves datos o completás un formulario<br/>features/*/ui"]
+    page --> work["El servidor busca o guarda datos<br/>features/ o app/api/"]
+    screen --> work
+    work --> database["La base aplica permisos y responde<br/>Supabase"]
 ```
 
-Al abrir una página, `app/` comprueba el acceso y carga datos en el servidor.
-`features/` reúne por función sus controles, operaciones y pruebas; cada ruta
-importa su función. `components/` y `lib/` guardan piezas compartidas, incluida
-la interfaz básica y los clientes Supabase. Las carpetas no otorgan permisos:
-las acciones y las políticas RLS siguen aplicándolos. Por ejemplo,
-`/activos` entra por `app/(dashboard)/activos/page.tsx`, usa la interfaz de
-`features/investments/ui/` y sus operaciones en `features/investments/actions/`.
-`supabase/migrations/` define la base para instalaciones nuevas; `scripts/`
-contiene herramientas de desarrollo y demo.
+Al abrir una página, `app/` pide los datos al servidor. Un formulario llama a
+la operación de su área cuando guardás un cambio. `lib/supabase/` conecta esas
+operaciones con la base. Por ejemplo, `/activos` entra por
+`app/(dashboard)/activos/page.tsx` y sigue en `features/investments/`.
 
-### Flujo entre módulos
+### Qué hace cada área
 
-Cada ruta sigue la rama que necesita; los números muestran el orden de lectura,
-no una secuencia obligatoria para todas las acciones. Las flechas punteadas
-indican una solicitud de aprobación.
+- **Personas y Configuración:** `features/people` gestiona el acceso;
+  `features/settings` guarda preferencias y permisos de edición.
+- **Cuentas y Transacciones:** `features/accounts` describe dónde está el dinero;
+  `features/transactions` registra ingresos, gastos y transferencias.
+  `features/balances` muestra los resultados por período y
+  `features/projections` los movimientos previstos.
+- **Cotizaciones y Activos:** `features/market` obtiene precios y tipos de cambio;
+  `features/investments` los usa para mostrar carteras y posiciones.
+- **Suscripciones:** `features/subscriptions` registra pagos periódicos y
+  vencimientos.
+- **Solicitudes:** `features/requests` lleva los cambios que necesitan
+  aprobación.
+- **Resumen:** `features/dashboard` reúne datos de las áreas anteriores.
 
-```mermaid
-flowchart TB
-    access["1 · people → settings<br/>perfil, zona, alcance y permisos de edición"]
-    ledger["2A · accounts → transactions<br/>cuentas y movimientos"]
-    recurring["2B · subscriptions<br/>renovaciones"]
-    portfolio["2C · market → investments<br/>precios y carteras"]
-    balances["3A · balances<br/>cierres"]
-    projections["3B · projections<br/>futuro"]
-    requests["3C · requests<br/>aprobaciones"]
-    dashboard["4 · dashboard<br/>resumen"]
-
-    access --> ledger
-    access --> recurring
-    access --> portfolio
-    ledger --> balances
-    ledger --> projections
-    ledger -.-> requests
-    recurring -.-> requests
-    portfolio -.-> requests
-    ledger --> dashboard
-    projections --> dashboard
-    recurring --> dashboard
-    portfolio --> dashboard
-    requests --> dashboard
-```
-
-`dashboard` reúne lecturas de varias áreas. `balances` es una vista propia,
-no un paso previo al resumen. Cada operación del servidor llega a Supabase por
-`lib/supabase/` y conserva sus controles de acceso.
+Las páginas de Administración usan Personas, Configuración y Solicitudes;
+`/about` muestra el historial de versiones. `components/` y `lib/` contienen
+piezas compartidas; `supabase/migrations/` define la base para instalaciones
+nuevas.
 
 `pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
 contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.
