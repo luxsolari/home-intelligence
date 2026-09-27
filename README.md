@@ -66,44 +66,39 @@ contiene herramientas de desarrollo y demo.
 
 ### Flujo entre módulos
 
-Cada ruta usa sólo la rama que necesita. `people` y `settings` dan identidad y
-contexto; las flechas continuas muestran datos o llamadas entre funciones.
-Las punteadas llegan a `requests` sólo cuando un cambio necesita aprobación.
+Cada ruta sigue la rama que necesita; los números muestran el orden de lectura,
+no una secuencia obligatoria para todas las acciones. Las flechas punteadas
+indican una solicitud de aprobación.
 
 ```mermaid
 flowchart TB
-    people["people<br/>identidad"] --> settings["settings<br/>zona, alcance y permisos de edición"]
-    settings --> accounts["accounts<br/>cuentas"]
-    settings --> subscriptions["subscriptions<br/>renovaciones"]
-    settings --> market["market<br/>cotizaciones"]
-    settings --> investments["investments<br/>carteras"]
+    access["1 · people → settings<br/>perfil, zona, alcance y permisos de edición"]
+    ledger["2A · accounts → transactions<br/>cuentas y movimientos"]
+    recurring["2B · subscriptions<br/>renovaciones"]
+    portfolio["2C · market → investments<br/>precios y carteras"]
+    balances["3A · balances<br/>cierres"]
+    projections["3B · projections<br/>futuro"]
+    requests["3C · requests<br/>aprobaciones"]
+    dashboard["4 · dashboard<br/>resumen"]
 
-    accounts --> transactions["transactions<br/>movimientos"]
-    accounts --> balances["balances<br/>cierres"]
-    transactions --> balances
-    accounts --> projections["projections<br/>futuro"]
-    transactions --> projections
-    market --> investments
-    market --> subscriptions
-    investments -->|correcciones| transactions
-
-    accounts -.-> requests["requests<br/>aprobaciones"]
-    transactions -.-> requests
-    subscriptions -.-> requests
-    investments -.-> requests
-
-    accounts --> dashboard["dashboard<br/>resumen"]
-    transactions --> dashboard
+    access --> ledger
+    access --> recurring
+    access --> portfolio
+    ledger --> balances
+    ledger --> projections
+    ledger -.-> requests
+    recurring -.-> requests
+    portfolio -.-> requests
+    ledger --> dashboard
     projections --> dashboard
-    subscriptions --> dashboard
-    market --> dashboard
-    investments --> dashboard
+    recurring --> dashboard
+    portfolio --> dashboard
     requests --> dashboard
 ```
 
-`dashboard` consulta varias funciones para resumirlas. `balances` y
-`projections` son vistas derivadas; cada operación del servidor llega a
-Supabase por `lib/supabase/` y conserva sus controles de acceso.
+`dashboard` reúne lecturas de varias áreas. `balances` es una vista propia,
+no un paso previo al resumen. Cada operación del servidor llega a Supabase por
+`lib/supabase/` y conserva sus controles de acceso.
 
 `pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
 contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.
