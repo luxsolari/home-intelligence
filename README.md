@@ -64,16 +64,16 @@ con la base. Por ejemplo, `/activos` entra por
 
 ```mermaid
 flowchart TB
-    access["Personas y Configuración<br/>perfil, zona horaria y permisos"]
-    ledger["Cuentas y Transacciones<br/>cuentas y movimientos"]
-    recurring["Suscripciones<br/>costos y vencimientos"]
-    market["Cotizaciones<br/>tipos de cambio y precios"]
-    assets["Activos<br/>carteras y posiciones"]
-    balances["Balances<br/>resultados por período"]
-    projections["Proyecciones<br/>movimientos previstos"]
-    requests["Solicitudes<br/>ediciones y bajas pendientes"]
-    admin["Administración<br/>aprueba o rechaza"]
-    dashboard["Resumen<br/>lecturas de varias áreas"]
+    access["Personas y Configuración"]
+    ledger["Cuentas y Transacciones"]
+    recurring["Suscripciones"]
+    market["Cotizaciones"]
+    assets["Activos"]
+    balances["Balances"]
+    projections["Proyecciones"]
+    requests["Solicitudes"]
+    admin["Administración"]
+    dashboard["Resumen"]
 
     access --> ledger
     access --> recurring
@@ -92,11 +92,10 @@ flowchart TB
     requests --> admin
 ```
 
-Las flechas continuas muestran qué área usa datos o contexto de otra; las
-punteadas muestran cambios que pueden requerir aprobación. `Resumen` combina
-lecturas, mientras que `Balances` tiene su propia pantalla. Este mapa reúne
-relaciones entre áreas, no los pasos de una única acción. `/about` muestra el
-historial de versiones y queda fuera del flujo financiero.
+Las flechas continuas muestran qué área usa datos o contexto de otra. Las
+punteadas llevan cambios a `Solicitudes`, donde `Administración` los revisa.
+`Resumen` combina lecturas; `Balances` tiene su propia pantalla. `/about`
+muestra el historial de versiones y queda fuera del flujo financiero.
 
 ### Qué hace cada área
 
