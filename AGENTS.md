@@ -29,12 +29,19 @@ State a plan before changes spanning more than three files or the schema.
 
 ## Code map and invariants
 
-- `app/` holds Next.js App Router routes and layouts; `components/` holds UI;
-  `lib/actions/` holds authenticated server operations; `lib/` holds financial,
-  date, and permission rules; `supabase/migrations/` holds the consolidated
-  schema baseline and later SQL changes.
-  Server Components are the default. Keep client boundaries for browser state
-  and events. Do not rewrite an applied migration.
+- `app/` holds Next.js URLs, layouts, and HTTP route handlers.
+  `features/<domain>/` owns that function's UI, server operations, and focused
+  rules/tests. `components/` and `lib/` retain shared shell, UI primitives,
+  money/date/permission rules, and Supabase clients. The folder is ownership,
+  not authorization: every action and route still checks access, and RLS remains
+  authoritative. `supabase/migrations/` holds the consolidated schema and later
+  SQL. Server Components are the default; keep client boundaries for browser
+  state and events. Do not rewrite an applied migration.
+- Household-wide and per-member feature access are **planned, not shipped**.
+  The feature folder move does not grant or deny access. Any later gate must
+  cover navigation, routes, server operations, HTTP endpoints, and jobs while
+  preserving RLS and existing resource permissions; see the private architecture
+  guide for dependencies and open decisions.
 - `proxy.ts` refreshes session cookies. The dashboard and admin layouts enforce
   access. Keep authorization checks in Server Actions and mutating HTTP routes.
 - Use the cookie-aware `lib/supabase/server.ts` client by default. The admin

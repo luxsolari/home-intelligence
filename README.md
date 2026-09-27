@@ -46,19 +46,23 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 flowchart TB
     browser["Navegador"] --> proxy["proxy.ts · sesión"]
     proxy --> route["app/ · ruta y layout"]
-    route --> ui["components/ · pantalla y clics"]
-    ui --> operations["lib/actions/ o app/api/ · servidor"]
+    route --> ui["features/área/ui · pantalla y clics"]
+    ui --> operations["features/área/ o app/api/ · operaciones del servidor"]
     route --> operations
     operations --> client["lib/supabase/ · acceso a datos"]
     client --> db["Supabase · RLS, RPC y tablas"]
-    operations -.-> rules["lib/ · reglas puras"]
+    operations -.-> rules["Reglas de la función + lib/ compartida"]
 ```
 
 Al abrir una página, `app/` comprueba el acceso y carga datos en el servidor.
-Después, los controles de `components/` envían las interacciones a acciones o
-endpoints del servidor. `components/ui/` contiene los controles visuales
-compartidos; `supabase/migrations/` define la base para instalaciones nuevas;
-`scripts/` contiene las herramientas necesarias para desarrollo y demo.
+`features/` reúne por función sus controles, operaciones y pruebas; cada ruta
+importa su función. `components/` y `lib/` guardan piezas compartidas, incluida
+la interfaz básica y los clientes Supabase. Las carpetas no otorgan permisos:
+las acciones y las políticas RLS siguen aplicándolos. Por ejemplo,
+`/activos` entra por `app/(dashboard)/activos/page.tsx`, usa la interfaz de
+`features/investments/ui/` y sus operaciones en `features/investments/actions/`.
+`supabase/migrations/` define la base para instalaciones nuevas; `scripts/`
+contiene herramientas de desarrollo y demo.
 
 `pnpm typecheck` comprueba TypeScript; `pnpm lint` ejecuta ESLint y el
 contrato de fechas; `pnpm test` ejecuta Vitest; `pnpm build` compila la app.

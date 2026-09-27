@@ -1,7 +1,7 @@
-import { getSetting, getSettingsMap, getDataStats, getGlobalSetting } from "@/lib/actions/settings"
+import { getSetting, getSettingsMap, getDataStats, getGlobalSetting } from "@/features/settings/actions"
 import { HOUSEHOLD_NAME_KEY, TIMEZONE_KEY } from "@/lib/constants"
-import { getLargeAmountAvgsByWindow } from "@/lib/actions/transaction-reports"
-import { SettingsSistema } from "@/components/admin/settings-sistema"
+import { getLargeAmountAvgsByWindow } from "@/features/transactions/reports"
+import { SettingsSistema } from "@/features/settings/ui/settings-sistema"
 
 export default async function SistemaPage() {
   const [interval, settings, stats, avgsByWindow, householdName, householdTimezone] = await Promise.all([

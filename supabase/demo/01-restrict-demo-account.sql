@@ -104,7 +104,7 @@ CREATE POLICY avatars_delete_own ON storage.objects
 -- else, permanently, until someone resets them by hand.
 --
 -- WHY THIS IS A TRIGGER AND NOT APPLICATION CODE. Refusing in the server action
--- is worth doing for the error message, and lib/actions/profiles.ts does it, but
+-- is worth doing for the error message, and features/people/profiles.ts does it, but
 -- it does not bind: a visitor who signs in holds a JWT, and GoTrue's
 -- `PUT /auth/v1/user` with the publishable key changes the password without this
 -- application being involved at all. Every path -- the form, the direct call,

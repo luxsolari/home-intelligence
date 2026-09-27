@@ -6,7 +6,7 @@ import type { AccountType } from "@/lib/types"
 // created_by keeps pointing at the departed member (TD-001). The placeholder
 // still owns rows orphaned BEFORE that change, whose original created_by was
 // overwritten in place and cannot be recovered, so it stays — and the admin
-// "mine" scope filters in lib/actions/transactions.ts still include it so
+// "mine" scope filters in features/transactions/actions.ts still include it so
 // those rows remain visible.
 export const DELETED_USER_PLACEHOLDER_ID = "00000000-0000-0000-0000-000000000001"
 

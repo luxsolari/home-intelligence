@@ -17,8 +17,8 @@ import {
   parseDateOnlyToLocalDate,
   toDateOnlyStringFromDate,
   toTimeHHmmFromDate,
-} from "./date-utils"
-import { COMMON_TIMEZONES } from "./constants"
+} from "@/lib/date-utils"
+import { COMMON_TIMEZONES } from "@/lib/constants"
 
 describe("date-utils", () => {
   it("detects valid date-only strings", () => {

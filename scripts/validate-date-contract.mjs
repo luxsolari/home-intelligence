@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 
 const ROOT = process.cwd()
-const TARGET_DIRS = ["app", "components", "lib"]
+const TARGET_DIRS = ["app", "components", "features", "lib"]
 const ALLOWED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs"])
 const IGNORE_SEGMENTS = new Set(["node_modules", ".next", "dist", "build"])
 

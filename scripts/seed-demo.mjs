@@ -704,7 +704,7 @@ async function main() {
   // The demo's permission defaults. Global rows (user_id null) so they apply to
   // whoever is signed in, and so a re-seed cannot leave a stale per-user grant
   // behind. Categories are blocked rather than allowed: they are admin-managed
-  // taxonomy, lib/actions/categories.ts still routes deletions through the admin
+  // taxonomy, features/transactions/categories.ts still routes deletions through the admin
   // client (which a demo deployment has no key for), and a visitor clearing the
   // taxonomy would spoil the demo until the next reset.
   if (demo) {

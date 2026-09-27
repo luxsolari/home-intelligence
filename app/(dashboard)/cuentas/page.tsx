@@ -1,11 +1,11 @@
 import { Header } from "@/components/layout/header"
-import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getCurrentProfile } from "@/lib/actions/profiles"
-import { AccountForm } from "@/components/cuentas/account-form"
-import { AccountsList } from "@/components/cuentas/accounts-list"
+import { getAccountsWithBalances } from "@/features/accounts/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
+import { AccountForm } from "@/features/accounts/ui/account-form"
+import { AccountsList } from "@/features/accounts/ui/accounts-list"
 import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { getLatestExchangeRates } from "@/lib/actions/market-data"
+import { getLatestExchangeRates } from "@/features/market/market-data"
 
 export default async function CuentasPage() {
   const [result, profile, exchangeRatesResult] = await Promise.all([

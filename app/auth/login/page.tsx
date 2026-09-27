@@ -5,10 +5,10 @@ import { ThemeToggle } from "@/components/providers/preferences"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/choice-controls"
-import { isOnboardingComplete } from "@/lib/actions/registration"
+import { isOnboardingComplete } from "@/features/people/registration"
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo"
 import { APP_VERSION } from "@/lib/changelog"
-import { login } from "./actions"
+import { login } from "@/features/people/login"
 
 export default async function LoginPage() {
   const onboardingComplete = await isOnboardingComplete()

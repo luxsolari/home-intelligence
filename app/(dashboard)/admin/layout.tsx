@@ -1,5 +1,5 @@
 import type React from "react"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getCurrentProfile } from "@/features/people/profiles"
 import { redirect } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { AdminNav } from "@/components/layout/sidebar"

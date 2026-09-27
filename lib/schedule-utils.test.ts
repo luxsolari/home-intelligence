@@ -3,8 +3,8 @@ import {
   arsToUsd, buildSubscriptionProjection, toMonthlyCost,
   getMilestoneProximity, prepareMilestones, sortMilestones, withinWindow,
   type Milestone,
-} from "./schedule-utils"
-import type { Subscription } from "./types"
+} from "@/lib/schedule-utils"
+import type { Subscription } from "@/lib/types"
 
 function makeSubscription(overrides: Partial<Subscription>): Subscription {
   return {

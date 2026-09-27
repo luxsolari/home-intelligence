@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
-import { getAllProfiles, getCurrentProfile } from "@/lib/actions/profiles"
-import { listInvites } from "@/lib/actions/registration"
-import { UsersManagement } from "@/components/admin/users-management"
+import { getAllProfiles, getCurrentProfile } from "@/features/people/profiles"
+import { listInvites } from "@/features/people/registration"
+import { UsersManagement } from "@/features/people/ui/users-management"
 
 export default async function UsuariosAdminPage() {
   const [profiles, currentProfile, invitesResult] = await Promise.all([

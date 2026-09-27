@@ -1,15 +1,15 @@
 import { Suspense } from "react"
 import { Header } from "@/components/layout/header"
-import { getProjectedTransactions } from "@/lib/actions/projected-transactions"
-import { getCategories } from "@/lib/actions/categories"
-import { getAccounts } from "@/lib/actions/accounts"
-import { getLatestExchangeRates } from "@/lib/actions/market-data"
-import { getHouseholdTimezone } from "@/lib/actions/settings"
+import { getProjectedTransactions } from "@/features/projections/actions"
+import { getCategories } from "@/features/transactions/categories"
+import { getAccounts } from "@/features/accounts/actions"
+import { getLatestExchangeRates } from "@/features/market/market-data"
+import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
-import { computeProjectedKpis } from "@/lib/projections"
+import { computeProjectedKpis } from "@/features/projections/rules"
 import type { Account, Transaction } from "@/lib/types"
-import { ProjectedTransactionsTable } from "@/components/proyecciones/projection-screen"
-import { ProjectedMonthSelector, ProjectedTransactionFormButton } from "@/components/proyecciones/projection-screen"
+import { ProjectedTransactionsTable } from "@/features/projections/ui/projection-screen"
+import { ProjectedMonthSelector, ProjectedTransactionFormButton } from "@/features/projections/ui/projection-screen"
 
 interface ProjectedKpiCardsProps {
   transactions: Transaction[]

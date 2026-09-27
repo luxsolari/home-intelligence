@@ -5,8 +5,8 @@ import {
   getGlobalBalanceFactor, canConvertAccountType, getAccountTypeDefaults,
   matchesRequiredAccountType, matchesTransferCounterparty, computeNetBalance,
   computeRunningBalances,
-} from "./account-balance-utils"
-import type { Account } from "./types"
+} from "@/lib/account-balance-utils"
+import type { Account } from "@/lib/types"
 
 function account(overrides: Partial<Account>): Account {
   return {

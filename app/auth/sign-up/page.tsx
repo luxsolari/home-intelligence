@@ -6,9 +6,9 @@ import { ThemeToggle } from "@/components/providers/preferences"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/text-fields"
 import { Label } from "@/components/ui/choice-controls"
-import { isOnboardingComplete } from "@/lib/actions/registration"
+import { isOnboardingComplete } from "@/features/people/registration"
 import { APP_VERSION } from "@/lib/changelog"
-import { signup } from "./actions"
+import { signup } from "@/features/people/signup"
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: "El código de invitación no es válido.",

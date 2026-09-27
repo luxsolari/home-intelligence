@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/providers/preferences"
 import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { dismissRequestNotification, type AppNotification } from "@/lib/actions/attention"
+import { dismissRequestNotification, type AppNotification } from "@/features/dashboard/attention"
 import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())

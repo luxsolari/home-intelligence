@@ -3,7 +3,7 @@ import {
   calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd,
   calculateEffectiveRates, recalculateCurrencyAmounts, updateCurrencyAmountFromDraft,
   type CurrencyAmounts, type CurrencyPins,
-} from "./money-utils"
+} from "@/lib/money-utils"
 
 describe("net worth", () => {
   it("refuses to convert ARS when no valid exchange rate is available", () => {

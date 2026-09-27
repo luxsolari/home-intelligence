@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest"
-import { getAppEnvironment } from "./constants"
+import { getAppEnvironment } from "@/lib/constants"
 
 describe("getAppEnvironment", () => {
   const original = process.env.VERCEL_ENV

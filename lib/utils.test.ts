@@ -5,7 +5,7 @@ import {
   getSeverityBadgeStyle,
   getSubscriptionStatusStyle,
   getTransactionTypeBadgeStyle,
-} from "./utils"
+} from "@/lib/utils"
 
 describe("getTransactionTypeBadgeStyle", () => {
   it.each([

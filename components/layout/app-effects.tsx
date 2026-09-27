@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/lib/toast"
-import { getAppVersion } from "@/lib/actions/settings"
+import { getAppVersion } from "@/features/settings/actions"
 import darkBackdrop from "@/public/images/dashboard-financial-editorial-bg-lux-dark.webp"
 import lightBackdrop from "@/public/images/dashboard-financial-editorial-bg-lux-light.webp"
 

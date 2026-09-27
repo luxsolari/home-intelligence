@@ -21,8 +21,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { signOut, type Profile } from "@/lib/actions/profiles"
-import { setDataScope, setShowOrphanedRecords } from "@/lib/actions/data-scope"
+import { signOut, type Profile } from "@/features/people/profiles"
+import { setDataScope, setShowOrphanedRecords } from "@/features/settings/scope"
 import { APP_NAME, APP_VERSION } from "@/lib/changelog"
 import { isDemoMode } from "@/lib/demo"
 import type { AppEnvironment } from "@/lib/constants"

@@ -1,6 +1,6 @@
 import { Header } from "@/components/layout/header"
-import { getMyRequests } from "@/lib/actions/solicitudes"
-import { MyRequests } from "@/components/solicitudes/my-requests"
+import { getMyRequests } from "@/features/requests/queries"
+import { MyRequests } from "@/features/requests/ui/my-requests"
 
 export default async function SolicitudesPage() {
   const result = await getMyRequests()

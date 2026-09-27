@@ -1,23 +1,23 @@
 import { Header } from "@/components/layout/header"
 import { Card } from "@/components/ui/display"
 import { DashboardRetryButton } from "@/components/layout/app-effects"
-import { KPICards } from "@/components/dashboard/kpi-cards"
-import { ExchangeRatesPanel } from "@/components/dashboard/exchange-rates-panel"
-import { RecentTransactions } from "@/components/dashboard/transaction-panels"
-import { TopTransactions } from "@/components/dashboard/transaction-panels"
-import { BalanceSummary, UpcomingMilestones, AccountsSummaryWidget } from "@/components/dashboard/overview-widgets"
-import { NetWorthCard } from "@/components/dashboard/financial-cards"
-import { CryptoPricesPanel } from "@/components/cotizaciones/crypto-prices-panel"
+import { KPICards } from "@/features/dashboard/ui/kpi-cards"
+import { ExchangeRatesPanel } from "@/features/dashboard/ui/exchange-rates-panel"
+import { RecentTransactions } from "@/features/dashboard/ui/transaction-panels"
+import { TopTransactions } from "@/features/dashboard/ui/transaction-panels"
+import { BalanceSummary, UpcomingMilestones, AccountsSummaryWidget } from "@/features/dashboard/ui/overview-widgets"
+import { NetWorthCard } from "@/features/dashboard/ui/financial-cards"
+import { CryptoPricesPanel } from "@/features/market/ui/crypto-prices-panel"
 import { AutoSyncOnLoad } from "@/components/layout/app-effects"
 import { isDemoMode } from "@/lib/demo"
-import { getTopTransactionsByAmount, getTransactions } from "@/lib/actions/transaction-queries"
-import { getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/lib/actions/transaction-reports"
-import { getExchangeRateHistory, getLatestExchangeRates } from "@/lib/actions/market-data"
-import { getCryptoPriceHistory } from "@/lib/actions/crypto-prices"
-import { getInvestmentOverview } from "@/lib/actions/investment-portfolio"
-import { getUpcomingMilestones } from "@/lib/actions/attention"
-import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getSetting } from "@/lib/actions/settings"
+import { getTopTransactionsByAmount, getTransactions } from "@/features/transactions/queries"
+import { getMonthlyTotals, getYearlyTotals, getCumulativeBalance } from "@/features/transactions/reports"
+import { getExchangeRateHistory, getLatestExchangeRates } from "@/features/market/market-data"
+import { getCryptoPriceHistory } from "@/features/market/crypto-prices"
+import { getInvestmentOverview } from "@/features/investments/actions/portfolio"
+import { getUpcomingMilestones } from "@/features/dashboard/attention"
+import { getAccountsWithBalances } from "@/features/accounts/actions"
+import { getSetting } from "@/features/settings/actions"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
 import {
   calculateExpenseRate,
@@ -29,7 +29,7 @@ import {
   resolveIncomeProjectedValue,
   resolveProjectionModel,
   resolveProjectionSensitivity,
-} from "@/lib/projections"
+} from "@/features/projections/rules"
 import {
   DEFAULT_TIMEZONE,
   formatDateTimeInTZ,
@@ -44,7 +44,7 @@ import {
   fetchProviderCryptoSparklines,
   fetchProviderExchangeSparklines,
   getLatestCryptoSnapshot,
-} from "@/lib/dashboard-price-series"
+} from "@/features/market/dashboard-price-series"
 
 const CRYPTO_COLORS: Record<string, string> = {
   bitcoin: "#F7931A",
