@@ -107,7 +107,7 @@ El historial público de versiones se ve en `/about`.
 
 ## Contribuir
 
-Las ramas de trabajo salen de `develop`; `main` publica el hogar y la demo.
+Las ramas de trabajo salen de `develop`; `main` se reserva para releases.
 Los PR apuntan a `develop` y requieren revisión. Los commits usan Conventional
 Commits. Consultá [AGENTS.md](AGENTS.md) para las invariantes de seguridad,
 permisos, dinero y fechas antes de cambiar esos flujos.
