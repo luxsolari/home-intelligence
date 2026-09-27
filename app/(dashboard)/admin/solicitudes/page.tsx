@@ -1,7 +1,5 @@
-import { getPendingDeletions } from "@/lib/actions/pending-deletions"
-import { getPendingEdits } from "@/lib/actions/pending-edits"
-import { PendingRequests } from "@/components/admin/pending-requests"
-import { PendingEditsSection } from "@/components/admin/pending-edits-section"
+import { getPendingDeletions, getPendingEdits } from "@/features/requests/actions"
+import { PendingEditsSection, PendingRequests } from "@/features/requests/ui/requests"
 
 export default async function SolicitudesPage() {
   const [deletionsResult, editsResult] = await Promise.all([

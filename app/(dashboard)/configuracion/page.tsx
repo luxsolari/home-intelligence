@@ -1,8 +1,8 @@
-import { Header } from "@/components/layout/header"
-import { getSettingsMap } from "@/lib/actions/settings"
-import { getAllCategories, getCategoryUsageCounts } from "@/lib/actions/categories"
-import { getAllProfiles, getCurrentProfile } from "@/lib/actions/profiles"
-import { SettingsClient } from "./settings-client"
+import { Header } from "@/components/layout/navigation"
+import { getSettingsMap } from "@/features/settings/actions"
+import { getAllCategories, getCategoryUsageCounts } from "@/features/transactions/categories"
+import { getAllProfiles, getCurrentProfile } from "@/features/people/profiles"
+import { SettingsClient } from "@/features/settings/ui/settings-client"
 
 export default async function ConfiguracionPage() {
   const [settings, categories, usageCounts, profiles, currentProfile] = await Promise.all([

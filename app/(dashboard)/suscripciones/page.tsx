@@ -1,16 +1,13 @@
-import { Header } from "@/components/layout/header"
-import { getSubscriptions, getSubscriptionCategories } from "@/lib/actions/subscriptions"
-import { getCurrentProfile } from "@/lib/actions/profiles"
-import { getSetting, getHouseholdTimezone } from "@/lib/actions/settings"
-import { getDatePartsInTZ } from "@/lib/date-utils"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
-import { SubscriptionForm } from "@/components/suscripciones/subscription-form"
-import { SubscriptionsList } from "@/components/suscripciones/subscriptions-list"
-import { MonthlyCommitmentCard } from "@/components/suscripciones/monthly-commitment-card"
-import { SubscriptionProjectionChart } from "@/components/suscripciones/subscription-projection-chart"
-import { Card } from "@/components/ui/card"
+import { Header } from "@/components/layout/navigation"
+import { getSubscriptions, getSubscriptionCategories } from "@/features/subscriptions/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
+import { getSetting, getHouseholdTimezone } from "@/features/settings/actions"
+import { getDatePartsInTZ, toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/date-utils"
+import { getLatestExchangeRates } from "@/features/market/actions"
+import { SubscriptionForm, SubscriptionProjectionChart } from "@/features/subscriptions/ui/subscription-form"
+import { SubscriptionsList } from "@/features/subscriptions/ui/subscriptions-list"
+import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { toMonthlyCost, buildSubscriptionProjection, arsToUsd } from "@/lib/subscription-utils"
 
 export default async function SuscripcionesPage() {
   const [result, categoriesResult, profile, alertDaysSetting, exchangeRatesResult] = await Promise.all([
@@ -44,24 +41,22 @@ export default async function SuscripcionesPage() {
 
   const activeSubs = subscriptions.filter((s) => s.status === "activo" || s.status === "en_prueba")
 
-  // Cotización tarjeta: las suscripciones en ARS son mayormente servicios extranjeros
-  // facturados por tarjeta de crédito, así que ese es el tipo de cambio real aplicado.
+  // ARS subscriptions often bill foreign services to a card; use the card rate.
   const tarjetaRate = exchangeRatesResult.success
     ? exchangeRatesResult.data.find((r) => r.rate_type === "usd_tarjeta")?.sell_rate ?? 0
     : 0
 
-  // Costo mensual estimado: solo activas y en_prueba (excluye free, gratis, inactivo, etc.)
+  // Estimated monthly cost includes only active and trial subscriptions.
   const estimatedMonthlyCost = activeSubs
     .filter((s) => s.period !== "free")
     .reduce((sum, s) => sum + toMonthlyCost(s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate), s.period), 0)
 
-  // Compromiso mensual real: solo suscripciones de facturación mensual
+  // Monthly commitment includes only monthly billing.
   const monthlyOnlyCost = activeSubs
     .filter((s) => s.period === "monthly")
     .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
-  // Suscripciones no-mensuales con vencimiento en el mes actual, resuelto en la
-  // zona del hogar y no en la del servidor. Ver TD-003.
+  // Resolve non-monthly renewals in the household timezone. See TD-003.
   const now = new Date()
   const timezone = await getHouseholdTimezone()
   const today = getDatePartsInTZ(now, timezone)
@@ -76,12 +71,13 @@ export default async function SuscripcionesPage() {
         const d = new Date(renewalValue)
         return d.getUTCFullYear() === currentYear && d.getUTCMonth() === currentMonth
       }
-      // YYYY-MM-DD: extraer partes directamente sin new Date()
+      // Read YYYY-MM-DD parts directly; do not parse as an instant.
       const parts = renewalValue.split("-")
       return parseInt(parts[0]) === currentYear && parseInt(parts[1]) - 1 === currentMonth
     })
     .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
 
+  const monthlyCommitmentCost = monthlyOnlyCost + annualsDueThisMonthCost
   const trialCount = subscriptions.filter((s) => s.status === "en_prueba").length
 
   const { data: projectionData, unprojectedCount } = buildSubscriptionProjection(activeSubs, now, tarjetaRate, timezone)
@@ -96,7 +92,18 @@ export default async function SuscripcionesPage() {
         <section aria-labelledby="suscripciones-compromiso" className="space-y-5">
           <h2 id="suscripciones-compromiso" className="tri-section-heading">01 — Compromiso mensual</h2>
           <div className="grid gap-4 md:grid-cols-3">
-          <MonthlyCommitmentCard monthlyOnlyCost={monthlyOnlyCost} annualsDueThisMonthCost={annualsDueThisMonthCost} />
+          <Card className="p-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Este mes</p>
+              <p className="privacy-sensitive font-mono text-2xl font-bold">
+                ${monthlyCommitmentCost.toFixed(2)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">USD/mes</span>
+              </p>
+              {annualsDueThisMonthCost > 0 && (
+                <p className="text-xs text-muted-foreground">incl. anuales con venc. este mes</p>
+              )}
+            </div>
+          </Card>
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Promedio mensual</p>

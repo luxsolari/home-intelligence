@@ -189,8 +189,8 @@
     @apply flex items-baseline gap-3 font-mono text-xs font-bold uppercase tracking-[0.2em];
   }
 
-  /* Encabezado de sección sin regla, para subsecciones dentro de una superficie
-     que ya tiene su propio borde. */
+  /* Section heading without a rule, for subsections inside a surface
+     that already has its own border. */
   .tri-subheading {
     @apply font-mono text-xs font-bold uppercase tracking-[0.2em] text-foreground;
   }

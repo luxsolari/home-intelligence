@@ -12,11 +12,44 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.37.0";
+export const APP_VERSION = "0.37.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.37.1",
+    date: "2026-09-27",
+    title: "Base Más Clara",
+    description:
+      "La aplicación simplifica su estructura y elimina estados duplicados sin cambiar los importes registrados.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Sincronización protegida",
+        description:
+          "La actualización de cotizaciones requiere una sesión válida antes de consultar o guardar precios.",
+      },
+      {
+        type: "improved",
+        title: "Permisos de la demo más claros",
+        description:
+          "La demo indica qué puede hacer la cuenta de integrante y cuál es de sólo lectura.",
+      },
+      {
+        type: "new",
+        title: "Suscripciones semanales",
+        description:
+          "El período semanal aparece entre las opciones de suscripción y usa el cálculo de vencimientos y costos existente.",
+      },
+      {
+        type: "removed",
+        title: "Accesos y controles antiguos",
+        description:
+          "Los balances se abren desde /balances. Se retiró el control de registros huérfanos, que no tenía datos asociados en el hogar ni en la demo.",
+      },
+    ],
+  },
   {
     version: "0.37.0",
     date: "2026-09-26",

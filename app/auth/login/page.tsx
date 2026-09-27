@@ -1,14 +1,11 @@
 import Link from "next/link"
 
-import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
-import { ThemeToggle } from "@/components/layout/theme-toggle"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
-import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo"
+import { HomeIntelligenceMark } from "@/components/ui/display"
+import { ThemeToggle } from "@/components/providers/preferences"
+import { Button, Input, Label } from "@/components/ui/form-basics"
+import { isOnboardingComplete, login } from "@/features/people/auth"
+import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/constants"
 import { APP_VERSION } from "@/lib/changelog"
-import { login } from "./actions"
 
 export default async function LoginPage() {
   const onboardingComplete = await isOnboardingComplete()

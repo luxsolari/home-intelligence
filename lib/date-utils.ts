@@ -1,11 +1,10 @@
+import type { Subscription } from "@/lib/types"
+
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/
 const DATE_ONLY_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})T/
 const HH_MM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/
 
-// Live here (not the "use client" provider modules) because Next.js
-// replaces every export of a "use client" file with a throwing stub when
-// imported into server code, so plain string constants needed by server
-// actions/components can't live there.
+// Server callers cannot import constants from a "use client" module.
 export const DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
 export const DEFAULT_TIME_FORMAT = "24h"
 
@@ -47,20 +46,8 @@ export function parseDateOnly(value: string): DateOnlyParts | null {
   return { year, month, day }
 }
 
-/**
- * Formats a Date's *runtime-local* calendar components as YYYY-MM-DD.
- *
- * Only valid as the inverse of parseDateOnlyToLocalDate — a round trip through
- * local-midnight, which is internally consistent and DST-safe (verified across
- * half-hour-offset zones). NEVER call it on `new Date()` or anything derived
- * from "now": on a UTC server that yields the UTC date, not the household's.
- * Use getDateOnlyInTZ(date, timezone) for that. See TD-002.
- */
+/** For local DateOnly round trips only; use getDateOnlyInTZ for "now" on servers. */
 export function toDateOnlyStringFromDate(date: Date): string {
-  // The inverse of parseDateOnlyToLocalDate: both ends use the same
-  // runtime-local frame, so the round trip never crosses a zone. Its only
-  // production caller is addDaysToDateOnly, covered by tests across
-  // half-hour-offset DST zones.
   // date-contract-allow: local round trip, never applied to "now".
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
@@ -111,16 +98,7 @@ export function getLocalTimeFromDateTime(value: string | null | undefined): stri
   return toTimeHHmmFromDate(parsed)
 }
 
-/**
- * Convert a naive local time (user-entered date + time in a specific IANA timezone)
- * to a correct UTC ISO string.
- *
- * Example: date="2026-03-06", time="11:30", tz="America/Argentina/Buenos_Aires"
- * → "2026-03-06T14:30:00.000Z"  (ART is UTC-3, so 11:30 ART = 14:30 UTC)
- *
- * Uses Intl.DateTimeFormat offset inference — no external dependencies.
- * Does one refinement pass to handle DST boundary edge cases.
- */
+/** Convert entered local date/time in an IANA zone to UTC; refine once for DST. */
 export function naiveLocalTimeToUTCISO(dateOnly: string, timeHHmm: string, ianaTimezone: string): string | null {
   const parsedDate = parseDateOnly(dateOnly)
   const normalizedTime = normalizeTimeHHmm(timeHHmm)
@@ -130,8 +108,6 @@ export function naiveLocalTimeToUTCISO(dateOnly: string, timeHHmm: string, ianaT
   const pad = (n: number) => String(n).padStart(2, "0")
   const naiveISO = `${parsedDate.year}-${pad(parsedDate.month)}-${pad(parsedDate.day)}T${pad(hours)}:${pad(minutes)}:00`
 
-  // Treat the naive local time as UTC temporarily so we can measure what the
-  // target timezone would actually display at that same clock reading.
   const naiveAsUTC = new Date(`${naiveISO}Z`)
   if (Number.isNaN(naiveAsUTC.getTime())) return null
 
@@ -148,27 +124,18 @@ export function naiveLocalTimeToUTCISO(dateOnly: string, timeHHmm: string, ianaT
     })
     const parts = fmt.formatToParts(refUTC)
     const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "0"
-    // Reconstruct an ISO string from the TZ-local parts and parse as UTC
     const localISO = `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`
     const formattedAsUTC = new Date(localISO)
     return Number.isNaN(formattedAsUTC.getTime()) ? 0 : refUTC.getTime() - formattedAsUTC.getTime()
   }
 
-  // First pass: approximate correct UTC
   const approx = new Date(naiveAsUTC.getTime() + getOffsetMs(naiveAsUTC))
-  // Refinement pass: handles DST transitions where offset changes at the boundary
+  // Recheck the offset at the candidate instant for DST boundaries.
   const result = new Date(naiveAsUTC.getTime() + getOffsetMs(approx))
   return result.toISOString()
 }
 
-/**
- * Format a datetime value in a specific IANA timezone using compact Spanish-AR notation.
- * Always timezone-deterministic (works identically on server and client).
- *
- * Examples (timezone = "America/Argentina/Buenos_Aires"):
- *   "2026-03-06T14:30:00Z" → "06 mar 2026 11:30"
- *   "2026-03-06T14:30:00Z" (includeYear=false) → "06 mar 11:30"
- */
+/** Format an instant in the selected IANA zone for Spanish-AR display. */
 export function formatDateTimeInTZ(
   input: Date | string | number,
   ianaTimezone: string,
@@ -176,9 +143,7 @@ export function formatDateTimeInTZ(
 ): string {
   const { includeYear = true, timeFormat = "24h" } = options
 
-  // Un valor date-only no denota un instante, así que no tiene hora que mostrar
-  // en ninguna zona. `new Date("YYYY-MM-DD")` lo leería como medianoche UTC y
-  // lo correría al día anterior en Buenos Aires, inventando además una hora.
+  // DateOnly has no time or timezone to convert.
   if (typeof input === "string" && isDateOnlyString(input)) {
     return formatDateOnlyCompactAR(input, { includeYear })
   }
@@ -208,7 +173,6 @@ export function formatDateTimeInTZ(
   const minute = get("minute")
   const dayPeriod = get("dayPeriod")
 
-  // Cleanup 24h bugs in some Intl implementations
   if (!use12h && hour === "24") hour = "00"
 
   const base = includeYear ? `${day} ${monthStr} ${year}` : `${day} ${monthStr}`
@@ -232,14 +196,7 @@ export function getDateOnlyInTZ(date: Date, ianaTimezone: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`
 }
 
-/**
- * Whether a string is a timezone Intl will accept.
- *
- * Intl throws RangeError on an unknown zone rather than returning a flag, so
- * probing is the only check available. Used at three boundaries: the first-run
- * schema, the generic settings writes, and getHouseholdTimezone's read. See
- * TD-004.
- */
+/** Intl rejects unknown IANA zones with RangeError. */
 export function isValidTimeZone(value: string): boolean {
   if (!value.trim()) return false
   try {
@@ -250,21 +207,12 @@ export function isValidTimeZone(value: string): boolean {
   }
 }
 
-/**
- * The calendar year, month and day of an instant in a given zone.
- *
- * `month` is 1-indexed, matching parseDateOnly and SQL, NOT Date#getMonth().
- *
- * Use this wherever server-side code needs "the current year" or "the current
- * month": reading them off a bare Date gives whatever zone the process runs in,
- * which is UTC on Vercel. See TD-003.
- */
+/** Calendar parts in an explicit zone; month is 1-indexed.
+ * Server callers must not derive today from the runtime zone. */
 export function getDatePartsInTZ(date: Date, ianaTimezone: string): DateOnlyParts {
   const dateOnly = getDateOnlyInTZ(date, ianaTimezone)
   const parts = parseDateOnly(dateOnly)
-  // Unreachable for a valid zone: Intl throws on a bad one, and a good one
-  // always yields a well-formed YYYY-MM-DD. Throwing rather than falling back
-  // is deliberate — a silent wrong date is the bug this helper exists to stop.
+  // A bad zone must fail rather than silently return a wrong date.
   if (!parts) throw new Error(`getDatePartsInTZ: could not parse ${dateOnly} for timezone ${ianaTimezone}`)
   return parts
 }
@@ -366,18 +314,8 @@ export function addDaysToDateOnly(value: string, days: number): string | null {
 }
 
 
-/**
- * Whole calendar days from today until a date-only value.
- *
- * `ianaTimezone` decides which day counts as "today". Server callers must pass
- * the household zone (TD-003); client callers can omit it, because there the
- * runtime zone is the viewer's own.
- *
- * The difference is taken between two UTC midnights, so it is always an exact
- * multiple of a day. The previous implementation subtracted two *local*
- * midnights, which are 23 or 25 hours apart across a DST transition and could
- * therefore land a day out in a DST-observing zone.
- */
+/** Count calendar days in the household zone on servers, viewer zone in clients.
+ * Compare UTC midnights so DST cannot make a day 23 or 25 hours long. */
 export function daysUntilDateOnly(
   targetDateOnly: string,
   now = new Date(),
@@ -388,12 +326,212 @@ export function daysUntilDateOnly(
 
   const today = ianaTimezone
     ? getDatePartsInTZ(now, ianaTimezone)
-    // No zone given: the runtime's calendar day, which is the right default in
-    // a client component and wrong on a server. Hence the parameter.
+    // No zone means the viewer's local day; server callers must pass one.
     : { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() }
 
   const msPerDay = 24 * 60 * 60 * 1000
   const targetUTC = Date.UTC(target.year, target.month - 1, target.day)
   const todayUTC = Date.UTC(today.year, today.month - 1, today.day)
   return Math.round((targetUTC - todayUTC) / msPerDay)
+}
+
+
+export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
+  weekly:    52 / 12,  // ~4.33
+  monthly:   1,
+  bimestral: 1 / 2,   // cada 2 meses → 0.5
+  quarterly: 1 / 3,
+  biannual:  1 / 6,
+  annual:    1 / 12,
+  bi_anual:  1 / 24,  // cada 24 meses → ~0.042
+  free:      0,
+}
+
+/** Unknown periods count as monthly. */
+export function toMonthlyCost(cost: number, period: string): number {
+  const multiplier = PERIOD_TO_MONTHLY_MULTIPLIER[period] ?? 1
+  return cost * multiplier
+}
+
+/** No valid tarjeta rate means no USD estimate. */
+export function arsToUsd(ars: number, tarjetaRate: number): number {
+  if (!Number.isFinite(tarjetaRate) || tarjetaRate <= 0) return 0
+  return ars / tarjetaRate
+}
+
+export interface ProjectionPoint {
+  label: string
+  year: number
+  month: number
+  base: number
+  spike: number
+  total: number
+}
+
+/** Twelve-month projection: monthly base plus renewal spikes.
+ * The explicit zone determines the starting month. */
+export function buildSubscriptionProjection(
+  activeSubs: Subscription[],
+  now: Date,
+  tarjetaRate: number,
+  ianaTimezone: string,
+): { data: ProjectionPoint[]; unprojectedCount: number } {
+  const parts = getDatePartsInTZ(now, ianaTimezone)
+  const currentYear = parts.year
+  const currentMonth = parts.month - 1 // getDatePartsInTZ is 1-indexed; Date is not
+
+  const baseMonthlyCost = activeSubs
+    .filter((s) => s.period === "monthly")
+    .reduce((sum, s) => sum + (s.cost_usd || arsToUsd(s.cost_ars, tarjetaRate)), 0)
+
+  const points: ProjectionPoint[] = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(currentYear, currentMonth + i, 1)
+    const label = new Intl.DateTimeFormat("es-AR", { month: "short" }).format(d).replace(".", "")
+    return { label, year: d.getFullYear(), month: d.getMonth(), base: baseMonthlyCost, spike: 0, total: baseMonthlyCost }
+  })
+
+  const windowStart = new Date(currentYear, currentMonth, 1)
+  const windowEnd = new Date(currentYear, currentMonth + 12, 1)
+
+  let unprojectedCount = 0
+
+  for (const sub of activeSubs) {
+    if (sub.period === "monthly" || sub.period === "free") continue
+
+    const renewalValue = sub.renewal_at || sub.renewal_date
+    if (!renewalValue) {
+      unprojectedCount++
+      continue
+    }
+
+    const cost = sub.cost_usd || arsToUsd(sub.cost_ars, tarjetaRate)
+
+    let ts: string
+    if (renewalValue.includes("T")) {
+      ts = renewalValue
+    } else {
+      const parts = renewalValue.split("-")
+      ts = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]), 12, 0, 0).toISOString()
+    }
+
+    let renewalDate = new Date(ts)
+
+    while (renewalDate < windowStart) {
+      ts = advancePeriod(ts, sub.period)
+      renewalDate = new Date(ts)
+    }
+
+    while (renewalDate < windowEnd) {
+      const idx = points.findIndex((p) => p.year === renewalDate.getFullYear() && p.month === renewalDate.getMonth())
+      if (idx >= 0) {
+        points[idx].spike += cost
+        points[idx].total += cost
+      }
+      ts = advancePeriod(ts, sub.period)
+      renewalDate = new Date(ts)
+    }
+  }
+
+  return { data: points, unprojectedCount }
+}
+
+/** Advance an ISO timestamp while preserving its billing day. */
+export function advancePeriod(isoTimestamp: string, period: string): string {
+  const date = new Date(isoTimestamp)
+
+  switch (period) {
+    case "weekly":
+      date.setDate(date.getDate() + 7)
+      break
+    case "monthly":
+      date.setMonth(date.getMonth() + 1)
+      break
+    case "bimestral":
+      date.setMonth(date.getMonth() + 2)
+      break
+    case "quarterly":
+      date.setMonth(date.getMonth() + 3)
+      break
+    case "biannual":
+      date.setMonth(date.getMonth() + 6)
+      break
+    case "annual":
+      date.setFullYear(date.getFullYear() + 1)
+      break
+    case "bi_anual":
+      date.setFullYear(date.getFullYear() + 2)
+      break
+    case "free":
+    default:
+      console.warn(`[subscription-utils] advancePeriod: unknown period "${period}", advancing 30 days`)
+      date.setDate(date.getDate() + 30)
+      break
+  }
+
+  return date.toISOString()
+}
+
+
+export type MilestoneKind = "subscription" | "scheduled" | "dual_investment" | "veraz"
+
+export interface Milestone {
+  id: string
+  kind: MilestoneKind
+  label: string
+  detail?: string
+  /** YYYY-MM-DD. */
+  date: string
+  amountArs?: number
+  amountUsd?: number
+  href?: string
+}
+
+
+export type MilestoneProximity = "overdue" | "today" | "week" | "later"
+
+export function getMilestoneProximity(date: string, today: string): MilestoneProximity {
+  const days = daysUntilDateOnly(normalizeDateOnly(date), toLocalNoon(today))
+  if (days === null) return "later"
+  if (days < 0) return "overdue"
+  if (days === 0) return "today"
+  if (days <= 7) return "week"
+  return "later"
+}
+
+/** Noon avoids local DST boundary shifts. */
+function toLocalNoon(dateOnly: string): Date {
+  const [year, month, day] = normalizeDateOnly(dateOnly).split("-").map(Number)
+  return new Date(year, month - 1, day, 12, 0, 0, 0)
+}
+
+
+export function sortMilestones(items: Milestone[]): Milestone[] {
+  return [...items].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1
+    if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1
+    return a.label.localeCompare(b.label, "es")
+  })
+}
+
+/** Include overdue milestones as well as those inside the window. */
+export function withinWindow(items: Milestone[], today: string, days: number): Milestone[] {
+  const now = toLocalNoon(today)
+  return items.filter((item) => {
+    const left = daysUntilDateOnly(normalizeDateOnly(item.date), now)
+    if (left === null) return false
+    return left <= days
+  })
+}
+
+
+export const DEFAULT_MILESTONE_WINDOW_DAYS = 45
+
+/** Filter before limiting so distant items cannot displace near ones. */
+export function prepareMilestones(
+  items: Milestone[],
+  today: string,
+  { days = DEFAULT_MILESTONE_WINDOW_DAYS, limit }: { days?: number; limit?: number } = {},
+): Milestone[] {
+  const ordered = sortMilestones(withinWindow(items, today, days))
+  return limit === undefined ? ordered : ordered.slice(0, limit)
 }

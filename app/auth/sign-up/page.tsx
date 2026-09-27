@@ -1,14 +1,11 @@
 import { redirect } from "next/navigation"
 import Link from "next/link"
 
-import { HomeIntelligenceMark } from "@/components/brand/home-intelligence-mark"
-import { ThemeToggle } from "@/components/layout/theme-toggle"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { isOnboardingComplete } from "@/lib/actions/user-count"
+import { HomeIntelligenceMark } from "@/components/ui/display"
+import { ThemeToggle } from "@/components/providers/preferences"
+import { Button, Input, Label } from "@/components/ui/form-basics"
+import { isOnboardingComplete, signup } from "@/features/people/auth"
 import { APP_VERSION } from "@/lib/changelog"
-import { signup } from "./actions"
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: "El código de invitación no es válido.",

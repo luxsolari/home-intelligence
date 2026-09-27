@@ -2,16 +2,20 @@ import type React from "react"
 import type { Metadata } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
-import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/toaster"
-import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import { ButtonFeedback } from "@/components/ui/button-feedback"
+import { ThemeProvider } from "@/components/providers/preferences"
+import { Toaster as SonnerToaster } from "@/lib/toast"
+import { ButtonFeedback } from "@/components/ui/form-basics"
 import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"
-import { VersionChecker } from "@/components/layout/version-checker"
-import { SiteBackdrop } from "@/components/layout/site-backdrop"
+import { VersionChecker, SiteBackdrop } from "@/components/layout/app-effects"
 import { APP_VERSION } from "@/lib/changelog"
-import { FAVICON_URLS } from "@/lib/favicon"
 import "./globals.css"
+
+const FAVICON_URLS = {
+  light: `/icon-light-32x32.png?v=${APP_VERSION}`,
+  dark: `/icon-dark-32x32.png?v=${APP_VERSION}`,
+  svg: `/icon.svg?v=${APP_VERSION}`,
+  apple: `/apple-icon.png?v=${APP_VERSION}`,
+} as const
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -34,8 +38,7 @@ const zillaSlab = Zilla_Slab({
 
 export const metadata: Metadata = {
   title: "Home Intelligence - Finanzas del Hogar",
-  description: "App de gestión de finanzas del hogar con tracking multi-moneda",
-  generator: "v0.app",
+  description: "App para gestionar las finanzas del hogar en varias monedas",
   icons: {
     icon: [
       {
@@ -74,7 +77,6 @@ export default function RootLayout({
           <ButtonFeedback />
           <SiteBackdrop />
           <div className="relative z-10 min-h-screen">{children}</div>
-          <Toaster />
           <SonnerToaster />
           <Analytics />
           <VersionChecker initialVersion={APP_VERSION} />

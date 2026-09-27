@@ -1,15 +1,14 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
-import { Header } from "@/components/layout/header"
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Header } from "@/components/layout/navigation"
+import { Card, Badge } from "@/components/ui/display"
+import { Button } from "@/components/ui/form-basics"
 import { ArrowLeft } from "lucide-react"
-import { getAccounts, getAccountBalance, getAccountTransactions } from "@/lib/actions/accounts"
-import { getSetting } from "@/lib/actions/settings"
-import { cn, getAccountTypeBadgeStyle } from "@/lib/utils"
+import { getAccounts, getAccountBalance, getAccountTransactions } from "@/features/accounts/actions"
+import { getSetting } from "@/features/settings/actions"
+import { cn, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
-import { getAccountTypeLabel } from "@/lib/account-labels"
+import { getAccountTypeLabel } from "@/lib/constants"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -80,7 +79,7 @@ export default async function CuentaDetailPage({ params }: PageProps) {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tipo</p>
-              <Badge className={cn("text-sm", getAccountTypeBadgeStyle(account.type))}>
+              <Badge className={cn("text-sm", ACCOUNT_TYPE_BADGE_CLASS)}>
                 {getAccountTypeLabel(account.type)}
               </Badge>
             </div>

@@ -1,14 +1,13 @@
 import { Suspense } from "react"
-import { Header } from "@/components/layout/header"
-import { TransactionsTable } from "@/components/transactions/transactions-table"
-import { TransactionsFilters } from "@/components/transactions/transactions-filters"
-import { TransactionFormButton } from "@/components/transactions/transaction-form-button"
-import { getTransactions, getLargeAmountThreshold } from "@/lib/actions/transactions"
-import { getCategories } from "@/lib/actions/categories"
-import { getAllProfiles } from "@/lib/actions/profiles"
-import { getAccounts, getDayEndBalances } from "@/lib/actions/accounts"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
-import { normalizeSearchParam } from "@/lib/transaction-search"
+import { Header } from "@/components/layout/navigation"
+import { TransactionsTable, TransactionsFilters } from "@/features/transactions/ui/transactions-list"
+import { TransactionFormButton } from "@/features/transactions/ui/transaction-form"
+import { getTransactions, getLargeAmountThreshold } from "@/features/transactions/queries"
+import { getCategories } from "@/features/transactions/categories"
+import { getAllProfiles } from "@/features/people/profiles"
+import { getAccounts, getDayEndBalances } from "@/features/accounts/actions"
+import { getLatestExchangeRates } from "@/features/market/actions"
+import { normalizeSearchParam } from "@/features/transactions/search"
 import type { TransactionType } from "@/lib/types"
 
 interface PageProps {
@@ -52,8 +51,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
 
-  // El saldo de cierre depende de qué fechas quedaron a la vista, así que se
-  // resuelve después de la consulta de transacciones.
+  // Resolve closing balances after the transaction query identifies visible dates.
   const visibleDates = [...new Set(transactions.map((transaction) => transaction.transaction_date))]
   const dayBalances = await getDayEndBalances({ dates: visibleDates, accountId })
 

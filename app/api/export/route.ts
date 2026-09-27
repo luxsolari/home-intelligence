@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { getDateOnlyInTZ } from "@/lib/date-utils"
-import { getHouseholdTimezone } from "@/lib/actions/settings"
-import { getCurrentProfile } from "@/lib/actions/profiles"
+import { getHouseholdTimezone } from "@/features/settings/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
 import { NextRequest } from "next/server"
 
 type CsvCell = string | number | boolean | null | undefined

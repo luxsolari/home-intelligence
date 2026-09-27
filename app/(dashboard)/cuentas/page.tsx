@@ -1,11 +1,10 @@
-import { Header } from "@/components/layout/header"
-import { getAccountsWithBalances } from "@/lib/actions/accounts"
-import { getCurrentProfile } from "@/lib/actions/profiles"
-import { AccountForm } from "@/components/cuentas/account-form"
-import { AccountsList } from "@/components/cuentas/accounts-list"
-import { Card } from "@/components/ui/card"
+import { Header } from "@/components/layout/navigation"
+import { getAccountsWithBalances } from "@/features/accounts/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
+import { AccountForm, AccountsList } from "@/features/accounts/ui"
+import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
-import { getLatestExchangeRates } from "@/lib/actions/exchange-rates"
+import { getLatestExchangeRates } from "@/features/market/actions"
 
 export default async function CuentasPage() {
   const [result, profile, exchangeRatesResult] = await Promise.all([
@@ -35,12 +34,10 @@ export default async function CuentasPage() {
   const isViewer = profile?.role === "viewer"
   const exchangeRates = exchangeRatesResult.data ?? []
 
-  // Solo cuentas líquidas dentro del perímetro de balance.
-  // Legado se excluye porque es backfill histórico.
-  const includedAccounts = accounts.filter((a) => a.impacts_balance && a.type !== "legacy")
+  // Include liquid accounts inside the global balance perimeter.
+  const includedAccounts = accounts.filter((a) => a.impacts_balance)
   const liquidAccounts = includedAccounts.filter((a) => a.type !== "credit_card")
-  // Las tarjetas de crédito se toman de todos los accounts (independientemente de impacts_balance)
-  // porque la deuda existe aunque la cuenta esté excluida del balance neto.
+  // Credit card debt exists even when an account is outside the global balance.
   const creditCardsARS = accounts.filter((a) => a.type === "credit_card" && a.currency === "ARS")
   const creditCardsUSD = accounts.filter((a) => a.type === "credit_card" && a.currency === "USD")
 
