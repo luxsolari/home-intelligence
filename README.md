@@ -44,17 +44,18 @@ nueva: no hace falta borrar datos con `supabase db reset`.
 
 ```mermaid
 flowchart TB
-    browser["Abrís una página o hacés clic"] --> proxy["Si hace falta, se renueva tu sesión<br/>proxy.ts"]
-    proxy --> page["Se elige la página y se comprueba el acceso<br/>app/"]
+    browser["Abrís una página o hacés clic"] --> proxy["Se renueva la sesión si venció<br/>proxy.ts"]
+    proxy --> page["La app abre la página y revisa tu acceso<br/>app/"]
     page --> screen["Ves datos o completás un formulario<br/>features/*/ui"]
-    page --> work["El servidor busca o guarda datos<br/>features/ o app/api/"]
+    page --> work["El servidor consulta o guarda datos<br/>features/ o app/api/"]
     screen --> work
-    work --> database["La base aplica permisos y responde<br/>Supabase"]
+    work --> database["La base decide qué podés ver o cambiar<br/>Supabase"]
 ```
 
-Al abrir una página, `app/` pide los datos al servidor. Un formulario llama a
-la operación de su área cuando guardás un cambio. `lib/supabase/` conecta esas
-operaciones con la base. Por ejemplo, `/activos` entra por
+La segunda línea de cada caja indica dónde encontrar ese código. `app/`
+carga datos al abrir una página; al guardar un formulario, la operación de
+esa área procesa el cambio. `lib/supabase/` conecta esas operaciones con la
+base. Por ejemplo, `/activos` entra por
 `app/(dashboard)/activos/page.tsx` y sigue en `features/investments/`.
 
 ### Qué hace cada área
