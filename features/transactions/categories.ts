@@ -7,15 +7,7 @@ import { getCurrentProfile } from "@/features/people/profiles"
 import { requestDeletion } from "@/features/requests/deletions"
 import type { Category, TransactionType, EditMode } from "@/lib/types"
 
-/**
- * Vinculación opcional de una categoría de gasto/transferencia a un tipo de
- * cuenta. `isInternalTransfer` habilita el selector de cuenta destino en el
- * formulario de transacciones (sin esto, la categoría se comporta como una
- * cuenta única, igual que hoy). En una categoría de gasto esto modela una
- * "pseudotransferencia" — un gasto en lo contable (cuenta en los reportes)
- * que además mueve dinero entre dos cuentas propias, ej. el pago de una
- * tarjeta de crédito.
- */
+/** Linked expense categories also credit a destination account (e.g. card payments). */
 interface AccountLinkingInput {
   linksToAccountType?: string | null
   linksToDestinationAccountType?: string | null

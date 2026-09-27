@@ -292,11 +292,7 @@ const assetExpenseSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
 })
 
-/**
- * Gasto con tarjeta virtual: gasta una porción de una posición (ej. USDT/BTC en
- * un Nexo/Binance card) sin que el efectivo de la cartera se vea afectado — el
- * valor sale hacia un comercio externo, no hacia el pool de caja propio.
- */
+/** Spend position units without touching cartera cash. */
 export async function registerAssetExpense(
   input: z.infer<typeof assetExpenseSchema>,
 ): Promise<{
@@ -409,11 +405,7 @@ const assetIncomeSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
 })
 
-/**
- * Ingreso (cashback) de tarjeta virtual: acredita cantidad a una posición ya
- * existente sin costo agregado (unidades "gratis") ni impacto en el efectivo
- * de la cartera — a diferencia de una compra, no sale caja de la cartera.
- */
+/** Credit position units without cost basis or cartera cash movement. */
 export async function registerAssetIncome(
   input: z.infer<typeof assetIncomeSchema>,
 ): Promise<{

@@ -88,34 +88,13 @@ function NavigationLink({ item, pathname, onNavigate, active: activeOverride }: 
   )
 }
 
-/**
- * The footer's two chips — build and environment — share this shape.
- *
- * They live at the foot of the sidebar rather than beside the wordmark, where
- * the badge used to sit: the masthead's two-line wordmark left no width for a
- * label of any length, so the badge crowded it. Down here it has its own row,
- * next to the version, which is the other answer to "which instance is this".
- */
+
 const BADGE_BASE = "shrink-0 border px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.16em]"
 
-/** The quiet chip: the build number is information, not a warning. */
+
 const VERSION_BADGE = "border-border text-muted-foreground dark:border-border/70"
 
-/**
- * One shape for every environment, differing only in fill, and fill is the
- * warning.
- *
- * **Local** is the only one where nothing is at stake, so it is the only quiet
- * one. **Preview** is loud on purpose and not as a matter of taste: on the
- * Supabase hobby plan a preview deployment points at the *production* project,
- * so a throwaway branch build is reading and writing the household's real rows.
- * **Live** is solid but neutral — real data, and expected. **Demo** keeps the
- * darker red of its banner: invented data, on a public URL.
- *
- * The labels are deliberately short English words, the one place in this
- * Spanish UI where that holds: they are operational markers for whoever runs
- * the instance rather than household copy.
- */
+/** Preview can point at household production data; mark it prominently. */
 const ENVIRONMENT_BADGES = {
   demo: { label: "Demo", className: "border-[#8a0303] bg-[#8a0303] font-bold text-white" },
   live: { label: "Live", className: "border-foreground bg-foreground font-bold text-background" },
@@ -376,12 +355,7 @@ const ADMIN_TABS = [
   { key: "sistema",     label: "Sistema",     href: "/admin/sistema",     icon: Settings2 },
 ] as const
 
-/**
- * La ruta activa es la coincidencia más larga, no la primera. Hoy ninguna
- * entrada es prefijo de otra, pero en cuanto una lo sea —una subruta de
- * `/admin/sistema`, por ejemplo— un `startsWith` suelto marcaría las dos a la
- * vez. Tres líneas que evitan ese error cuando reaparezca.
- */
+/** Prefer the longest matching admin route. */
 function getActiveHref(pathname: string): string | null {
   const matches = ADMIN_TABS.map((tab) => tab.href).filter(
     (href) => pathname === href || pathname.startsWith(`${href}/`),

@@ -105,12 +105,7 @@ export function buildInvestmentAccountDeletionPlan(accountId: string) {
   }
 }
 
-// ─── Cash-pool computation ───────────────────────────────────────────────────
-// Shared by deriveInvestmentData() (what the UI shows as "Efectivo ARS/USD")
-// and getAccountCash() (what buy/withdraw/transfer validate against) so the
-// two can never diverge — a divergence there previously caused false
-// "Efectivo insuficiente" rejections whenever a cartera had any card
-// expense/income tied to a specific asset.
+// Shared cash calculation for displayed balances and mutation checks.
 
 type CashMovementRow = {
   type: string
@@ -126,12 +121,7 @@ type CashTransferRow = {
   amount_usd_oficial: number | null
 }
 
-/**
- * Gasto/Ingreso sobre una posición puntual (tarjeta virtual) mueven esa posición
- * directamente: el valor sale hacia o llega desde un comercio/red externa, no
- * desde el efectivo de la cartera, así que no cuentan como efectivo disponible.
- * Gasto/Ingreso "en efectivo" (sin asset_id) sí son efectivo de la cartera.
- */
+/** Asset-linked card entries change a position, not cartera cash. */
 export function isAssetLinkedCardMovement(type: string, assetId: string | null): boolean {
   return (type === "expense" || type === "income") && assetId != null
 }

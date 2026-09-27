@@ -23,12 +23,7 @@ export function revalidateInvestmentPaths() {
   revalidatePath("/")
 }
 
-/**
- * Permiso para mutar directamente un activo (vender/swap/mover/revaluar/editar).
- * Admin: todo. Member: sólo lo propio. Viewer: nada (se bloquea antes).
- * Las eliminaciones resuelven por separado el permiso own: request crea una
- * solicitud, allow llama al RPC de borrado y block rechaza la operación.
- */
+/** Direct asset mutations require admin or owner; deletion grants are separate. */
 export function memberOwnsOrAdmin(
   profile: { id: string; role: string },
   createdBy: string | null | undefined,

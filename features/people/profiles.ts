@@ -18,17 +18,12 @@ export interface Profile {
   avatar_url: string | null
   created_at: string
   updated_at: string
-  /** Set when the member was deactivated. The row is retained so
-   *  created_by/updated_by stay resolvable — see TD-001. */
+  /** Retained for attribution after deactivation. */
   deleted_at: string | null
   deleted_by: string | null
 }
 
-// Memoized per-request (React.cache dedupes by call-tree, not across
-// requests): a single page render can fan out into dozens of server
-// actions that each need the current user, and supabase.auth.getUser()
-// is a real network round-trip to the Supabase Auth server — without this,
-// that fan-out was tripping Supabase's Auth API rate limit in production.
+// Cache the Auth lookup within one render to avoid request fan-out and rate limits.
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient()
   const {
@@ -54,10 +49,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 
     const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
-    // A deactivated member is treated as having no profile, so the dashboard
-    // layout redirects them to login. They cannot authenticate anyway — the
-    // auth user is banned — but a session issued before deactivation would
-    // otherwise still resolve. See TD-001.
+    // Reject sessions issued before deactivation.
     if (data?.deleted_at) return null
 
     if (error) {
@@ -77,9 +69,7 @@ export async function getAllProfiles(): Promise<Profile[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
-    // Membership list: deactivated members are excluded from pickers, user
-    // management and permission UI. Attribution reads must NOT copy this —
-    // resolving a departed member's name is the point of keeping the row.
+    // Hide departed members from pickers; attribution reads still include them.
     .eq("is_system", false)
     .is("deleted_at", null)
     .order("created_at")
@@ -99,7 +89,6 @@ export async function getProfileById(id: string): Promise<Pick<Profile, "role"> 
       .from("profiles")
       .select("role")
       .eq("id", id)
-      // Permission check: a deactivated member grants no role.
       .is("deleted_at", null)
       .single()
     if (error) return null
@@ -113,7 +102,6 @@ export async function updateUserRole(
   userId: string,
   role: UserRole,
 ): Promise<{ success: boolean; error?: string }> {
-  // Check if current user is admin
   const currentProfile = await getCurrentProfile()
   if (!currentProfile || currentProfile.role !== "admin") {
     return { success: false, error: "Solo los administradores pueden cambiar roles" }
@@ -134,27 +122,8 @@ export async function updateUserRole(
   return { success: true }
 }
 
-/**
- * Deactivates a member: revokes their access and retains their profile row.
- *
- * Replaces the old hard delete, which reassigned every record to the
- * "Usuario Eliminado" placeholder and so collapsed all departed members into
- * one identity, destroying attribution irreversibly. See TD-001.
- *
- * Access is revoked by BANNING the auth user rather than deleting it. The row
- * in auth.users is left completely untouched, so the profiles.id foreign key
- * — which is also the primary key, and therefore cannot be made nullable —
- * stays valid with no schema surgery. `deleteUser(id, shouldSoftDelete)` was
- * the obvious alternative and was rejected: its own documentation says it
- * allows "identification from the hashed user ID", which does not promise the
- * row or its id survive intact, and that is the one thing this design depends
- * on.
- *
- * Personal data is scrubbed on the way out. The row is kept forever as an
- * attribution target, so it must not keep holding a name: `full_name` becomes
- * a stable opaque label derived from the profile id, which stays distinct
- * between departed members without storing anything personal.
- */
+/** Ban access and anonymize the profile; retain its ID for record attribution.
+ * Keep auth.users so the profile foreign key and creator links survive. */
 export async function deactivateUser(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
     const currentProfile = await getCurrentProfile()
@@ -168,8 +137,7 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
 
     const adminClient = createAdminClient()
 
-    // 100 years. GoTrue takes a duration string; there is no "forever", and a
-    // reactivation path would set this to 'none'.
+    // GoTrue has no permanent ban duration.
     const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
       ban_duration: "876000h",
     })
@@ -178,8 +146,6 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
       return { success: false, error: banError.message }
     }
 
-    // Records are deliberately NOT reassigned. created_by and updated_by keep
-    // pointing at this profile, which is what makes the attribution survive.
     const { error: profileError } = await adminClient
       .from("profiles")
       .update({
@@ -192,9 +158,7 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
       .eq("id", userId)
 
     if (profileError) {
-      // The ban already applied, so access is revoked either way. Surface the
-      // failure rather than reporting a clean deactivation: the profile still
-      // holds the member's name, which matters for an erasure request.
+      // The ban succeeded, but anonymization failed; report the partial result.
       logServerError("Error marking profile as deleted:", profileError)
       return {
         success: false,
@@ -250,17 +214,7 @@ export async function changePassword(
   newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // The demo publishes its own credentials, so "knows the current password"
-    // authorizes nothing there: any visitor could set a new one and lock out
-    // every visitor after them. The hourly reset would not undo it either --
-    // 04-baseline-reset.sql restores public tables plus profiles, and auth.users
-    // is not among them.
-    //
-    // This refusal is for the error message, not for the enforcement. A visitor
-    // holding a session also holds a JWT, and GoTrue's PUT /auth/v1/user changes
-    // a password without this application being involved at all. What actually
-    // binds is the BEFORE UPDATE trigger on auth.users in
-    // supabase/demo/01-restrict-demo-account.sql, which every path ends at.
+    // Demo credentials are public. The auth.users trigger enforces this beyond the UI.
     if (isDemoMode()) {
       return {
         success: false,
@@ -272,7 +226,6 @@ export async function changePassword(
     const user = await getCurrentUser()
     if (!user?.email) return { success: false, error: "No autenticado" }
 
-    // Verificar contraseña actual antes de permitir el cambio
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: user.email,
       password: currentPassword,
@@ -310,19 +263,7 @@ export async function saveAvatarUrl(avatarUrl: string | null): Promise<{ success
   }
 }
 
-/**
- * Sets a new password for another member and returns it once.
- *
- * This app sends no email, so there is no self-service reset link. Recovery is
- * deliberately admin-initiated and out of band: the person who is locked out
- * lives in the same household, asks, and an admin hands over the new password.
- * That keeps recovery working without an unauthenticated endpoint for anyone
- * to submit requests to.
- *
- * Not available for your own account. An admin who still knows their password
- * changes it from Perfil; one who does not cannot reach this either, which is
- * the one gap this leaves and is why a household wants more than one admin.
- */
+/** Admin recovery returns a temporary password once; no email reset exists. */
 export async function resetUserPassword(
   userId: string,
 ): Promise<{ success: boolean; password?: string; error?: string }> {

@@ -132,39 +132,19 @@ export async function getGlobalSetting(key: string): Promise<string | null> {
   return data?.value || null
 }
 
-/**
- * The timezone that date-only values are resolved in.
- *
- * Reads the GLOBAL setting deliberately, not the user-override-merged view that
- * getSetting() returns. Rates, crypto and market prices are household-global
- * rows: two members in different timezones must not stamp the same price with
- * two different dates. Falls back to DEFAULT_TIMEZONE when the setting is
- * absent or unreadable, which includes the unauthenticated sync path.
- *
- * Never derive a date-only value from the runtime's timezone instead of this.
- */
+/** Use the global zone for household-wide DateOnly writes. */
 export async function getHouseholdTimezone(): Promise<string> {
   const stored = await getGlobalSetting(TIMEZONE_KEY)
   if (!stored) return DEFAULT_TIMEZONE
 
-  // Kept even though the write paths now validate: rows stored before that
-  // validation existed are not covered by an input-side check, and this is the
-  // funnel every date-only value passes through. Falling back is the better
-  // failure — a household sees Buenos Aires dates instead of an error page.
+  // Older rows may contain invalid zones despite current write validation.
   if (isValidTimeZone(stored)) return stored
 
   console.error(`[settings] user_timezone is not a valid IANA zone: ${JSON.stringify(stored)}. Falling back to ${DEFAULT_TIMEZONE}.`)
   return DEFAULT_TIMEZONE
 }
 
-/**
- * Rejects an invalid timezone at the generic settings writes.
- *
- * The four upsert* actions take an arbitrary (key, value), and Server Actions
- * are network-callable endpoints — so validating only the first-run schema
- * leaves `upsertSetting("user_timezone", "hello world")` open. This closes that
- * without giving every key its own schema. See TD-004.
- */
+/** Validate generic setting writes as well as first-run input. */
 function invalidTimezoneError(entries: { key: string; value: string }[]): string | null {
   for (const entry of entries) {
     if (entry.key === TIMEZONE_KEY && !isValidTimeZone(entry.value)) {

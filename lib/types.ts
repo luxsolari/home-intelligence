@@ -30,10 +30,7 @@ export interface SubscriptionCategory {
 }
 export type IncomeSourceType = "employment" | "freelance" | "investment" | "bonus" | "other"
 
-// ─── Roles & Permissions ───────────────────────────────────────────────────
-// admin  – full access; manages users, settings, and all data
-// member – can create/edit their own records and request deletions
-// viewer – read-only access to all shared data
+// Roles: admin manages the household; member writes by grant; viewer reads.
 export type UserRole = "admin" | "member" | "viewer"
 
 /** Roles an invite can grant. 'admin' is deliberately absent: the only path to

@@ -146,10 +146,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
     return true
   })
 
-  // No se restringe a category.type === "transfer": una categoría de gasto con
-  // is_internal_transfer modela una "pseudotransferencia" (ej. pago de tarjeta
-  // de crédito) — gasto en lo contable, pero habilita la cuenta destino igual
-  // que una transferencia entre cuentas propias.
+  // Card-payment expenses can also credit a destination account.
   const isInternalTransfer = !!selectedCategory?.is_internal_transfer
 
   const originAccount = useMemo(

@@ -26,10 +26,7 @@ export const ASSET_TYPE_ORDER: AssetType[] = [
   "hard_asset",
 ]
 
-// El tipo de activo es taxonomía, no severidad: la etiqueta ya dice "Cripto" o
-// "CEDEAR", así que los siete tonos no aportaban lectura y competían con la
-// paleta. Se mantienen como mapa por si un tipo llega a necesitar tratamiento
-// propio, pero hoy todos comparten el badge neutro.
+// Asset type labels carry the meaning; badges stay neutral.
 const NEUTRAL_BADGE =
   "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 

@@ -11,11 +11,7 @@ const violations = []
 const dateOnlyRiskPattern = /new Date\(([^\n\r\)]*(transaction_date)[^\n\r\)]*)\)/g
 const dateFnsRiskPattern = /differenceInDays\(\s*new Date\(/g
 
-// Composing YYYY-MM-DD out of getFullYear()/getMonth()/getDate() reads
-// the *runtime's* timezone. On a UTC server that is not the household's date,
-// and every affected column is DATE NOT NULL, so the error is unrecoverable.
-// Anchored on `getFullYear()}-${` so it matches the date-string composition and
-// not legitimate uses like Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()).
+// Catch DateOnly strings composed in the server's zone, not the household's.
 const runtimeTimezoneDatePattern = /getFullYear\(\)\}-\$\{/g
 // Same helper, applied to "now" instead of to a parsed local date.
 const runtimeTimezoneNowPattern = /toDateOnlyStringFromDate\(\s*new Date\(/g

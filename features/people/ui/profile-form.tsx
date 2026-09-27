@@ -53,28 +53,12 @@ function rgbToHsl(r: number, g: number, b: number) {
   return { h, s: Math.round(s * 100), l: Math.round(l * 100) }
 }
 
-/**
- * Returns true for typical human skin-tone pixels.
- * Hue range 8–35° captures warm skin without including pure reds (H≈0°)
- * or orange-red clothing (H>35°). Lightness ceiling is 85% to catch
- * bright/well-lit faces.
- */
+/** Exclude common skin hues when choosing an avatar badge color. */
 function isSkinTone(h: number, s: number, l: number) {
   return h >= 8 && h <= 35 && s >= 12 && l >= 20 && l <= 85
 }
 
-/**
- * Extracts the most visually distinctive, non-skin-tone dominant color
- * from an image file using a hue histogram.
- *
- * Strategy:
- *  1. Downsample to 60×60 and build a 36-bucket hue histogram (10° each).
- *  2. Track skin-tone pixels separately.
- *  3. If any non-skin bucket holds ≥ NON_SKIN_THRESHOLD of total pixels,
- *     return the representative hue of that bucket as a hex color.
- *  4. Otherwise fall back to the overall dominant hue (skin included),
- *     which is the best we can do for a plain portrait.
- */
+/** Pick a dominant non-skin hue from a 60×60 sample; fall back to any hue. */
 function extractDominantColor(file: File): Promise<string | null> {
   const BUCKETS = 36         // 10° per bucket
   const NON_SKIN_THRESHOLD = 0.08  // 8 % of pixels must be a non-skin hue to win

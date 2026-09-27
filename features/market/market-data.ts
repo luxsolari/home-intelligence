@@ -254,12 +254,7 @@ const STOCK_LIKE_ENDPOINTS: Record<"stock" | "cedear" | "bond", string> = {
   bond: "arg_bonds",
 }
 
-/**
- * Syncs live prices for stock/cedear/bond positions from data912.com.
- * Only fetches tickers actually held (queried fresh each run) — no separate
- * tracked-tickers setting to maintain, and the table never bloats with
- * instruments nobody owns.
- */
+/** Sync prices only for held market tickers. */
 export async function syncMarketPricesFromAPI(
   options?: { syncRunId?: string; useAdmin?: boolean },
 ): Promise<{ success: boolean; prices?: { asset_class: string; symbol: string; price_ars: number }[]; error?: string }> {

@@ -249,10 +249,7 @@ describe("date-utils", () => {
   })
 
   it("daysUntilDateOnly stays exact across a DST fall-back", () => {
-    // US DST ends 1 Nov 2026, making local midnight to local midnight 25 hours
-    // apart. The previous implementation subtracted two local midnights and
-    // took the ceiling, so 31 Oct -> 2 Nov measured 49h and reported 3 days.
-    // Anchoring both ends at UTC midnight keeps the difference a whole number.
+    // Local-midnight subtraction crosses a 25-hour DST day; UTC dates do not.
     const NY = "America/New_York"
     const now = new Date("2026-10-31T16:00:00.000Z") // noon on 31 Oct in New York
     expect(daysUntilDateOnly("2026-10-31", now, NY)).toBe(0)

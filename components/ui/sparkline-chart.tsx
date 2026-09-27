@@ -41,17 +41,7 @@ function describeSeries(values: number[]): string {
   )
 }
 
-/**
- * Sparkline dibujado a mano.
- *
- * Es una polilínea sin ejes, sin interacción y sin leyenda, así que no justifica
- * una librería de gráficos: el contrato reserva ésas para lo que sí necesita
- * escalas o interacción. Hacerlo acá además permite darle un nombre y un resumen
- * en texto, cosa que la salida de Recharts no ofrecía.
- *
- * Los segmentos son rectos a propósito: suavizar la curva inventaría valores
- * entre dos mediciones reales.
- */
+/** Straight segments preserve measured values; text describes the series. */
 export function SparklineChart({
   data,
   color = "currentColor",

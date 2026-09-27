@@ -385,15 +385,7 @@ export function InvitesList({ invites }: { invites: InviteSummary[] }) {
   )
 }
 
-/**
- * Shows a freshly issued secret, once.
- *
- * Shared by invite creation, invite regeneration and the admin password reset:
- * in every case only a hash is stored, so whichever surface issued the secret
- * is the only place it will ever appear. The labels are passed whole rather
- * than built from a noun, because Spanish agreement differs between "código
- * copiado" and "contraseña copiada".
- */
+/** Show an issued code or password once; callers supply complete Spanish labels. */
 export function OneTimeSecretPanel({
   secret,
   copyLabel = "Copiar código",

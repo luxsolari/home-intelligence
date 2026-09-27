@@ -17,10 +17,7 @@ import { formatDateCompactAR, getMetricBadgeStyle, cn } from "@/lib/utils"
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
-// La volanta nombra el dominio del que trata la página; el título nombra lo que
-// la página muestra. Repetir el título en la volanta desperdicia la línea, así
-// que ninguna etiqueta de acá debería coincidir con el `title` de su ruta ni con
-// el encabezado de su primera sección, que suele llevar el mismo índice.
+// The eyebrow names the domain; the title names the page content.
 const ROUTE_LABELS = [
   { prefix: "/admin", index: "A", label: "Control" },
   { prefix: "/transacciones", index: "02", label: "Movimientos" },

@@ -1,9 +1,7 @@
-/** Pure recurring-cost and upcoming-event rules, shared by server and client. */
 import type { Subscription } from "@/lib/types"
 import { getDatePartsInTZ, daysUntilDateOnly, normalizeDateOnly } from "@/lib/date-utils"
 
-// Subscription periods and cost forecasts
-/** Multiplicador mensual por período de facturación */
+
 export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
   weekly:    52 / 12,  // ~4.33
   monthly:   1,
@@ -15,21 +13,13 @@ export const PERIOD_TO_MONTHLY_MULTIPLIER: Record<string, number> = {
   free:      0,
 }
 
-/**
- * Normaliza el costo de una suscripción a su equivalente mensual.
- * Períodos desconocidos se tratan como mensuales (×1).
- */
+/** Unknown periods count as monthly. */
 export function toMonthlyCost(cost: number, period: string): number {
   const multiplier = PERIOD_TO_MONTHLY_MULTIPLIER[period] ?? 1
   return cost * multiplier
 }
 
-/**
- * Convierte un costo en ARS a su equivalente USD usando la cotización tarjeta
- * (las suscripciones en pesos son mayormente servicios extranjeros facturados
- * por tarjeta de crédito, así que ese es el tipo de cambio real aplicado).
- * Sin cotización disponible devuelve 0 en vez de una conversión inventada.
- */
+/** No valid tarjeta rate means no USD estimate. */
 export function arsToUsd(ars: number, tarjetaRate: number): number {
   if (!Number.isFinite(tarjetaRate) || tarjetaRate <= 0) return 0
   return ars / tarjetaRate
@@ -44,18 +34,8 @@ export interface ProjectionPoint {
   total: number
 }
 
-/**
- * Construye una proyección de 12 meses de costos de suscripción.
- * - base: costo fijo mensual (subs con period=monthly)
- * - spike: renovaciones no-mensuales que caen en ese mes
- * Las subs sin fecha de renovación se cuentan en unprojectedCount pero no se proyectan.
- */
-/**
- * `ianaTimezone` is required rather than optional on purpose: an optional zone
- * that silently changes which month the projection starts in is the same
- * footgun TD-002 and TD-003 were about. There is one production caller, so
- * making every caller say which zone it means costs nothing. See TD-003.
- */
+/** Twelve-month projection: monthly base plus renewal spikes.
+ * The explicit zone determines the starting month. */
 export function buildSubscriptionProjection(
   activeSubs: Subscription[],
   now: Date,
@@ -92,25 +72,21 @@ export function buildSubscriptionProjection(
 
     const cost = sub.cost_usd || arsToUsd(sub.cost_ars, tarjetaRate)
 
-    // Normalizar a ISO timestamp para advancePeriod
     let ts: string
     if (renewalValue.includes("T")) {
       ts = renewalValue
     } else {
-      // YYYY-MM-DD: extraer partes sin new Date(), convertir a mediodía local
       const parts = renewalValue.split("-")
       ts = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]), 12, 0, 0).toISOString()
     }
 
     let renewalDate = new Date(ts)
 
-    // Avanzar hasta la primera renovación dentro de la ventana de 12 meses
     while (renewalDate < windowStart) {
       ts = advancePeriod(ts, sub.period)
       renewalDate = new Date(ts)
     }
 
-    // Acumular todas las renovaciones dentro de la ventana
     while (renewalDate < windowEnd) {
       const idx = points.findIndex((p) => p.year === renewalDate.getFullYear() && p.month === renewalDate.getMonth())
       if (idx >= 0) {
@@ -125,11 +101,7 @@ export function buildSubscriptionProjection(
   return { data: points, unprojectedCount }
 }
 
-/**
- * Avanza una fecha ISO timestamptz por el período dado.
- * Preserva el día de facturación original (Option A: billing calendar).
- * SEGURO: recibe ISO timestamp completo, nunca bare YYYY-MM-DD.
- */
+/** Advance an ISO timestamp while preserving its billing day. */
 export function advancePeriod(isoTimestamp: string, period: string): string {
   const date = new Date(isoTimestamp)
 
@@ -165,27 +137,22 @@ export function advancePeriod(isoTimestamp: string, period: string): string {
   return date.toISOString()
 }
 
-// Upcoming milestones from subscriptions, scheduled transactions, and investments
-/** Origen de un hito. El ícono y el destino del enlace dependen de esto. */
+
 export type MilestoneKind = "subscription" | "scheduled" | "dual_investment" | "veraz"
 
 export interface Milestone {
   id: string
   kind: MilestoneKind
-  /** Qué es. Se muestra como texto principal. */
   label: string
-  /** Contexto corto y opcional: categoría, cuenta, dirección de la inversión. */
   detail?: string
-  /** Fecha del hito, siempre date-only. Las fuentes con timestamp se reducen a su día. */
+  /** YYYY-MM-DD. */
   date: string
-  /** Importe en pesos cuando el hito lo tiene. Veraz no tiene. */
   amountArs?: number
-  /** Importe en dólares cuando la fuente es en esa moneda. */
   amountUsd?: number
   href?: string
 }
 
-/** Cuán cerca está un hito, para agrupar la lista sin repetir la fecha en cada fila. */
+
 export type MilestoneProximity = "overdue" | "today" | "week" | "later"
 
 export function getMilestoneProximity(date: string, today: string): MilestoneProximity {
@@ -197,19 +164,13 @@ export function getMilestoneProximity(date: string, today: string): MilestonePro
   return "later"
 }
 
-/**
- * `daysUntilDateOnly` compara contra un `Date`. Se ancla al mediodía local para
- * que el cálculo no dependa de la hora a la que se mire la pantalla.
- */
+/** Noon avoids local DST boundary shifts. */
 function toLocalNoon(dateOnly: string): Date {
   const [year, month, day] = normalizeDateOnly(dateOnly).split("-").map(Number)
   return new Date(year, month - 1, day, 12, 0, 0, 0)
 }
 
-/**
- * Ordena por fecha y, dentro del mismo día, por origen y etiqueta, para que la
- * lista no cambie de orden entre renders con los mismos datos.
- */
+
 export function sortMilestones(items: Milestone[]): Milestone[] {
   return [...items].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1
@@ -218,10 +179,7 @@ export function sortMilestones(items: Milestone[]): Milestone[] {
   })
 }
 
-/**
- * Deja los hitos que caen dentro de la ventana, más los ya vencidos, que siguen
- * importando justamente por estarlo.
- */
+/** Include overdue milestones as well as those inside the window. */
 export function withinWindow(items: Milestone[], today: string, days: number): Milestone[] {
   const now = toLocalNoon(today)
   return items.filter((item) => {
@@ -231,14 +189,10 @@ export function withinWindow(items: Milestone[], today: string, days: number): M
   })
 }
 
-/** Ventana por defecto del panel del resumen. */
+
 export const DEFAULT_MILESTONE_WINDOW_DAYS = 45
 
-/**
- * Prepara la lista para mostrar: recorta a la ventana, ordena y limita.
- * El recorte va antes que el límite para que un hito lejano no desplace a uno
- * cercano sólo por haber llegado primero.
- */
+/** Filter before limiting so distant items cannot displace near ones. */
 export function prepareMilestones(
   items: Milestone[],
   today: string,

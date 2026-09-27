@@ -9,7 +9,6 @@ import { isOnboardingComplete } from "@/features/people/registration"
 import { claimInvite, finalizeInviteRedemption, releaseInviteClaim } from "@/features/people/credentials"
 import { logServerError } from "@/lib/server-error-utils"
 
-// Sign in
 export async function login(formData: FormData) {
   const supabase = await createClient()
 
@@ -29,7 +28,6 @@ export async function login(formData: FormData) {
   redirect("/")
 }
 
-// Invite-only sign-up
 const signupSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(6).max(72),
@@ -37,21 +35,9 @@ const signupSchema = z.object({
   code: z.string().trim().min(1),
 })
 
-/**
- * Registration is invite-only, and the invite is the proof.
- *
- * There is no confirmation email. Email confirmation was doing two jobs:
- * blocking unsolicited sign-ups, and showing that the applicant controls the
- * address. Invite-only removes the first entirely, and an invite is bound to
- * an address the admin named, which covers the second better than a link the
- * applicant clicks — nobody reaches this code without a code an admin issued.
- *
- * The account is therefore created already confirmed and signed straight in,
- * the same way the first-run flow creates the household's admin.
- */
+/** An address-bound invite replaces email confirmation; create confirmed users. */
 export async function signup(formData: FormData) {
-  // First run: nobody exists yet, so there is no admin to have issued an
-  // invite. The setup flow owns that case.
+  // First run belongs to /auth/setup.
   if (!(await isOnboardingComplete())) {
     redirect("/auth/setup")
   }

@@ -163,11 +163,7 @@ export function AssetsList({
                         tabIndex={0}
                         onClick={() => onSelect(asset)}
                         onKeyDown={(event) => {
-                          // Los diálogos de AssetActions se renderizan dentro de esta fila.
-                          // Aunque Radix los portalea al <body>, los eventos de React siguen
-                          // burbujeando por el árbol de componentes, no por el DOM: sin este
-                          // guard, un espacio tipeado en cualquier input del diálogo abriría
-                          // el detalle del activo y se comería la tecla.
+                          // React events bubble through portals; keep dialog keys out of the row.
                           if (event.target !== event.currentTarget) return
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault()

@@ -9,13 +9,7 @@ export interface SparklinePoint {
   y: number
 }
 
-/**
- * Convierte una serie de valores en los puntos de la polilínea.
- *
- * El eje vertical del SVG crece hacia abajo, así que el valor más alto recibe
- * la `y` más chica. Una serie plana no tiene rango que escalar y se centra, en
- * lugar de quedar como un gráfico degenerado.
- */
+/** SVG y grows downward; flat series is centered. */
 export function buildSparklinePoints(values: number[], height: number): SparklinePoint[] {
   if (values.length === 0) return []
 

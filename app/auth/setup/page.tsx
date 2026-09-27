@@ -10,14 +10,7 @@ export const metadata = {
   title: "Configuración inicial",
 }
 
-/**
- * First-run setup, in two halves.
- *
- * While no profile exists the page is public and creates the household's
- * admin. Once one does, the same URL continues as the admin-only wizard, and
- * it stops being reachable at all once SETUP_COMPLETED_KEY is set — so an
- * interrupted setup can be resumed by coming back here.
- */
+/** Public admin creation, then resumable admin setup until setup_completed. */
 export default async function SetupPage({
   searchParams,
 }: {

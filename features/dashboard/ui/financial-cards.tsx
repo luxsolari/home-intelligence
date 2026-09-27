@@ -325,10 +325,7 @@ export function ProjectionCard({
     projectionIncludesScheduledExpenses,
   )
 
-  // La preferencia se guarda por persona: `upsertSetting` escribe en
-  // `user_settings` y revalida, así que el servidor vuelve a proyectar con el
-  // valor nuevo. El valor del hogar sigue siendo el predeterminado de quien no
-  // lo haya tocado.
+  // Per-user preference; the household value remains the default.
   const [pending, startTransition] = useTransition()
 
   function toggleChip(key: string) {

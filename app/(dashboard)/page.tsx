@@ -294,10 +294,7 @@ export default async function DashboardPage() {
     rate: investmentOverview.rates.crypto,
   })
 
-  // SaldoActualCard muestra el saldo acumulado vivo (cumulativeBalance, incluye todo hasta hoy)
-  // más un desglose de contexto: cierre del mes anterior → delta del mes en curso.
-  // getCumulativeBalance ya incluye el mes en curso, así que el cierre del mes previo
-  // se obtiene restando el neto del mes en curso.
+  // Prior-month closing balance = cumulative balance minus this month's net.
   const currentMonthNetARS =
     (currentMonthTotals?.income.ars || 0) -
     (currentMonthTotals?.expense.ars || 0) -

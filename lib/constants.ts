@@ -39,16 +39,7 @@ export const COMMON_TIMEZONES = [
   { value: "UTC", label: "UTC (UTC+0)" },
 ]
 
-/**
- * Nombres visibles de cada tipo de cuenta.
- *
- * Vive fuera de los componentes cliente a propósito: cuando este mapa se
- * exportaba desde un módulo `"use client"`, un Server Component que lo
- * importaba recibía una referencia de cliente en lugar del objeto, la búsqueda
- * daba `undefined` y el respaldo mostraba el valor crudo de la base.
- *
- * `Record<AccountType, string>` obliga a que un tipo nuevo traiga su etiqueta.
- */
+/** Shared by server and client account labels. */
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   cash:           "Efectivo",
   bank:           "Cuenta Bancaria",

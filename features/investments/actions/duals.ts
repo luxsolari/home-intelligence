@@ -14,13 +14,7 @@ import {
 } from "@/features/investments/access"
 import type { Asset, DualInvestment } from "@/lib/types"
 
-// ─── Dual Investments (Binance-style structured product) ────────────────────
-// Locks a slice of a held crypto position into a fixed-term contract via
-// apply_dual_investment_open; at settlement (always a manual entry — no
-// automated settlement-price lookup exists), apply_dual_investment_settle
-// either credits back the same asset or converts into the counter asset at
-// the strike price, optionally re-locking the proceeds into a new cycle
-// (auto-compound, same pair only).
+// Dual contracts lock held crypto; settlement is manual and may start a new cycle.
 
 const createDualInvestmentSchema = z.object({
   accountId: z.string().uuid(),
@@ -267,11 +261,7 @@ export async function updateDualInvestment(params: {
   }
 }
 
-/**
- * Solo se pueden eliminar contratos ya liquidados o cancelados — uno pendiente
- * todavía tiene principal real bloqueado, y solo cancelDualInvestment sabe
- * restituirlo de forma atómica.
- */
+/** Pending contracts must be cancelled to release locked principal. */
 export async function deleteDualInvestment(id: string): Promise<{
   success: boolean
   pending?: boolean

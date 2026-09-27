@@ -32,7 +32,7 @@ export async function getScopeUserId(): Promise<string | null> {
 
 // ─── FX & prices ─────────────────────────────────────────────────────────────
 
-/** ARS-per-USD rates (sell side) for client-side display normalization. */
+
 async function getInvestmentRates(useAdmin = false): Promise<InvestmentRates> {
   const supabase = useAdmin ? createAdminClient() : await createClient()
   const { data, error } = await supabase
@@ -71,7 +71,7 @@ async function getCryptoPriceMaps(): Promise<CryptoPriceMaps> {
 
 type MarketPriceMaps = Map<string, MarketPrice>
 
-/** Latest live price per (asset_class, symbol) — ticker for stock/cedear/bond, fund name for fci. */
+
 async function getMarketPriceMaps(): Promise<MarketPriceMaps> {
   const supabase = await createClient()
   const { data } = await supabase
@@ -92,7 +92,7 @@ function marketPriceKey(assetClass: string, symbol: string): string {
   return `${assetClass}:${normalized}`
 }
 
-/** Latest live crypto price for an asset, by coin_id first, ticker as fallback. */
+
 function getCryptoUnitPriceUsd(
   asset: { coin_id: string | null; ticker: string | null },
   prices: CryptoPriceMaps,
@@ -103,7 +103,7 @@ function getCryptoUnitPriceUsd(
   return price ? Number(price.price_usd) : null
 }
 
-/** Precio de mercado sincronizado de un activo bursátil, en ARS. */
+
 function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): number | null {
   // Los FCI se buscan por nombre de fondo; el resto, por ticker.
   const symbol = asset.type === "fci" ? asset.name : asset.ticker
@@ -112,32 +112,18 @@ function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): num
   return live ? Number(live.price_ars) : null
 }
 
-/**
- * Escapa los comodines de LIKE para que ilike se comporte como igualdad sin
- * distinguir mayúsculas. Importante en FCI, donde se busca por nombre de fondo
- * y un "%" o "_" en el nombre haría matchear cualquier otro fondo.
- */
+/** Escape LIKE wildcards before an ilike exact-name lookup. */
 function likeLiteral(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`)
 }
 
-/**
- * Precio SINCRONIZADO de un solo activo (cripto en USD, bursátiles en ARS),
- * con una consulta acotada en vez del historial completo. Null si no hay fila.
- *
- * No consulta los precios manuales: eso lo decide resolveAssetUnitPrice() a
- * partir del resultado, para que un miss acá no se confunda con "hay un precio
- * manual" y saltee el fallback a los mapas.
- */
+/** Fetch one synced quote; manual prices are resolved by the caller. */
 async function querySyncedUnitPrice(
   supabase: Awaited<ReturnType<typeof createClient>>,
   asset: Asset,
 ): Promise<number | null> {
   if (asset.type === "crypto") {
-    // Dos consultas secuenciales en vez de un .or(): la sintaxis de filtro de
-    // PostgREST se arma por interpolación de strings y un ticker con coma o
-    // paréntesis rompería la expresión. La segunda solo corre si la primera
-    // no encontró nada, así que el caso normal (coin_id cargado) es una sola.
+    // Separate filters avoid interpolating ticker punctuation into PostgREST's OR syntax.
     if (asset.coin_id) {
       const { data } = await supabase
         .from("crypto_prices")
@@ -175,31 +161,14 @@ async function querySyncedUnitPrice(
   return data ? Number(data.price_ars) : null
 }
 
-/**
- * Precio unitario vigente de UN activo, para el camino de escritura.
- *
- * Camino rápido: una consulta acotada al activo. getCryptoPriceMaps() y
- * getMarketPriceMaps() traen el historial entero de precios (tablas append-only
- * que crecen con cada sync), lo cual se justifica al pintar la cartera completa
- * pero no al registrar un solo movimiento.
- *
- * Si la consulta acotada no encuentra precio sincronizado, cae a los mapas.
- * No es redundante: marketPriceKey() normaliza con trim() de ambos lados, así
- * que matchea filas guardadas con espacios alrededor del símbolo — algo que un
- * ilike no puede replicar, porque solo puede recortar el término buscado y no
- * la columna. Los mapas son además lo que usó la vista para decidir si mostrar
- * un precio, así que este fallback garantiza que la escritura nunca sea más
- * estricta que lo que el usuario ya vio en pantalla.
- */
+/** Query one asset first; use price maps when no valid quote is found.
+ * Maps also match symbols stored with surrounding spaces. */
 export async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | null> {
   if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
 
   const supabase = await createClient()
   const synced = await querySyncedUnitPrice(supabase, asset)
-  // Solo se corta acá con un precio utilizable. Un 0 (o negativo) no es un
-  // precio válido pero tampoco autoriza a devolver null: en los tipos
-  // bursátiles todavía queda el precio manual, y esa precedencia vive en los
-  // mapas. Con un valor no positivo se sigue de largo al camino completo.
+  // Invalid synced prices still leave manual-price fallback available.
   if (synced != null && synced > 0) {
     return resolveAssetUnitPrice(
       asset.type,
@@ -211,7 +180,7 @@ export async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPri
   return getAssetUnitPrice(asset, prices, marketPrices)
 }
 
-/** Precio unitario vigente de un activo, o null si cotiza por valor declarado o no hay precio. */
+
 function getAssetUnitPrice(
   asset: Asset,
   prices: CryptoPriceMaps,
@@ -225,7 +194,7 @@ function getAssetUnitPrice(
   })
 }
 
-/** Current value of an open position, placed in its native currency bucket. */
+
 function computeAssetCurrentValue(
   asset: Asset,
   prices: CryptoPriceMaps,
@@ -254,16 +223,7 @@ function computeAssetCurrentValue(
   return costFallback
 }
 
-/**
- * Conservative value of a pending dual investment's locked principal, so the
- * estimate never exceeds what the strike conversion would actually pay out.
- *
- * Resolves the two live prices the valuation needs — the locked asset's own
- * spot, and (buy_low only) the counterparty's, since a buy_low strike quotes
- * the counterparty rather than the locked asset. The math itself lives in
- * resolveDualInvestmentLockedValue; see there for why the directions are not
- * symmetric.
- */
+/** Resolve spots here; strike math lives in resolveDualInvestmentLockedValue. */
 function computeDualInvestmentLockedValue(
   di: {
     direction: DualInvestmentDirection
@@ -321,9 +281,7 @@ type DerivedData = {
 }
 
 export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<DerivedData | { error: string }> {
-  // useAdmin: bypasses the per-user "mine vs. household" data-scope filter — for
-  // system-wide background jobs (e.g. the daily valuation snapshot) that must cover
-  // every account regardless of which user's session happened to trigger the sync.
+  // System snapshots must read every account, regardless of the triggering session.
   const supabase = options?.useAdmin ? createAdminClient() : await createClient()
   const scopeUserId = options?.useAdmin ? null : await getScopeUserId()
 
@@ -373,11 +331,7 @@ export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Pr
       s.cash_ars += Number(m.amount_ars ?? 0)
       s.cash_usd += Number(m.amount_usd ?? 0)
     }
-    // Gastar un activo a su valor actual es una disposición como una venta
-    // (realiza la ganancia/pérdida), solo que el pago va a un comercio en vez
-    // de a efectivo. amount_* se guarda en negativo para el timeline, por eso
-    // Math.abs() al sumar al balde de "proceeds" realizados. Un gasto en
-    // efectivo (sin asset_id) no dispone de ningún activo, así que no aporta P&L.
+    // Asset expenses realize P&L like sales; stored negative amounts become proceeds.
     if (m.type === "sell" || (m.type === "expense" && m.asset_id != null)) {
       s.realized_proceeds_ars += Math.abs(Number(m.amount_ars ?? 0))
       s.realized_proceeds_usd += Math.abs(Number(m.amount_usd ?? 0))
@@ -420,9 +374,7 @@ export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Pr
   const assetById = new Map<string, Asset>()
   for (const raw of (assetsData ?? []) as Asset[]) assetById.set(raw.id, raw)
 
-  // Dual investments (pending contracts) → sum locked principal quantity per
-  // source asset, folded before the assets loop below so locked_quantity is
-  // ready to attach to each AssetView in one pass.
+  // Aggregate locked quantities before building asset views.
   const { data: dualData, error: dualError } = await supabase
     .from("dual_investments")
     .select(`
@@ -488,7 +440,7 @@ export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Pr
   return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }
 }
 
-/** Single-account cash for validation (sufficient funds on buy/withdraw). */
+
 export async function getAccountCash(accountId: string): Promise<{ ars: number; usd: number }> {
   const supabase = await createClient()
 

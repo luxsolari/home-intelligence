@@ -197,10 +197,7 @@ export async function moveAssetBetweenAccounts(
       return { success: false, error: "La comisión de red no puede ser mayor o igual a la cantidad retirada" }
     }
 
-    // La cantidad que sale de la cartera de origen paga costo/comisión de red; la
-    // cartera de destino recibe menos. El costo base se traslada en proporción a
-    // lo efectivamente recibido — el costo de la porción consumida por la
-    // comisión se pierde silenciosamente, igual que en un swap/mover sin comisión.
+    // Transfer cost basis in proportion to quantity received after network fees.
     const receivedQuantity = d.quantity - d.networkFee
     const fraction = Math.min(1, d.quantity / totalQty)
     const costMovedArs = Number(from.cost_basis_ars) * fraction

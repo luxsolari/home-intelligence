@@ -55,11 +55,7 @@ function isOnOrAfterOpeningDate(
   return transaction.transaction_date >= account.initial_balance_date
 }
 
-/**
- * Aplica una transacción sobre los saldos por cuenta, mutando `balances`.
- * Compartido por el saldo actual y por el saldo de cierre de cada día, para que
- * ambos no puedan divergir en cómo interpretan una transacción.
- */
+/** Apply a transaction identically to current and day-end balances. */
 function applyTransactionToBalances(
   transaction: AccountBalanceTransaction,
   accountMap: Map<string, BalanceAccount>,
@@ -111,16 +107,8 @@ export interface DayEndBalance {
   usd: number
 }
 
-/**
- * Saldo de cierre de las cuentas indicadas para cada fecha pedida.
- *
- * Es un saldo real: acumula **todas** las transacciones hasta esa fecha, no
- * sólo las que la lista tenga a la vista. Por eso un recorte por categoría o
- * tipo no altera la cifra, aunque los movimientos visibles de ese día no
- * expliquen por sí solos la diferencia contra el día anterior.
- *
- * Las monedas no se convierten: cada cuenta suma en la suya.
- */
+/** Closing balances use all history, regardless of visible transaction filters.
+ * Each account stays in its own currency. */
 export function calculateDayEndBalances(
   accounts: BalanceAccount[],
   transactions: AccountBalanceTransaction[],
@@ -200,11 +188,7 @@ export function getGlobalBalanceFactor(
   }
   if (transaction.transaction_type === "expense") {
     if (transaction.destination_account_id) {
-      // Pseudotransferencia (ej. pago de tarjeta de crédito): a nivel de saldo
-      // global se comporta como una transferencia entre cuentas propias — el
-      // efectivo se convierte en menos deuda, no sale del perímetro. Sigue
-      // contando como gasto en los totales de reportes (aggregateGlobalTotals
-      // usa solo el origen para esa parte, ver más abajo).
+      // Card payments move value inside the balance perimeter but remain expenses.
       const destinationImpacts = impactsBalanceByAccount.get(transaction.destination_account_id) ?? null
       return getBalancePerimeterTransferFactor(originImpacts, destinationImpacts, false)
     }
@@ -222,11 +206,7 @@ export function getGlobalBalanceFactor(
   )
 }
 
-/**
- * Si el gasto cuenta para los totales de reportes (independiente de si es una
- * pseudotransferencia balance-neutral a nivel global — eso solo afecta a
- * totals.balance, no a totals.expense, que mira únicamente el origen).
- */
+/** Expense reports use the origin even when a card payment is balance-neutral. */
 function originImpactsBalance(
   transaction: { account_id?: string | null },
   impactsBalanceByAccount: Map<string, boolean>,
@@ -349,10 +329,7 @@ export function matchesTransferCounterparty(
   accountType: AccountType,
   specialEndpointType: string | null | undefined,
 ): boolean {
-  // For directional transfers into/out of a special account type (savings
-  // reservas or investment carteras), the counterparty must NOT itself be that
-  // same type — that combination has its own dedicated category (e.g. "Transf.
-  // entre carteras" for cartera↔cartera). Everything else is allowed.
+  // Same-type special accounts use a separate transfer category.
   if (specialEndpointType === "savings" || specialEndpointType === "investment") {
     return accountType !== specialEndpointType
   }

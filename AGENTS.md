@@ -26,6 +26,8 @@ interface and copy stay in Spanish. Use the user's language in conversation.
 Explain consequential decisions and report what was actually verified; do
 not certify your own output. An implementation request authorizes editing.
 State a plan before changes spanning more than three files or the schema.
+Keep code comments brief and factual: state non-obvious rules or failure modes;
+put history in the private journal. Do not narrate what the code plainly does.
 
 ## Code map and invariants
 

@@ -127,10 +127,7 @@ export function SettingsSistema({ currentInterval, householdName, householdTimez
     })
   }
 
-  // The stored zone can be a valid IANA one that is not on the curated list —
-  // TD-004 validates against Intl, not against COMMON_TIMEZONES, so the API
-  // accepts any real zone. Without this the Select would render blank and the
-  // admin could not see what is actually configured.
+  // Show stored IANA zones even if absent from the suggested list.
   const timezoneOptions = COMMON_TIMEZONES.some((tz) => tz.value === timezone)
     ? COMMON_TIMEZONES
     : [...COMMON_TIMEZONES, { value: timezone, label: `${timezone} (configurada fuera de la lista)` }]

@@ -122,10 +122,7 @@ describe("investment transfer helpers", () => {
   })
 
   it("computes available cash excluding asset-linked card expense/income (regression: false 'Efectivo insuficiente' on Binance buy)", () => {
-    // Reproduces a real cartera: an ARS deposit followed by two virtual-card
-    // expenses paid out of a crypto position (not the ARS cash pool) — the kind
-    // of history that used to make getAccountCash() diverge from the "Efectivo
-    // ARS" figure actually shown in the UI, wrongly rejecting a same-size buy.
+    // Asset-backed card expenses must not reduce available ARS cash.
     const accountId = "binance-account"
     const assetId = "usdt-asset"
 

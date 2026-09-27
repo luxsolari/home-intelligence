@@ -38,10 +38,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, React.ComponentPro
         })
         const newCursorPos = Math.min(normalizedBefore.length, cleaned.length)
 
-        // Pre-emptively write the cleaned value to the DOM and position the
-        // cursor BEFORE calling onChange. React's reconciliation then compares
-        // node.value (already "cleaned") against the new state value (also
-        // "cleaned") and skips the DOM write — so the cursor never gets reset.
+        // Set cleaned DOM value before onChange so React preserves the cursor.
         input.value = cleaned
         input.setSelectionRange(newCursorPos, newCursorPos)
       }

@@ -139,10 +139,7 @@ export async function requestDeletion(
       return { success: false, error: "Los espectadores no pueden solicitar eliminaciones" }
     }
 
-    // dual_investment ownership is keyed off the SOURCE ASSET's owner, never
-    // the contract row's own created_by (which is audit metadata only) — an
-    // admin-opened contract on a member's asset must still scope as the
-    // member's "own" resource, not "others_admin".
+    // A dual contract belongs to its source asset's owner, not its creator.
     let ownerId: string | null
     if (resourceType === "dual_investment") {
       const { data: di } = await supabase

@@ -243,10 +243,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   key={transaction.id}
                   className={cn(
                     "cursor-pointer hover:bg-muted/50",
-                    // Seis columnas no entran en un teléfono y el importe queda
-                    // fuera de pantalla, así que abajo de @2xl la fila se
-                    // reordena como ficha: hora y descripción arriba con el
-                    // importe a la derecha, tipo y categoría debajo.
+                    // Under @2xl, reorder the row as a compact card.
                     "@max-2xl:grid @max-2xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:px-2 @max-2xl:py-2.5",
                     transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60",
                   )}

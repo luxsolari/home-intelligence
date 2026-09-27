@@ -1,121 +1,16 @@
--- ═══════════════════════════════════════════════════════════════════════════
--- Demo-only. NOT a migration. See 01-restrict-demo-account.sql.
+-- Demo only; not a migration. Apply after seeding, then capture a clean baseline.
+-- psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f 04-baseline-reset.sql
+-- SELECT demo.capture_baseline();  -- verify with demo.baseline_drift()
 --
--- Restores the demo household to a captured baseline, hourly. SUPERSEDES the
--- former delete-what-the-visitor-created reset.
---
--- WHY THE OLD APPROACH HAD TO GO
---
--- It deleted rows by creator, which is exact only while the published account
--- owns nothing at baseline -- true of a read-only `viewer`, false the moment a
--- seeded persona becomes the visitor account. `bruno@ejemplo.com` authors 128 of
--- the 287 seeded transactions, so "delete everything Bruno created" would empty
--- the demo within the hour. And once a visitor can delete their own records, no
--- creator-based rule can restore what they removed: deletion leaves nothing to
--- match on.
---
--- Restoring a baseline handles additions, edits and deletions under one rule, and
--- stops depending on who owns what.
---
--- IT ALSO HAD NOT RUN SINCE 2026-09-21. Supabase installs
--- storage.protect_delete(), which rejects any direct DELETE on storage.objects.
--- The old function's avatar cleanup did exactly that, so cron.job_run_details
--- recorded 28 failures out of 29 runs -- one statement taking the whole reset
--- down every hour, silently, because nobody reads a cron log. See WHAT IT DOES
--- NOT DO below.
---
--- HOW IT WORKS, AND THE FOUR THINGS THAT MAKE IT NON-OBVIOUS
---
--- 1. USER TRIGGERS ARE DISABLED FOR THE RESTORE. Three of them make a naive
---    delete-all/insert-all impossible. protect_account_opening_balance_transaction()
---    refuses a direct delete of an account's "Conciliación inicial" row, only
---    permitting it at pg_trigger_depth() >= 2 as a cascade from the accounts
---    trigger. sync_account_opening_balance_transaction() CREATES such a row when
---    an account is inserted, which then collides with the one being restored.
---    protect_system_category() is the third. profiles is in the disable list for
---    a different reason: its profiles_updated_at trigger calls handle_updated_at,
---    which would stamp now() over the restored updated_at and leave every profile
---    permanently different from the baseline it was just restored from.
---
---    `session_replication_role = replica` is the usual tool and Supabase denies it
---    ("permission denied to set parameter"), so this disables triggers per table
---    instead. That needs table ownership, which is why these functions are
---    SECURITY DEFINER and owned by `postgres`.
---
---    DISABLE TRIGGER USER leaves foreign-key enforcement in place -- FK triggers
---    are system triggers, not user ones. So the ordering below is real, not
---    decorative.
---
--- 2. ORDER MATTERS, BECAUSE NOTHING IS DEFERRABLE. All 51 foreign keys in this
---    schema are NOT DEFERRABLE, so SET CONSTRAINTS cannot rescue a bad order.
---    demo.managed_tables() is in parents-first order for the insert pass and is
---    walked in reverse to delete. The RESTRICT edges force it:
---    dual_investments.source_asset_id and .settled_asset_id reference assets, so
---    dual_investments must be emptied first.
---
--- 3. dual_investments.rolled_from_id REFERENCES ITS OWN TABLE under RESTRICT, so
---    a plain DELETE of every row can trip over itself. It is nulled first.
---
--- 4. investment_valuation_snapshots.id IS A BIGINT IDENTITY, unlike every other
---    managed table's uuid. Restoring explicit ids leaves its sequence behind the
---    data, so the next insert would collide. Sequences are reset after the insert
---    pass -- generically, by asking pg_get_serial_sequence about every column
---    rather than hardcoding the one we happen to know about.
---
--- WHAT IT REFUSES TO DO
---
--- An empty baseline raises instead of proceeding. The failure mode being avoided
--- is the old function's: it returned early with a RAISE NOTICE when its account
--- was missing, so renaming or removing that account would silently turn the
--- anti-vandalism mechanism off while pg_cron kept firing into a no-op. A reset
--- that cannot restore must not delete.
---
--- A schema change since capture also raises. jsonb_populate_recordset fills a
--- column added after capture with NULL, which either violates NOT NULL loudly or
--- writes a wrong value quietly. Comparing the column list turns that into a clear
--- instruction: recapture after migrating.
---
--- Triggers are re-enabled by the transaction, not by a handler: ALTER TABLE is
--- transactional in PostgreSQL, so a raise anywhere in the function rolls the
--- disable back along with everything else.
---
--- WHAT IT DOES NOT DO
---
--- It does not delete avatar objects. storage.protect_delete() forbids it from
--- SQL, and pg_cron cannot call the Storage API. Prevention is therefore the
--- control: the three avatar policies already require can_write(), and
--- 01-restrict-demo-account.sql excludes the published account by address. The
--- profile restore returns avatar_url to its baseline, so a lingering object is
--- unreferenced by the UI even when it cannot be removed. Their presence is
--- reported as a WARNING rather than ignored.
---
--- It does not remove a profile the baseline does not know about -- that means
--- deleting an auth user, which is 03-clear-seed.sql's job and not something an
--- unattended hourly job should do. Reported as a WARNING.
---
--- ORDER OF OPERATIONS
---
---   psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f 04-baseline-reset.sql
---   -- then, against a freshly seeded demo and only then:
---   SELECT demo.capture_baseline();
---
--- Capturing from a demo a visitor has already altered bakes their changes in as
--- the new baseline. Re-seed first (03-clear-seed.sql, then
--- `pnpm seed:demo --demo --remote`) if there is any doubt.
---
--- demo.baseline_drift() answers "does the demo currently match its baseline"
--- without running a reset. It is the check this file was verified with:
--- additions, edits, deletions, a cascading delete of an entire investment
--- account, a profile rename and a role escalation, all reverted to zero drift
--- across 13 tables.
--- ═══════════════════════════════════════════════════════════════════════════
+-- Hourly restore covers additions, edits, and deletions. It refuses empty or
+-- schema-stale baselines. User triggers are disabled within the transaction;
+-- foreign keys still apply, so managed_tables() order matters.
+-- Storage objects and unknown Auth users are excluded; 01 blocks demo uploads,
+-- and 03 handles deliberate reseeding. See the private Operations/Demo guide.
 
 CREATE SCHEMA IF NOT EXISTS demo;
 
--- Surrogate key on purpose: the managed tables do not share a key shape.
--- user_settings is (user_id, key) and investment_valuation_snapshots is a bigint.
--- Nothing here addresses an individual baseline row -- the restore is wholesale --
--- so the snapshot needs no natural key.
+-- Baseline rows use a surrogate key because managed tables have different keys.
 CREATE TABLE IF NOT EXISTS demo.baseline (
   id         bigserial PRIMARY KEY,
   table_name text  NOT NULL,
@@ -130,19 +25,8 @@ CREATE TABLE IF NOT EXISTS demo.baseline_meta (
   captured_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Parents first. Walked in reverse to delete.
---
--- Scoped to what a visitor can write: every table here has an INSERT policy a
--- `member` satisfies via can_write(), except investment_valuation_snapshots
--- (service-role only, but ON DELETE CASCADE from accounts, so deleting a cartera
--- takes its snapshots with it) and invites (admin-only, included anyway --
--- defence that only holds while someone remembers a precondition is not defence).
---
--- Deliberately absent: exchange_rates, crypto_prices and market_prices are synced
--- price history, not household data, and resetting them would discard real syncs.
--- settings and subscription_categories are admin-only and the seed upserts them.
--- profiles is handled separately below: auth.users and every created_by column
--- reference it, so delete-and-reinsert is not available.
+-- Parents first for inserts; reverse order for deletes. Price history and
+-- admin-only settings stay outside the hourly reset; profiles are restored separately.
 CREATE OR REPLACE FUNCTION demo.managed_tables()
 RETURNS text[]
 LANGUAGE sql

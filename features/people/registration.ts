@@ -14,21 +14,13 @@ import { generateInviteCode, hashInviteCode } from "@/features/people/credential
 import { logServerError } from "@/lib/server-error-utils"
 import type { Invite, InviteStatus } from "@/lib/types"
 
-// First administrator and household setup
 const firstAdminSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(6).max(72),
   fullName: z.string().trim().min(1).max(120),
 })
 
-/**
- * Creates the household's first account, which the handle_new_user trigger
- * promotes to admin because no profile exists yet.
- *
- * This is the only path to an admin account: invites can grant member or
- * viewer only, and the guard below closes this door permanently the moment a
- * profile exists.
- */
+/** First profile becomes admin through handle_new_user; later invites cannot grant admin. */
 export async function createFirstAdmin(formData: FormData) {
   if (await isOnboardingComplete()) {
     redirect("/auth/login")
@@ -50,9 +42,7 @@ export async function createFirstAdmin(formData: FormData) {
   const { error: createError } = await admin.auth.admin.createUser({
     email,
     password,
-    // There is no administrator yet to confirm on their behalf, and the
-    // built-in mailer is not dependable, so the first account is confirmed
-    // directly.
+    // First-run accounts are confirmed directly; there is no mail flow.
     email_confirm: true,
     user_metadata: { full_name: fullName },
   })
@@ -92,20 +82,14 @@ const completeSetupSchema = z.object({
     .trim()
     .min(1, "Elegí una zona horaria")
     .max(64)
-    // Validated against Intl rather than against COMMON_TIMEZONES: the schema's
-    // job is "can the application use this zone", not "is it on the UI's
-    // shortlist". Otherwise widening the picker would need a schema change too.
+    // Accept any valid IANA zone, not just those in the picker.
     .refine(isValidTimeZone, "Esa zona horaria no es válida"),
   accounts: z.array(setupAccountSchema).max(10, "Demasiadas cuentas para el primer arranque"),
 })
 
 export type CompleteSetupInput = z.infer<typeof completeSetupSchema>
 
-/**
- * Finishes first-run setup: household name, timezone, and any opening
- * accounts. Writing SETUP_COMPLETED_KEY is what closes the flow, so the wizard
- * is resumable until it succeeds and unreachable afterwards.
- */
+/** The setup_completed write closes the resumable first-run flow. */
 export async function completeSetup(
   input: CompleteSetupInput,
 ): Promise<{ success: boolean; error?: string }> {
@@ -137,8 +121,7 @@ export async function completeSetup(
       return { success: false, error: tz.error ?? "No se pudo guardar la zona horaria" }
     }
 
-    // Opening balances are dated today in the household's own timezone, never
-    // in the server's.
+    // Date opening balances in the household zone.
     const openingDate = getDateOnlyInTZ(new Date(), timezone)
 
     for (const account of accounts) {
@@ -189,11 +172,9 @@ export async function isOnboardingComplete(): Promise<boolean> {
   return data as boolean
 }
 
-// Invites for later members
 const createInviteSchema = z.object({
   role: z.enum(["member", "viewer"]),
-  // Required. With no confirmation email, the address the admin names is the
-  // only thing tying the account to a person they meant to invite.
+  // No confirmation email: bind every invite to an address.
   email: z
     .string()
     .trim()
@@ -220,11 +201,7 @@ function deriveStatus(invite: Pick<Invite, "expires_at" | "redeemed_at" | "revok
   return "pending"
 }
 
-/**
- * Creates an invite and returns the code in plaintext — the only time it
- * exists outside the admin's clipboard. Only the SHA-256 reaches the database,
- * so a leaked backup does not hand anyone a working invite.
- */
+/** Return plaintext once; store only its SHA-256. */
 export async function createInvite(
   input: CreateInviteInput,
 ): Promise<{ success: boolean; code?: string; error?: string }> {
@@ -301,7 +278,7 @@ export async function listInvites(): Promise<{
   }
 }
 
-/** Revokes rather than deletes, so the record of who invited whom survives. */
+
 export async function revokeInvite(id: string): Promise<{ success: boolean; error?: string }> {
   try {
     const profile = await getCurrentProfile()
@@ -335,15 +312,7 @@ const DEFAULT_EXPIRY_DAYS = 7
 const MIN_EXPIRY_DAYS = 1
 const MAX_EXPIRY_DAYS = 30
 
-/**
- * Issues a fresh code for an invite whose code is gone or expired.
- *
- * The old code cannot be shown again — only its hash was ever stored — so
- * "regenerate" means revoking the old invite and issuing a new one carrying the
- * same role and email binding. The old row is kept, revoked, so the record of
- * who was invited to what survives. A redeemed invite is not regenerable:
- * that person already has an account.
- */
+/** Reissue an unused invite with the same role, email, and validity window. */
 export async function regenerateInvite(
   id: string,
 ): Promise<{ success: boolean; code?: string; error?: string }> {
@@ -370,8 +339,7 @@ export async function regenerateInvite(
       return { success: false, error: "Esa invitación ya fue usada; no se puede regenerar" }
     }
 
-    // Reuse the original's validity window rather than silently resetting it to
-    // the default, so a deliberately short-lived invite stays short-lived.
+    // Preserve the original validity window.
     const originalDays = Math.round(
       (new Date(original.expires_at as string).getTime() -
         new Date(original.created_at as string).getTime()) /
@@ -395,8 +363,7 @@ export async function regenerateInvite(
       return { success: false, error: "No se pudo generar el nuevo código" }
     }
 
-    // Only once the replacement exists, so a failure here cannot leave the
-    // admin with neither a usable old invite nor a new one.
+    // Revoke only after the replacement exists.
     if (!original.revoked_at) {
       const { error: revokeError } = await supabase
         .from("invites")

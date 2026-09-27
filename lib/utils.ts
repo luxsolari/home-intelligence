@@ -94,22 +94,12 @@ function hexToHsl(color: string): { h: number; s: number; l: number } {
 }
 
 export function getUserBadgeStyle(color?: string) {
-  // Avatar colors are extracted from photos and can be very desaturated
-  // (e.g. warm-toned skin tones all cluster around hue 20-30°, s ~15%).
-  // We therefore USE the hue as a unique per-user identity signal but
-  // IGNORE the source saturation/lightness entirely, substituting fixed
-  // values that guarantee vibrant, readable, visually-distinct badges in
-  // both themes.
+  // Keep avatar hue; fix saturation and lightness for readable badges.
   const { h } = hexToHsl(color || "#64748b")
 
-  // Light mode: rich, saturated pill with white text.
-  // Fixed 70% saturation ensures the hue is always vivid and identifiable.
   const lightBg   = `hsl(${h}, 70%, 32%)`
   const lightText = `#ffffff`
 
-  // Dark mode: bright coloured text on a very faint tinted background.
-  // We nudge saturation slightly higher than light mode so the text pops
-  // against the dark surface.  No opacity trick needed on the border.
   const darkText   = `hsl(${h}, 75%, 72%)`
   const darkBorder = `hsl(${h}, 60%, 50%)`
   const darkBg     = `hsla(${h}, 65%, 40%, 0.15)`
@@ -124,15 +114,7 @@ export function getUserBadgeStyle(color?: string) {
   }
 }
 
-/**
- * Escala de severidad sin depender del color.
- *
- * El rojo queda reservado para lo destructivo y para lo que de verdad pide
- * atención, y el turquesa no tiene significado por contrato, así que el ámbar
- * no tiene equivalente acá. La advertencia se distingue por trazo discontinuo,
- * que el contrato admite como portador no cromático, y el peligro por relleno.
- * En todos los casos la etiqueta sigue nombrando el estado.
- */
+/** Warning uses a dashed border; danger uses a filled badge. */
 export type SeverityLevel = "neutral" | "success" | "warning" | "danger"
 
 export function getSeverityBadgeStyle(level: SeverityLevel = "neutral"): string {
@@ -162,11 +144,7 @@ export function getTransactionTypeBadgeStyle(type: string) {
   }
 }
 
-/**
- * Returns theme-aware badge classes for category badges
- * Light mode: dark border + muted background
- * Dark mode: transparent background with border
- */
+
 export function getCategoryBadgeStyle() {
   return "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 }
@@ -174,11 +152,7 @@ export function getCategoryBadgeStyle() {
 // Account type is taxonomy, not severity; its label carries the meaning.
 export const ACCOUNT_TYPE_BADGE_CLASS = "border-border/80 bg-muted/45 text-foreground dark:bg-transparent dark:border-border"
 
-/**
- * Returns theme-aware badge classes for status/info badges
- * Light mode: medium fill + white text
- * Dark mode: tinted background + colored text
- */
+
 export function getStatusBadgeStyle(variant: "default" | "info" | "success" | "warning" | "danger" = "default") {
   switch (variant) {
     case "success":
@@ -187,7 +161,6 @@ export function getStatusBadgeStyle(variant: "default" | "info" | "success" | "w
       return getSeverityBadgeStyle("warning")
     case "danger":
       return getSeverityBadgeStyle("danger")
-    // `info` no es una severidad: no pide nada de quien lee, así que queda neutro.
     case "info":
     case "default":
     default:
@@ -195,13 +168,8 @@ export function getStatusBadgeStyle(variant: "default" | "info" | "success" | "w
   }
 }
 
-/**
- * Returns theme-aware badge classes for change indicators (positive/negative)
- * Light mode: dark fill + white text
- * Dark mode: tinted background + colored text
- */
+
 export function getChangeBadgeStyle(isPositive: boolean, isFavorable?: boolean) {
-  // If isFavorable is not specified, default based on positive/negative
   const favorable = isFavorable !== undefined ? isFavorable : isPositive
   
   if (favorable) {
@@ -211,27 +179,19 @@ export function getChangeBadgeStyle(isPositive: boolean, isFavorable?: boolean) 
   }
 }
 
-/**
- * Returns theme-aware badge classes for metric/secondary badges
- * Light mode: subtle fill + dark text
- * Dark mode: subtle tinted background + light text
- */
+
 export function getMetricBadgeStyle() {
   return "bg-muted/80 text-foreground border-border/80 dark:bg-muted/30 dark:text-foreground dark:border-border/60"
 }
 
-/**
- * Returns theme-aware badge classes for subscription status badges
- */
+
 export function getSubscriptionStatusStyle(status: string) {
   switch (status) {
     case "activo":
       return getSeverityBadgeStyle("success")
     case "inactivo":
       return getSeverityBadgeStyle("danger")
-    // Una prueba termina y pasa a cobrarse: es el único de estos estados que
-    // pide atención. Los demás describen qué es la suscripción, no que algo
-    // ande mal, y su etiqueta ya los nombra.
+    // Trials become paid; other non-active states are informational.
     case "en_prueba":
       return getSeverityBadgeStyle("warning")
     case "cancelado_pagado":
@@ -242,11 +202,7 @@ export function getSubscriptionStatusStyle(status: string) {
   }
 }
 
-/**
- * Returns theme-aware badge classes for alert badges (trials, renewals, etc.)
- * Light mode: colored background + dark text
- * Dark mode: dark background + light colored text
- */
+
 export function getAlertBadgeStyle(severity: "info" | "warning" | "danger" = "info") {
   switch (severity) {
     case "warning":

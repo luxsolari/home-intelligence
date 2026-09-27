@@ -186,13 +186,7 @@ interface LoadingOverlayProps {
   className?: string
 }
 
-/**
- * Full-viewport loading overlay. Renders a fixed, full-screen frosted-glass
- * backdrop with a centred floating pill containing a spinner and label.
- *
- * Usage: simply render `<LoadingOverlay active={isLoading} />` anywhere in
- * your component tree — no `relative` wrapper required.
- */
+
 export function LoadingOverlay({ active, label = "Guardando…", className }: LoadingOverlayProps) {
   if (!active) return null
   return (

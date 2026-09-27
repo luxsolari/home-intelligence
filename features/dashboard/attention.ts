@@ -325,11 +325,7 @@ export async function dismissRequestNotification(
 }
 
 // Upcoming events
-/**
- * Reduce cualquiera de las dos formas que guarda la aplicación —un date-only o
- * un timestamp— al día que le corresponde en la zona de quien mira. Sin esto un
- * vencimiento de las 22:00 caería un día antes o después según la zona.
- */
+/** Resolve timestamps to the viewer's calendar day. */
 function toDateOnly(value: string | null | undefined, timezone: string): string | null {
   if (!value) return null
   const trimmed = value.trim()
@@ -341,13 +337,7 @@ function toDateOnly(value: string | null | undefined, timezone: string): string 
   return getDateOnlyInTZ(parsed, timezone)
 }
 
-/**
- * Los hitos que vienen: renovaciones, movimientos programados, liquidaciones de
- * inversiones duales y el chequeo de Veraz, en una sola lista ordenada por fecha.
- *
- * Es distinto de las notificaciones: aquéllas avisan de lo que reclama atención
- * ahora, esto muestra lo que se viene aunque no reclame nada.
- */
+/** Upcoming dates across subscriptions, scheduled transactions, duals, and Veraz. */
 export async function getUpcomingMilestones(options?: {
   days?: number
   limit?: number

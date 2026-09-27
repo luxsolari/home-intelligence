@@ -180,11 +180,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
   }
 }
 
-// ─── Valuation snapshots (for "value over time" charts) ────────────────────
-// Forward-looking only: one row per (account, day), upserted on every price
-// sync so the day's row stays fresh intraday. Unified in ARS/USD using that
-// day's own oficial rate (frozen at snapshot time) so the series stays
-// internally consistent — never reinterpreted with today's live rate later.
+// Daily snapshots update intraday; each keeps its own official FX rate.
 
 /** Snapshots today's unified valuation for every investment account. Best-effort, cheap (no external calls). */
 export async function snapshotInvestmentValuations(): Promise<{ success: boolean; error?: string }> {

@@ -99,13 +99,7 @@ export async function getAccounts(): Promise<{
   }
 }
 
-/**
- * Saldo de cierre de cada fecha pedida, para las cuentas en vista.
- *
- * Es un saldo real: acumula todas las transacciones hasta esa fecha, no sólo
- * las que la lista tenga filtradas. `accountId` acota el saldo a una cuenta;
- * sin él se suman las cuentas que impactan saldo, cada moneda por separado.
- */
+/** Closing balances use full history; accountId narrows to one account. */
 export async function getDayEndBalances(params: {
   dates: string[]
   accountId?: string
@@ -326,10 +320,7 @@ export async function updateAccount(
         if (!request.success) return request
         return { success: true, pending: true }
       }
-      // Own records pass RLS directly now -- accounts_{update,delete}_own_or_admin
-      // consult can_modify_own('account'), which mirrors the resolveEditMode()
-      // call above. The admin client is kept only for a cross-user grant, which
-      // RLS should and does refuse.
+      // Own writes use RLS; authorized cross-user writes use the admin client.
       if (scope !== "own") mutationClient = createAdminClient()
     }
 
@@ -389,10 +380,7 @@ export async function deleteAccount(id: string): Promise<{
         if (!result.success) return result
         return { success: true, pending: true }
       }
-      // Own records pass RLS directly now -- accounts_{update,delete}_own_or_admin
-      // consult can_modify_own('account'), which mirrors the resolveEditMode()
-      // call above. The admin client is kept only for a cross-user grant, which
-      // RLS should and does refuse.
+      // Own writes use RLS; authorized cross-user writes use the admin client.
       if (scope !== "own") mutationClient = createAdminClient()
     }
 

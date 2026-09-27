@@ -132,12 +132,7 @@ export function AvatarCropDialog({ imageSrc, open, onClose, onConfirm }: AvatarC
 
 // Password change
 export function ChangePasswordCard() {
-  // The trigger on auth.users in supabase/demo/01-restrict-demo-account.sql is
-  // what blocks this; the note below only keeps a visitor from filling in a form
-  // that cannot succeed. Unlike the avatar control in profile-form.tsx, the card
-  // stays visible with an explanation rather than disappearing -- it is a whole
-  // card rather than a button inside one, and a visitor is better told why than
-  // left wondering where the feature went.
+  // SQL blocks demo credential changes; explain the disabled form here.
   const demo = isDemoMode()
   const [isPending, startTransition] = useTransition()
   const [current, setCurrent] = useState("")

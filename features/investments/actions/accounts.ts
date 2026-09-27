@@ -162,13 +162,7 @@ const cashCardSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
 })
 
-/**
- * Gasto con tarjeta virtual pagado con el efectivo sin desplegar de la
- * cartera (ej. saldo ARS/USD de Binance que no está convertido a cripto).
- * A diferencia de registerAssetExpense, sí descuenta el efectivo derivado de
- * la cartera — no hay un activo puntual involucrado, así que es un simple
- * insert (no requiere la RPC atómica que sí usan las operaciones sobre activos).
- */
+/** Spend uninvested cartera cash, without changing an asset position. */
 export async function registerCashExpense(
   input: z.infer<typeof cashCardSchema>,
 ): Promise<{ success: boolean; error?: string }> {

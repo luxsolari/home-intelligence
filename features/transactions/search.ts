@@ -1,12 +1,4 @@
-/**
- * Normalización de la búsqueda libre de transacciones.
- *
- * El término entra tal como lo escribe la persona y termina dentro de un filtro
- * `or(...)` de PostgREST, cuya sintaxis usa comas, paréntesis y puntos como
- * separadores. Además `%`, `_` y `*` son comodines de `ilike`. Todo eso se
- * elimina acá para que un término no pueda alterar la consulta ni convertirse
- * en un comodín involuntario.
- */
+/** Strip PostgREST separators and ilike wildcards from free-text search. */
 
 /** Caracteres con significado en la sintaxis `or(...)` de PostgREST o en `ilike`. */
 const RESERVED = /[,()*%_\\"'.:]/g

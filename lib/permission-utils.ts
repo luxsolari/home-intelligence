@@ -1,18 +1,7 @@
 import type { EditMode, MemberPermission, PermissionScope } from "@/lib/types"
 
-/**
- * Resolves the effective edit mode for a given user, resource type, and scope.
- * Per-user override takes precedence over global default.
- *
- * Scopes:
- *   "own"           — records created by the member themselves
- *   "others_member" — records created by other members
- *   "others_admin"  — records created by admins (capped at 'request', never 'allow')
- *
- * Falls back to safe defaults if no row exists:
- *   own / others_member → 'request'
- *   others_admin        → 'block'
- */
+/** Per-user grants override global grants. Missing own/peer grants request
+ * approval; missing admin-owned grants block direct edits. */
 export function resolveEditMode(
   userId: string,
   resourceType: "transaction" | "subscription" | "category" | "account" | "asset",

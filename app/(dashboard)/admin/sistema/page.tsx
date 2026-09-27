@@ -10,10 +10,7 @@ export default async function SistemaPage() {
     getDataStats(),
     getLargeAmountAvgsByWindow(),
     getGlobalSetting(HOUSEHOLD_NAME_KEY),
-    // The GLOBAL value, not settings.user_timezone: getSettingsMap() layers a
-    // per-user override on top, and this control edits the household setting
-    // that date-only values are recorded against. Showing the merged value
-    // would let an admin with an override edit a number they cannot see.
+    // Edit the global zone, not the admin's merged personal override.
     getGlobalSetting(TIMEZONE_KEY),
   ])
 
