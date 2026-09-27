@@ -38,7 +38,7 @@ const zillaSlab = Zilla_Slab({
 
 export const metadata: Metadata = {
   title: "Home Intelligence - Finanzas del Hogar",
-  description: "App de gestión de finanzas del hogar con tracking multi-moneda",
+  description: "App para gestionar las finanzas del hogar en varias monedas",
   icons: {
     icon: [
       {
