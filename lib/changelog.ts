@@ -12,11 +12,26 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.37.1";
+export const APP_VERSION = "0.37.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.37.2",
+    date: "2026-09-27",
+    title: "Desplazamiento Integrado",
+    description:
+      "Las barras de desplazamiento ahora acompañan el tema claro u oscuro de la aplicación.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Barras acordes al tema",
+        description:
+          "El desplazamiento de la página, el menú lateral y los paneles usa los colores del tema y mantiene una señal visible al pasar el cursor.",
+      },
+    ],
+  },
   {
     version: "0.37.1",
     date: "2026-09-27",
