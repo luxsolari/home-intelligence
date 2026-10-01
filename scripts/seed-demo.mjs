@@ -488,6 +488,7 @@ async function main() {
       password: user.role === "admin" ? adminPassword : DEMO_PASSWORD,
       email_confirm: true,
       user_metadata: { full_name: user.name },
+      app_metadata: { hi_provisioned: true },
     })
     if (error) fail(`Could not create ${user.email}: ${error.message}`)
     authorIds[user.key] = data.user.id
