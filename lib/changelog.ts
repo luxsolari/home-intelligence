@@ -12,11 +12,44 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.37.2";
+export const APP_VERSION = "0.38.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.38.0",
+    date: "2026-10-01",
+    title: "Accesos Más Firmes",
+    description:
+      "La aplicación refuerza quién puede crear cuentas, cambiar roles y aprobar ediciones, y se actualiza a una versión más reciente de su plataforma.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Roles protegidos",
+        description:
+          "Ninguna persona puede cambiarse el rol ni su estado desde su propia sesión; solo lo hace el servidor.",
+      },
+      {
+        type: "fixed",
+        title: "Cuentas solo por invitación",
+        description:
+          "La base de datos solo crea perfiles para cuentas que genera la propia aplicación a partir de una invitación o de la configuración inicial.",
+      },
+      {
+        type: "fixed",
+        title: "Solicitudes de edición acotadas",
+        description:
+          "Al aprobar una solicitud solo se aplican los campos que la pantalla de revisión permite editar.",
+      },
+      {
+        type: "improved",
+        title: "Plataforma actualizada",
+        description:
+          "Next.js pasa a la versión 16.3.8, que incluye las correcciones de seguridad publicadas hasta hoy.",
+      },
+    ],
+  },
   {
     version: "0.37.2",
     date: "2026-09-27",
