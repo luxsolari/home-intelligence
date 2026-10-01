@@ -56,6 +56,10 @@ put history in the private journal. Do not narrate what the code plainly does.
   cross-user work. Validate inputs and check roles or ownership before writes.
   Members use the effective permission grant or an approval request; viewers
   are read-only. Respect the `all`/`mine` data scope.
+- **The household project takes regular Supabase migrations.** Add the file
+  under `supabase/migrations/`, run `supabase db push --dry-run`, then
+  `supabase db push` from the linked CLI, and confirm with
+  `supabase migration list`. Ship app code first when a migration depends on it.
 - **The demo and photography blog share one Supabase project.** Review changes
   to either app's schema, Auth, Storage, RLS, functions, triggers, and API.
   Never run this repository's `supabase db push` there or add its versions to
