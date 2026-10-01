@@ -78,10 +78,14 @@ export async function signup(formData: FormData) {
     email_confirm: true,
     user_metadata: {
       full_name: fullName,
-      // Consumed by the handle_new_user trigger. 'admin' is not reachable
-      // from here: the invite schema only permits member and viewer.
+      // Read by handle_new_user before the migration that moves the role to
+      // app_metadata. 'admin' is not reachable from here: the invite schema
+      // only permits member and viewer.
       initial_role: claim.role,
     },
+    // Clients cannot write app_metadata, so this marker and role are
+    // trustworthy; handle_new_user rejects users that lack it.
+    app_metadata: { hi_provisioned: true, initial_role: claim.role },
   })
 
   if (error || !data.user) {
@@ -138,6 +142,7 @@ export async function createFirstAdmin(formData: FormData) {
     // First-run accounts are confirmed directly; there is no mail flow.
     email_confirm: true,
     user_metadata: { full_name: fullName },
+    app_metadata: { hi_provisioned: true },
   })
 
   if (createError) {

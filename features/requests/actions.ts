@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { findDisallowedFields } from "@/features/requests/editable-fields"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
 import { getMemberPermissions } from "@/features/settings/actions"
 import { resolveEditMode } from "@/lib/permission-utils"
@@ -487,6 +488,9 @@ export async function requestEdit(
           .eq("id", resourceId)
           .maybeSingle()
     if (!resource) return { success: false, error: "El registro no existe" }
+    if (findDisallowedFields(resourceType, proposedData).length > 0) {
+      return { success: false, error: "La solicitud incluye campos que no se pueden modificar" }
+    }
     if (
       resourceType === "transaction"
       && "is_account_opening_balance" in resource
@@ -594,9 +598,19 @@ export async function resolveEdit(
       } as const
       const table = tableByResource[request.resource_type as keyof typeof tableByResource]
       if (!table) return { success: false, error: "Tipo de recurso no soportado" }
+      const proposed = request.proposed_data
+      if (!proposed || typeof proposed !== "object" || Array.isArray(proposed)) {
+        return { success: false, error: "La solicitud no tiene cambios válidos" }
+      }
+      // Members can insert requests directly, so the payload is untrusted: the
+      // review screen shows only labelled fields, and approval must not apply more.
+      const changes = proposed as Record<string, unknown>
+      if (findDisallowedFields(request.resource_type as keyof typeof tableByResource, changes).length > 0) {
+        return { success: false, error: "La solicitud incluye campos que no se pueden modificar" }
+      }
       const { error: updateError } = await supabase
         .from(table)
-        .update(request.proposed_data)
+        .update("updated_by" in changes ? { ...changes, updated_by: request.requested_by } : changes)
         .eq("id", request.resource_id)
       if (updateError) throw updateError
     }
