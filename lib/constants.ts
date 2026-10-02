@@ -12,6 +12,10 @@ export const SETUP_COMPLETED_KEY = "setup_completed"
 export const HOUSEHOLD_NAME_KEY = "household_name"
 export const TIMEZONE_KEY = "user_timezone"
 
+// Shortest password the app accepts when an account is created or a password
+// changes. Supabase Auth enforces its own project-level minimum as well.
+export const MIN_PASSWORD_LENGTH = 12
+
 // Projection and alert thresholds.
 export const LARGE_AMOUNT_FALLBACK = 100000
 export const LARGE_AMOUNT_MIN_COUNT = 10

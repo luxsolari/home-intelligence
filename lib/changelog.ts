@@ -12,11 +12,32 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.38.0";
+export const APP_VERSION = "0.38.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.38.1",
+    date: "2026-10-01",
+    title: "Contraseñas Más Largas",
+    description:
+      "Las contraseñas nuevas necesitan al menos 12 caracteres y las páginas se niegan a mostrarse dentro de otros sitios.",
+    changes: [
+      {
+        type: "improved",
+        title: "Contraseñas de 12 caracteres",
+        description:
+          "El registro por invitación, la configuración inicial y el cambio de contraseña piden un mínimo de 12 caracteres. Las contraseñas actuales siguen funcionando hasta que se cambien.",
+      },
+      {
+        type: "improved",
+        title: "Páginas protegidas contra el encuadre",
+        description:
+          "La aplicación envía cabeceras que impiden que otro sitio la muestre dentro de un marco y restringen formularios y plugins.",
+      },
+    ],
+  },
   {
     version: "0.38.0",
     date: "2026-10-01",

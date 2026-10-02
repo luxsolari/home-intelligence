@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Card, RoleBadge } from "@/components/ui/display"
 import { changePassword, saveAvatarUrl, updateOwnProfile, type Profile } from "@/features/people/profiles"
-import { isDemoMode } from "@/lib/constants"
+import { isDemoMode, MIN_PASSWORD_LENGTH } from "@/lib/constants"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -150,8 +150,8 @@ export function ChangePasswordCard() {
   const [confirm, setConfirm] = useState("")
 
   const mismatch = confirm.length > 0 && next !== confirm
-  const tooShort = next.length > 0 && next.length < 6
-  const canSubmit = current.length > 0 && next.length >= 6 && next === confirm && !isPending
+  const tooShort = next.length > 0 && next.length < MIN_PASSWORD_LENGTH
+  const canSubmit = current.length > 0 && next.length >= MIN_PASSWORD_LENGTH && next === confirm && !isPending
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -209,7 +209,7 @@ export function ChangePasswordCard() {
             aria-invalid={tooShort}
           />
           {tooShort && (
-            <p className="text-xs text-destructive">La contraseña debe tener al menos 6 caracteres</p>
+            <p className="text-xs text-destructive">{`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`}</p>
           )}
         </div>
 
