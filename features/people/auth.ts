@@ -13,7 +13,7 @@ import {
 } from "@/features/people/credentials"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getGlobalSetting, upsertGlobalSetting } from "@/features/settings/actions"
-import { HOUSEHOLD_NAME_KEY, SETUP_COMPLETED_KEY, TIMEZONE_KEY } from "@/lib/constants"
+import { HOUSEHOLD_NAME_KEY, MIN_PASSWORD_LENGTH, SETUP_COMPLETED_KEY, TIMEZONE_KEY } from "@/lib/constants"
 import { getDateOnlyInTZ, isValidTimeZone } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -41,7 +41,7 @@ export async function login(formData: FormData) {
 
 const signupSchema = z.object({
   email: z.string().trim().email().max(255),
-  password: z.string().min(6).max(72),
+  password: z.string().min(MIN_PASSWORD_LENGTH).max(72),
   fullName: z.string().trim().min(1).max(120),
   code: z.string().trim().min(1),
 })
@@ -113,7 +113,7 @@ export async function signup(formData: FormData) {
 
 const firstAdminSchema = z.object({
   email: z.string().trim().email().max(255),
-  password: z.string().min(6).max(72),
+  password: z.string().min(MIN_PASSWORD_LENGTH).max(72),
   fullName: z.string().trim().min(1).max(120),
 })
 

@@ -9,7 +9,7 @@ import { Button, Input, Label } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { createFirstAdmin, completeSetup } from "@/features/people/auth"
 import { APP_VERSION } from "@/lib/changelog"
-import { COMMON_TIMEZONES } from "@/lib/constants"
+import { COMMON_TIMEZONES, MIN_PASSWORD_LENGTH } from "@/lib/constants"
 import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
 import { toast } from "@/lib/toast"
 import type { AccountType, CurrencyType } from "@/lib/types"
@@ -84,8 +84,8 @@ export function FirstAdminForm({ errorCode }: { errorCode: string | null }) {
 
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" name="password" type="password" required minLength={6} />
-              <p className="font-sans text-xs text-muted-foreground">Mínimo 6 caracteres</p>
+              <Input id="password" name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} />
+              <p className="font-sans text-xs text-muted-foreground">Mínimo {MIN_PASSWORD_LENGTH} caracteres</p>
             </div>
 
             <Button formAction={createFirstAdmin} className="w-full">
