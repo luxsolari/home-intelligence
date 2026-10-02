@@ -8,7 +8,7 @@ import { logServerError } from "@/lib/utils"
 import type { UserRole } from "@/lib/types"
 
 import { generateTemporaryPassword } from "@/features/people/credentials"
-import { isDemoMode } from "@/lib/constants"
+import { isDemoMode, MIN_PASSWORD_LENGTH } from "@/lib/constants"
 
 export interface Profile {
   id: string
@@ -219,6 +219,13 @@ export async function changePassword(
       return {
         success: false,
         error: "Las cuentas de demostración no pueden cambiar su contraseña.",
+      }
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > 72) {
+      return {
+        success: false,
+        error: `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y 72 caracteres`,
       }
     }
 

@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/providers/preferences"
 import { Button, Input, Label } from "@/components/ui/form-basics"
 import { isOnboardingComplete, signup } from "@/features/people/auth"
 import { APP_VERSION } from "@/lib/changelog"
+import { MIN_PASSWORD_LENGTH } from "@/lib/constants"
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: "El código de invitación no es válido.",
@@ -112,8 +113,8 @@ export default async function SignUpPage({
 
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" name="password" type="password" required minLength={6} />
-              <p className="font-sans text-xs text-muted-foreground">Mínimo 6 caracteres</p>
+              <Input id="password" name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} />
+              <p className="font-sans text-xs text-muted-foreground">Mínimo {MIN_PASSWORD_LENGTH} caracteres</p>
             </div>
 
             <Button formAction={signup} className="w-full">
