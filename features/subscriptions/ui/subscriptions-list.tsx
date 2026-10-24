@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties } from "react"
+import { useState, useSyncExternalStore, type CSSProperties } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle, Edit, LayoutGrid, LayoutList, MoreHorizontal, ToggleLeft, Trash2 } from "lucide-react"
 import { useTimeFormat, useTimezone } from "@/components/providers/preferences"
@@ -54,6 +54,23 @@ import type { Subscription, SubscriptionCategory } from "@/lib/types"
 const VIEW_MODE_KEY = "subs_view_mode"
 type ViewMode = "compact" | "card"
 
+function subscribeViewMode(onChange: () => void) {
+  window.addEventListener("storage", onChange)
+  window.addEventListener(VIEW_MODE_KEY, onChange)
+  return () => {
+    window.removeEventListener("storage", onChange)
+    window.removeEventListener(VIEW_MODE_KEY, onChange)
+  }
+}
+
+function getViewMode(): ViewMode {
+  return localStorage.getItem(VIEW_MODE_KEY) === "card" ? "card" : "compact"
+}
+
+function getServerViewMode(): ViewMode {
+  return "compact"
+}
+
 interface SubscriptionsListProps {
   subscriptions: Subscription[]
   categories: SubscriptionCategory[]
@@ -65,17 +82,11 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
   const router = useRouter()
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [detailSubscription, setDetailSubscription] = useState<Subscription | null>(null)
-  const [viewMode, setViewMode] = useState<ViewMode>("compact")
-
-  // Restore view mode from localStorage after hydration.
-  useEffect(() => {
-    const saved = localStorage.getItem(VIEW_MODE_KEY) as ViewMode | null
-    if (saved === "card" || saved === "compact") setViewMode(saved)
-  }, [])
+  const viewMode = useSyncExternalStore(subscribeViewMode, getViewMode, getServerViewMode)
 
   const handleViewMode = (mode: ViewMode) => {
-    setViewMode(mode)
     localStorage.setItem(VIEW_MODE_KEY, mode)
+    window.dispatchEvent(new Event(VIEW_MODE_KEY))
   }
 
   const handleDelete = async (id: string) => {

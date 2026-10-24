@@ -20,7 +20,7 @@ import { useTimezone } from "@/components/providers/preferences"
 import { AmountInput, MultiCurrencyAmounts } from "@/components/financial/money-inputs"
 import { CalendarClock, Plus } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
-import { matchesTransferCounterparty } from "@/lib/money-utils"
+import { deriveTransferDestinationAmount, matchesTransferCounterparty } from "@/lib/money-utils"
 import { getUserSelectableTransactionCategories } from "@/features/investments/rules"
 
 const RATE_LABELS: Record<string, string> = {
@@ -91,14 +91,24 @@ interface TransactionFormProps {
   exchangeRates?: ExchangeRate[]
 }
 
-export function TransactionForm({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates }: TransactionFormProps) {
+export function TransactionForm(props: TransactionFormProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="app-privacy-scope sm:max-w-xl">
+        <TransactionFormFields key={props.transaction?.id ?? "new"} {...props} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TransactionFormFields({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates }: TransactionFormProps) {
   const isConfirmProjection = mode === "confirm-projection"
   const [isLoading, setIsLoading] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
   const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
-  const [selectedAccountId, setSelectedAccountId] = useState<string>(transaction?.account_id || "")
-  const [selectedDestinationAccountId, setSelectedDestinationAccountId] = useState<string>(transaction?.destination_account_id || "")
+  const [accountId, setSelectedAccountId] = useState<string>(transaction?.account_id || "")
+  const [destinationAccountId, setSelectedDestinationAccountId] = useState<string>(transaction?.destination_account_id || "")
   const [accountBalances, setAccountBalances] = useState<Record<string, number> | null>(null)
   const [investmentCash, setInvestmentCash] = useState<InvestmentCash | null>(null)
 
@@ -132,6 +142,9 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
         return isActiveOrExisting
       })
 
+  const selectedAccountId = availableAccounts.some((account) => account.id === accountId) ? accountId : ""
+  if (accountId !== selectedAccountId) setSelectedAccountId(selectedAccountId)
+
   const availableDestinationAccounts = accounts.filter((a) => {
     const isActiveOrExisting = a.is_active || a.id === transaction?.destination_account_id
     if (!isActiveOrExisting || a.id === selectedAccountId) return false
@@ -142,6 +155,10 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
 
   // Card-payment expenses can also credit a destination account.
   const isInternalTransfer = !!selectedCategory?.is_internal_transfer
+  const selectedDestinationAccountId = isInternalTransfer && availableDestinationAccounts.some((account) => account.id === destinationAccountId)
+    ? destinationAccountId
+    : ""
+  if (destinationAccountId !== selectedDestinationAccountId) setSelectedDestinationAccountId(selectedDestinationAccountId)
 
   const originAccount = useMemo(
     () => accounts.find((a) => a.id === selectedAccountId),
@@ -154,7 +171,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const needsInvestmentCash = originAccount?.type === "investment" || destinationAccount?.type === "investment"
 
   useEffect(() => {
-    if (!open) { setAccountBalances(null); return }
+    if (!open) return
     let cancelled = false
     getAccountsWithBalances()
       .then((result) => {
@@ -167,7 +184,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   }, [open])
 
   useEffect(() => {
-    if (!open) { setInvestmentCash(null); return }
+    if (!open) return
     if (!needsInvestmentCash || investmentCash !== null) return
     let cancelled = false
     getInvestmentOverview()
@@ -189,103 +206,33 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   const isCrossCurrency = isInternalTransfer && !!originCurrency && !!destinationCurrency && originCurrency !== destinationCurrency
 
   const [primaryRateType, setPrimaryRateType] = useState<string>("usd_oficial")
-  const [originAmount, setOriginAmount] = useState<string>("")
+  const savedOriginCurrency = accounts.find((account) => account.id === transaction?.account_id)?.currency
+  const savedOriginAmount = Math.abs(Number(savedOriginCurrency === "ARS" ? transaction?.amount_ars : transaction?.amount_usd_oficial)) || 0
+  const savedPrimaryAmount = Math.abs(Number(savedOriginCurrency === "ARS" ? transaction?.amount_usd_oficial : transaction?.amount_ars)) || 0
+  const savedSecondaryAmount = savedOriginCurrency === "ARS" ? Math.abs(Number(transaction?.amount_usd_crypto)) || 0 : 0
+  const [originDraft, setOriginAmount] = useState<string | null>(null)
+  const originAmount = originDraft ?? (savedOriginAmount ? String(savedOriginAmount) : "")
   // Primary-rate amounts: amount_usd_oficial for ARS→USD, amount_ars for USD→ARS.
   const [primaryAmounts, setPrimaryAmounts] = useState<Record<string, string>>({})
-  const [primaryManualRates, setPrimaryManualRates] = useState<Set<string>>(new Set())
+  const [primaryManualRates, setPrimaryManualRates] = useState<Set<string>>(() => new Set())
   // Secondary ARS→USD rate writes amount_usd_crypto.
   const [secondaryRateType, setSecondaryRateType] = useState<string>("usd_crypto")
   const [secondaryAmounts, setSecondaryAmounts] = useState<Record<string, string>>({})
-  const [secondaryManualRates, setSecondaryManualRates] = useState<Set<string>>(new Set())
+  const [secondaryManualRates, setSecondaryManualRates] = useState<Set<string>>(() => new Set())
 
   const isCrossCurrencyArsToUsd = isCrossCurrency && originCurrency === "ARS" && destinationCurrency === "USD"
   const primaryRate = (exchangeRates ?? []).find((r) => r.rate_type === primaryRateType) ?? null
   const secondaryRate = (exchangeRates ?? []).find((r) => r.rate_type === secondaryRateType) ?? null
 
-  const primaryAmount = primaryAmounts[primaryRateType] ?? ""
-  const isPrimaryManual = primaryManualRates.has(primaryRateType)
-  const secondaryAmount = secondaryAmounts[secondaryRateType] ?? ""
-  const isSecondaryManual = secondaryManualRates.has(secondaryRateType)
-
-  // Restore amounts when editing an existing cross-currency transfer.
-  useEffect(() => {
-    if (!isEditing || !transaction || !isCrossCurrency) return
-    const isArsToUsd = originCurrency === "ARS" && destinationCurrency === "USD"
-    const originAmt = originCurrency === "ARS"
-      ? Math.abs(Number(transaction.amount_ars))
-      : Math.abs(Number(transaction.amount_usd_oficial))
-    setOriginAmount(String(originAmt || ""))
-
-    if (isArsToUsd) {
-      // Load the two USD amounts separately.
-      const primaryAmt = Math.abs(Number(transaction.amount_usd_oficial)) || 0
-      if (primaryAmt > 0) {
-        setPrimaryAmounts({ usd_oficial: String(primaryAmt) })
-        setPrimaryManualRates(new Set(["usd_oficial"]))
-      } else {
-        setPrimaryAmounts({})
-        setPrimaryManualRates(new Set())
-      }
-      const secondaryAmt = Math.abs(Number(transaction.amount_usd_crypto)) || 0
-      if (secondaryAmt > 0) {
-        setSecondaryAmounts({ usd_crypto: String(secondaryAmt) })
-        setSecondaryManualRates(new Set(["usd_crypto"]))
-      } else {
-        setSecondaryAmounts({})
-        setSecondaryManualRates(new Set())
-      }
-    } else {
-      // USD→ARS has one ARS destination amount.
-      const destAmt = Math.abs(Number(transaction.amount_ars)) || 0
-      if (destAmt > 0) {
-        setPrimaryAmounts({ usd_oficial: String(destAmt) })
-        setPrimaryManualRates(new Set(["usd_oficial"]))
-      } else {
-        setPrimaryAmounts({})
-        setPrimaryManualRates(new Set())
-      }
-      setSecondaryAmounts({})
-      setSecondaryManualRates(new Set())
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditing, isCrossCurrency])
-
-  // Derive the primary destination amount when that rate has no saved value.
-  useEffect(() => {
-    if (!isCrossCurrency || !primaryRate || primaryAmounts[primaryRateType] !== undefined) return
-    const origin = parseFloat(originAmount) || 0
-    if (origin === 0) return
-    const computed = originCurrency === "ARS"
-      ? origin / primaryRate.sell_rate
-      : origin * primaryRate.buy_rate
-    setPrimaryAmounts((prev) => ({ ...prev, [primaryRateType]: computed.toFixed(2) }))
-  }, [originAmount, primaryRateType, primaryAmounts, isCrossCurrency, primaryRate, originCurrency])
-
-  // Derive the secondary USD Crypto amount for ARS→USD transfers.
-  useEffect(() => {
-    if (!isCrossCurrencyArsToUsd || !secondaryRate || secondaryAmounts[secondaryRateType] !== undefined) return
-    const origin = parseFloat(originAmount) || 0
-    if (origin === 0) return
-    const computed = origin / secondaryRate.sell_rate
-    setSecondaryAmounts((prev) => ({ ...prev, [secondaryRateType]: computed.toFixed(2) }))
-  }, [originAmount, secondaryRateType, secondaryAmounts, isCrossCurrencyArsToUsd, secondaryRate])
-
-  useEffect(() => {
-    if (selectedAccountId && !availableAccounts.some((account) => account.id === selectedAccountId)) {
-      setSelectedAccountId("")
-    }
-  }, [availableAccounts, selectedAccountId])
-
-  useEffect(() => {
-    if (!isInternalTransfer) {
-      setSelectedDestinationAccountId("")
-    } else if (
-      selectedDestinationAccountId === selectedAccountId ||
-      (selectedDestinationAccountId && !availableDestinationAccounts.some((a) => a.id === selectedDestinationAccountId))
-    ) {
-      setSelectedDestinationAccountId("")
-    }
-  }, [isInternalTransfer, selectedAccountId, selectedDestinationAccountId, availableDestinationAccounts])
+  // Saved amounts remain defaults until the origin draft is edited.
+  const hasSavedPrimaryAmount = originDraft === null && primaryRateType === "usd_oficial" && savedPrimaryAmount > 0
+  const hasSavedSecondaryAmount = originDraft === null && secondaryRateType === "usd_crypto" && savedSecondaryAmount > 0
+  const primaryAmount = primaryAmounts[primaryRateType]
+    ?? (hasSavedPrimaryAmount ? String(savedPrimaryAmount) : isCrossCurrency ? deriveTransferDestinationAmount(originAmount, originCurrency, primaryRate) : "")
+  const isPrimaryManual = primaryManualRates.has(primaryRateType) || hasSavedPrimaryAmount
+  const secondaryAmount = secondaryAmounts[secondaryRateType]
+    ?? (hasSavedSecondaryAmount ? String(savedSecondaryAmount) : isCrossCurrencyArsToUsd ? deriveTransferDestinationAmount(originAmount, "ARS", secondaryRate) : "")
+  const isSecondaryManual = secondaryManualRates.has(secondaryRateType) || hasSavedSecondaryAmount
 
   const initialTransferDeducting =
     transaction?.transaction_type === "transfer"
@@ -389,8 +336,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
   })()
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="app-privacy-scope sm:max-w-xl">
+    <>
         <LoadingOverlay active={isLoading} label={isConfirmProjection ? "Confirmando…" : isEditing ? "Guardando…" : "Creando…"} />
         <DialogHeader>
           <DialogTitle className="font-display">
@@ -479,7 +425,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                 </Label>
                 <Select
                   name="account_id"
-                  value={selectedAccountId || undefined}
+                  value={selectedAccountId}
                   onValueChange={setSelectedAccountId}
                 >
                   <SelectTrigger id="account_id" aria-describedby={originAccount ? "account_id_balance_hint" : undefined}>
@@ -507,7 +453,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
                   <Label htmlFor="destination_account_id" className="block mb-1">Cuenta destino</Label>
                   <Select
                     name="destination_account_id"
-                    value={selectedDestinationAccountId || undefined}
+                    value={selectedDestinationAccountId}
                     onValueChange={setSelectedDestinationAccountId}
                   >
                     <SelectTrigger id="destination_account_id" aria-describedby={destinationAccount ? "destination_account_id_balance_hint" : undefined}>
@@ -836,8 +782,7 @@ export function TransactionForm({ open, onOpenChange, categories, accounts = [],
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+    </>
   )
 }
 

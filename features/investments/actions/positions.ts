@@ -46,7 +46,7 @@ async function ensurePatrimonioAccount(userId: string): Promise<void> {
 // ─── Asset mutations ─────────────────────────────────────────────────────────
 
 const assetBaseSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: z.guid(),
   type: z.enum(["crypto", "stock", "cedear", "bond", "fci", "real_estate", "hard_asset"]),
   name: z.string().trim().min(1, "El nombre es obligatorio").max(120),
   ticker: z.string().trim().max(30).nullable().optional(),
@@ -137,6 +137,8 @@ export async function createAsset(
       mergeTarget = (found as Asset) ?? null
       // Never merge into another member's position.
       if (mergeTarget && !memberOwnsOrAdmin(profile, mergeTarget.created_by)) mergeTarget = null
+      // Creating a new lot must not bypass the grant for editing an existing one.
+      if (mergeTarget && !(await canDirectlyMutateAsset(profile, mergeTarget.created_by)).allowed) mergeTarget = null
     }
 
     const movement = d.funding === "cash"
@@ -199,7 +201,7 @@ export async function createAsset(
 }
 
 const sellSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
   quantitySold: z.number().positive().nullable().optional(),
   proceedsCurrency: z.enum(["ARS", "USD"]),
   proceedsAmount: z.number().nonnegative(),
@@ -280,12 +282,12 @@ export async function sellAsset(
 }
 
 const assetExpenseSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
   quantitySpent: z.number().positive(),
   // Optional amounts override quantity × live price when settlement differs.
   spendCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
   spendAmount: z.number().nonnegative().nullable().optional(),
-  categoryId: z.string().uuid(),
+  categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
 })
@@ -391,12 +393,12 @@ export async function registerAssetExpense(
 }
 
 const assetIncomeSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
   quantityReceived: z.number().positive(),
   // Derive the value from quantity and live price unless overridden.
   valueCurrency: z.enum(["ARS", "USD"]).nullable().optional(),
   valueAmount: z.number().nonnegative().nullable().optional(),
-  categoryId: z.string().uuid(),
+  categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
 })
@@ -624,8 +626,8 @@ export async function deleteAsset(id: string): Promise<{
 // Dual contracts lock held crypto; settlement is manual and may start a new cycle.
 
 const createDualInvestmentSchema = z.object({
-  accountId: z.string().uuid(),
-  sourceAssetId: z.string().uuid(),
+  accountId: z.guid(),
+  sourceAssetId: z.guid(),
   direction: z.enum(["buy_low", "sell_high"]),
   principalQuantity: z.number().positive(),
   strikePrice: z.number().positive(),
@@ -697,10 +699,10 @@ export async function createDualInvestment(
 }
 
 const settleDualInvestmentSchema = z.object({
-  dualInvestmentId: z.string().uuid(),
+  dualInvestmentId: z.guid(),
   exercised: z.boolean(),
   settledQuantity: z.number().positive(),
-  settledAssetId: z.string().uuid().nullable().optional(), // merge into an existing held asset
+  settledAssetId: z.guid().nullable().optional(), // merge into an existing held asset
   newAsset: z
     .object({
       name: z.string().trim().min(1).max(120),

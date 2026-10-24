@@ -50,7 +50,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
     // Reject sessions issued before deactivation.
-    if (data?.deleted_at) return null
+    if (data?.deleted_at || data?.is_system) return null
 
     if (error) {
       logServerError("Error fetching current profile:", error)
@@ -122,7 +122,7 @@ export async function updateUserRole(
   return { success: true }
 }
 
-/** Ban access and anonymize the profile; retain its ID for record attribution.
+/** Disable data access and anonymize the profile; retain its ID for attribution.
  * Keep auth.users so the profile foreign key and creator links survive. */
 export async function deactivateUser(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
@@ -137,16 +137,8 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
 
     const adminClient = createAdminClient()
 
-    // GoTrue has no permanent ban duration.
-    const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
-      ban_duration: "876000h",
-    })
-    if (banError) {
-      logServerError("Error revoking access for user:", banError)
-      return { success: false, error: banError.message }
-    }
-
-    const { error: profileError } = await adminClient
+    // RLS checks this state even while an already-issued JWT remains valid.
+    const { data: deactivated, error: profileError } = await adminClient
       .from("profiles")
       .update({
         deleted_at: new Date().toISOString(),
@@ -156,18 +148,37 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
         updated_at: new Date().toISOString(),
       })
       .eq("id", userId)
+      .eq("is_system", false)
+      .select("id")
+      .maybeSingle()
 
-    if (profileError) {
-      // The ban succeeded, but anonymization failed; report the partial result.
-      logServerError("Error marking profile as deleted:", profileError)
+    if (profileError || !deactivated) {
+      logServerError("Error marking profile as deleted:", profileError ?? "Profile not found")
       return {
         success: false,
-        error: "Se revocó el acceso pero no se pudo anonimizar el perfil. Reintentá.",
+        error: "No se pudo desactivar el perfil. Reintentá.",
       }
     }
 
+    // GoTrue has no permanent ban duration. A failed ban must not restore access.
+    let banError: unknown
+    try {
+      const result = await adminClient.auth.admin.updateUserById(userId, {
+        ban_duration: "876000h",
+      })
+      banError = result.error
+    } catch (err) {
+      banError = err
+    }
     revalidatePath("/configuracion")
     revalidatePath("/admin/usuarios")
+    if (banError) {
+      logServerError("Error banning deactivated user:", banError)
+      return {
+        success: false,
+        error: "El perfil quedó desactivado, pero no se pudo bloquear el inicio de sesión. Reintentá.",
+      }
+    }
     return { success: true }
   } catch (err) {
     logServerError("Exception in deactivateUser:", err)
@@ -230,6 +241,8 @@ export async function changePassword(
     }
 
     const supabase = await createClient()
+    const profile = await getCurrentProfile()
+    if (!profile) return { success: false, error: "No autenticado" }
     const user = await getCurrentUser()
     if (!user?.email) return { success: false, error: "No autenticado" }
 

@@ -10,10 +10,9 @@ import {
   revalidateInvestmentPaths,
 } from "@/features/investments/access"
 import { deriveInvestmentData, emptyBuckets, getAccountCash, getScopeUserId } from "@/features/investments/read-model"
-import { buildInvestmentTransferMetadata, INVESTMENT_CATEGORY_IDS, toArs, toUsd } from "@/features/investments/rules"
+import { buildInvestmentTransferMetadata, INVESTMENT_CATEGORY_IDS } from "@/features/investments/rules"
 import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
-import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import type {
   AssetView,
@@ -32,8 +31,8 @@ function getMonthYear(dateStr: string) {
 // ─── Cash-flow mutations ─────────────────────────────────────────────────────
 
 const cashTransferSchema = z.object({
-  investmentAccountId: z.string().uuid(),
-  counterpartyAccountId: z.string().uuid(),
+  investmentAccountId: z.guid(),
+  counterpartyAccountId: z.guid(),
   currency: z.enum(["ARS", "USD"]),
   amount: z.number().positive("El monto debe ser mayor a cero"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
@@ -164,10 +163,10 @@ export async function withdrawFromInvestment(
 }
 
 const cashCardSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: z.guid(),
   currency: z.enum(["ARS", "USD"]),
   amount: z.number().positive("El monto debe ser mayor a cero"),
-  categoryId: z.string().uuid(),
+  categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
 })
@@ -255,8 +254,8 @@ export async function registerCashIncome(
 }
 
 const transferBetweenSchema = z.object({
-  fromAccountId: z.string().uuid(),
-  toAccountId: z.string().uuid(),
+  fromAccountId: z.guid(),
+  toAccountId: z.guid(),
   currency: z.enum(["ARS", "USD"]),
   amount: z.number().positive("El monto debe ser mayor a cero"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
@@ -314,7 +313,7 @@ export async function transferBetweenInvestmentAccounts(
 // ─── Opening cash ────────────────────────────────────────────────────────────
 
 const openingCashSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: z.guid(),
   amountArs: z.number().finite().nonnegative("El efectivo ARS no puede ser negativo"),
   amountUsd: z.number().finite().nonnegative("El efectivo USD no puede ser negativo"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida").optional(),
@@ -376,7 +375,7 @@ export async function setInvestmentOpeningCash(params: {
 // ─── Conversion (ARS ↔ USD inside a cartera) ─────────────────────────────────
 
 const convertSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: z.guid(),
   fromCurrency: z.enum(["ARS", "USD"]),
   toCurrency: z.enum(["ARS", "USD"]),
   amountFrom: z.number().positive("El monto debe ser mayor a cero"),
@@ -663,42 +662,6 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
   } catch (error: unknown) {
     logServerError("Error building investment account detail:", error)
     return { success: false, error: getErrorMessage(error, "Error al cargar la cartera") }
-  }
-}
-
-// Daily snapshots update intraday; each keeps its own official FX rate.
-
-/** Snapshots today's unified valuation for every investment account. Best-effort, cheap (no external calls). */
-export async function snapshotInvestmentValuations(): Promise<{ success: boolean; error?: string }> {
-  try {
-    const derived = await deriveInvestmentData({ useAdmin: true })
-    if ("error" in derived) return { success: false, error: derived.error }
-    const { summaries, rates } = derived
-    if (summaries.size === 0) return { success: true }
-
-    const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
-    const rows = Array.from(summaries.values()).map((s) => {
-      const totalArs = s.cash_ars + s.value_ars
-      const totalUsd = s.cash_usd + s.value_usd
-      return {
-        account_id: s.account.id,
-        recorded_at: today,
-        value_ars: toArs(totalArs, totalUsd, rates.oficial),
-        value_usd: toUsd(totalArs, totalUsd, rates.oficial),
-        cost_ars: toArs(s.cost_ars, s.cost_usd, rates.oficial),
-        cost_usd: toUsd(s.cost_ars, s.cost_usd, rates.oficial),
-      }
-    })
-
-    const admin = createAdminClient()
-    const { error } = await admin
-      .from("investment_valuation_snapshots")
-      .upsert(rows, { onConflict: "account_id,recorded_at" })
-    if (error) return { success: false, error: error.message }
-    return { success: true }
-  } catch (error: unknown) {
-    logServerError("Error snapshotting investment valuations:", error)
-    return { success: false, error: getErrorMessage(error, "Error al registrar snapshot de valuación") }
   }
 }
 

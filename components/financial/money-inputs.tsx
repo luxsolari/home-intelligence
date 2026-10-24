@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useState } from "react"
 import { RotateCcw, Pin, PinOff } from "lucide-react"
 import { Button, Label, Input } from "@/components/ui/form-basics"
 import {
@@ -110,18 +110,30 @@ export function MultiCurrencyAmounts({
     onValuesChange?.(next)
   }
 
+  const authoritativeKey = [
+    authoritativeField, authoritativeValue,
+    marketRates.oficialBuy, marketRates.oficialSell, marketRates.cryptoBuy, marketRates.cryptoSell,
+  ].join(":")
+  const [previousAuthoritativeKey, setPreviousAuthoritativeKey] = useState<string | null>(null)
+
+  // Reconcile external inputs before committing, retaining manually pinned amounts.
+  if (previousAuthoritativeKey !== authoritativeKey) {
+    setPreviousAuthoritativeKey(authoritativeKey)
+    if (authoritativeField && authoritativeValue !== undefined) {
+      const sourceValues = { ...values, [authoritativeField]: authoritativeValue }
+      const next = recalculateCurrencyAmounts(authoritativeField, sourceValues, pins, marketRates)
+      setLastSource(authoritativeField)
+      setValues(next)
+      setDrafts(currencyAmountsToDrafts(next))
+    }
+  }
+
+  const notifyAuthoritativeChange = useEffectEvent(() => {
+    if (authoritativeField && authoritativeValue !== undefined) onValuesChange?.(values)
+  })
   useEffect(() => {
-    if (!authoritativeField || authoritativeValue === undefined) return
-    const sourceValues = { ...values, [authoritativeField]: authoritativeValue }
-    const next = recalculateCurrencyAmounts(authoritativeField, sourceValues, pins, marketRates)
-    setLastSource(authoritativeField)
-    setValues(next)
-    setDrafts(currencyAmountsToDrafts(next))
-    onValuesChange?.(next)
-  // Values and callbacks are intentionally excluded: the external authoritative
-  // value is the only trigger, while local pins preserve user overrides.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authoritativeField, authoritativeValue, marketRates])
+    notifyAuthoritativeChange()
+  }, [authoritativeKey])
 
   function handleAmountChange(field: CurrencyField, raw: string) {
     const nextPins = { ...pins, [field]: true }

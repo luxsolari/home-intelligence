@@ -23,6 +23,7 @@ import { getInvestmentOverview } from "@/features/investments/actions/portfolio"
 import { getUpcomingMilestones } from "@/features/dashboard/attention"
 import { getAccountsWithBalances } from "@/features/accounts/actions"
 import { getSetting } from "@/features/settings/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
 import {
   calculateExpenseRate,
@@ -84,7 +85,7 @@ function DashboardUnavailable() {
 }
 
 export default async function DashboardPage() {
-  const userTimezoneSetting = await getSetting("user_timezone")
+  const [userTimezoneSetting, profile] = await Promise.all([getSetting("user_timezone"), getCurrentProfile()])
   const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
   const now = new Date()
   const todayParts = parseDateOnly(getDateOnlyInTZ(now, userTimezone))!
@@ -439,7 +440,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col">
-      <AutoSyncOnLoad enabled={!isDemoMode()} />
+      <AutoSyncOnLoad enabled={!isDemoMode() && profile?.role === "admin"} />
       <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
 
       <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">

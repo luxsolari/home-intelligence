@@ -325,11 +325,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
 
   useEffect(() => {
     const query = newCoinQuery.trim()
-    if (query.length < 2) {
-      setSearchResults([])
-      setShowSearchDropdown(false)
-      return
-    }
+    if (query.length < 2 || newCoinId) return
 
     let cancelled = false
     const timer = setTimeout(async () => {
@@ -362,7 +358,13 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [allCryptoOptions, newCoinQuery])
+  }, [allCryptoOptions, newCoinQuery, newCoinId])
+
+  function clearCoinSearchResults() {
+    setSearchingCoin(false)
+    setSearchResults([])
+    setShowSearchDropdown(false)
+  }
 
   const toggleType = (key: string) => {
     setTrackedTypes((prev) =>
@@ -423,6 +425,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     const defaultTrackedTypes = RATE_TYPES.map((r) => r.key)
     const defaultTrackedCryptos = DEFAULT_CRYPTOS.split(",")
     setCustomCryptos([])
+    clearCoinSearchResults()
     setNewCoinQuery("")
     setNewCoinId("")
     setNewCoinSymbol("")
@@ -461,8 +464,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setNewCoinId(coin.id)
     setNewCoinSymbol(coin.symbol.toUpperCase())
     setNewCoinName(coin.name)
-    setSearchResults([])
-    setShowSearchDropdown(false)
+    clearCoinSearchResults()
   }
 
   const handleAddCustomCrypto = async () => {
@@ -485,6 +487,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setCustomCryptos(next)
     setTrackedCryptos((prev) => (prev.includes(id) ? prev : [...prev, id]))
     setCustomCryptoValidated(`Asset agregado: ${name} (${symbol})`)
+    clearCoinSearchResults()
     setNewCoinQuery("")
     setNewCoinId("")
     setNewCoinSymbol("")
@@ -638,6 +641,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
               placeholder="Busca en CoinGecko (ej: arbitrum)"
               value={newCoinQuery}
               onChange={(e) => {
+                clearCoinSearchResults()
                 setCustomCryptoError(null)
                 setCustomCryptoValidated(null)
                 setNewCoinQuery(e.target.value)

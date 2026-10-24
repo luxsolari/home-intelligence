@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState } from "react"
+import useSWR from "swr"
 import { Button, Input, Label } from "@/components/ui/form-basics"
 import { Card, Badge, SparklineChart } from "@/components/ui/display"
 import { updateExchangeRate } from "@/features/market/actions"
@@ -27,9 +28,26 @@ type RateKey = "oficial" | "crypto" | "tarjeta" | "mep"
 type RateValue = { buy: number; sell: number }
 type RatesState = Record<RateKey, RateValue>
 
+async function fetchLiveRates(url: string) {
+  let result: { success: boolean; data: LiveRate[]; warning?: string; error?: string }
+  try {
+    const response = await fetch(url)
+    result = await response.json()
+  } catch {
+    throw new Error("No se pudo conectar con la API")
+  }
+  if (!result.success) throw new Error(result.error || "Error al obtener cotizaciones")
+  return {
+    rates: result.data,
+    warning: typeof result.warning === "string" ? result.warning : null,
+    fetchedAt: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+  }
+}
+
 interface ExchangeRateFormProps {
   currentRates: RatesState
   refreshInterval?: number
+  canManageRates?: boolean
 }
 
 const RATE_CONFIG = [
@@ -39,16 +57,29 @@ const RATE_CONFIG = [
   { key: "mep", type: "usd_mep", label: "USD MEP" },
 ] as const
 
-export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: ExchangeRateFormProps) {
+export function ExchangeRateForm({ currentRates, refreshInterval = 5, canManageRates = false }: ExchangeRateFormProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
-  const [fetchingLive, setFetchingLive] = useState(false)
   const [rates, setRates] = useState(currentRates)
-  const [liveRates, setLiveRates] = useState<LiveRate[]>([])
-  const [liveError, setLiveError] = useState<string | null>(null)
-  const [liveWarning, setLiveWarning] = useState<string | null>(null)
-  const [lastFetched, setLastFetched] = useState<string | null>(null)
+  const { data: liveResult, error, isValidating: fetchingLive, mutate: refreshLiveRates } = useSWR(
+    "/api/cotizaciones",
+    fetchLiveRates,
+    {
+      refreshInterval: refreshInterval * 60 * 1000,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      refreshWhenHidden: true,
+      refreshWhenOffline: true,
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
+        setTimeout(() => revalidate({ retryCount }), refreshInterval * 60 * 1000)
+      },
+    },
+  )
+  const liveRates = liveResult?.rates ?? []
+  const liveError = error instanceof Error ? error.message : null
+  const liveWarning = liveError ? null : liveResult?.warning ?? null
+  const lastFetched = liveResult?.fetchedAt ?? null
 
   const formatCurrency = (value: number) => 
     new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(value)
@@ -86,39 +117,8 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
     }
   }
 
-  const fetchLiveRates = useCallback(async () => {
-    setFetchingLive(true)
-    setLiveError(null)
-    setLiveWarning(null)
-    try {
-      const res = await fetch("/api/cotizaciones")
-      const json = await res.json()
-      if (json.success) {
-        setLiveRates(json.data)
-        setLiveWarning(typeof json.warning === "string" ? json.warning : null)
-        setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
-      } else {
-        setLiveError(json.error || "Error al obtener cotizaciones")
-      }
-    } catch {
-      setLiveError("No se pudo conectar con la API")
-    } finally {
-      setFetchingLive(false)
-    }
-  }, [])
-
-  // Fetch live rates on mount
-  useEffect(() => {
-    fetchLiveRates()
-  }, [fetchLiveRates])
-
-  // Auto-refresh based on configured interval
-  useEffect(() => {
-    const interval = setInterval(fetchLiveRates, refreshInterval * 60 * 1000)
-    return () => clearInterval(interval)
-  }, [fetchLiveRates, refreshInterval])
-
   const handleSyncFromAPI = async () => {
+    if (!canManageRates) return
     setSyncing(true)
     try {
       const res = await fetch("/api/sync/all-prices", {
@@ -181,15 +181,22 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canManageRates) return
     setLoading(true)
 
     try {
-      await Promise.all([
+      const results = await Promise.all([
         updateExchangeRate("usd_oficial", rates.oficial.buy, rates.oficial.sell),
         updateExchangeRate("usd_crypto", rates.crypto.buy, rates.crypto.sell),
         updateExchangeRate("usd_tarjeta", rates.tarjeta.buy, rates.tarjeta.sell),
         updateExchangeRate("usd_mep", rates.mep.buy, rates.mep.sell),
       ])
+
+      const failure = results.find((result) => !result.success)
+      if (failure) {
+        toast({ title: "No se pudieron guardar las cotizaciones", description: failure.error, variant: "destructive" })
+        return
+      }
 
       router.refresh()
     } catch (error) {
@@ -227,11 +234,11 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button pending={fetchingLive} type="button" variant="outline" size="sm" onClick={fetchLiveRates} disabled={fetchingLive}>
+              <Button pending={fetchingLive} type="button" variant="outline" size="sm" onClick={() => refreshLiveRates()} disabled={fetchingLive}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${fetchingLive ? "animate-spin" : ""}`} />
                 Refrescar
               </Button>
-              <Button pending={syncing} type="button" size="sm" onClick={handleSyncFromAPI} disabled={syncing || liveRates.length === 0}>
+              <Button pending={syncing} type="button" size="sm" onClick={handleSyncFromAPI} disabled={!canManageRates || syncing || liveRates.length === 0}>
                 {syncing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
                 Sincronizar y guardar
               </Button>
@@ -442,7 +449,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5 }: Exchange
               })}
             </div>
 
-            <Button pending={loading} type="submit" disabled={loading} className="w-full sm:w-auto">
+            <Button pending={loading} type="submit" disabled={!canManageRates || loading} className="w-full sm:w-auto">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Guardar Cotizaciones
             </Button>
