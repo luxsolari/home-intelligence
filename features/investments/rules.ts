@@ -359,6 +359,9 @@ export interface CorrectedPosition {
   status: "open" | "closed"
 }
 
+// Reject oversized atomic corrections rather than truncating their dependency sets.
+export const MAX_HISTORY_CORRECTION_ITEMS = 1000
+
 export interface MovementCorrectionInput {
   kind: "movement"
   action: HistoryCorrectionAction

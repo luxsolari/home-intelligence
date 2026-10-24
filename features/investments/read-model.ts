@@ -1,3 +1,5 @@
+import "server-only"
+
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getDataScope } from "@/features/settings/actions"
@@ -34,8 +36,9 @@ export async function getScopeUserId(): Promise<string | null> {
 // ─── FX & prices ─────────────────────────────────────────────────────────────
 
 
-async function getInvestmentRates(useAdmin = false): Promise<InvestmentRates> {
-  const supabase = useAdmin ? createAdminClient() : await createClient()
+type InvestmentClient = Awaited<ReturnType<typeof createClient>>
+
+async function getInvestmentRates(supabase: InvestmentClient): Promise<InvestmentRates> {
   const { data, error } = await supabase
     .from("exchange_rates")
     .select("rate_type, buy_rate, sell_rate, recorded_at, created_at")
@@ -53,8 +56,8 @@ type CryptoPriceMaps = {
   bySymbol: Map<string, CryptoPrice>
 }
 
-async function getCryptoPriceMaps(): Promise<CryptoPriceMaps> {
-  const supabase = await createClient()
+async function getCryptoPriceMaps(client?: InvestmentClient): Promise<CryptoPriceMaps> {
+  const supabase = client ?? await createClient()
   const { data } = await supabase
     .from("crypto_prices")
     .select("*")
@@ -73,8 +76,8 @@ async function getCryptoPriceMaps(): Promise<CryptoPriceMaps> {
 type MarketPriceMaps = Map<string, MarketPrice>
 
 
-async function getMarketPriceMaps(): Promise<MarketPriceMaps> {
-  const supabase = await createClient()
+async function getMarketPriceMaps(client?: InvestmentClient): Promise<MarketPriceMaps> {
+  const supabase = client ?? await createClient()
   const { data } = await supabase
     .from("market_prices")
     .select("*")
@@ -281,10 +284,18 @@ type DerivedData = {
   rates: InvestmentRates
 }
 
-export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Promise<DerivedData | { error: string }> {
-  // System snapshots must read every account, regardless of the triggering session.
-  const supabase = options?.useAdmin ? createAdminClient() : await createClient()
-  const scopeUserId = options?.useAdmin ? null : await getScopeUserId()
+export async function deriveInvestmentData(): Promise<DerivedData | { error: string }> {
+  return deriveInvestmentDataWithClient(await createClient(), await getScopeUserId())
+}
+
+export async function deriveHouseholdInvestmentData(): Promise<DerivedData | { error: string }> {
+  const profile = await getCurrentProfile()
+  if (!profile || profile.deleted_at) return { error: "No autenticado" }
+  if (profile.role !== "admin") return { error: "Solo los administradores pueden consultar valuaciones de todo el hogar" }
+  return deriveInvestmentDataWithClient(createAdminClient(), null)
+}
+
+async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeUserId: string | null): Promise<DerivedData | { error: string }> {
 
   let accountsQuery = supabase
     .from("accounts")
@@ -313,7 +324,7 @@ export async function deriveInvestmentData(options?: { useAdmin?: boolean }): Pr
     dualClosedByAccount.set(account.id, [])
   }
 
-  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps(), getInvestmentRates(options?.useAdmin)])
+  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(supabase), getMarketPriceMaps(supabase), getInvestmentRates(supabase)])
 
   if (accountIds.length === 0) {
     return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }

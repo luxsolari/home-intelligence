@@ -10,6 +10,7 @@ import {
   canConvertAccountType,
   matchesRequiredAccountType,
   matchesTransferCounterparty,
+  deriveTransferDestinationAmount,
   computeNetBalance,
   computeRunningBalances,
   calculateLiquidNetWorthFromAccounts,
@@ -21,6 +22,30 @@ import {
   type CurrencyPins,
 } from "@/lib/money-utils"
 import type { Account } from "@/lib/types"
+
+describe("cross-currency transfer drafts", () => {
+  const rate = { buy_rate: 1000, sell_rate: 1200 }
+
+  it("uses the sell quote for ARS to USD and the buy quote for USD to ARS", () => {
+    expect(deriveTransferDestinationAmount("120000", "ARS", rate)).toBe("100.00")
+    expect(deriveTransferDestinationAmount("100", "USD", rate)).toBe("100000.00")
+  })
+
+  it("recalculates automatic drafts from the latest input and quote", () => {
+    expect(deriveTransferDestinationAmount("1210.50", "ARS", rate)).toBe("1.01")
+    expect(deriveTransferDestinationAmount("1210.50", "ARS", { ...rate, sell_rate: 1000 })).toBe("1.21")
+  })
+
+  it("leaves incomplete or invalid transfers empty instead of inventing amounts", () => {
+    expect(deriveTransferDestinationAmount("", "ARS", rate)).toBe("")
+    expect(deriveTransferDestinationAmount("0", "ARS", rate)).toBe("")
+    expect(deriveTransferDestinationAmount("Infinity", "ARS", rate)).toBe("")
+    expect(deriveTransferDestinationAmount("100", null, rate)).toBe("")
+    expect(deriveTransferDestinationAmount("100", "USD", null)).toBe("")
+    expect(deriveTransferDestinationAmount("100", "ARS", { ...rate, sell_rate: 0 })).toBe("")
+    expect(deriveTransferDestinationAmount("100", "USD", { ...rate, buy_rate: Number.NaN })).toBe("")
+  })
+})
 
 function account(overrides: Partial<Account>): Account {
   return {

@@ -1,4 +1,4 @@
-import type { Account, AccountType, TransactionType } from "@/lib/types"
+import type { Account, AccountType, ExchangeRate, TransactionType } from "@/lib/types"
 
 export interface AccountBalanceTransaction {
   transaction_type: TransactionType
@@ -333,6 +333,19 @@ export function matchesTransferCounterparty(
     return accountType !== specialEndpointType
   }
   return true
+}
+
+export function deriveTransferDestinationAmount(
+  originDraft: string,
+  originCurrency: Account["currency"] | null,
+  rate: Pick<ExchangeRate, "buy_rate" | "sell_rate"> | null,
+): string {
+  const origin = Number.parseFloat(originDraft)
+  if (!originCurrency || !rate || !Number.isFinite(origin) || origin <= 0) return ""
+  const quote = originCurrency === "ARS" ? rate.sell_rate : rate.buy_rate
+  if (!Number.isFinite(quote) || quote <= 0) return ""
+  const destination = originCurrency === "ARS" ? origin / quote : origin * quote
+  return Number.isFinite(destination) ? destination.toFixed(2) : ""
 }
 
 export function canConvertAccountType(

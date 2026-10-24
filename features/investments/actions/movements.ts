@@ -14,6 +14,7 @@ import {
   type HistoryCorrectionInput,
   buildInvestmentTransferMetadata,
   INVESTMENT_CATEGORY_IDS,
+  MAX_HISTORY_CORRECTION_ITEMS,
 } from "@/features/investments/rules"
 import { addCryptoToTracked } from "@/features/market/actions"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
@@ -23,6 +24,7 @@ import { deleteTransaction, updateTransaction } from "@/features/transactions/ac
 import { combineDateOnlyAndTimeToISOString, getTimeHHmmInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/utils"
+import { boundedArray, exceedsArrayBudget } from "@/lib/validation"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import type {
@@ -36,7 +38,7 @@ import type {
   Transaction,
 } from "@/lib/types"
 
-const uuidSchema = z.string().uuid()
+const uuidSchema = z.guid()
 const dateSchema = z.string().refine((value) => normalizeDateOnly(value) === value, "Fecha inválida")
 const finite = z.number().finite()
 const nonnegative = finite.nonnegative()
@@ -78,8 +80,8 @@ const movementSchema = z.object({
     quantityTo: finite.positive(),
     expectedPairedUpdatedAt: z.string().min(1),
   }).nullable(),
-  positions: z.array(positionSchema),
-  linkedMovements: z.array(z.object({
+  positions: boundedArray(positionSchema, MAX_HISTORY_CORRECTION_ITEMS, "Demasiadas posiciones para una corrección"),
+  linkedMovements: boundedArray(z.object({
     id: uuidSchema,
     expectedUpdatedAt: z.string().min(1),
     amountArs: finite,
@@ -92,7 +94,7 @@ const movementSchema = z.object({
     principalCostBasisArs: optionalMoney,
     principalCostBasisUsd: optionalMoney,
     confirmed: z.literal(true),
-  })),
+  }), MAX_HISTORY_CORRECTION_ITEMS, "Demasiadas operaciones vinculadas para una corrección"),
   contract: z.object({
     expectedUpdatedAt: z.string().min(1),
     principalQuantity: finite.positive(),
@@ -119,6 +121,7 @@ const transferSchema = z.object({
 })
 
 const correctionSchema = z.discriminatedUnion("kind", [movementSchema, transferSchema])
+const correctionTargetSchema = z.object({ kind: z.enum(["movement", "transfer"]), id: uuidSchema })
 const INVESTMENT_TRANSFER_IDS = Object.values(INVESTMENT_CATEGORY_IDS)
 
 function revalidateHistoryPaths() {
@@ -367,17 +370,25 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
   error?: string
 }> {
   try {
-    const parsed = correctionSchema.safeParse(input)
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
-    const d = parsed.data
-    const contextResult = await getInvestmentHistoryCorrectionContext(`${d.kind === "movement" ? "mov" : "tx"}-${d.id}`)
+    const profile = await getCurrentProfile()
+    if (!profile || profile.deleted_at) return { success: false, error: "No autenticado" }
+    if (profile.role !== "admin" && profile.role !== "member") {
+      return { success: false, error: "No tenés permiso para corregir este movimiento" }
+    }
+    if (exceedsArrayBudget(input, ["positions", "linkedMovements"], MAX_HISTORY_CORRECTION_ITEMS)) {
+      return { success: false, error: `La corrección completa supera el límite de ${MAX_HISTORY_CORRECTION_ITEMS} posiciones y operaciones vinculadas. No se aplicó ningún cambio.` }
+    }
+    const target = correctionTargetSchema.safeParse(input)
+    if (!target.success) return { success: false, error: "Movimiento inválido" }
+    const contextResult = await getInvestmentHistoryCorrectionContext(`${target.data.kind === "movement" ? "mov" : "tx"}-${target.data.id}`)
     if (!contextResult.success || !contextResult.context) return { success: false, error: contextResult.error }
     const context = contextResult.context
     if (context.mode === "block") return { success: false, error: "No tenés permiso para corregir este movimiento" }
 
+    const parsed = correctionSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const d = parsed.data
     const supabase = await createClient()
-    const profile = await getCurrentProfile()
-    if (!profile) return { success: false, error: "No autenticado" }
 
     if (d.kind === "movement" && context.kind === "movement") {
       if (context.mode === "request") {
@@ -534,7 +545,7 @@ function reducedSourcePayload(asset: Asset, fraction: number, qtySold: number, u
 }
 
 const swapSchema = z.object({
-  fromAssetId: z.string().uuid(),
+  fromAssetId: z.guid(),
   quantityFrom: z.number().positive(),
   // Destination: new crypto or a matching ticker/type.
   toType: z.enum(["crypto", "stock", "cedear", "bond", "fci"]),
@@ -628,9 +639,9 @@ export async function swapAsset(
 }
 
 const moveSchema = z.object({
-  fromAssetId: z.string().uuid(),
+  fromAssetId: z.guid(),
   quantity: z.number().positive(),
-  toAccountId: z.string().uuid(),
+  toAccountId: z.guid(),
   networkFee: z.number().nonnegative().optional().default(0),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),

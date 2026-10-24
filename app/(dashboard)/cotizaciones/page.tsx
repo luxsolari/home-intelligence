@@ -5,14 +5,16 @@ import { ExchangeRateHistory, CryptoPricesHistory, CryptoPricesPanel } from "@/f
 import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
 import { getSetting } from "@/features/settings/actions"
+import { getCurrentProfile } from "@/features/people/profiles"
 
 export default async function CotizacionesPage() {
-  const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting, trackedCryptosSetting] = await Promise.all([
+  const [ratesResult, historyResult, cryptoHistoryResult, refreshIntervalSetting, trackedCryptosSetting, profile] = await Promise.all([
     getLatestExchangeRates(),
     getExchangeRateHistory(120),
     getCryptoPriceHistory(200),
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
+    getCurrentProfile(),
   ])
 
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
@@ -66,7 +68,7 @@ export default async function CotizacionesPage() {
 
         <section aria-labelledby="cotizaciones-dolar" className="space-y-5">
           <h2 id="cotizaciones-dolar" className="tri-section-heading">01 — Tipos de cambio</h2>
-          <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} />
+          <ExchangeRateForm currentRates={currentRates} refreshInterval={refreshInterval} canManageRates={profile?.role === "admin"} />
         </section>
 
         <section aria-labelledby="cotizaciones-cripto" className="space-y-5">

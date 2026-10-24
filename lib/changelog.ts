@@ -12,11 +12,38 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.38.1";
+export const APP_VERSION = "0.38.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.38.2",
+    date: "2026-10-24",
+    title: "Permisos y Exportaciones Más Seguros",
+    description:
+      "Reforzamos los permisos de edición, el bloqueo de perfiles desactivados y la seguridad de las exportaciones.",
+    changes: [
+      {
+        type: "fixed",
+        title: "Permisos consistentes",
+        description:
+          "Las ediciones respetan los permisos asignados y los perfiles desactivados dejan de acceder a los datos, incluso con una sesión abierta.",
+      },
+      {
+        type: "fixed",
+        title: "Exportaciones de cuentas",
+        description:
+          "Los saldos iniciales se exportan en su moneda de origen y los textos se protegen contra fórmulas inesperadas al abrir una planilla.",
+      },
+      {
+        type: "improved",
+        title: "Sincronización controlada",
+        description:
+          "Solo los administradores pueden sincronizar cotizaciones; las ejecuciones simultáneas se bloquean para evitar cambios repetidos.",
+      },
+    ],
+  },
   {
     version: "0.38.1",
     date: "2026-10-01",

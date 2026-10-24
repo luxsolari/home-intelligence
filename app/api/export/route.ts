@@ -3,13 +3,7 @@ import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { NextRequest } from "next/server"
-
-type CsvCell = string | number | boolean | null | undefined
-
-function toCsv(headers: string[], rows: CsvCell[][]): string {
-  const escape = (v: CsvCell) => `"${String(v ?? "").replace(/"/g, '""')}"`
-  return [headers.join(";"), ...rows.map((r) => r.map(escape).join(";"))].join("\n")
-}
+import { toCsv } from "@/lib/csv"
 
 function one<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
@@ -94,7 +88,7 @@ async function exportAccounts() {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("accounts")
-    .select("name, type, currency, impacts_balance, is_active, opening_balance_ars, opening_balance_usd, created_at")
+    .select("name, type, currency, impacts_balance, is_active, initial_balance, created_at")
     .order("created_at", { ascending: true })
   if (error) throw error
 
@@ -105,8 +99,8 @@ async function exportAccounts() {
     a.currency,
     a.impacts_balance ? "true" : "false",
     a.is_active ? "true" : "false",
-    a.opening_balance_ars,
-    a.opening_balance_usd,
+    a.currency === "ARS" ? a.initial_balance : 0,
+    a.currency === "USD" ? a.initial_balance : 0,
     a.created_at,
   ])
   return toCsv(headers, rows)

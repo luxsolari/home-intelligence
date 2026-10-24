@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import useSWR from "swr"
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -41,6 +42,22 @@ interface CryptoPricesPanelProps {
   trackedCoinIds?: string[]
 }
 
+async function fetchLiveCryptoPrices(url: string) {
+  let result: { success: boolean; data: LiveCryptoPrice[]; warning?: string; error?: string }
+  try {
+    const response = await fetch(url)
+    result = await response.json()
+  } catch {
+    throw new Error("No se pudo conectar con la API")
+  }
+  if (!result.success) throw new Error(result.error || "Error al obtener precios crypto")
+  return {
+    prices: result.data,
+    warning: typeof result.warning === "string" ? result.warning : null,
+    fetchedAt: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+  }
+}
+
 export function CryptoPricesPanel({
   refreshInterval = 5,
   mode = "live",
@@ -48,11 +65,6 @@ export function CryptoPricesPanel({
   lastUpdated = null,
   trackedCoinIds = [],
 }: CryptoPricesPanelProps) {
-  const [prices, setPrices] = useState<LiveCryptoPrice[]>(initialPrices)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
-  const [lastFetched, setLastFetched] = useState<string | null>(null)
   const [showArs, setShowArs] = useState(false)
   const showLiveMode = mode === "live"
   const trackedCoinsKey = useMemo(
@@ -64,11 +76,29 @@ export function CryptoPricesPanel({
     [trackedCoinsKey],
   )
 
-  const applyTrackedFilter = useCallback((data: LiveCryptoPrice[]) => {
-    if (normalizedTrackedCoins.length === 0) return data
-    const allowed = new Set(normalizedTrackedCoins)
-    return data.filter((coin) => allowed.has(coin.id))
-  }, [normalizedTrackedCoins])
+  const query = trackedCoinsKey ? `?coins=${encodeURIComponent(trackedCoinsKey)}` : ""
+  const { data: liveResult, error: fetchError, isValidating, mutate: refreshPrices } = useSWR(
+    showLiveMode ? `/api/cotizaciones/crypto${query}` : null,
+    fetchLiveCryptoPrices,
+    {
+      refreshInterval: refreshInterval * 60 * 1000,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      refreshWhenHidden: true,
+      refreshWhenOffline: true,
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
+        setTimeout(() => revalidate({ retryCount }), refreshInterval * 60 * 1000)
+      },
+    },
+  )
+  const sourcePrices = showLiveMode ? liveResult?.prices ?? initialPrices : initialPrices
+  const prices = normalizedTrackedCoins.length === 0
+    ? sourcePrices
+    : sourcePrices.filter((coin) => normalizedTrackedCoins.includes(coin.id))
+  const loading = showLiveMode && isValidating
+  const error = showLiveMode && fetchError instanceof Error ? fetchError.message : null
+  const warning = showLiveMode && !error ? liveResult?.warning ?? null : null
+  const lastFetched = liveResult?.fetchedAt ?? null
 
   const formatUSD = (value: number) => {
     if (value >= 1) {
@@ -119,52 +149,6 @@ export function CryptoPricesPanel({
     }
   }
 
-  const fetchPrices = useCallback(async () => {
-    if (!showLiveMode) return
-    setLoading(true)
-    setError(null)
-    setWarning(null)
-    try {
-      const query =
-        normalizedTrackedCoins.length > 0
-          ? `?coins=${encodeURIComponent(normalizedTrackedCoins.join(","))}`
-          : ""
-      const res = await fetch(`/api/cotizaciones/crypto${query}`)
-      const json = await res.json()
-      if (json.success) {
-        setPrices(applyTrackedFilter(json.data))
-        setWarning(typeof json.warning === "string" ? json.warning : null)
-        setLastFetched(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }))
-      } else {
-        setError(json.error || "Error al obtener precios crypto")
-      }
-    } catch {
-      setError("No se pudo conectar con la API")
-    } finally {
-      setLoading(false)
-    }
-  }, [showLiveMode, normalizedTrackedCoins, applyTrackedFilter])
-
-  useEffect(() => {
-    if (!showLiveMode) return
-    fetchPrices()
-  }, [fetchPrices, showLiveMode])
-
-  useEffect(() => {
-    if (!showLiveMode) return
-    const interval = setInterval(fetchPrices, refreshInterval * 60 * 1000)
-    return () => clearInterval(interval)
-  }, [fetchPrices, refreshInterval, showLiveMode])
-
-  useEffect(() => {
-    if (!showLiveMode) {
-      setPrices(applyTrackedFilter(initialPrices))
-      setError(null)
-      setWarning(null)
-      setLoading(false)
-    }
-  }, [initialPrices, showLiveMode, trackedCoinsKey, applyTrackedFilter])
-
   return (
     <Card className="p-6">
       <div className="space-y-4">
@@ -209,7 +193,7 @@ export function CryptoPricesPanel({
             </div>
 
             {showLiveMode && (
-              <Button pending={loading} variant="outline" size="sm" onClick={fetchPrices} disabled={loading}>
+              <Button pending={loading} variant="outline" size="sm" onClick={() => refreshPrices()} disabled={loading}>
                 <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
                 Refrescar
               </Button>
