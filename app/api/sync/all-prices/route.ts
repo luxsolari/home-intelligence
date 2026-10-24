@@ -5,18 +5,44 @@ import {
   syncCryptoPricesFromAPI,
   syncMarketPricesFromAPI,
   syncFciPricesFromAPI,
-} from "@/features/market/actions"
-import { snapshotInvestmentValuations } from "@/features/investments/actions/portfolio"
-import { createClient } from "@/lib/supabase/server"
+} from "@/features/market/sync"
+import { snapshotInvestmentValuations } from "@/features/investments/snapshots"
+import { getCurrentProfile } from "@/features/people/profiles"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { logSecurityEvent } from "@/lib/security-events"
+import { isDemoMode } from "@/lib/constants"
 
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
 
 type SyncRequestBody = {
   force?: boolean
 }
 
 const DEFAULT_REFRESH_INTERVAL_MINUTES = 5
+
+async function readSyncBody(request: Request): Promise<SyncRequestBody> {
+  const reader = request.body?.getReader()
+  if (!reader) return {}
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 1024) throw new RangeError("Sync body limit")
+      chunks.push(value)
+    }
+  } finally { await reader.cancel().catch(() => {}) }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  const body = size ? JSON.parse(new TextDecoder().decode(bytes)) : {}
+  if (!body || typeof body !== "object" || Array.isArray(body)
+    || (body.force !== undefined && typeof body.force !== "boolean")) throw new Error("Invalid sync body")
+  return { force: body.force }
+}
 
 function parseRefreshIntervalMinutes(value: string | null): number {
   const parsed = Number.parseInt(value || "", 10)
@@ -31,18 +57,22 @@ function parseIsoDate(value: string | null): Date | null {
 
 async function getSettingAdmin(key: string) {
   const supabase = createAdminClient()
-  const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
+  const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
+  if (error) throw new Error("No se pudo leer la configuración de sincronización")
   return data?.value ?? null
 }
 
 async function upsertSettingsAdmin(entries: Array<{ key: string; value: string }>) {
   const supabase = createAdminClient()
   for (const entry of entries) {
-    const { data: existing } = await supabase.from("settings").select("id").eq("key", entry.key).maybeSingle()
+    const { data: existing, error: lookupError } = await supabase.from("settings").select("id").eq("key", entry.key).maybeSingle()
+    if (lookupError) throw new Error("No se pudo leer el estado de sincronización")
     if (existing) {
-      await supabase.from("settings").update({ value: entry.value, updated_at: new Date().toISOString() }).eq("key", entry.key)
+      const { error } = await supabase.from("settings").update({ value: entry.value, updated_at: new Date().toISOString() }).eq("key", entry.key)
+      if (error) throw new Error("No se pudo guardar el estado de sincronización")
     } else {
-      await supabase.from("settings").insert({ key: entry.key, value: entry.value })
+      const { error } = await supabase.from("settings").insert({ key: entry.key, value: entry.value })
+      if (error) throw new Error("No se pudo guardar el estado de sincronización")
     }
   }
 }
@@ -68,13 +98,23 @@ async function shouldSyncByInterval(lastSyncKey: string, refreshIntervalMinutes:
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    if (authError || !user) {
+    const profile = await getCurrentProfile()
+    if (!profile || profile.deleted_at) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 })
     }
+    if (profile.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Solo los administradores pueden sincronizar cotizaciones" }, { status: 403 })
+    }
+    if (isDemoMode()) {
+      return NextResponse.json({ success: false, error: "La sincronización está deshabilitada en la demo" }, { status: 403 })
+    }
 
-    const body = ((await request.json().catch(() => ({}))) || {}) as SyncRequestBody
+    let body: SyncRequestBody
+    try { body = await readSyncBody(request) } catch (error) {
+      return NextResponse.json({ success: false, error: "La solicitud de sincronización no es válida" }, {
+        status: error instanceof RangeError ? 413 : 400,
+      })
+    }
     const force = body.force === true
     const now = new Date()
 
@@ -105,132 +145,156 @@ export async function POST(request: Request) {
     }
 
     const syncRunId = randomUUID()
-    const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
-    const customCryptosRaw = await getSettingAdmin("custom_cryptos")
-    const coinMetaOverrides: Record<string, { symbol: string; name: string }> = {}
+    const control = createAdminClient()
+    const { data: gate, error: gateError } = await control.rpc("try_start_price_sync", {
+      p_token: syncRunId, p_actor: profile.id,
+    })
+    if (gateError || !gate) {
+      logSecurityEvent("sync_control_unavailable", { runId: syncRunId })
+      return NextResponse.json({ success: false, error: "No se pudo reservar la sincronización" }, { status: 503 })
+    }
+    if (!gate.acquired) {
+      return NextResponse.json({ success: false, error: gate.reason === "busy"
+        ? "Ya hay una sincronización en curso" : "Esperá antes de volver a sincronizar" }, {
+        status: gate.reason === "busy" ? 409 : 429,
+        headers: { "Retry-After": String(gate.retry_after ?? 60) },
+      })
+    }
     try {
-      const parsed = JSON.parse(customCryptosRaw || "[]")
-      if (Array.isArray(parsed)) {
-        for (const coin of parsed) {
-          if (coin?.id && coin?.symbol) {
-            coinMetaOverrides[String(coin.id)] = { symbol: String(coin.symbol).toUpperCase(), name: String(coin.name || coin.id) }
+      const trackedCryptos = (await getSettingAdmin("tracked_cryptos")) || undefined
+      const customCryptosRaw = await getSettingAdmin("custom_cryptos")
+      const coinMetaOverrides: Record<string, { symbol: string; name: string }> = {}
+      try {
+        const parsed = JSON.parse(customCryptosRaw || "[]")
+        if (Array.isArray(parsed)) {
+          for (const coin of parsed) {
+            if (coin?.id && coin?.symbol) {
+              coinMetaOverrides[String(coin.id)] = { symbol: String(coin.symbol).toUpperCase(), name: String(coin.name || coin.id) }
+            }
           }
         }
+      } catch { /* ignore malformed JSON */ }
+
+      const shouldSyncRates = force || exchangeCheck.shouldSync
+      const shouldSyncCrypto = force || cryptoCheck.shouldSync
+      const shouldSyncMarket = force || marketCheck.shouldSync
+      const shouldSyncFci = force || fciCheck.shouldSync
+
+      const skippedRatesResult: Awaited<ReturnType<typeof syncExchangeRatesFromAPI>> = {
+        success: true,
+        rates: [],
       }
-    } catch { /* ignore malformed JSON */ }
+      const skippedCryptoResult: Awaited<ReturnType<typeof syncCryptoPricesFromAPI>> = {
+        success: true,
+        prices: [],
+      }
+      const skippedMarketResult: Awaited<ReturnType<typeof syncMarketPricesFromAPI>> = {
+        success: true,
+        prices: [],
+      }
+      const skippedFciResult: Awaited<ReturnType<typeof syncFciPricesFromAPI>> = {
+        success: true,
+        prices: [],
+      }
 
-    const shouldSyncRates = force || exchangeCheck.shouldSync
-    const shouldSyncCrypto = force || cryptoCheck.shouldSync
-    const shouldSyncMarket = force || marketCheck.shouldSync
-    const shouldSyncFci = force || fciCheck.shouldSync
+      const [ratesResult, cryptoResult, marketResult, fciResult] = await Promise.all([
+        shouldSyncRates
+          ? syncExchangeRatesFromAPI({ syncRunId })
+          : Promise.resolve(skippedRatesResult),
+        shouldSyncCrypto
+          ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, coinMetaOverrides })
+          : Promise.resolve(skippedCryptoResult),
+        shouldSyncMarket
+          ? syncMarketPricesFromAPI({ syncRunId })
+          : Promise.resolve(skippedMarketResult),
+        shouldSyncFci
+          ? syncFciPricesFromAPI({ syncRunId })
+          : Promise.resolve(skippedFciResult),
+      ])
 
-    const skippedRatesResult: Awaited<ReturnType<typeof syncExchangeRatesFromAPI>> = {
-      success: true,
-      rates: [],
-    }
-    const skippedCryptoResult: Awaited<ReturnType<typeof syncCryptoPricesFromAPI>> = {
-      success: true,
-      prices: [],
-    }
-    const skippedMarketResult: Awaited<ReturnType<typeof syncMarketPricesFromAPI>> = {
-      success: true,
-      prices: [],
-    }
-    const skippedFciResult: Awaited<ReturnType<typeof syncFciPricesFromAPI>> = {
-      success: true,
-      prices: [],
-    }
+      const attemptedRatesSync = shouldSyncRates
+      const attemptedCryptoSync = shouldSyncCrypto
+      const attemptedMarketSync = shouldSyncMarket
+      const attemptedFciSync = shouldSyncFci
 
-    const [ratesResult, cryptoResult, marketResult, fciResult] = await Promise.all([
-      shouldSyncRates
-        ? syncExchangeRatesFromAPI({ syncRunId, useAdmin: true })
-        : Promise.resolve(skippedRatesResult),
-      shouldSyncCrypto
-        ? syncCryptoPricesFromAPI(trackedCryptos, { syncRunId, useAdmin: true, coinMetaOverrides })
-        : Promise.resolve(skippedCryptoResult),
-      shouldSyncMarket
-        ? syncMarketPricesFromAPI({ syncRunId, useAdmin: true })
-        : Promise.resolve(skippedMarketResult),
-      shouldSyncFci
-        ? syncFciPricesFromAPI({ syncRunId, useAdmin: true })
-        : Promise.resolve(skippedFciResult),
-    ])
+      if (!ratesResult.success && !cryptoResult.success && !marketResult.success && !fciResult.success) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Failed to sync all prices",
+            ratesError: ratesResult.error,
+            cryptoError: cryptoResult.error,
+            marketError: marketResult.error,
+            fciError: fciResult.error,
+            syncRunId,
+            attemptedAt: now.toISOString(),
+          },
+          { status: 200 },
+        )
+      }
 
-    const attemptedRatesSync = shouldSyncRates
-    const attemptedCryptoSync = shouldSyncCrypto
-    const attemptedMarketSync = shouldSyncMarket
-    const attemptedFciSync = shouldSyncFci
+      const settingsToUpsert: Array<{ key: string; value: string }> = [{ key: "last_all_prices_sync", value: now.toISOString() }]
+      if (attemptedRatesSync && ratesResult.success) {
+        settingsToUpsert.push({ key: "last_exchange_rates_sync", value: now.toISOString() })
+      }
+      if (attemptedCryptoSync && cryptoResult.success) {
+        settingsToUpsert.push({ key: "last_crypto_prices_sync", value: now.toISOString() })
+      }
+      if (attemptedMarketSync && marketResult.success) {
+        settingsToUpsert.push({ key: "last_market_prices_sync", value: now.toISOString() })
+      }
+      if (attemptedFciSync && fciResult.success) {
+        settingsToUpsert.push({ key: "last_fci_prices_sync", value: now.toISOString() })
+      }
+      await upsertSettingsAdmin(settingsToUpsert)
 
-    if (!ratesResult.success && !cryptoResult.success && !marketResult.success && !fciResult.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Failed to sync all prices",
-          ratesError: ratesResult.error,
-          cryptoError: cryptoResult.error,
-          marketError: marketResult.error,
-          fciError: fciResult.error,
-          syncRunId,
-          attemptedAt: now.toISOString(),
+      // Refresh today's per-account valuation snapshot (cheap — no external calls, just reads
+      // whatever prices/rates are cached above). Best-effort: never fails the whole route.
+      const snapshotResult = await snapshotInvestmentValuations().catch((err) => ({
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      }))
+
+      const allSucceeded = ratesResult.success && cryptoResult.success && marketResult.success && fciResult.success
+      const anySucceeded = ratesResult.success || cryptoResult.success || marketResult.success || fciResult.success
+
+      return NextResponse.json({
+        success: allSucceeded,
+        partialSuccess: anySucceeded && !allSucceeded,
+        message: allSucceeded ? "All prices synced successfully" : "Partial sync completed",
+        syncRunId,
+        syncedAt: now.toISOString(),
+        rates: ratesResult.rates,
+        crypto: cryptoResult.prices,
+        market: marketResult.prices,
+        fci: fciResult.prices,
+        ratesError: ratesResult.success ? undefined : ratesResult.error,
+        cryptoError: cryptoResult.success ? undefined : cryptoResult.error,
+        marketError: marketResult.success ? undefined : marketResult.error,
+        fciError: fciResult.success ? undefined : fciResult.error,
+        valuationSnapshot: snapshotResult.success ? "ok" : "failed",
+        valuationSnapshotError: snapshotResult.success ? undefined : snapshotResult.error,
+        attempted: {
+          exchangeRates: attemptedRatesSync,
+          cryptoPrices: attemptedCryptoSync,
+          marketPrices: attemptedMarketSync,
+          fciPrices: attemptedFciSync,
         },
-        { status: 200 },
-      )
+      })
+    } finally {
+      try {
+        const { data: released, error } = await control.rpc("finish_price_sync", { p_token: syncRunId })
+        if (error || released !== true) logSecurityEvent("sync_release_failed", { runId: syncRunId })
+      } catch {
+        logSecurityEvent("sync_release_failed", { runId: syncRunId })
+      }
     }
-
-    const settingsToUpsert: Array<{ key: string; value: string }> = [{ key: "last_all_prices_sync", value: now.toISOString() }]
-    if (attemptedRatesSync && ratesResult.success) {
-      settingsToUpsert.push({ key: "last_exchange_rates_sync", value: now.toISOString() })
-    }
-    if (attemptedCryptoSync && cryptoResult.success) {
-      settingsToUpsert.push({ key: "last_crypto_prices_sync", value: now.toISOString() })
-    }
-    if (attemptedMarketSync && marketResult.success) {
-      settingsToUpsert.push({ key: "last_market_prices_sync", value: now.toISOString() })
-    }
-    if (attemptedFciSync && fciResult.success) {
-      settingsToUpsert.push({ key: "last_fci_prices_sync", value: now.toISOString() })
-    }
-    await upsertSettingsAdmin(settingsToUpsert)
-
-    // Refresh today's per-account valuation snapshot (cheap — no external calls, just reads
-    // whatever prices/rates are cached above). Best-effort: never fails the whole route.
-    const snapshotResult = await snapshotInvestmentValuations().catch((err) => ({
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    }))
-
-    const allSucceeded = ratesResult.success && cryptoResult.success && marketResult.success && fciResult.success
-    const anySucceeded = ratesResult.success || cryptoResult.success || marketResult.success || fciResult.success
-
-    return NextResponse.json({
-      success: allSucceeded,
-      partialSuccess: anySucceeded && !allSucceeded,
-      message: allSucceeded ? "All prices synced successfully" : "Partial sync completed",
-      syncRunId,
-      syncedAt: now.toISOString(),
-      rates: ratesResult.rates,
-      crypto: cryptoResult.prices,
-      market: marketResult.prices,
-      fci: fciResult.prices,
-      ratesError: ratesResult.success ? undefined : ratesResult.error,
-      cryptoError: cryptoResult.success ? undefined : cryptoResult.error,
-      marketError: marketResult.success ? undefined : marketResult.error,
-      fciError: fciResult.success ? undefined : fciResult.error,
-      valuationSnapshot: snapshotResult.success ? "ok" : "failed",
-      valuationSnapshotError: snapshotResult.success ? undefined : snapshotResult.error,
-      attempted: {
-        exchangeRates: attemptedRatesSync,
-        cryptoPrices: attemptedCryptoSync,
-        marketPrices: attemptedMarketSync,
-        fciPrices: attemptedFciSync,
-      },
-    })
-  } catch (error) {
+  } catch {
+    logSecurityEvent("sync_unexpected_failure")
     return NextResponse.json(
       {
         success: false,
-        error: "Internal server error",
-        message: error instanceof Error ? error.message : String(error),
+        error: "No se pudo completar la sincronización",
       },
       { status: 500 },
     )

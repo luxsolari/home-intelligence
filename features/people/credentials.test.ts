@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import { generateInviteCode, normalizeInviteCode, hashInviteCode } from "./credentials"
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => { throw new Error("Credential helper tests must not reach the backend") },
+}))
 
 /** The generator's alphabet: no 0/1/I/L/O/U. */
 const ALLOWED = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]+$/

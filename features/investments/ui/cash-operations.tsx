@@ -59,7 +59,7 @@ export function CashFlowDialog({
   const currency = (counterpartyAccounts.find((a) => a.id === counterpartyId)?.currency ?? "ARS") as "ARS" | "USD"
 
   useEffect(() => {
-    if (!open || !counterpartyId) { setCounterpartyBalance(null); return }
+    if (!open || !counterpartyId) return
     let cancelled = false
     getAccountBalance(counterpartyId)
       .then((result) => {
@@ -70,6 +70,11 @@ export function CashFlowDialog({
       })
     return () => { cancelled = true }
   }, [open, counterpartyId])
+
+  function handleOpenChange(nextOpen: boolean) {
+    setCounterpartyBalance(null)
+    setOpen(nextOpen)
+  }
 
   const investmentCash = investmentCashByAccount[investmentId]
   const investmentAvailable = investmentCash != null ? (currency === "ARS" ? investmentCash.ars : investmentCash.usd) : null
@@ -109,7 +114,7 @@ export function CashFlowDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="app-privacy-scope max-w-md">
         <DialogHeader>
@@ -141,7 +146,10 @@ export function CashFlowDialog({
 
           <div className="space-y-2">
             <Label>{isDeposit ? "Cuenta de origen" : "Cuenta de destino"}</Label>
-            <Select value={counterpartyId} onValueChange={setCounterpartyId}>
+            <Select value={counterpartyId} onValueChange={(id) => {
+              setCounterpartyBalance(null)
+              setCounterpartyId(id)
+            }}>
               <SelectTrigger><SelectValue placeholder="Cuenta" /></SelectTrigger>
               <SelectContent>
                 {counterpartyAccounts.map((a) => (

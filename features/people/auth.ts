@@ -18,6 +18,7 @@ import { getDateOnlyInTZ, isValidTimeZone } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { boundedArray } from "@/lib/validation"
 import type { Invite, InviteStatus } from "@/lib/types"
 
 export async function login(formData: FormData) {
@@ -182,7 +183,7 @@ const completeSetupSchema = z.object({
     .max(64)
     // Accept any valid IANA zone, not just those in the picker.
     .refine(isValidTimeZone, "Esa zona horaria no es válida"),
-  accounts: z.array(setupAccountSchema).max(10, "Demasiadas cuentas para el primer arranque"),
+  accounts: boundedArray(setupAccountSchema, 10, "Demasiadas cuentas para el primer arranque"),
 })
 
 export type CompleteSetupInput = z.infer<typeof completeSetupSchema>
@@ -193,7 +194,7 @@ export async function completeSetup(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const profile = await getCurrentProfile()
-    if (!profile) return { success: false, error: "No autenticado" }
+    if (!profile || profile.deleted_at) return { success: false, error: "No autenticado" }
     if (profile.role !== "admin") {
       return { success: false, error: "Solo un administrador puede completar la configuración" }
     }
