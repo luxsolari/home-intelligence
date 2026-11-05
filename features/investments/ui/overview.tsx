@@ -1,5 +1,7 @@
 "use client"
 
+import { useInvestmentRequest } from "./operation-request"
+
 import { useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -27,10 +29,11 @@ import {
 } from "@/components/ui/dialog"
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
-import { createAccount, updateAccount } from "@/features/accounts/actions"
+import { updateAccount } from "@/features/accounts/actions"
 import { setInvestmentOpeningCash } from "@/features/investments/actions/portfolio"
 import { getActiveInvestmentOperationAccounts } from "@/features/investments/rules"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
+import { CryptoTrackingDialog } from "@/features/market/ui/crypto-tracking"
 import { toast } from "@/lib/toast"
 import type {
   Account,
@@ -143,7 +146,7 @@ export function ActivosClient({
     <div className="space-y-6">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Cotización</span>
           <Select value={rateKey} onValueChange={(v) => changeRate(v as RateKey)}>
             <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
@@ -153,19 +156,47 @@ export function ActivosClient({
               ))}
             </SelectContent>
           </Select>
+          <CryptoTrackingDialog userId={currentUserId} />
         </div>
         {!isViewer && activeInvestmentAccounts.length > 0 && (
           <div className="flex flex-wrap gap-2">
+            {expenseCategories.length > 0 && (
+              <CarteraCardDialog incomeCategories={incomeCategories} assets={overview.assets} rates={overview.rates}
+                mode="expense"
+                investmentAccounts={activeInvestmentAccounts}
+                investmentCashByAccount={investmentCashByAccount}
+                categories={expenseCategories}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto en efectivo</Button>}
+              />
+            )}
+            {incomeCategories.length > 0 && (
+              <CarteraCardDialog incomeCategories={incomeCategories} assets={overview.assets} rates={overview.rates}
+                mode="income"
+                investmentAccounts={activeInvestmentAccounts}
+                investmentCashByAccount={investmentCashByAccount}
+                categories={incomeCategories}
+                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso en efectivo</Button>}
+              />
+            )}
+            <DualInvestmentForm
+              accounts={activeInvestmentAccounts}
+              assets={overview.assets}
+              trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
+            />
+            <details>
+              <summary className="cursor-pointer border px-3 py-1.5 text-xs font-medium">Más operaciones</summary>
+              <div className="mt-2 flex max-w-xl flex-wrap gap-2 border p-3">
+                <p className="w-full text-xs text-muted-foreground">Depósitos, retiros, conversión de moneda y transferencias entre carteras.</p>
             {counterpartyAccounts.length > 0 && (
               <>
-                <CashFlowDialog
+                <CashFlowDialog assets={overview.assets} rates={overview.rates}
                   mode="deposit"
                   investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
                   investmentCashByAccount={investmentCashByAccount}
                   trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
                 />
-                <CashFlowDialog
+                <CashFlowDialog assets={overview.assets} rates={overview.rates}
                   mode="withdraw"
                   investmentAccounts={activeInvestmentAccounts}
                   counterpartyAccounts={counterpartyAccounts}
@@ -174,42 +205,21 @@ export function ActivosClient({
                 />
               </>
             )}
-            <ConversionDialog
+            <ConversionDialog assets={overview.assets}
               investmentAccounts={activeInvestmentAccounts}
               investmentCashByAccount={investmentCashByAccount}
               rates={overview.rates}
               trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
             />
             {activeInvestmentAccounts.length > 1 && (
-              <TransferBetweenDialog
+              <TransferBetweenDialog assets={overview.assets} rates={overview.rates}
                 investmentAccounts={activeInvestmentAccounts}
                 investmentCashByAccount={investmentCashByAccount}
                 trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
               />
             )}
-            {expenseCategories.length > 0 && (
-              <CarteraCardDialog
-                mode="expense"
-                investmentAccounts={activeInvestmentAccounts}
-                investmentCashByAccount={investmentCashByAccount}
-                categories={expenseCategories}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto</Button>}
-              />
-            )}
-            {incomeCategories.length > 0 && (
-              <CarteraCardDialog
-                mode="income"
-                investmentAccounts={activeInvestmentAccounts}
-                investmentCashByAccount={investmentCashByAccount}
-                categories={incomeCategories}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso</Button>}
-              />
-            )}
-            <DualInvestmentForm
-              accounts={activeInvestmentAccounts}
-              assets={overview.assets}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
-            />
+              </div>
+            </details>
           </div>
         )}
       </div>
@@ -279,6 +289,7 @@ export function ActivosClient({
             investmentCashByAccount={investmentCashByAccount}
             currentUserId={currentUserId}
             rate={rate}
+            rates={overview.rates}
             isAdmin={isAdmin}
             isViewer={isViewer}
             canDeleteOwnedAssetsDirectly={canDeleteOwnedAssetsDirectly}
@@ -398,6 +409,7 @@ interface CarteraFormProps {
 
 export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trigger }: CarteraFormProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -427,7 +439,8 @@ export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trig
 
       const result = cartera
         ? await updateAccount(cartera.id, input)
-        : await createAccount(input)
+        : await submit("createInvestmentAccount", { name: input.name, currency: input.currency, color: input.color, notes: input.notes,
+          amountArs: Number.parseFloat(cashArs) || 0, amountUsd: Number.parseFloat(cashUsd) || 0, date: input.initial_balance_date })
 
       if (!result.success) {
         toast({ title: "Error", description: result.error, variant: "destructive" })
@@ -442,7 +455,7 @@ export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trig
       const accountId = cartera?.id ?? result.data?.id
       const ars = Number.parseFloat(cashArs) || 0
       const usd = Number.parseFloat(cashUsd) || 0
-      if (accountId && (cartera || ars !== 0 || usd !== 0)) {
+      if (accountId && cartera) {
         const openingResult = await setInvestmentOpeningCash({ accountId, amountArs: ars, amountUsd: usd })
         if (!openingResult.success) {
           toast({ title: "Error", description: openingResult.error, variant: "destructive" })
@@ -459,7 +472,10 @@ export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trig
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setName(cartera?.name ?? ""); setCurrency(cartera?.currency ?? "USD"); setColor(cartera?.color ?? "#7C3AED"); setNotes(cartera?.notes ?? "")
+      setCashArs(openingArs != null ? String(openingArs) : ""); setCashUsd(openingUsd != null ? String(openingUsd) : "")
+    }} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm" className="gap-2">

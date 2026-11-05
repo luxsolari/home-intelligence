@@ -1,16 +1,18 @@
 "use server"
 
 import { z } from "zod"
+import { prepareInvestmentRequest, executeInvestmentRequest, type InvestmentRequestKey, type InvestmentRequest, applyInvestmentOperation, operationExtrasSchema } from "./adjustments"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getHouseholdTimezone } from "@/features/settings/actions"
 import {
   authorizeInvestmentDeletion,
   canMutateInvestmentAccount,
   getErrorMessage,
+  getInvestmentWriteError,
   revalidateInvestmentPaths,
 } from "@/features/investments/access"
 import { deriveInvestmentData, emptyBuckets, getAccountCash, getScopeUserId } from "@/features/investments/read-model"
-import { buildInvestmentTransferMetadata, INVESTMENT_CATEGORY_IDS } from "@/features/investments/rules"
+import { compareInvestmentHistory, buildInvestmentTransferMetadata, INVESTMENT_CATEGORY_IDS } from "@/features/investments/rules"
 import { addDaysToDateOnly, getDateOnlyInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
@@ -21,6 +23,7 @@ import type {
   InvestmentHistoryEntry,
   InvestmentOverview,
   ValuationSnapshotPoint,
+  InvestmentOperationExtras,
 } from "@/lib/types"
 
 function getMonthYear(dateStr: string) {
@@ -30,6 +33,38 @@ function getMonthYear(dateStr: string) {
 
 // ─── Cash-flow mutations ─────────────────────────────────────────────────────
 
+const carteraSchema = z.object({
+  name: z.string().trim().min(1, "El nombre es obligatorio").max(100), currency: z.enum(["ARS", "USD"]),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), notes: z.string().trim().max(2000).nullable(),
+  amountArs: z.number().finite().nonnegative(), amountUsd: z.number().finite().nonnegative(),
+  date: z.string().refine((value) => normalizeDateOnly(value) === value, "Fecha inválida"),
+})
+
+/** Account and opening cash share the request transaction. */
+export async function createInvestmentAccount(input: z.infer<typeof carteraSchema>, requestId: InvestmentRequestKey): Promise<{ success: boolean; error?: string; data?: { id: string } }> {
+  try {
+    const profile = await getCurrentProfile()
+    if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const parsed = carteraSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "createInvestmentAccount", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
+    const { data, error } = await executeInvestmentRequest(await createClient(), attempt.request, "create_cartera", parsed.data)
+    if (error) return getInvestmentWriteError(error)
+    revalidateInvestmentPaths()
+    return { success: true, data: { id: data as string } }
+  } catch (error) { return { success: false, error: getErrorMessage(error, "No se pudo crear la cartera") } }
+}
+
+export async function cancelInvestmentRequest(id: string, intent: { actorId: string; action: string; input: unknown }): Promise<{ success: boolean; canceled?: boolean; error?: string }> {
+  if (!z.guid().safeParse(id).success) return { success: false, error: "Solicitud inválida" }
+  const client = await createClient()
+  const { data, error } = await client.rpc("cancel_investment_request", { p_request_id: id, p_intent: intent })
+  if (error) return { success: false, error: error.message }
+  revalidateInvestmentPaths()
+  return data
+}
+
 const cashTransferSchema = z.object({
   investmentAccountId: z.guid(),
   counterpartyAccountId: z.guid(),
@@ -37,6 +72,7 @@ const cashTransferSchema = z.object({
   amount: z.number().positive("El monto debe ser mayor a cero"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
 })
 
 async function createTransferTransaction(params: {
@@ -49,7 +85,10 @@ async function createTransferTransaction(params: {
   date: string
   notes: string | null
   userId: string
-}): Promise<{ success: boolean; error?: string }> {
+  profile: { id: string; role: string }
+  extras?: InvestmentOperationExtras
+  request?: InvestmentRequest
+}): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   const supabase = await createClient()
   const { month, year } = getMonthYear(params.date)
   const { data: accounts, error: accountsError } = await supabase
@@ -69,7 +108,9 @@ async function createTransferTransaction(params: {
     userNotes: params.notes,
   })
 
-  const { error } = await supabase.from("transactions").insert({
+  const { error } = await applyInvestmentOperation(supabase, {
+    kind: "transfer", date: params.date, account_id: params.operation === "deposit" ? params.destinationId : params.originId,
+    transaction: {
     category_id: params.categoryId,
     description: metadata.description,
     amount_ars: params.currency === "ARS" ? params.amount : 0,
@@ -85,20 +126,24 @@ async function createTransferTransaction(params: {
     destination_account_id: params.destinationId,
     created_by: params.userId,
     updated_by: params.userId,
-  })
-  if (error) return { success: false, error: error.message }
+    },
+  }, params.extras, params.profile, params.request)
+  if (error) return getInvestmentWriteError(error)
   return { success: true }
 }
 
 export async function depositToInvestment(
   input: z.infer<typeof cashTransferSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = cashTransferSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "depositToInvestment", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
 
     const permission = await canMutateInvestmentAccount(parsed.data.investmentAccountId, profile)
     if (!permission.allowed) return { success: false, error: permission.error }
@@ -113,6 +158,7 @@ export async function depositToInvestment(
       date: parsed.data.date,
       notes: parsed.data.notes ?? null,
       userId: profile.id,
+      profile, extras: parsed.data.extras, request: attempt.request,
     })
     if (!result.success) return result
     revalidateInvestmentPaths()
@@ -125,13 +171,16 @@ export async function depositToInvestment(
 
 export async function withdrawFromInvestment(
   input: z.infer<typeof cashTransferSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = cashTransferSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "withdrawFromInvestment", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
 
     const permission = await canMutateInvestmentAccount(parsed.data.investmentAccountId, profile)
     if (!permission.allowed) return { success: false, error: permission.error }
@@ -152,6 +201,7 @@ export async function withdrawFromInvestment(
       date: parsed.data.date,
       notes: parsed.data.notes ?? null,
       userId: profile.id,
+      profile, extras: parsed.data.extras, request: attempt.request,
     })
     if (!result.success) return result
     revalidateInvestmentPaths()
@@ -169,18 +219,22 @@ const cashCardSchema = z.object({
   categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
 })
 
 /** Spend uninvested cartera cash, without changing an asset position. */
 export async function registerCashExpense(
   input: z.infer<typeof cashCardSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = cashCardSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "registerCashExpense", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const permission = await canMutateInvestmentAccount(d.accountId, profile)
@@ -193,7 +247,9 @@ export async function registerCashExpense(
     }
 
     const supabase = await createClient()
-    const { error } = await supabase.from("investment_movements").insert({
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "cash", account_id: d.accountId, date: d.date,
+      movement: {
       account_id: d.accountId,
       type: "expense",
       asset_id: null,
@@ -203,8 +259,9 @@ export async function registerCashExpense(
       movement_date: d.date,
       notes: d.notes ?? null,
       created_by: profile.id,
-    })
-    if (error) return { success: false, error: error.message }
+      },
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -219,20 +276,25 @@ export async function registerCashExpense(
  */
 export async function registerCashIncome(
   input: z.infer<typeof cashCardSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = cashCardSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "registerCashIncome", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const permission = await canMutateInvestmentAccount(d.accountId, profile)
     if (!permission.allowed) return { success: false, error: permission.error }
 
     const supabase = await createClient()
-    const { error } = await supabase.from("investment_movements").insert({
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "cash", account_id: d.accountId, date: d.date,
+      movement: {
       account_id: d.accountId,
       type: "income",
       asset_id: null,
@@ -242,8 +304,9 @@ export async function registerCashIncome(
       movement_date: d.date,
       notes: d.notes ?? null,
       created_by: profile.id,
-    })
-    if (error) return { success: false, error: error.message }
+      },
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -260,17 +323,21 @@ const transferBetweenSchema = z.object({
   amount: z.number().positive("El monto debe ser mayor a cero"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
 })
 
 export async function transferBetweenInvestmentAccounts(
   input: z.infer<typeof transferBetweenSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = transferBetweenSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "transferBetweenInvestmentAccounts", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
     if (d.fromAccountId === d.toAccountId) {
       return { success: false, error: "Elegí carteras de origen y destino distintas" }
@@ -300,6 +367,7 @@ export async function transferBetweenInvestmentAccounts(
       date: d.date,
       notes: d.notes ?? null,
       userId: profile.id,
+      profile, extras: parsed.data.extras, request: attempt.request,
     })
     if (!result.success) return result
     revalidateInvestmentPaths()
@@ -324,7 +392,7 @@ export async function setInvestmentOpeningCash(params: {
   amountArs: number
   amountUsd: number
   date?: string
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -359,10 +427,10 @@ export async function setInvestmentOpeningCash(params: {
         .from("investment_movements")
         .update({ amount_ars: d.amountArs, amount_usd: d.amountUsd })
         .eq("id", existing.id)
-      if (error) return { success: false, error: error.message }
+      if (error) return getInvestmentWriteError(error)
     } else if (d.amountArs !== 0 || d.amountUsd !== 0) {
       const { error } = await supabase.from("investment_movements").insert(payload)
-      if (error) return { success: false, error: error.message }
+      if (error) return getInvestmentWriteError(error)
     }
     revalidateInvestmentPaths()
     return { success: true }
@@ -382,17 +450,21 @@ const convertSchema = z.object({
   amountTo: z.number().positive("El monto recibido debe ser mayor a cero"),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
 })
 
 export async function convertCash(
   input: z.infer<typeof convertSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = convertSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "convertCash", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
     if (d.fromCurrency === d.toCurrency) {
       return { success: false, error: "Las monedas de origen y destino deben ser distintas" }
@@ -411,7 +483,9 @@ export async function convertCash(
     const amountUsd = d.fromCurrency === "USD" ? -d.amountFrom : d.amountTo
 
     const supabase = await createClient()
-    const { error } = await supabase.from("investment_movements").insert({
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "cash", account_id: d.accountId, date: d.date,
+      movement: {
       account_id: d.accountId,
       type: "conversion",
       amount_ars: amountArs,
@@ -419,8 +493,9 @@ export async function convertCash(
       movement_date: d.date,
       notes: d.notes ?? null,
       created_by: profile.id,
-    })
-    if (error) return { success: false, error: error.message }
+      },
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -466,7 +541,7 @@ export async function deleteInvestmentAccount(id: string): Promise<{
     }
 
     const { error } = await supabase.rpc("delete_investment_account", { p_account_id: id })
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -493,7 +568,7 @@ export async function setInvestmentAccountActive(id: string, isActive: boolean):
       .update({ is_active: isActive, updated_by: profile.id, updated_at: new Date().toISOString() })
       .eq("id", id)
       .eq("type", "investment")
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -576,14 +651,14 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     // Internal movements
     const { data: movements, error: movementsError } = await supabase
       .from("investment_movements")
-      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, notes, asset_id, category_id")
+      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms")
       .eq("account_id", accountId)
       .order("movement_date", { ascending: false })
     if (movementsError) return { success: false, error: movementsError.message }
     const openingMovement = movements?.find((movement) => movement.type === "opening")
 
     const assetNameById = new Map<string, string>()
-    for (const a of [...(derived.assetsByAccount.get(accountId) ?? []), ...(derived.closedByAccount.get(accountId) ?? [])]) {
+    for (const a of [...Array.from(derived.assetsByAccount.values()).flat(), ...Array.from(derived.closedByAccount.values()).flat()]) {
       assetNameById.set(a.id, a.name)
     }
 
@@ -606,13 +681,23 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         description: (m.notes as string) ?? null,
         asset_name: m.asset_id ? assetNameById.get(m.asset_id as string) ?? null : null,
         category_name: m.category_id ? categoryNameById.get(m.category_id as string) ?? null : null,
+        created_at: m.created_at,
+        operation_id: m.operation_id, operation_component: m.operation_component, fee_terms: m.fee_terms,
+        account_id: accountId, account_name: summary.account.name,
+        asset_id: m.asset_id,
+        counter_asset_id: m.counter_asset_id,
+        counter_asset_name: m.counter_asset_id ? assetNameById.get(m.counter_asset_id) ?? null : null,
+        quantity_delta: m.quantity_delta == null ? null : Number(m.quantity_delta),
+        counter_quantity_delta: m.counter_quantity_delta == null ? null : Number(m.counter_quantity_delta),
+        cost_basis_removed_ars: m.cost_basis_removed_ars == null ? null : Number(m.cost_basis_removed_ars),
+        cost_basis_removed_usd: m.cost_basis_removed_usd == null ? null : Number(m.cost_basis_removed_usd),
       })
     }
 
     // Deposits / withdrawals (transfers)
     const { data: transfers } = await supabase
       .from("transactions")
-      .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, description")
+      .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, created_at, description, operation_id, operation_component")
       .eq("transaction_type", "transfer")
       .eq("is_projected", false)
       .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
@@ -624,6 +709,9 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
       history.push({
         id: `tx-${t.id}`,
         kind: "transfer",
+        created_at: t.created_at,
+        operation_id: t.operation_id, operation_component: t.operation_component,
+        account_id: accountId, account_name: summary.account.name,
         type: incoming ? "deposit" : "withdraw",
         date: t.transaction_date as string,
         occurred_at: (t.transaction_occurred_at as string) ?? null,
@@ -635,7 +723,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
       })
     }
 
-    history.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    history.sort(compareInvestmentHistory)
 
     return {
       success: true,
@@ -669,7 +757,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
 export async function getAccountValuationHistory(
   accountId: string,
   days = 90,
-): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string }> {
+): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string; conflict?: boolean }> {
   try {
     const supabase = await createClient()
     const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
@@ -702,7 +790,7 @@ export async function getAccountValuationHistory(
 /** Daily valuation series summed across every investment account the current user can see. */
 export async function getPortfolioValuationHistory(
   days = 90,
-): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string }> {
+): Promise<{ success: boolean; data: ValuationSnapshotPoint[]; error?: string; conflict?: boolean }> {
   try {
     const supabase = await createClient()
     const scopeUserId = await getScopeUserId()
@@ -745,5 +833,58 @@ export async function getPortfolioValuationHistory(
   } catch (error: unknown) {
     logServerError("Error fetching portfolio valuation history:", error)
     return { success: false, data: [], error: getErrorMessage(error, "Error al obtener historial de valuación") }
+  }
+}
+
+
+/** Read one linked operation on demand, within the current account visibility scope. */
+export async function getInvestmentOperationHistory(operationId: string, accountId: string): Promise<{ success: boolean; data?: InvestmentHistoryEntry[]; error?: string }> {
+  try {
+    if (!z.guid().safeParse(operationId).success || !z.guid().safeParse(accountId).success) return { success: false, error: "Operación inválida" }
+    if (!(await getCurrentProfile())) return { success: false, error: "No autenticado" }
+    const client = await createClient()
+    const scopeUser = await getScopeUserId()
+    let accountQuery = client.from("accounts").select("id, name").eq("type", "investment")
+    if (scopeUser) accountQuery = accountQuery.eq("created_by", scopeUser)
+    const { data: accounts, error: accountError } = await accountQuery
+    const accountIds = accounts?.map((account) => account.id) ?? []
+    if (accountError || !accountIds.includes(accountId)) return { success: false, error: "La cartera está fuera de tu vista de datos" }
+    const [movementResult, transferResult] = await Promise.all([
+      client.from("investment_movements").select("*").eq("operation_id", operationId).in("account_id", accountIds),
+      client.from("transactions").select("*").eq("operation_id", operationId).eq("transaction_type", "transfer").eq("is_projected", false).or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`),
+    ])
+    if (movementResult.error || transferResult.error) return { success: false, error: "No se pudieron cargar los movimientos vinculados" }
+    const movements = movementResult.data ?? []
+    const assetIds = [...new Set(movements.flatMap((row) => [row.asset_id, row.counter_asset_id]).filter((id): id is string => Boolean(id)))]
+    const categoryIds = [...new Set(movements.map((row) => row.category_id).filter((id): id is string => Boolean(id)))]
+    const [assetResult, categoryResult] = await Promise.all([
+      assetIds.length ? client.from("assets").select("id, name").in("id", assetIds).in("account_id", accountIds) : Promise.resolve({ data: [], error: null }),
+      categoryIds.length ? client.from("categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [], error: null }),
+    ])
+    if (assetResult.error || categoryResult.error) return { success: false, error: "No se pudieron cargar los detalles vinculados" }
+    const assetNames = new Map((assetResult.data ?? []).map((asset) => [asset.id, asset.name]))
+    const categoryNames = new Map((categoryResult.data ?? []).map((category) => [category.id, category.name]))
+    const names = new Map((accounts ?? []).map((account) => [account.id, account.name]))
+    const data: InvestmentHistoryEntry[] = movements.map((row) => ({ id: `mov-${row.id}`, kind: "movement", type: row.type,
+      date: row.movement_date, occurred_at: row.occurred_at, created_at: row.created_at, description: row.notes,
+      account_id: row.account_id, account_name: names.get(row.account_id) ?? null,
+      amount_ars: Number(row.amount_ars), amount_usd: Number(row.amount_usd), asset_id: row.asset_id, counter_asset_id: row.counter_asset_id,
+      asset_name: assetNames.get(row.asset_id) ?? null, counter_asset_name: assetNames.get(row.counter_asset_id) ?? null,
+      category_name: categoryNames.get(row.category_id) ?? null, operation_id: row.operation_id, operation_component: row.operation_component, fee_terms: row.fee_terms,
+      quantity_delta: row.quantity_delta == null ? null : Number(row.quantity_delta), counter_quantity_delta: row.counter_quantity_delta == null ? null : Number(row.counter_quantity_delta),
+      cost_basis_removed_ars: row.cost_basis_removed_ars == null ? null : Number(row.cost_basis_removed_ars), cost_basis_removed_usd: row.cost_basis_removed_usd == null ? null : Number(row.cost_basis_removed_usd),
+    }))
+    for (const row of transferResult.data ?? []) {
+      const incoming = row.destination_account_id === accountId
+      data.push({ id: `tx-${row.id}`, kind: "transfer", type: incoming ? "deposit" : "withdraw", date: row.transaction_date,
+        occurred_at: row.transaction_occurred_at, created_at: row.created_at, description: row.description,
+        account_id: accountId, account_name: names.get(accountId) ?? null,
+        amount_ars: (incoming ? 1 : -1) * Number(row.amount_ars), amount_usd: (incoming ? 1 : -1) * Number(row.amount_usd_oficial),
+        asset_name: null, category_name: null, operation_id: row.operation_id, operation_component: row.operation_component })
+    }
+    return { success: true, data: data.sort(compareInvestmentHistory) }
+  } catch (error) {
+    logServerError("Error reading linked investment history:", error)
+    return { success: false, error: "No se pudo cargar la operación vinculada" }
   }
 }

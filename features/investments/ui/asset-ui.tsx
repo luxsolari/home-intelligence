@@ -1,6 +1,9 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useInvestmentRequest } from "./operation-request"
+
+
+import { useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2, Plus, Search } from "lucide-react"
 import { OwnerBadge, Badge } from "@/components/ui/display"
@@ -16,13 +19,15 @@ import {
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/collections"
-import { createAsset } from "@/features/investments/actions/positions"
+
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { toast } from "@/lib/toast"
-import type { Account, AssetType, AssetView, Category } from "@/lib/types"
+import type { Account, AssetType, AssetView, Category, InvestmentRates } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { AssetActions } from "./asset-actions"
+import { OperationPreview, OperationRateSelect, TrackedCryptoSelect, AssetMovementFields, useAssetMovementDraft, useInvestmentQuote } from "./operation-preview"
+import { OperationAdjustments, useOperationAdjustments } from "./operation-adjustments"
+import { AssetActions, AssetOperationDialog, type AssetOperation } from "./asset-actions"
 import {
   ASSET_TYPE_BADGE,
   ASSET_TYPE_LABELS,
@@ -34,19 +39,25 @@ import {
   pnlColor,
   toUsd,
   todayDateOnly,
+  type RateKey,
 } from "./constants"
 
 interface AssetFormProps {
+  assets?: AssetView[]
   accounts: Account[] // investment portfolios
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultAccountId?: string
+  rates: InvestmentRates
   trigger?: ReactNode
 }
 
 type CoinResult = { id: string; symbol: string; name: string }
 
-export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId, trigger }: AssetFormProps) {
+export function AssetForm({ assets = [], accounts, investmentCashByAccount, defaultAccountId, rates, trigger }: AssetFormProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
+  const [operationRateKey, setOperationRateKey] = useState<RateKey>("crypto")
+  const rate = rates[operationRateKey]
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -63,9 +74,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
   const [name, setName] = useState("")
   const [ticker, setTicker] = useState("")
   const [coin, setCoin] = useState<CoinResult | null>(null)
-  const [quantity, setQuantity] = useState("")
-  const [costCurrency, setCostCurrency] = useState<"ARS" | "USD">("USD")
-  const [costAmount, setCostAmount] = useState("")
+
   const [unitPriceCurrency, setUnitPriceCurrency] = useState<"ARS" | "USD">("ARS")
   const [unitPrice, setUnitPrice] = useState("")
   const [statedArs, setStatedArs] = useState("")
@@ -82,7 +91,15 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
 
   const isStated = type === "real_estate" || type === "hard_asset"
   const selectedCash = investmentCashByAccount[accountId]
+  const { quote, isLoading: quoteLoading } = useInvestmentQuote({ type, name, ticker: ticker || null, coin_id: coin?.id ?? null, current_unit_price_ars: unitPriceCurrency === "ARS" ? Number(unitPrice) || null : null, current_unit_price_usd: unitPriceCurrency === "USD" ? Number(unitPrice) || null : null }, open && !isStated)
+  const cost = useAssetMovementDraft(isStated || funding === "external" || openedAt !== todayDateOnly() ? null : quote, rate, { currency: "USD" })
+  const { quantity, amount: costAmount, currency: costCurrency } = cost
   const availableCash = selectedCash == null ? null : costCurrency === "ARS" ? selectedCash.ars : selectedCash.usd
+  const adjustments = useOperationAdjustments({ accountId, assets, accounts, cash: selectedCash, rate,
+    acquisition: true, acquisitionCoinId: coin?.id, receivedQuantity: Number(quantity) || 0, historical: openedAt !== todayDateOnly(),
+    cashDelta: { ars: funding === "cash" && costCurrency === "ARS" ? -(Number(costAmount) || 0) : 0, usd: funding === "cash" && costCurrency === "USD" ? -(Number(costAmount) || 0) : 0 } })
+  const overBudget = !isStated && funding === "cash" && availableCash != null && Number(costAmount) > availableCash + 1e-6
+
 
   async function runSearch() {
     if (query.trim().length < 2) return
@@ -99,28 +116,32 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
   }
 
   function pickCoin(c: CoinResult) {
+    cost.reset()
     setCoin(c)
     setTicker(c.symbol)
-    if (!name.trim()) setName(`${c.symbol} en spot`)
+    if (!name.trim() || name === `${coin?.symbol} en spot`) setName(`${c.symbol} en spot`)
     setResults([])
     setQuery("")
   }
 
   function reset() {
-    setName(""); setTicker(""); setCoin(null); setQuantity(""); setCostAmount("")
+    setName(""); setTicker(""); setCoin(null); cost.reset(); adjustments.reset()
     setUnitPrice(""); setStatedArs(""); setStatedUsd(""); setCedearRatio(""); setNotes("")
     setQuery(""); setResults([])
+    setType("crypto"); setOperationRateKey("crypto"); setFunding("cash"); setUnitPriceCurrency("ARS")
+    setOpenedAt(todayDateOnly()); setAccountId(defaultAccountId ?? accounts[0]?.id ?? PATRIMONIO_ACCOUNT_ID)
   }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (funding === "cash" && !isStated && (adjustments.invalid || adjustments.overBudget)) { toast({ title: "Revisá las comisiones y los saldos", variant: "destructive" }); return }
     if (!accountId) {
       toast({ title: "Elegí una cartera", variant: "destructive" })
       return
     }
     setLoading(true)
     try {
-      const result = await createAsset({
+      const result = await submit("createAsset", {
         accountId,
         type,
         name: name.trim(),
@@ -139,9 +160,11 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
         notes: notes.trim() || null,
         openedAt,
         funding: isStated ? "external" : funding,
+        extras: !isStated && funding === "cash" ? adjustments.toInput() : undefined,
       })
 
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
@@ -155,7 +178,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={reset} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button size="sm" className="gap-2">
@@ -163,7 +186,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nuevo activo</DialogTitle>
           <DialogDescription>Registrá la posición, su costo base y la valuación inicial.</DialogDescription>
@@ -196,6 +219,12 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
                 onValueChange={(v) => {
                   const t = v as AssetType
                   setType(t)
+                  setOperationRateKey(t === "crypto" ? "crypto" : "oficial")
+                  cost.reset()
+                  setCoin(null)
+                  setTicker("")
+                  setUnitPrice("")
+                  if (isStated && t !== "real_estate" && t !== "hard_asset") setAccountId(defaultAccountId ?? accounts.find((account) => account.id !== PATRIMONIO_ACCOUNT_ID)?.id ?? PATRIMONIO_ACCOUNT_ID)
                   // Real estate and physical assets use Patrimonio.
                   if (t === "real_estate" || t === "hard_asset") setAccountId(PATRIMONIO_ACCOUNT_ID)
                 }}
@@ -212,7 +241,8 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
 
           {type === "crypto" && (
             <div className="space-y-2 border p-3">
-              <Label className="text-xs">Buscar cripto</Label>
+              <TrackedCryptoSelect enabled={open && type === "crypto"} selected={coin?.id} onSelect={pickCoin} />
+              <Label className="text-xs">Buscar otra cripto</Label>
               <div className="flex gap-2">
                 <Input
                   value={query}
@@ -250,18 +280,10 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
               placeholder={isStated ? "Depto Palermo" : "BTC en spot"} />
           </div>
 
-          {!isStated && (
-            <div className="grid grid-cols-2 gap-3">
-              {type !== "crypto" && (
-                <div className="space-y-2">
-                  <Label htmlFor="asset-ticker">Ticker</Label>
-                  <Input id="asset-ticker" value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={30} placeholder="AAPL" />
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="asset-qty">Cantidad</Label>
-                <Input id="asset-qty" type="number" step="0.00000001" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="0" />
-              </div>
+          {!isStated && type !== "crypto" && (
+            <div className="space-y-2">
+              <Label htmlFor="asset-ticker">Ticker</Label>
+              <Input id="asset-ticker" value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={30} placeholder="AAPL" />
             </div>
           )}
 
@@ -306,7 +328,7 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
           {!isStated && (
             <div className="space-y-2">
               <Label>Financiación</Label>
-              <Select value={funding} onValueChange={(v) => setFunding(v as "cash" | "external")}>
+              <Select value={funding} onValueChange={(v) => { cost.keepActualValues(); setFunding(v as "cash" | "external"); adjustments.reset() }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Comprado con efectivo de la cartera</SelectItem>
@@ -316,37 +338,28 @@ export function AssetForm({ accounts, investmentCashByAccount, defaultAccountId,
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label className="text-xs">Costo {funding === "external" || isStated ? "(base)" : "pagado"}</Label>
-              <Input type="number" step="0.01" min="0" value={costAmount} onChange={(e) => setCostAmount(e.target.value)} placeholder="0.00" />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Moneda del costo</Label>
-              <Select value={costCurrency} onValueChange={(v) => setCostCurrency(v as "ARS" | "USD")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="USD">USD</SelectItem>
-                  <SelectItem value="ARS">ARS</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
+          <AssetMovementFields quote={quote} draft={cost} quoteLoading={quoteLoading} ticker={ticker} amountLabel={funding === "external" || isStated ? "Costo de adquisición" : "Costo pagado"} quantityLabel="Cantidad" showQuantity={!isStated} historical={isStated || funding === "external" || openedAt !== todayDateOnly()} />
+          {!isStated && <>
+            {funding === "cash" && openedAt === todayDateOnly() && quote && quote.currency !== costCurrency && <OperationRateSelect rates={rates} value={operationRateKey} onChange={setOperationRateKey} />}
+            <p className="privacy-sensitive text-xs">Se agregan {Math.max(0, (Number(quantity) || 0) - adjustments.receivedFees)} {ticker || "unidades"} a la cartera.</p>
+            <OperationPreview cash={availableCash} cashDelta={funding === "cash" ? -(Number(costAmount) || 0) - (costCurrency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd) : 0} currency={costCurrency} />
+            {overBudget && <p className="text-xs text-destructive">Supera el efectivo disponible en la cartera.</p>}
+          </>}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="asset-date" className="text-xs">Fecha</Label>
-              <Input id="asset-date" type="date" value={openedAt} onChange={(e) => setOpenedAt(e.target.value)} />
+              <Input id="asset-date" type="date" value={openedAt} onChange={(e) => { cost.keepActualValues(); adjustments.keepActualValues(); setOpenedAt(e.target.value) }} />
             </div>
           </div>
 
+          {!isStated && funding === "cash" && <OperationAdjustments draft={adjustments} />}
           <div className="space-y-2">
             <Label htmlFor="asset-notes">Notas</Label>
             <Textarea id="asset-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
           </div>
 
           <DialogFooter>
-            <Button pending={loading} type="submit" disabled={loading} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || overBudget || quoteLoading || funding === "cash" && (adjustments.invalid || adjustments.overBudget)} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Registrar activo
             </Button>
@@ -378,7 +391,7 @@ export function AssetDetailModal({ asset, rate, open, onOpenChange }: AssetDetai
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="app-privacy-scope max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
+      <DialogContent className="app-privacy-scope sm:max-w-lg" overlayClassName="bg-black/45 backdrop-blur-sm">
         <DialogHeader>
           <DialogTitle className="privacy-sensitive font-display text-lg">{asset.name}</DialogTitle>
           <DialogDescription>Detalle de posición, valuación, costo base y rendimiento del activo.</DialogDescription>
@@ -440,6 +453,7 @@ interface AssetsListProps {
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   currentUserId: string | null
   rate: number
+  rates: InvestmentRates
   isAdmin: boolean
   isViewer: boolean
   canDeleteOwnedAssetsDirectly: boolean
@@ -455,6 +469,7 @@ export function AssetsList({
   investmentCashByAccount,
   currentUserId,
   rate,
+  rates,
   isAdmin,
   isViewer,
   canDeleteOwnedAssetsDirectly,
@@ -462,13 +477,26 @@ export function AssetsList({
   incomeCategories,
   onSelect,
 }: AssetsListProps) {
-  if (assets.length === 0) {
-    return (
-      <div className="border border-dashed p-8 text-center text-sm text-muted-foreground">
-        No hay activos registrados todavía. Agregá tu primer activo con el botón “Nuevo Activo”.
-      </div>
-    )
+  const nextOperationId = useRef(0)
+  const [activeOperation, setActiveOperation] = useState<{
+    asset: AssetView; operation: AssetOperation; actorId: string | null; requestId: number; initialVersion: number; initialUpdatedAt: string
+  } | null>(null)
+  const currentSource = activeOperation ? assets.find((asset) => asset.id === activeOperation.asset.id) : undefined
+  // Retain the last available source when a refresh removes its row.
+  if (activeOperation && activeOperation.actorId !== currentUserId) {
+    setActiveOperation(null)
+  } else if (activeOperation && currentSource?.status === "open" && currentSource !== activeOperation.asset) {
+    setActiveOperation({ ...activeOperation, asset: currentSource })
   }
+  const source = currentSource?.status === "open" ? currentSource : activeOperation?.asset
+  const canMutateSource = source != null && (isAdmin || currentUserId === source.created_by)
+  const unavailableReason = !currentSource || currentSource.status !== "open"
+    ? "Esta posición se cerró o ya no está disponible en la vista actual."
+    : isViewer || activeOperation?.operation !== "delete" && !canMutateSource
+      ? "Ya no tenés permiso para registrar esta operación."
+      : activeOperation?.operation !== "delete" && !investmentAccounts.some((account) => account.id === currentSource.account_id && account.is_active)
+        ? "La cartera ya no está disponible para registrar operaciones."
+        : undefined
 
   const groups = new Map<string, AssetView[]>()
   for (const a of assets) {
@@ -478,6 +506,23 @@ export function AssetsList({
 
   return (
     <div className="space-y-6">
+      {assets.length === 0 && <div className="border border-dashed p-8 text-center text-sm text-muted-foreground">No hay posiciones abiertas en esta vista.</div>}
+      {activeOperation && source && <AssetOperationDialog
+        key={activeOperation.requestId}
+        asset={source}
+        operation={activeOperation.operation}
+        unavailableReason={unavailableReason}
+        sourceChanged={Boolean(currentSource && (currentSource.position_version !== activeOperation.initialVersion || currentSource.updated_at !== activeOperation.initialUpdatedAt))}
+        onDismiss={() => setActiveOperation((current) => current?.requestId === activeOperation.requestId ? null : current)}
+        canDeleteDirectly={isAdmin || (canDeleteOwnedAssetsDirectly && currentUserId != null && source.created_by === currentUserId)}
+        investmentAccounts={investmentAccounts}
+        currentUserId={currentUserId}
+        feeAssets={assets}
+        accountCash={investmentCashByAccount[source.account_id]}
+        rates={rates}
+        expenseCategories={expenseCategories}
+        incomeCategories={incomeCategories}
+      />}
       {[...groups.entries()].map(([accountId, items]) => {
         const subtotalUsd = items.reduce((s, a) => s + toUsd(a.current_value_ars, a.current_value_usd, rate), 0)
         return (
@@ -538,15 +583,18 @@ export function AssetsList({
                         >
                           <AssetActions
                             asset={asset}
+                            onAction={(operation) => {
+                              nextOperationId.current += 1
+                              setActiveOperation({ asset, operation, actorId: currentUserId, requestId: nextOperationId.current, initialVersion: asset.position_version, initialUpdatedAt: asset.updated_at })
+                            }}
                             isViewer={isViewer}
-                            canMutate={isAdmin || (currentUserId != null && asset.created_by === currentUserId)}
+                            canMutate={(isAdmin || (currentUserId != null && asset.created_by === currentUserId)) && investmentAccounts.some((account) => account.id === asset.account_id && account.is_active)}
                             canDeleteDirectly={isAdmin || (
                               canDeleteOwnedAssetsDirectly
                               && currentUserId != null
                               && asset.created_by === currentUserId
                             )}
                             investmentAccounts={investmentAccounts}
-                            accountCash={investmentCashByAccount[asset.account_id]}
                             expenseCategories={expenseCategories}
                             incomeCategories={incomeCategories}
                           />

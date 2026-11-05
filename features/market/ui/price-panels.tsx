@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
 import {
@@ -152,6 +153,7 @@ export function CryptoPricesPanel({
   return (
     <Card className="p-6">
       <div className="space-y-4">
+        {!loading && !error && prices.length === 0 && <p className="text-sm text-muted-foreground">No hay criptos para mostrar con tu seguimiento actual. <Link href="/activos" className="underline">Administrar seguimiento en Activos</Link></p>}
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">

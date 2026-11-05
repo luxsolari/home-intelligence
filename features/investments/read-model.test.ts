@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { getAssetUnitPriceDirect, type QuoteAsset } from "./read-model"
+
+const mocks = vi.hoisted(() => ({ client: vi.fn() }))
+vi.mock("server-only", () => ({}))
+vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }))
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }))
+vi.mock("@/features/settings/actions", () => ({ getDataScope: vi.fn() }))
+vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: vi.fn() }))
+
+let rows: { coin_id: string; symbol: string; price_usd: number; created_at?: string }[]
+const asset: QuoteAsset = { type: "crypto", name: "USDT en spot", ticker: "USDT", coin_id: "tether", current_unit_price_ars: null, current_unit_price_usd: null }
+beforeEach(() => {
+  rows = []
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ tether: { usd: 1.01 } }))))
+  mocks.client.mockImplementation(async () => ({ from: (table: string) => {
+    const filters: ((row: (typeof rows)[number]) => boolean)[] = []
+    const result = () => ({ data: table === "crypto_prices" ? rows.filter((row) => filters.every((filter) => filter(row))) : [], error: null })
+    const query = {
+      select: () => query, order: () => query, limit: () => query,
+      eq: (key: string, value: unknown) => { filters.push((row) => row[key as keyof typeof row] === value); return query },
+      ilike: (key: string, value: string) => { filters.push((row) => String(row[key as keyof typeof row]).toLowerCase() === value.toLowerCase()); return query },
+      maybeSingle: async () => ({ data: result().data[0] ?? null, error: null }),
+      then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve),
+    }
+    return query
+  } }))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe("missing investment crypto quotes", () => {
+  it("looks up a missing saved quote and uses its actual USD value", async () => {
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ currency: "USD", price: 1.01 })
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("ids=tether"), expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  })
+  it("prefers a saved identity match without a provider call", async () => {
+    rows = [{ coin_id: "tether", symbol: "USDT", price_usd: 0.98 }]
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ currency: "USD", price: 0.98 })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("does not borrow another coin's quote when symbols collide", async () => {
+    rows = [{ coin_id: "other-coin", symbol: "USDT", price_usd: 999 }]
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ currency: "USD", price: 1.01 })
+  })
+  it("resolves canonical symbols for older positions without coin IDs", async () => {
+    expect(await getAssetUnitPriceDirect({ ...asset, coin_id: null, ticker: " usdt " })).toMatchObject({ currency: "USD", price: 1.01 })
+  })
+  it("leaves an unavailable provider quote missing instead of assuming a dollar peg", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("Provider unavailable"))
+    expect(await getAssetUnitPriceDirect(asset)).toBeNull()
+  })
+  it.each([0, -1, "1.00", null])("rejects an invalid provider price: %j", async (usd) => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ tether: { usd } })))
+    expect(await getAssetUnitPriceDirect(asset)).toBeNull()
+  })
+})
+
+
+describe("investment quote provenance", () => {
+  it("keeps the saved quote timestamp rather than presenting lookup time as freshness", async () => {
+    rows = [{ coin_id: "tether", symbol: "USDT", price_usd: 1.01, created_at: "2026-11-03T12:00:00Z" }]
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ price: 1.01, source: "saved_crypto", recordedAt: "2026-11-03T12:00:00Z" })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("uses the provider timestamp when supplied by the cached price endpoint", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ tether: { usd: 1.01, last_updated_at: 1793707200 } })))
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ source: "coingecko", recordedAt: new Date(1793707200000).toISOString() })
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("include_last_updated_at=true"), expect.anything())
+  })
+  it("leaves unknown freshness unknown and marks a manually supplied price", async () => {
+    expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ source: "coingecko", recordedAt: null })
+    expect(await getAssetUnitPriceDirect({ ...asset, type: "stock", coin_id: null, ticker: "AAPL", current_unit_price_usd: 200 })).toMatchObject({ price: 200, source: "manual", recordedAt: null })
+  })
+})

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
+  compareInvestmentHistory,
+  investmentOperationDeletionDefaults,
+  filterInvestmentHistory,
   buildInvestmentAccountDeletionPlan,
   buildInvestmentTransferMetadata,
   computeAccountCash,
+  investmentRealizedContribution,
+  splitCostBasis,
   getActiveInvestmentOperationAccounts,
   getInvestmentTransferUserNotes,
   getUserSelectableTransactionCategories,
@@ -14,8 +19,86 @@ import {
   resolveMovementAmount,
   rateValue,
   resolveInvestmentRates,
+  estimateQuotedAmount,
+  resolveAssetMovementDraft,
 } from "./rules"
-import type { ExchangeRate, LiveUnitPrice } from "@/lib/types"
+import type { Asset, ExchangeRate, InvestmentHistoryEntry, InvestmentMovement, LiveUnitPrice } from "@/lib/types"
+import type { AssetMovementDraft, HistoryCorrectionContext } from "./rules"
+
+describe("cent-conserving cost basis splits", () => {
+  it("rounds a half cent once and leaves the exact remainder", () => {
+    expect(splitCostBasis(100.01, 50, 100)).toEqual({ removed: 50.01, remaining: 50 })
+  })
+  it("allocates a rounded network-fee share without creating a cent", () => {
+    const moved = splitCostBasis(92.65, 10, 100)
+    const fee = splitCostBasis(moved.removed, 1, 10)
+    expect(moved).toEqual({ removed: 9.27, remaining: 83.38 })
+    expect(fee).toEqual({ removed: 0.93, remaining: 8.34 })
+    expect(Math.round((moved.remaining + fee.remaining + fee.removed) * 100)).toBe(9265)
+  })
+  it("conserves all cents across repeated fractional disposals", () => {
+    const first = splitCostBasis(10.01, 1, 3)
+    const second = splitCostBasis(first.remaining, 1, 2)
+    const last = splitCostBasis(second.remaining, 1, 1)
+    expect(Math.round((first.removed + second.removed + last.removed) * 100)).toBe(1001)
+    expect(last.remaining).toBe(0)
+  })
+  it("handles stored eight-decimal units and the schema's maximum money size", () => {
+    expect(splitCostBasis(999999999999.99, 0.00000001, 0.00000003)).toEqual({ removed: 333333333333.33, remaining: 666666666666.66 })
+  })
+  it("clamps a preview's incomplete or excessive quantity without inventing basis", () => {
+    expect(splitCostBasis(100.01, 0, 100)).toEqual({ removed: 0, remaining: 100.01 })
+    expect(splitCostBasis(100.01, 101, 100)).toEqual({ removed: 100.01, remaining: 0 })
+  })
+  it("rejects unusable stored amounts and zero total quantities", () => {
+    expect(() => splitCostBasis(NaN, 1, 2)).toThrow()
+    expect(() => splitCostBasis(-1, 1, 2)).toThrow()
+    expect(() => splitCostBasis(1, 1, 0)).toThrow()
+  })
+})
+
+describe("asset movement amount and quantity drafts", () => {
+  const quote: LiveUnitPrice = { currency: "USD", price: 1.01 }
+  const initial: AssetMovementDraft = { quantity: "", amount: "", currency: null, lastEdited: "amount", independent: false }
+  it("derives units from the bill amount without assuming a stablecoin peg", () => {
+    expect(resolveAssetMovementDraft({ ...initial, amount: "101" }, quote)).toMatchObject({ amount: "101", quantity: "100", currency: "USD" })
+  })
+  it("derives fiat from units and uses the selected conversion rate", () => {
+    expect(resolveAssetMovementDraft({ ...initial, quantity: "100", currency: "ARS", lastEdited: "quantity" }, quote, 1500))
+      .toMatchObject({ amount: "151500.00", quantity: "100", currency: "ARS" })
+    expect(resolveAssetMovementDraft({ ...initial, amount: "151500", currency: "ARS" }, quote, 1500).quantity).toBe("100")
+  })
+  it("keeps execution amounts independent when explicitly selected", () => {
+    expect(resolveAssetMovementDraft({ ...initial, quantity: "100", amount: "103", independent: true }, quote)).toMatchObject({ quantity: "100", amount: "103" })
+  })
+  it("requires both real amounts when a quote is unavailable", () => {
+    expect(resolveAssetMovementDraft({ ...initial, amount: "103" }, null)).toMatchObject({ quantity: "", amount: "103" })
+    expect(resolveAssetMovementDraft({ ...initial, amount: "103", quantity: "100" }, null)).toMatchObject({ quantity: "100", amount: "103" })
+  })
+  it("does not carry a prior operation's values into an empty draft", () => {
+    expect(resolveAssetMovementDraft(initial, quote)).toMatchObject({ quantity: "", amount: "" })
+    expect(resolveAssetMovementDraft({ ...initial, amount: "NaN" }, quote).quantity).toBe("")
+  })
+})
+
+describe("operation quote estimates", () => {
+  it("prices quantity using a real quote rather than assuming a stablecoin peg", () => {
+    expect(estimateQuotedAmount(311.4851518, "USD", { currency: "USD", price: 1.01 })).toBeCloseTo(314.600003318)
+    expect(estimateQuotedAmount(100, "USD", null)).toBeNull()
+  })
+  it("converts with the explicitly supplied rate and refuses missing or invalid cross rates", () => {
+    expect(estimateQuotedAmount(2, "ARS", { currency: "USD", price: 10 }, 1500)).toBe(30000)
+    expect(estimateQuotedAmount(2, "USD", { currency: "ARS", price: 15000 }, 1500)).toBe(20)
+    expect(estimateQuotedAmount(2, "ARS", { currency: "USD", price: 10 })).toBeNull()
+    expect(estimateQuotedAmount(2, "ARS", { currency: "USD", price: 10 }, 0)).toBeNull()
+  })
+  it("rejects nonfinite, negative, and unusable amounts", () => {
+    expect(estimateQuotedAmount(Infinity, "USD", { currency: "USD", price: 1 })).toBeNull()
+    expect(estimateQuotedAmount(-1, "USD", { currency: "USD", price: 1 })).toBeNull()
+    expect(estimateQuotedAmount(1, "USD", { currency: "USD", price: 0 })).toBeNull()
+    expect(estimateQuotedAmount(0, "USD", { currency: "USD", price: 1 })).toBe(0)
+  })
+})
 
 describe("investment transfer helpers", () => {
   it("builds descriptive metadata for deposits created from Activos", () => {
@@ -126,6 +209,10 @@ describe("investment transfer helpers", () => {
     expect(isAssetLinkedCardMovement("income", null)).toBe(false)
     expect(isAssetLinkedCardMovement("buy", "asset-1")).toBe(false)
     expect(isAssetLinkedCardMovement("sell", "asset-1")).toBe(false)
+  })
+
+  it("keeps a self-transfer neutral in both cash buckets", () => {
+    expect(computeAccountCash("portfolio", [], [{ account_id: "portfolio", destination_account_id: "portfolio", amount_ars: 1000, amount_usd_oficial: 100 }])).toEqual({ ars: 0, usd: 0 })
   })
 
   it("computes available cash excluding asset-linked card expense/income (regression: false 'Efectivo insuficiente' on Binance buy)", () => {
@@ -372,7 +459,7 @@ describe("investment rate resolution", () => {
       rate("usd_crypto", 1612.51),
       rate("usd_crypto", 1600),
       rate("usd_oficial", 1545),
-    ])).toEqual({ oficial: 1545, crypto: 1612.51, mep: 1545 })
+    ])).toMatchObject({ oficial: 1545, crypto: 1612.51, mep: 1545 })
   })
 
   it("does not invent a $1 rate when the required rows are missing", () => {
@@ -391,5 +478,115 @@ describe("investment rate resolution", () => {
   it("does not show a synthetic rate in Activos if invalid rates reach the client", () => {
     expect(() => rateValue({ oficial: 0, crypto: 0, mep: 0 }, "crypto"))
       .toThrow("Cotización no disponible")
+  })
+})
+
+
+describe("investment history review", () => {
+  const entry: InvestmentHistoryEntry = { id: "mov-a", kind: "movement", type: "expense", date: "2026-11-04", occurred_at: "2026-11-04T12:00:00Z", created_at: "2026-11-04T12:01:00Z", amount_ars: 0, amount_usd: 10, description: "Café y comisión", asset_id: "asset-a", asset_name: "USDT", category_name: "Alimentación" }
+  const all = { query: "", type: "", assetId: "", from: "", to: "" }
+  it("searches multiple accent-insensitive terms across stored fields and operation labels", () => {
+    expect(filterInvestmentHistory([entry], { ...all, query: "GASTO cafe usdt alimentacion" })).toEqual([entry])
+    expect(filterInvestmentHistory([entry], { ...all, query: "cafe venta" })).toEqual([])
+  })
+  it("combines inclusive date, type and identity filters without conflating equal asset names", () => {
+    const other = { ...entry, id: "mov-b", asset_id: "asset-b" }
+    expect(filterInvestmentHistory([entry, other], { ...all, from: entry.date, to: entry.date, type: "expense", assetId: "asset-a" })).toEqual([entry])
+    expect(filterInvestmentHistory([entry], { ...all, from: "2026-11-05", to: "2026-11-04" })).toEqual([])
+  })
+  it("orders equal-day records by occurrence then creation then stable identity", () => {
+    const createdLater = { ...entry, id: "mov-b", created_at: "2026-11-04T12:02:00Z" }
+    const occurredLater = { ...entry, id: "mov-c", occurred_at: "2026-11-04T13:00:00Z" }
+    const sameTime = { ...createdLater, id: "mov-z" }
+    const expected = [occurredLater, sameTime, createdLater, entry]
+    expect(filterInvestmentHistory([entry, sameTime, occurredLater, createdLater], all)).toEqual(expected)
+    expect(filterInvestmentHistory([...expected].reverse(), all)).toEqual(expected)
+    expect(compareInvestmentHistory(entry, entry)).toBe(0)
+  })
+  it("keeps business date ahead of timestamps and tolerates legacy missing timestamps", () => {
+    const old = { ...entry, id: "old", date: "2026-11-03", occurred_at: "2026-11-05T12:00:00Z" }
+    const legacy = { ...entry, id: "legacy", occurred_at: null, created_at: null }
+    expect(filterInvestmentHistory([old, legacy, entry], all)).toEqual([entry, legacy, old])
+  })
+  it("finds a swap when filtering by its destination asset identity", () => {
+    const swap = { ...entry, type: "swap", counter_asset_id: "asset-b", counter_asset_name: "BTC" }
+    expect(filterInvestmentHistory([swap], { ...all, assetId: "asset-b", query: "btc" })).toEqual([swap])
+  })
+  it("does not mutate the source list while filtering or sorting", () => {
+    const original = [{ ...entry, id: "mov-z" }, entry]
+    const before = structuredClone(original)
+    filterInvestmentHistory(original, all)
+    expect(original).toEqual(before)
+  })
+})
+
+
+describe("operation commission accounting", () => {
+  const fee = { type: "fee" as const, asset_id: "payer", amount_ars: 0, amount_usd: -7, cost_basis_removed_ars: 0, cost_basis_removed_usd: 5, operation_component: "fee_acquisition" as const }
+  it("keeps an asset-denominated fee out of cash even when it has a fiat reference", () => {
+    expect(computeAccountCash("cartera", [{ ...fee }], [])).toEqual({ ars: 0, usd: 0 })
+    expect(computeAccountCash("cartera", [{ ...fee, asset_id: null }], [])).toEqual({ ars: 0, usd: -7 })
+  })
+  it("capitalizes a fee-asset disposal at its reviewed value without dropping its removed basis", () => {
+    expect(investmentRealizedContribution(fee)).toEqual({ realized_proceeds_ars: 0, realized_proceeds_usd: 7, realized_cost_ars: 0, realized_cost_usd: 5 })
+  })
+  it.each(["fee_expense", "fee_disposal", "fee_received"] as const)("does not invent proceeds for %s", (operation_component) => {
+    expect(investmentRealizedContribution({ ...fee, operation_component })).toMatchObject({ realized_proceeds_usd: 0, realized_cost_usd: 5 })
+  })
+  it("deducts sale cash commissions in their original bucket without converting ARS into USD", () => {
+    expect(investmentRealizedContribution({ ...fee, asset_id: null, amount_ars: -1000, amount_usd: 0, cost_basis_removed_usd: null, operation_component: "fee_disposal" })).toEqual({ realized_proceeds_ars: -1000, realized_proceeds_usd: 0, realized_cost_ars: 0, realized_cost_usd: 0 })
+  })
+})
+
+
+describe("operation deletion defaults", () => {
+  const stamp = "2026-11-04T12:00:00Z"
+  let sequence = 0
+  const position = (id: string, quantity: number, usd: number): Asset => ({ id, type: "crypto", quantity, cost_basis_ars: 0, cost_basis_usd: usd, updated_at: stamp, status: "open", current_unit_price_ars: null, current_unit_price_usd: null, stated_value_ars: null, stated_value_usd: null } as Asset)
+  const movement = (input: Partial<InvestmentMovement>): InvestmentMovement => ({ id: `movement-${++sequence}`, operation_id: "operation", type: "buy", asset_id: "source", counter_asset_id: null, quantity_delta: 10, amount_ars: 0, amount_usd: -100, cost_basis_removed_ars: null, cost_basis_removed_usd: null, ...input } as InvestmentMovement)
+  const context = (positions: Asset[], family: InvestmentMovement[]): Extract<HistoryCorrectionContext, { kind: "movement" }> => ({ kind: "movement", movement: family[0], pairedMovement: null, positions, contract: null, linkedMovements: family.slice(1).map((row) => ({ movement: row, contract: null })), mode: "allow" })
+  it.each([2, 0])("reverses a purchase with a paid/free %s cash fee instead of preserving the current position", (fee) => {
+    const result = investmentOperationDeletionDefaults(context([position("source", 110, 1100 + fee)], [movement({}), movement({ type: "fee", asset_id: null, counter_asset_id: "source", quantity_delta: null, amount_usd: -fee, operation_component: "fee_acquisition" })]))
+    expect(result).toEqual([expect.objectContaining({ quantity: 100, costBasisUsd: 1000, status: "open", expectedUpdatedAt: stamp })])
+  })
+  it("restores net withheld units while removing the full gross acquisition basis", () => {
+    const result = investmentOperationDeletionDefaults(context([position("source", 109, 1100)], [movement({}), movement({ type: "fee", quantity_delta: -1, amount_usd: 0, cost_basis_removed_usd: 0, operation_component: "fee_received" })]))
+    expect(result?.[0]).toMatchObject({ quantity: 100, costBasisUsd: 1000 })
+  })
+  it("removes an entire credited reward when undoing its cash expense", () => {
+    const result = investmentOperationDeletionDefaults(context([position("reward", 0.00001, 0)], [movement({ type: "expense", asset_id: null, quantity_delta: null, amount_usd: -10 }), movement({ type: "income", asset_id: "reward", quantity_delta: 0.00001, amount_usd: 1, operation_component: "cashback" })]))
+    expect(result?.[0]).toMatchObject({ quantity: 0, costBasisUsd: 0, status: "closed" })
+  })
+  it("reverses basis on both the acquired holding and a separate fee-payer asset", () => {
+    const result = investmentOperationDeletionDefaults(context([position("source", 110, 1107), position("payer", 49.5, 495)], [movement({}), movement({ type: "fee", asset_id: "payer", counter_asset_id: "source", quantity_delta: -0.5, amount_usd: -7, cost_basis_removed_usd: 5, operation_component: "fee_acquisition" })]))
+    expect(result).toEqual([expect.objectContaining({ quantity: 100, costBasisUsd: 1000 }), expect.objectContaining({ quantity: 50, costBasisUsd: 500 })])
+  })
+  it("nets same-asset expense and cashback quantities without restoring spent basis twice", () => {
+    const result = investmentOperationDeletionDefaults(context([position("source", 110, 900)], [movement({ type: "expense", quantity_delta: -10, cost_basis_removed_usd: 100 }), movement({ type: "income", quantity_delta: 20, amount_usd: 200, operation_component: "cashback" })]))
+    expect(result?.[0]).toMatchObject({ quantity: 100, costBasisUsd: 1000 })
+  })
+  it("requires explicit reconciliation for actual later activity or missing transfer basis", () => {
+    const main = movement({})
+    expect(investmentOperationDeletionDefaults(context([position("source", 110, 1100)], [main, movement({ type: "sell", operation_id: "later" })]))).toBeNull()
+    expect(investmentOperationDeletionDefaults(context([position("source", 110, 1100)], [movement({ type: "move" })]))).toBeNull()
+  })
+  it("does not clamp inconsistent or non-finite history into a plausible automatic balance", () => {
+    expect(investmentOperationDeletionDefaults(context([position("source", 1, 1)], [movement({})]))).toBeNull()
+    expect(investmentOperationDeletionDefaults(context([position("source", 110, 1100)], [movement({ quantity_delta: NaN })]))).toBeNull()
+  })
+})
+
+describe("effective FX reference provenance", () => {
+  const official = { rate_type: "usd_oficial" as const, buy_rate: 1000, sell_rate: 1100, source: "manual" as const, created_at: "2026-11-03T12:00:00Z" }
+  const crypto = { rate_type: "usd_crypto" as const, buy_rate: 1200, sell_rate: 1300 }
+  it.each([0, -1, NaN, Infinity])("uses Oficial value, label and timestamp when latest MEP is invalid: %s", (sell_rate) => {
+    const result = resolveInvestmentRates([{ rate_type: "usd_mep", buy_rate: 0, sell_rate, source: "api", created_at: "2026-11-04T12:00:00Z" }, official, crypto])!
+    expect(result.mep).toBe(1100)
+    expect(result.references?.mep).toEqual({ label: "USD Oficial (sin referencia MEP) · ingresada a mano", recordedAt: official.created_at })
+  })
+  it("retains valid MEP provenance even when its number happens to equal Oficial", () => {
+    const result = resolveInvestmentRates([{ rate_type: "usd_mep", buy_rate: 1000, sell_rate: 1100, source: "api", created_at: "2026-11-04T12:00:00Z" }, official, crypto])!
+    expect(result.references?.mep?.label).toBe("USD MEP · fuente de cotizaciones")
+    expect(result.references?.mep?.recordedAt).toBe("2026-11-04T12:00:00Z")
   })
 })

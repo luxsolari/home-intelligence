@@ -1,17 +1,12 @@
 "use client"
 
+import { useInvestmentRequest } from "./operation-request"
+
 import { useEffect, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeftRight, ArrowRightLeft, Loader2 } from "lucide-react"
 import { getAccountBalance } from "@/features/accounts/actions"
-import {
-  convertCash,
-  depositToInvestment,
-  registerCashExpense,
-  registerCashIncome,
-  transferBetweenInvestmentAccounts,
-  withdrawFromInvestment,
-} from "@/features/investments/actions/portfolio"
+
 import { Button, Input, Label } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
@@ -23,11 +18,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { OperationAdjustments, useOperationAdjustments } from "./operation-adjustments"
+import { OperationPreview, QuoteReference } from "./operation-preview"
 import { toast } from "@/lib/toast"
-import type { Account, Category, InvestmentRates } from "@/lib/types"
+import type { Account, AssetView, Category, InvestmentRates } from "@/lib/types"
 import { RATE_LABELS, fmtArs, fmtByCurrency, fmtUsd, todayDateOnly, type RateKey } from "./constants"
 
 interface CashFlowDialogProps {
+  assets?: AssetView[]
+  rates?: InvestmentRates
   mode: "deposit" | "withdraw"
   investmentAccounts: Account[]
   counterpartyAccounts: Account[]
@@ -37,6 +36,7 @@ interface CashFlowDialogProps {
 }
 
 export function CashFlowDialog({
+  assets = [], rates,
   mode,
   investmentAccounts,
   counterpartyAccounts,
@@ -45,6 +45,7 @@ export function CashFlowDialog({
   trigger,
 }: CashFlowDialogProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -85,8 +86,12 @@ export function CashFlowDialog({
   const overBudget = !isDeposit && investmentAvailable != null && amountNum > investmentAvailable + 1e-6
   const counterpartyLow = isDeposit && selectedCounterpartyBalance != null && amountNum > selectedCounterpartyBalance + 1e-6
 
+  const adjustments = useOperationAdjustments({ accountId: investmentId, assets, accounts: investmentAccounts, cash: investmentCash,
+    rate: rates?.crypto ?? 0, historical: date !== todayDateOnly(), cashDelta: { ars: currency === "ARS" ? (isDeposit ? amountNum : -amountNum) : 0, usd: currency === "USD" ? (isDeposit ? amountNum : -amountNum) : 0 } })
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (adjustments.invalid || adjustments.overBudget) { toast({ title: "Revisá las comisiones y el cashback", description: "Completá los datos y verificá los saldos antes de guardar.", variant: "destructive" }); return }
     setLoading(true)
     try {
       const payload = {
@@ -96,16 +101,18 @@ export function CashFlowDialog({
         amount: Number.parseFloat(amount) || 0,
         date,
         notes: null,
+        extras: adjustments.toInput(),
       }
       const result = isDeposit
-        ? await depositToInvestment(payload)
-        : await withdrawFromInvestment(payload)
+        ? await submit("depositToInvestment", payload)
+        : await submit("withdrawFromInvestment", payload)
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
       setOpen(false)
-      setAmount("")
+      setAmount(""); adjustments.reset()
       router.refresh()
       toast({ title: isDeposit ? "Depósito registrado" : "Retiro registrado" })
     } finally {
@@ -114,9 +121,12 @@ export function CashFlowDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setInvestmentId(defaultInvestmentId ?? investmentAccounts[0]?.id ?? ""); setCounterpartyId(counterpartyAccounts[0]?.id ?? "")
+      setAmount(""); setDate(todayDateOnly()); setCounterpartyBalance(null); adjustments.reset()
+    }} open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-w-md">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{isDeposit ? "Depositar en cartera" : "Retirar de cartera"}</DialogTitle>
           <DialogDescription>
@@ -182,11 +192,14 @@ export function CashFlowDialog({
 
           <div className="space-y-2">
             <Label htmlFor="cf-date" className="text-xs">Fecha</Label>
-            <Input id="cf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input id="cf-date" type="date" value={date} onChange={(e) => { adjustments.keepActualValues(); setDate(e.target.value) }} />
           </div>
 
+          <OperationPreview cashLabel="Efectivo en la cartera" cash={investmentAvailable} cashDelta={(isDeposit ? 1 : -1) * amountNum - (currency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={currency} />
+          <OperationPreview cashLabel={isDeposit ? "Cuenta de origen" : "Cuenta de destino"} cash={selectedCounterpartyBalance} cashDelta={(isDeposit ? -1 : 1) * amountNum} currency={currency} />
+          <OperationAdjustments draft={adjustments} />
           <DialogFooter>
-            <Button pending={loading} type="submit" disabled={loading || overBudget} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || overBudget || adjustments.invalid || adjustments.overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isDeposit ? "Depositar" : "Retirar"}
             </Button>
@@ -198,6 +211,9 @@ export function CashFlowDialog({
 }
 
 interface CarteraCardDialogProps {
+  incomeCategories?: Category[]
+  assets?: AssetView[]
+  rates?: InvestmentRates
   mode: "expense" | "income"
   investmentAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
@@ -206,8 +222,9 @@ interface CarteraCardDialogProps {
   trigger: ReactNode
 }
 
-export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
+export function CarteraCardDialog({ assets = [], rates, incomeCategories = [], mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -222,8 +239,15 @@ export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAc
   const selectedCash = investmentCashByAccount[accountId]
   const currentCash = selectedCash == null ? null : currency === "ARS" ? selectedCash.ars : selectedCash.usd
 
+  const overBudget = isExpense && currentCash != null && Number(amount) > currentCash + 1e-6
+
+  const adjustments = useOperationAdjustments({ accountId, assets, accounts: investmentAccounts, cash: selectedCash,
+    rate: rates?.crypto ?? 0, historical: date !== todayDateOnly(), allowCashback: isExpense, incomeCategories,
+    cashDelta: { ars: currency === "ARS" ? (isExpense ? -Number(amount) || 0 : Number(amount) || 0) : 0, usd: currency === "USD" ? (isExpense ? -Number(amount) || 0 : Number(amount) || 0) : 0 } })
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (adjustments.invalid || adjustments.overBudget) { toast({ title: "Revisá las comisiones y el cashback", description: "Completá los datos y verificá los saldos antes de guardar.", variant: "destructive" }); return }
     setLoading(true)
     try {
       const payload = {
@@ -233,14 +257,16 @@ export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAc
         categoryId,
         date,
         notes: notes.trim() || null,
+        extras: adjustments.toInput(),
       }
-      const result = isExpense ? await registerCashExpense(payload) : await registerCashIncome(payload)
+      const result = isExpense ? await submit("registerCashExpense", payload) : await submit("registerCashIncome", payload)
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
       setOpen(false)
-      setAmount("")
+      setAmount(""); adjustments.reset()
       setNotes("")
       router.refresh()
       toast({ title: isExpense ? "Gasto registrado" : "Ingreso registrado" })
@@ -250,9 +276,12 @@ export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAc
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setAccountId(defaultAccountId ?? investmentAccounts[0]?.id ?? ""); setCurrency("ARS"); setCategoryId(categories[0]?.id ?? "")
+      setAmount(""); setNotes(""); setDate(todayDateOnly()); adjustments.reset()
+    }} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-w-md">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{isExpense ? "Gasto en efectivo" : "Ingreso en efectivo"}</DialogTitle>
           <DialogDescription>
@@ -300,11 +329,14 @@ export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAc
             </Select>
           </div>
 
-          <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={date} onChange={(e) => { adjustments.keepActualValues(); setDate(e.target.value) }} /></div>
           <div className="space-y-2"><Label className="text-xs">Notas</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} placeholder="Opcional" /></div>
 
+          <OperationPreview cash={currentCash} cashDelta={(isExpense ? -1 : 1) * (Number(amount) || 0) - (currency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={currency} />
+          {overBudget && <p className="text-xs text-destructive">Supera el efectivo disponible en la cartera.</p>}
+          <OperationAdjustments draft={adjustments} />
           <DialogFooter>
-            <Button pending={loading} type="submit" disabled={loading || !accountId || !categoryId} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || !accountId || !categoryId || overBudget || adjustments.invalid || adjustments.overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isExpense ? "Registrar gasto" : "Registrar ingreso"}
             </Button>
@@ -316,6 +348,7 @@ export function CarteraCardDialog({ mode, investmentAccounts, investmentCashByAc
 }
 
 interface ConversionDialogProps {
+  assets?: AssetView[]
   investmentAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   rates: InvestmentRates
@@ -323,15 +356,17 @@ interface ConversionDialogProps {
   trigger: ReactNode
 }
 
-export function ConversionDialog({ investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger }: ConversionDialogProps) {
+export function ConversionDialog({ assets = [], investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger }: ConversionDialogProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const [accountId, setAccountId] = useState(defaultInvestmentId ?? investmentAccounts[0]?.id ?? "")
   const [fromCurrency, setFromCurrency] = useState<"ARS" | "USD">("ARS")
   const [amountFrom, setAmountFrom] = useState("")
-  const [amountTo, setAmountTo] = useState("")
+  const [manualAmountTo, setManualAmountTo] = useState<string | null>(null)
+  const [rateKey, setRateKey] = useState<RateKey>("crypto")
   const [date, setDate] = useState(todayDateOnly())
 
   const toCurrency = fromCurrency === "ARS" ? "USD" : "ARS"
@@ -341,19 +376,21 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
   const amountFromNum = Number.parseFloat(amountFrom) || 0
   const overBudget = available != null && amountFromNum > available + 1e-6
 
-  // Derive the receiving amount from the entered amount and selected rate.
-  function applyRate(key: RateKey) {
-    const rate = rates[key]
-    if (!rate || rate <= 0 || amountFromNum <= 0) return
-    const converted = fromCurrency === "ARS" ? amountFromNum / rate : amountFromNum * rate
-    setAmountTo(converted.toFixed(2))
-  }
+  const selectedRate = rates[rateKey]
+  const calculatedAmount = selectedRate > 0 && amountFromNum > 0
+    ? (fromCurrency === "ARS" ? amountFromNum / selectedRate : amountFromNum * selectedRate).toFixed(2) : ""
+  const amountTo = manualAmountTo ?? calculatedAmount
+  const targetCash = cash == null ? null : toCurrency === "ARS" ? cash.ars : cash.usd
+
+  const adjustments = useOperationAdjustments({ accountId, assets, accounts: investmentAccounts, cash,
+    rate: rates[rateKey], historical: date !== todayDateOnly(), cashDelta: { ars: fromCurrency === "ARS" ? -amountFromNum : Number(amountTo) || 0, usd: fromCurrency === "USD" ? -amountFromNum : Number(amountTo) || 0 } })
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (adjustments.invalid || adjustments.overBudget) { toast({ title: "Revisá las comisiones y el cashback", description: "Completá los datos y verificá los saldos antes de guardar.", variant: "destructive" }); return }
     setLoading(true)
     try {
-      const result = await convertCash({
+      const result = await submit("convertCash", {
         accountId,
         fromCurrency,
         toCurrency,
@@ -361,13 +398,15 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
         amountTo: Number.parseFloat(amountTo) || 0,
         date,
         notes: null,
+        extras: adjustments.toInput(),
       })
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
       setOpen(false)
-      setAmountFrom(""); setAmountTo("")
+      setAmountFrom(""); adjustments.reset(); setManualAmountTo(null)
       router.refresh()
       toast({ title: "Conversión registrada" })
     } finally {
@@ -376,9 +415,12 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setAccountId(defaultInvestmentId ?? investmentAccounts[0]?.id ?? ""); setFromCurrency("ARS"); setRateKey("crypto")
+      setAmountFrom(""); setManualAmountTo(null); setDate(todayDateOnly()); adjustments.reset()
+    }} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-w-md">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Convertir efectivo</DialogTitle>
           <DialogDescription>Cambiar ARS↔USD dentro de la misma cartera.</DialogDescription>
@@ -406,7 +448,7 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
               <Label className="text-xs">Entregás</Label>
               <Input type="number" step="0.01" min="0" value={amountFrom} onChange={(e) => setAmountFrom(e.target.value)} required placeholder="0.00" />
             </div>
-            <Select value={fromCurrency} onValueChange={(v) => setFromCurrency(v as "ARS" | "USD")}>
+            <Select value={fromCurrency} onValueChange={(v) => { setFromCurrency(v as "ARS" | "USD"); setManualAmountTo(null) }}>
               <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="ARS">ARS</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent>
             </Select>
@@ -417,22 +459,23 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
           <div className="flex items-end gap-2">
             <div className="flex-1 space-y-2">
               <Label className="text-xs">Recibís</Label>
-              <Input type="number" step="0.01" min="0" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} required placeholder="0.00" />
+              <Input type="number" step="0.01" min="0" value={amountTo} onChange={(e) => setManualAmountTo(e.target.value)} required placeholder="0.00" />
             </div>
             <div className="flex h-10 w-24 items-center justify-center border bg-muted/40 font-mono text-sm font-medium">{toCurrency}</div>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs">Completar con cotización</Label>
+            <Label className="text-xs">Cotización automática</Label>
             <div className="flex flex-wrap gap-2">
               {(["oficial", "crypto", "mep"] as RateKey[]).map((key) => (
                 <Button
                   key={key}
                   type="button"
-                  variant="outline"
+                  variant={rateKey === key ? "default" : "outline"}
                   size="sm"
-                  disabled={amountFromNum <= 0 || !rates[key]}
-                  onClick={() => applyRate(key)}
+                  disabled={!rates[key]}
+                  aria-pressed={rateKey === key}
+                  onClick={() => { setRateKey(key); setManualAmountTo(null) }}
                   className="text-xs"
                 >
                   {RATE_LABELS[key]} · {fmtArs(rates[key] || 0)}
@@ -441,13 +484,18 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
             </div>
           </div>
 
+          {rates.references?.[rateKey] && <QuoteReference label={rates.references[rateKey].label} quote={{ recordedAt: rates.references[rateKey].recordedAt }} />}
+          <p className="text-[11px] text-muted-foreground">{manualAmountTo !== null ? "Monto recibido ajustado a mano." : "El monto recibido se actualiza con la cantidad y la cotización elegida."}</p>
+          <OperationPreview cash={available} cashDelta={-amountFromNum - (fromCurrency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={fromCurrency} />
+          <OperationPreview cash={targetCash} cashDelta={(Number(amountTo) || 0) - (toCurrency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={toCurrency} />
           <div className="space-y-2">
             <Label htmlFor="conv-date" className="text-xs">Fecha</Label>
-            <Input id="conv-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input id="conv-date" type="date" value={date} onChange={(e) => { adjustments.keepActualValues(); setDate(e.target.value) }} />
           </div>
 
+          <OperationAdjustments draft={adjustments} />
           <DialogFooter>
-            <Button pending={loading} type="submit" disabled={loading || overBudget} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || overBudget || adjustments.invalid || adjustments.overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />} Convertir
             </Button>
           </DialogFooter>
@@ -458,14 +506,17 @@ export function ConversionDialog({ investmentAccounts, investmentCashByAccount, 
 }
 
 interface TransferBetweenDialogProps {
+  assets?: AssetView[]
+  rates?: InvestmentRates
   investmentAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultFromId?: string
   trigger: ReactNode
 }
 
-export function TransferBetweenDialog({ investmentAccounts, investmentCashByAccount, defaultFromId, trigger }: TransferBetweenDialogProps) {
+export function TransferBetweenDialog({ assets = [], rates, investmentAccounts, investmentCashByAccount, defaultFromId, trigger }: TransferBetweenDialogProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -484,24 +535,30 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
   const amountNum = Number.parseFloat(amount) || 0
   const overBudget = fromAvailable != null && amountNum > fromAvailable + 1e-6
 
+  const adjustments = useOperationAdjustments({ accountId: fromId, assets, accounts: investmentAccounts, cash: fromCash,
+    rate: rates?.crypto ?? 0, historical: date !== todayDateOnly(), cashDelta: { ars: currency === "ARS" ? -amountNum : 0, usd: currency === "USD" ? -amountNum : 0 } })
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (adjustments.invalid || adjustments.overBudget) { toast({ title: "Revisá las comisiones y el cashback", description: "Completá los datos y verificá los saldos antes de guardar.", variant: "destructive" }); return }
     setLoading(true)
     try {
-      const result = await transferBetweenInvestmentAccounts({
+      const result = await submit("transferBetweenInvestmentAccounts", {
         fromAccountId: fromId,
         toAccountId: toId,
         currency,
         amount: Number.parseFloat(amount) || 0,
         date,
         notes: null,
+        extras: adjustments.toInput(),
       })
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
       setOpen(false)
-      setAmount("")
+      setAmount(""); adjustments.reset()
       router.refresh()
       toast({ title: "Transferencia registrada" })
     } finally {
@@ -510,9 +567,12 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setFromId(defaultFromId ?? investmentAccounts[0]?.id ?? ""); setToId(investmentAccounts.find((a) => a.id !== (defaultFromId ?? investmentAccounts[0]?.id))?.id ?? "")
+      setCurrency("USD"); setAmount(""); setDate(todayDateOnly()); adjustments.reset()
+    }} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-w-md">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Transferir entre carteras</DialogTitle>
           <DialogDescription>Mover efectivo de una cartera de inversión a otra.</DialogDescription>
@@ -562,13 +622,16 @@ export function TransferBetweenDialog({ investmentAccounts, investmentCashByAcco
           </div>
           {overBudget && <p className="text-[11px] text-destructive">Supera el efectivo disponible en la cartera de origen.</p>}
 
+          <OperationPreview cashLabel="Cartera de origen" cash={fromAvailable} cashDelta={-amountNum - (currency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={currency} />
+          <OperationPreview cashLabel="Cartera de destino" cash={toAvailable} cashDelta={amountNum} currency={currency} />
           <div className="space-y-2">
             <Label htmlFor="tb-date" className="text-xs">Fecha</Label>
-            <Input id="tb-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input id="tb-date" type="date" value={date} onChange={(e) => { adjustments.keepActualValues(); setDate(e.target.value) }} />
           </div>
 
+          <OperationAdjustments draft={adjustments} />
           <DialogFooter>
-            <Button pending={loading} type="submit" disabled={loading || !toId || overBudget} className="gap-2">
+            <Button pending={loading} type="submit" disabled={loading || !toId || overBudget || adjustments.invalid || adjustments.overBudget} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />} Transferir
             </Button>
           </DialogFooter>

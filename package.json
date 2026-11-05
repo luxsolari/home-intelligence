@@ -1,6 +1,6 @@
 {
   "name": "home-intelligence",
-  "version": "0.38.2",
+  "version": "0.39.0",
   "private": true,
   "engines": {
     "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
@@ -14,6 +14,8 @@
     "lint:dates": "node scripts/validate-date-contract.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:db:investments": "python scripts/test_investment_reconciliation.py",
+    "test:e2e:investments": "playwright test scripts/investment-ui.spec.ts --workers=1",
     "test:watch": "vitest",
     "start": "next start"
   },

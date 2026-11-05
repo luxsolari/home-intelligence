@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { correctInvestmentHistory } from "./movements"
-import { createAsset } from "./positions"
+import { correctInvestmentHistory, moveAssetBetweenAccounts, swapAsset } from "./movements"
+import { createAsset, createDualInvestment, settleDualInvestment, registerAssetExpense, registerAssetIncome } from "./positions"
+import { getAssetUnitPriceDirect } from "@/features/investments/read-model"
+import { addCryptoToTracked } from "@/features/market/actions"
 import { completeSetup } from "@/features/people/auth"
 import { INVESTMENT_CATEGORY_IDS, MAX_HISTORY_CORRECTION_ITEMS, type HistoryCorrectionInput } from "@/features/investments/rules"
 import type { CompleteSetupInput } from "@/features/people/auth"
+import { registerCashExpense } from "./portfolio"
+import { executeInvestmentRequest } from "./adjustments"
 
 const mocks = vi.hoisted(() => ({
   profile: vi.fn(), client: vi.fn(), admin: vi.fn(), rpc: vi.fn(), from: vi.fn(),
   setting: vi.fn(), saveSetting: vi.fn(), createAccount: vi.fn(), permissions: vi.fn(),
   insert: vi.fn(),
 }))
+vi.mock("server-only", () => ({}))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }))
 vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: mocks.profile, getProfileById: vi.fn() }))
@@ -206,24 +211,256 @@ describe("setup early account bound", () => {
 })
 
 describe("new purchases preserve existing edit grants", () => {
+  it("does not write an asset after its tracking save fails", async () => {
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
+    vi.mocked(addCryptoToTracked).mockResolvedValue({ success: false, error: "Tracking write rejected" })
+    expect(await createAsset({ accountId: account, name: "Bitcoin", type: "crypto", coinId: "bitcoin", coinSymbol: "BTC",
+      quantity: 1, costCurrency: "USD", costAmount: 10, openedAt: "2026-10-23", funding: "external" }))
+      .toEqual({ success: false, error: "Tracking write rejected" })
+    expect(mocks.rpc).not.toHaveBeenCalledWith("apply_asset_change", expect.anything())
+  })
   it.each(["allow", "request", "block"])("handles a matching position with %s edit mode", async (mode) => {
     mocks.profile.mockResolvedValue({ id: actor, role: "member", deleted_at: null })
     mocks.permissions.mockResolvedValue({ success: true, data: [{ resource_type: "asset", edit_mode: mode, user_id: null }] })
     tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
     const existing = { id: uuid(500), account_id: account, type: "crypto", coin_id: "bitcoin", status: "open",
-      created_by: actor, quantity: 2, cost_basis_ars: 0, cost_basis_usd: 20 }
+      created_by: actor, quantity: 2, cost_basis_ars: 0, cost_basis_usd: 20, current_unit_price_ars: 15000, current_unit_price_usd: null, position_version: 7 }
     tables.assets = [existing]
     expect(await createAsset({ accountId: account, name: "Bitcoin", type: "crypto", coinId: "bitcoin",
       quantity: 1, costCurrency: "USD", costAmount: 10, openedAt: "2026-10-23", funding: "external" })).toEqual({ success: true })
     const call = mocks.rpc.mock.calls.find((call) => call[0] === "apply_asset_change")!
     const payload = call[1].p_asset
     if (mode === "allow") {
-      expect(payload).toMatchObject({ id: existing.id, quantity: 3, cost_basis_ars: 0, cost_basis_usd: 30 })
+      expect(payload).toMatchObject({ id: existing.id, expected_position_version: 7, quantity: 3, cost_basis_ars: 0, cost_basis_usd: 30, current_unit_price_ars: null })
     } else {
       expect(payload.id).toBeUndefined()
       expect(payload).toMatchObject({ account_id: account, quantity: 1, cost_basis_ars: 0, cost_basis_usd: 10 })
     }
     expect(existing.quantity).toBe(2)
     expect(existing.cost_basis_usd).toBe(20)
+  })
+})
+
+
+describe("reviewed asset movement accounting", () => {
+  function prepare() {
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [{ id: uuid(500), account_id: account, type: "crypto", status: "open", created_by: actor, quantity: 200, cost_basis_ars: 3000, cost_basis_usd: 100, position_version: 11 }]
+  }
+  it("records the reviewed expense amount and proportional cost removal without fetching another quote", async () => {
+    prepare()
+    expect(await registerAssetExpense({ assetId: uuid(500), quantitySpent: 100, spendCurrency: "USD", spendAmount: 101, categoryId: uuid(600), date: "2026-11-03" }))
+      .toMatchObject({ success: true, amount: { currency: "USD", amount: 101 } })
+    expect(getAssetUnitPriceDirect).not.toHaveBeenCalled()
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_asset_change", expect.objectContaining({
+      p_asset: expect.objectContaining({ expected_position_version: 11, quantity: 100, cost_basis_ars: 1500, cost_basis_usd: 50 }),
+      p_movement: expect.objectContaining({ amount_usd: -101, quantity_delta: -100, cost_basis_removed_ars: 1500, cost_basis_removed_usd: 50 }),
+    }))
+  })
+  it("sends complementary cent-rounded basis for a fractional asset expense", async () => {
+    prepare()
+    tables.assets[0] = { ...tables.assets[0], quantity: 100, cost_basis_ars: 100.01, cost_basis_usd: 100.01 }
+    expect((await registerAssetExpense({ assetId: uuid(500), quantitySpent: 50, spendCurrency: "USD", spendAmount: 50, categoryId: uuid(600), date: "2026-11-04" })).success).toBe(true)
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_asset_change", expect.objectContaining({
+      p_asset: expect.objectContaining({ cost_basis_ars: 50, cost_basis_usd: 50 }),
+      p_movement: expect.objectContaining({ cost_basis_removed_ars: 50.01, cost_basis_removed_usd: 50.01 }),
+    }))
+  })
+  it("credits income units while leaving existing cost basis unchanged", async () => {
+    prepare()
+    expect(await registerAssetIncome({ assetId: uuid(500), quantityReceived: 10, valueCurrency: "USD", valueAmount: 10.1, categoryId: uuid(600), date: "2026-11-03" }))
+      .toMatchObject({ success: true, amount: { currency: "USD", amount: 10.1 } })
+    const payload = mocks.rpc.mock.calls.find((call) => call[0] === "apply_asset_change")![1]
+    expect(payload.p_asset).toMatchObject({ expected_position_version: 11, quantity: 210 })
+    expect(payload.p_asset).not.toHaveProperty("cost_basis_ars")
+    expect(payload.p_asset).not.toHaveProperty("cost_basis_usd")
+    expect(payload.p_movement).toMatchObject({ type: "income", amount_usd: 10.1, quantity_delta: 10 })
+    expect(getAssetUnitPriceDirect).not.toHaveBeenCalled()
+  })
+  it("rejects a partially specified fiat amount instead of silently using a quote", async () => {
+    prepare()
+    expect((await registerAssetExpense({ assetId: uuid(500), quantitySpent: 1, spendCurrency: "ARS", categoryId: uuid(600), date: "2026-11-03" })).success).toBe(false)
+    expect((await registerAssetIncome({ assetId: uuid(500), quantityReceived: 1, valueAmount: 15, categoryId: uuid(600), date: "2026-11-03" })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it("returns an explicit conflict without retrying a rejected operation", async () => {
+    prepare()
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "40001", message: "La posición cambió" } })
+    expect(await registerAssetExpense({ assetId: uuid(500), quantitySpent: 10, spendCurrency: "USD", spendAmount: 10, categoryId: uuid(600), date: "2026-11-03" }))
+      .toEqual({ success: false, error: "La posición cambió", conflict: true })
+    expect(mocks.rpc).toHaveBeenCalledTimes(1)
+  })
+})
+
+
+describe("position identity and guarded target selection", () => {
+  it("conserves the source basis across a move and its rounded fee", async () => {
+    const destination = uuid(701)
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }, { id: destination, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [
+      { id: uuid(700), account_id: account, type: "crypto", name: "Tether", ticker: "USDT", coin_id: "tether", status: "open", created_by: actor, quantity: 100, cost_basis_usd: 92.65, cost_basis_ars: 0, position_version: 4 },
+      { id: uuid(702), account_id: destination, type: "crypto", name: "Tether", ticker: "USDT", coin_id: "tether", status: "open", created_by: actor, quantity: 50, cost_basis_usd: 500, cost_basis_ars: 0, position_version: 5 },
+    ]
+    expect((await moveAssetBetweenAccounts({ fromAssetId: uuid(700), toAccountId: destination, quantity: 10, networkFee: 1, date: "2026-11-04" })).success).toBe(true)
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_investment_operation", expect.objectContaining({
+      p_operation: expect.objectContaining({ network_fee: 1,
+        from: expect.objectContaining({ quantity: 90, cost_basis_usd: 83.38 }),
+        to: expect.objectContaining({ quantity: 59, cost_basis_usd: 508.34 }),
+      }),
+    }))
+  })
+  it("merges FCI additions by fund name even when both funds have no ticker", async () => {
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [
+      { id: uuid(700), account_id: account, type: "fci", name: "Fund A", ticker: null, status: "open", created_by: actor, quantity: 20, cost_basis_usd: 200, cost_basis_ars: 0, position_version: 4 },
+      { id: uuid(701), account_id: account, type: "fci", name: "Fund B", ticker: null, status: "open", created_by: actor, quantity: 30, cost_basis_usd: 300, cost_basis_ars: 0, position_version: 5 },
+    ]
+    expect(await createAsset({ accountId: account, type: "fci", name: "Fund B", quantity: 10, costCurrency: "USD", costAmount: 100, funding: "external", openedAt: "2026-11-03" })).toEqual({ success: true })
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_asset_change", expect.objectContaining({ p_asset: expect.objectContaining({ id: uuid(701), expected_position_version: 5, quantity: 40, cost_basis_usd: 400 }) }))
+  })
+  it("merges moved FCI units into the matching destination fund and guards both revisions", async () => {
+    const destination = uuid(701)
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }, { id: destination, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [
+      { id: uuid(700), account_id: account, type: "fci", name: "Fund A", ticker: null, status: "open", created_by: actor, quantity: 20, cost_basis_usd: 200, cost_basis_ars: 0, position_version: 4 },
+      { id: uuid(702), account_id: destination, type: "fci", name: "Fund A", ticker: null, status: "open", created_by: actor, quantity: 30, cost_basis_usd: 300, cost_basis_ars: 0, position_version: 5 },
+    ]
+    expect(await moveAssetBetweenAccounts({ fromAssetId: uuid(700), toAccountId: destination, quantity: 10, networkFee: 0, date: "2026-11-03" })).toEqual({ success: true })
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_asset_move", expect.objectContaining({
+      p_from: expect.objectContaining({ id: uuid(700), expected_position_version: 4, quantity: 10 }),
+      p_to: expect.objectContaining({ id: uuid(702), expected_position_version: 5, quantity: 40, cost_basis_usd: 400 }),
+    }))
+  })
+  it("rejects a swap into the source position before sending any accounting RPC", async () => {
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [{ id: uuid(700), account_id: account, type: "crypto", name: "Bitcoin", coin_id: "bitcoin", status: "open", created_by: actor, quantity: 20, cost_basis_usd: 200, cost_basis_ars: 0, position_version: 4 }]
+    expect((await swapAsset({ fromAssetId: uuid(700), quantityFrom: 10, toType: "crypto", toName: "Bitcoin", toCoinId: "bitcoin", quantityTo: 20, date: "2026-11-03" })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalledWith("apply_asset_swap", expect.anything())
+  })
+})
+
+
+describe("atomic card fees and credited cashback", () => {
+  const source = uuid(900)
+  const cardExpense = { assetId: source, quantitySpent: 1, spendCurrency: "USD" as const, spendAmount: 10, categoryId: uuid(901), date: "2026-11-04" }
+  const cashback = { accountId: account, coinId: "bitcoin", symbol: "BTC", name: "Bitcoin", quantity: 0.00001, currency: "USD" as const, amount: 1, date: "2026-11-04" }
+  beforeEach(() => {
+    tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
+    tables.assets = [{ id: source, account_id: account, type: "crypto", name: "USDT", coin_id: "tether", ticker: "USDT", status: "open", quantity: 10, cost_basis_ars: 0, cost_basis_usd: 100, created_by: actor, position_version: 7 }]
+    vi.mocked(addCryptoToTracked).mockResolvedValue({ success: true })
+  })
+  it("submits spending, fee, credited BTC and all original revisions to one financial RPC", async () => {
+    const result = await registerAssetExpense({ ...cardExpense, extras: { fees: [{ mode: "cash", currency: "USD", amount: 2, quantity: 0 }], cashback } })
+    expect(result.success).toBe(true)
+    expect(mocks.rpc).toHaveBeenCalledTimes(1)
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_investment_operation", expect.objectContaining({
+      p_operation: expect.objectContaining({ kind: "change", asset: expect.objectContaining({ id: source, quantity: 9, expected_position_version: 7 }) }),
+      p_fees: [expect.objectContaining({ mode: "cash", currency: "USD", amount: 2 })],
+      p_cashback: expect.objectContaining({ coin_id: "bitcoin", quantity: 0.00001, amount: 1, date: "2026-11-04" }),
+      p_positions: [{ id: source, expected_position_version: 7 }],
+    }))
+    expect(addCryptoToTracked).toHaveBeenCalledWith("bitcoin", "BTC", "Bitcoin")
+    expect(getAssetUnitPriceDirect).not.toHaveBeenCalled()
+  })
+  it("does not silently omit an enabled reward whose crypto has not been selected", async () => {
+    expect((await registerAssetExpense({ ...cardExpense, extras: { cashback: { ...cashback, coinId: "" } } })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+  })
+  it("does not save the card purchase if tracking the reward fails", async () => {
+    vi.mocked(addCryptoToTracked).mockResolvedValue({ success: false, error: "Reward tracking rejected" })
+    expect(await registerAssetExpense({ ...cardExpense, extras: { cashback } })).toMatchObject({ success: false, error: "Reward tracking rejected" })
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it("keeps a free commission explicit without creating cashback or reward tracking", async () => {
+    expect((await registerAssetExpense({ ...cardExpense, extras: { fees: [{ mode: "cash", currency: "USD", amount: 0, quantity: 0,
+      terms: { coverage: "free", reported: 0, covered: 0, denomination: "USD", mode: "cash" } }] } })).success).toBe(true)
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_investment_operation", expect.objectContaining({ p_cashback: null, p_fees: [expect.objectContaining({ amount: 0, terms: expect.objectContaining({ coverage: "free" }) })] }))
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+  })
+  it("rejects a subsidy that does not agree with the actual charge before any financial write", async () => {
+    expect((await registerAssetExpense({ ...cardExpense, extras: { fees: [{ mode: "cash", currency: "USD", amount: 1, quantity: 0,
+      terms: { coverage: "subsidized", reported: 2, covered: 2, denomination: "USD", mode: "cash" } }] } })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+  })
+  it("rejects fee precision that would be silently rounded in storage", async () => {
+    expect((await registerAssetExpense({ ...cardExpense, extras: { fees: [{ mode: "cash", currency: "USD", amount: 2.001, quantity: 0 }] } })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+})
+
+
+describe("unsupported dual operation adjustments", () => {
+  const fee = { fees: [{ mode: "cash" as const, currency: "USD" as const, amount: 1, quantity: 0 }] }
+  const freeFee = { fees: [{ mode: "cash" as const, currency: "USD" as const, amount: 0, quantity: 0, terms: { coverage: "free" as const, reported: 0, covered: 0, denomination: "USD" } }] }
+  const opening = { accountId: account, sourceAssetId: uuid(500), direction: "sell_high" as const, principalQuantity: 1, strikePrice: 100, apy: 10, subscribedAt: "2026-11-04", settlementDate: "2026-12-01" }
+  const settlement = { dualInvestmentId: uuid(501), exercised: false, settledQuantity: 1, settledAt: "2026-11-04" }
+  it.each([fee, freeFee])("rejects supplied opening fees, including explicit fee-free records", async (extras) => {
+    expect(await createDualInvestment({ ...opening, extras })).toMatchObject({ success: false, error: expect.stringContaining("no admiten comisiones ni cashback") })
+    expect(mocks.client).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+  })
+  it("rejects settlement and nested compounding adjustments instead of dropping them", async () => {
+    const rejected = { success: false, error: expect.stringContaining("no admiten comisiones ni cashback") }
+    expect(await settleDualInvestment({ ...settlement, extras: fee })).toMatchObject(rejected)
+    expect(await settleDualInvestment({ ...settlement, autoCompound: { strikePrice: 100, apy: 10, settlementDate: "2026-12-01", extras: fee } })).toMatchObject(rejected)
+    expect(mocks.client).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it("rejects credited cashback on dual opening before any preference or financial write", async () => {
+    expect(await createDualInvestment({ ...opening, extras: { cashback: { accountId: account, coinId: "bitcoin", symbol: "BTC", name: "Bitcoin", quantity: 0.00001, currency: "USD", amount: 1, date: "2026-11-04" } } })).toMatchObject({ success: false, error: expect.stringContaining("no admiten comisiones ni cashback") })
+    expect(mocks.client).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+  })
+})
+
+describe("lost-response request recovery", () => {
+  const key = { id: uuid(990), actorId: actor }
+  const purchase = { accountId: account, type: "crypto" as const, name: "Bitcoin", quantity: 1, costCurrency: "USD" as const, costAmount: 10, funding: "cash" as const, openedAt: "2026-11-04" }
+  const cashExpense = { accountId: account, currency: "USD" as const, amount: 10, categoryId: uuid(991), date: "2026-11-04" }
+  it("returns a committed purchase before re-reading balances or recalculating quantities", async () => {
+    mocks.rpc.mockResolvedValue({ error: null, data: { result: uuid(992), reply: { success: true } } })
+    expect(await createAsset(purchase, key)).toEqual({ success: true })
+    expect(mocks.from).not.toHaveBeenCalled()
+    expect(addCryptoToTracked).not.toHaveBeenCalled()
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("get_investment_request", { p_request_id: key.id, p_intent: { actorId: actor, action: "createAsset", input: purchase } })
+  })
+  it("returns the same credited amount even if the original position has since closed", async () => {
+    const reply = { success: true, amount: { currency: "USD", amount: 10 } }
+    mocks.rpc.mockResolvedValue({ error: null, data: { reply } })
+    expect(await registerAssetExpense({ assetId: uuid(993), quantitySpent: 1, spendCurrency: "USD", spendAmount: 10, categoryId: uuid(991), date: "2026-11-04" }, key)).toEqual(reply)
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+  it("recognizes a cash retry before an insufficient-balance check", async () => {
+    mocks.rpc.mockResolvedValue({ error: null, data: { reply: { success: true } } })
+    expect(await registerCashExpense(cashExpense, key)).toEqual({ success: true })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+  it("does not treat a canceled receipt as a successful financial save", async () => {
+    const reply = { success: false, canceled: true, error: "Cancelada" }
+    mocks.rpc.mockResolvedValue({ error: null, data: { reply } })
+    expect(await createAsset(purchase, key)).toEqual(reply)
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+  it("rejects invalid request identities before any backend call", async () => {
+    expect((await createAsset(purchase, { ...key, id: "invalid" })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it.each(["23514", "42501"])("does not continue after a request mismatch/access error: %s", async (code) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code, message: "Request rejected" } })
+    expect(await createAsset(purchase, key)).toMatchObject({ success: false, error: "Request rejected" })
+    expect(mocks.from).not.toHaveBeenCalled()
+    expect(mocks.rpc).toHaveBeenCalledTimes(1)
+  })
+  it.each(["returned", "thrown", "empty"])("preserves uncertainty when a database reply is lost: %s", async (mode) => {
+    if (mode === "returned") mocks.rpc.mockResolvedValue({ data: null, error: { code: "", message: "fetch failed" } })
+    else if (mode === "empty") mocks.rpc.mockResolvedValue({ data: null, error: null })
+    else mocks.rpc.mockRejectedValue(new Error("fetch failed"))
+    const client = await mocks.client()
+    expect(await executeInvestmentRequest(client, { id: key.id, intent: { actorId: actor, action: "createAsset", input: purchase } }, "apply_asset_change", {}))
+      .toMatchObject({ error: { code: "HI_UNKNOWN" } })
   })
 })

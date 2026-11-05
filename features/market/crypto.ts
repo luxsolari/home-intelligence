@@ -27,6 +27,25 @@ export const COIN_META: Record<string, { symbol: string; name: string }> = {
   "pepe": { symbol: "PEPE", name: "Pepe" },
 }
 
+export const DEFAULT_TRACKED_CRYPTOS = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
+
+export function parseCryptoMetadata(value: string | null | undefined): Record<string, { symbol: string; name: string }> {
+  try {
+    const parsed: unknown = JSON.parse(value || "[]")
+    if (!Array.isArray(parsed)) return {}
+    return Object.fromEntries(parsed.filter((coin) => coin && typeof coin.id === "string" && typeof coin.symbol === "string" && typeof coin.name === "string")
+      .map((coin) => [coin.id, { symbol: coin.symbol.trim().toUpperCase(), name: coin.name }]))
+  } catch {
+    return {}
+  }
+}
+
+/** Quote sync covers personal watchlists and held positions, not just global defaults. */
+export function collectTrackedCoinIds(values: (string | null | undefined)[], heldCoinIds: (string | null)[] = []): string[] {
+  return [...new Set([...values.flatMap((value) => value?.split(",") ?? []), ...heldCoinIds]
+    .map((id) => id?.trim() ?? "").filter((id) => /^[a-z0-9][a-z0-9-]{0,79}$/.test(id)))]
+}
+
 export function toFallbackSymbol(coinId: string) {
   return coinId
     .split("-")

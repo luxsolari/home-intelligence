@@ -6,7 +6,7 @@ import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { logServerError } from "@/lib/utils"
-import { COIN_META, toFallbackName, toFallbackSymbol } from "./crypto"
+import { COIN_META, DEFAULT_TRACKED_CRYPTOS, collectTrackedCoinIds, parseCryptoMetadata, toFallbackName, toFallbackSymbol } from "./crypto"
 import { fetchSyncResponse } from "./provider-response"
 
 async function createAuthorizedSyncClient() {
@@ -304,8 +304,18 @@ export async function syncCryptoPricesFromAPI(
   try {
     const supabase = await createAuthorizedSyncClient()
     const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
-    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
-    const coins = coinIds || defaultCoins
+    const [personal, holdings] = await Promise.all([
+      supabase.from("user_settings").select("key, value").in("key", ["tracked_cryptos", "custom_cryptos"]),
+      supabase.from("assets").select("coin_id, ticker").eq("type", "crypto").eq("status", "open"),
+    ])
+    if (personal.error) throw personal.error
+    if (holdings.error) throw holdings.error
+    const coins = collectTrackedCoinIds([
+      coinIds || DEFAULT_TRACKED_CRYPTOS,
+      ...(personal.data ?? []).filter((row) => row.key === "tracked_cryptos").map((row) => row.value),
+    ], (holdings.data ?? []).map((row) => row.coin_id || Object.entries(COIN_META).find(([, coin]) => coin.symbol === row.ticker?.trim().toUpperCase())?.[0] || null)).join(",")
+    const personalMeta = Object.assign({}, ...(personal.data ?? []).filter((row) => row.key === "custom_cryptos").map((row) => parseCryptoMetadata(row.value)))
+    options = { ...options, coinMetaOverrides: { ...personalMeta, ...options?.coinMetaOverrides } }
 
     const fetchPrices = async (coinList: string) => {
       const url = `https://api.coingecko.com/api/v3/simple/price?ids=${coinList}&vs_currencies=usd,ars&include_24hr_change=true&include_market_cap=true`

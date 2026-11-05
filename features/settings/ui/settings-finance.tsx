@@ -296,6 +296,8 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   const [saved, setSaved] = useState(false)
   const [resetDone, setResetDone] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [trackingConflict, setTrackingConflict] = useState(false)
+  const [expectedTracking, setExpectedTracking] = useState(() => ({ tracked_cryptos: settings.tracked_cryptos ?? null, custom_cryptos: settings.custom_cryptos ?? null }))
   const [customCryptos, setCustomCryptos] = useState<CustomCrypto[]>(parseCustomCryptos(settings.custom_cryptos))
   const [newCoinQuery, setNewCoinQuery] = useState("")
   const [newCoinId, setNewCoinId] = useState("")
@@ -320,7 +322,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     settings.tracked_rate_types ? settings.tracked_rate_types.split(",") : RATE_TYPES.map((r) => r.key),
   )
   const [trackedCryptos, setTrackedCryptos] = useState<string[]>(
-    settings.tracked_cryptos ? settings.tracked_cryptos.split(",") : DEFAULT_CRYPTOS.split(","),
+    (settings.tracked_cryptos ?? DEFAULT_CRYPTOS).split(",").filter(Boolean),
   )
 
   useEffect(() => {
@@ -389,13 +391,15 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
         { key: "tracked_rate_types", value: trackedTypes.join(",") },
         { key: "tracked_cryptos", value: trackedCryptos.join(",") },
         { key: "custom_cryptos", value: JSON.stringify(customCryptos) },
-      ])
+      ], expectedTracking)
 
       if (!result.success) {
+        setTrackingConflict(Boolean(result.conflict))
         setSaveError(result.error || "No se pudieron guardar los cambios")
         return
       }
 
+      setExpectedTracking({ tracked_cryptos: trackedCryptos.join(","), custom_cryptos: JSON.stringify(customCryptos) })
       const syncResponse = await fetch("/api/sync/all-prices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -440,13 +444,15 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
         { key: "tracked_rate_types", value: defaultTrackedTypes.join(",") },
         { key: "tracked_cryptos", value: defaultTrackedCryptos.join(",") },
         { key: "custom_cryptos", value: "[]" },
-      ])
+      ], expectedTracking)
 
       if (!result.success) {
+        setTrackingConflict(Boolean(result.conflict))
         setSaveError(result.error || "No se pudieron restaurar los valores")
         return
       }
 
+      setExpectedTracking({ tracked_cryptos: defaultTrackedCryptos.join(","), custom_cryptos: "[]" })
       setResetDone(true)
       router.refresh()
       setTimeout(() => setResetDone(false), 2000)
@@ -722,16 +728,17 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        <Button pending={saving} type="button" variant="outline" onClick={handleResetDefaults} disabled={saving}>
+        <Button pending={saving} type="button" variant="outline" onClick={handleResetDefaults} disabled={saving || trackingConflict}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
           {resetDone ? "Predeterminados restaurados" : "Restaurar predeterminados"}
         </Button>
-        <Button pending={saving} onClick={handleSave} disabled={saving || resetDone}>
+        <Button pending={saving} onClick={handleSave} disabled={saving || resetDone || trackingConflict}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {saved ? "Guardado" : "Guardar cambios"}
         </Button>
       </div>
 
+      {trackingConflict && <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recargar configuración</Button>}
       {saveError && (
         <div className="flex items-center gap-2 border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
           <AlertCircle className="h-4 w-4" /> {saveError}
