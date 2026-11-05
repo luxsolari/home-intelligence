@@ -19,7 +19,7 @@ export const APP_NAME = "Home Intelligence";
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.40.0",
-    date: "2026-11-04",
+    date: "2026-11-05",
     title: "Tenencias claras, sin inventar costos",
     description: "Simplificamos el registro de activos y las operaciones de las carteras, con valores y costos que muestran lo que realmente se conoce.",
     changes: [
