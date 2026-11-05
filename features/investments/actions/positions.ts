@@ -81,6 +81,7 @@ const assetBaseSchema = z.object({
   quantity: z.number().nonnegative().nullable().optional(),
   costCurrency: z.enum(["ARS", "USD"]),
   costAmount: z.number().nonnegative(),
+  costBasisKnown: z.boolean().optional(),
   currentUnitPriceArs: z.number().nonnegative().nullable().optional(),
   currentUnitPriceUsd: z.number().nonnegative().nullable().optional(),
   statedValueArs: z.number().nonnegative().nullable().optional(),
@@ -105,6 +106,7 @@ export async function createAsset(
     const attempt = await prepareInvestmentRequest(requestId, "createAsset", input)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
+    if (d.costBasisKnown === false && (d.funding !== "external" || d.costAmount !== 0)) return { success: false, error: "El costo desconocido se usa solo para tenencias que ya tenías, sin inventar un importe de compra" }
 
     // Real estate and physical assets belong to the Patrimonio portfolio.
     if (d.accountId === PATRIMONIO_ACCOUNT_ID) {
@@ -119,7 +121,7 @@ export async function createAsset(
 
     // Reject unit costs orders of magnitude from a same-currency market quote;
     // this catches mistyped amounts and ARS values entered in USD fields.
-    if (d.quantity && d.quantity > 0) {
+    if (d.costBasisKnown !== false && d.quantity && d.quantity > 0) {
       const referencePrice = d.costCurrency === "ARS" ? d.currentUnitPriceArs : d.currentUnitPriceUsd
       if (referencePrice && referencePrice > 0) {
         const costPerUnit = d.costAmount / d.quantity
@@ -190,6 +192,7 @@ export async function createAsset(
         quantity: Number(mergeTarget.quantity ?? 0) + Number(d.quantity ?? 0),
         cost_basis_ars: Number(mergeTarget.cost_basis_ars) + costArs,
         cost_basis_usd: Number(mergeTarget.cost_basis_usd) + costUsd,
+        cost_basis_known: mergeTarget.cost_basis_known !== false && d.costBasisKnown !== false,
         current_unit_price_ars: d.currentUnitPriceArs ?? null,
         current_unit_price_usd: d.currentUnitPriceUsd ?? null,
         updated_by: profile.id,
@@ -204,6 +207,7 @@ export async function createAsset(
         quantity: d.quantity ?? null,
         cost_basis_ars: costArs,
         cost_basis_usd: costUsd,
+        cost_basis_known: d.costBasisKnown !== false,
         stated_value_ars: d.statedValueArs ?? null,
         stated_value_usd: d.statedValueUsd ?? null,
         current_unit_price_ars: d.currentUnitPriceArs ?? null,
@@ -543,10 +547,12 @@ export async function revalueAsset(params: {
   currentUnitPriceUsd?: number | null
   statedValueArs?: number | null
   statedValueUsd?: number | null
+  purchaseCost?: { ars: number; usd: number; expectedPositionVersion: number }
 }, requestId?: InvestmentRequestKey): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    if (params.purchaseCost && !z.object({ ars: z.number().finite().nonnegative(), usd: z.number().finite().nonnegative(), expectedPositionVersion: z.number().int().nonnegative() }).safeParse(params.purchaseCost).success) return { success: false, error: "Ingresá el costo de adquisición completo" }
     const attempt = await prepareInvestmentRequest(requestId ?? { id: crypto.randomUUID(), actorId: profile.id }, "revalueAsset", params)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const parts: string[] = []
@@ -554,9 +560,11 @@ export async function revalueAsset(params: {
     if (params.currentUnitPriceArs != null) parts.push(`Precio $${params.currentUnitPriceArs}`)
     if (params.statedValueUsd != null) parts.push(`Valor US$${params.statedValueUsd}`)
     if (params.statedValueArs != null) parts.push(`Valor $${params.statedValueArs}`)
+    if (params.purchaseCost) parts.push(`Costo de adquisición informado: $${params.purchaseCost.ars} + US$${params.purchaseCost.usd}`)
     const { error } = await executeInvestmentRequest(await createClient(), attempt.request, "valuation", {
       asset: { id: params.assetId, current_unit_price_ars: params.currentUnitPriceArs ?? null, current_unit_price_usd: params.currentUnitPriceUsd ?? null,
-        stated_value_ars: params.statedValueArs ?? null, stated_value_usd: params.statedValueUsd ?? null }, notes: parts.join(" · ") || "Revaluación",
+        stated_value_ars: params.statedValueArs ?? null, stated_value_usd: params.statedValueUsd ?? null,
+        ...(params.purchaseCost ? { cost_basis_known: true, cost_basis_ars: params.purchaseCost.ars, cost_basis_usd: params.purchaseCost.usd, expected_position_version: params.purchaseCost.expectedPositionVersion } : {}) }, notes: parts.join(" · ") || "Revaluación",
     })
     if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()

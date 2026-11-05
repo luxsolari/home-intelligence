@@ -610,6 +610,9 @@ export async function getInvestmentOverview(): Promise<{
       total.realized_proceeds_usd += s.realized_proceeds_usd
       total.realized_cost_ars += s.realized_cost_ars
       total.realized_cost_usd += s.realized_cost_usd
+      total.unpriced_asset_count += s.unpriced_asset_count ?? 0
+      total.unknown_cost_count += s.unknown_cost_count ?? 0
+      total.unknown_realized_count += s.unknown_realized_count ?? 0
       assetCount += s.asset_count
       assets.push(...(derived.assetsByAccount.get(s.account.id) ?? []))
       dualInvestments.push(...(derived.dualByAccount.get(s.account.id) ?? []))
@@ -651,7 +654,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     // Internal movements
     const { data: movements, error: movementsError } = await supabase
       .from("investment_movements")
-      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms")
+      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms, cost_basis_known")
       .eq("account_id", accountId)
       .order("movement_date", { ascending: false })
     if (movementsError) return { success: false, error: movementsError.message }
@@ -682,7 +685,7 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         asset_name: m.asset_id ? assetNameById.get(m.asset_id as string) ?? null : null,
         category_name: m.category_id ? categoryNameById.get(m.category_id as string) ?? null : null,
         created_at: m.created_at,
-        operation_id: m.operation_id, operation_component: m.operation_component, fee_terms: m.fee_terms,
+        operation_id: m.operation_id, operation_component: m.operation_component, fee_terms: m.fee_terms, cost_basis_known: m.cost_basis_known,
         account_id: accountId, account_name: summary.account.name,
         asset_id: m.asset_id,
         counter_asset_id: m.counter_asset_id,
@@ -765,7 +768,7 @@ export async function getAccountValuationHistory(
 
     const { data, error } = await supabase
       .from("investment_valuation_snapshots")
-      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
+      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd, cost_basis_known, valuation_complete")
       .eq("account_id", accountId)
       .gte("recorded_at", since)
       .order("recorded_at", { ascending: true })
@@ -779,6 +782,8 @@ export async function getAccountValuationHistory(
         value_usd: Number(r.value_usd),
         cost_ars: Number(r.cost_ars),
         cost_usd: Number(r.cost_usd),
+        cost_basis_known: r.cost_basis_known,
+        valuation_complete: r.valuation_complete,
       })),
     }
   } catch (error: unknown) {
@@ -808,7 +813,7 @@ export async function getPortfolioValuationHistory(
 
     const { data, error } = await supabase
       .from("investment_valuation_snapshots")
-      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd")
+      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd, cost_basis_known, valuation_complete")
       .in("account_id", accountIds)
       .gte("recorded_at", since)
       .order("recorded_at", { ascending: true })
@@ -823,6 +828,8 @@ export async function getPortfolioValuationHistory(
       existing.value_usd += Number(row.value_usd)
       existing.cost_ars += Number(row.cost_ars)
       existing.cost_usd += Number(row.cost_usd)
+      existing.cost_basis_known = existing.cost_basis_known !== false && row.cost_basis_known !== false
+      existing.valuation_complete = existing.valuation_complete !== false && row.valuation_complete !== false
       byDate.set(date, existing)
     }
 
@@ -872,7 +879,7 @@ export async function getInvestmentOperationHistory(operationId: string, account
       asset_name: assetNames.get(row.asset_id) ?? null, counter_asset_name: assetNames.get(row.counter_asset_id) ?? null,
       category_name: categoryNames.get(row.category_id) ?? null, operation_id: row.operation_id, operation_component: row.operation_component, fee_terms: row.fee_terms,
       quantity_delta: row.quantity_delta == null ? null : Number(row.quantity_delta), counter_quantity_delta: row.counter_quantity_delta == null ? null : Number(row.counter_quantity_delta),
-      cost_basis_removed_ars: row.cost_basis_removed_ars == null ? null : Number(row.cost_basis_removed_ars), cost_basis_removed_usd: row.cost_basis_removed_usd == null ? null : Number(row.cost_basis_removed_usd),
+      cost_basis_removed_ars: row.cost_basis_removed_ars == null ? null : Number(row.cost_basis_removed_ars), cost_basis_removed_usd: row.cost_basis_removed_usd == null ? null : Number(row.cost_basis_removed_usd), cost_basis_known: row.cost_basis_known,
     }))
     for (const row of transferResult.data ?? []) {
       const incoming = row.destination_account_id === accountId

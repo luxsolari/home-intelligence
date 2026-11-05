@@ -13,6 +13,8 @@ import {
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
   resolveDualInvestmentLockedValue,
+  resolveAssetValuation,
+  hasUnknownRealizedCost,
 } from "@/features/investments/rules"
 import type {
   Account,
@@ -230,28 +232,8 @@ function computeAssetCurrentValue(
   asset: Asset,
   prices: CryptoPriceMaps,
   marketPrices: MarketPriceMaps,
-): { value_ars: number; value_usd: number } {
-  const costFallback = {
-    value_ars: Number(asset.cost_basis_ars),
-    value_usd: Number(asset.cost_basis_usd),
-  }
-
-  if (asset.type === "real_estate" || asset.type === "hard_asset") {
-    const ars = Number(asset.stated_value_ars ?? 0)
-    const usd = Number(asset.stated_value_usd ?? 0)
-    if (ars || usd) return { value_ars: ars, value_usd: usd }
-    return costFallback
-  }
-
-  const qty = Number(asset.quantity ?? 0)
-  const unit = getAssetUnitPrice(asset, prices, marketPrices)
-  if (unit && qty) {
-    return unit.currency === "USD"
-      ? { value_ars: 0, value_usd: unit.price * qty }
-      : { value_ars: unit.price * qty, value_usd: 0 }
-  }
-  // Fall back to cost when no price is available.
-  return costFallback
+): ReturnType<typeof resolveAssetValuation> {
+  return resolveAssetValuation(asset, getAssetUnitPrice(asset, prices, marketPrices))
 }
 
 /** Resolve spots here; strike math lives in resolveDualInvestmentLockedValue. */
@@ -295,6 +277,7 @@ export function emptyBuckets() {
     locked_cost_ars: 0, locked_cost_usd: 0,
     realized_proceeds_ars: 0, realized_proceeds_usd: 0,
     realized_cost_ars: 0, realized_cost_usd: 0,
+    unpriced_asset_count: 0, unknown_cost_count: 0, unknown_realized_count: 0,
   }
 }
 
@@ -360,7 +343,7 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
   // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
   const { data: movements, error: movError } = await supabase
     .from("investment_movements")
-    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd, operation_component")
+    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd, operation_component, cost_basis_known")
     .in("account_id", accountIds)
   if (movError) return { error: movError.message }
   for (const m of movements ?? []) {
@@ -371,6 +354,7 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
       s.cash_usd += Number(m.amount_usd ?? 0)
     }
     const realized = investmentRealizedContribution(m as InvestmentMovement)
+    s.unknown_realized_count = (s.unknown_realized_count ?? 0) + Number(hasUnknownRealizedCost(m as InvestmentMovement))
     s.realized_proceeds_ars += realized.realized_proceeds_ars
     s.realized_proceeds_usd += realized.realized_proceeds_usd
     s.realized_cost_ars += realized.realized_cost_ars
@@ -449,6 +433,7 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
     s.cost_usd += Number(raw.principal_cost_basis_usd)
     s.locked_cost_ars += Number(raw.principal_cost_basis_ars)
     s.locked_cost_usd += Number(raw.principal_cost_basis_usd)
+    if (raw.cost_basis_known === false) s.unknown_cost_count = (s.unknown_cost_count ?? 0) + 1
   }
 
   for (const raw of assetById.values()) {
@@ -457,6 +442,7 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
       ...raw,
       current_value_ars: value.value_ars,
       current_value_usd: value.value_usd,
+      price_unavailable: value.price_unavailable,
       live_unit_price: getAssetUnitPrice(raw, prices, marketPrices),
       locked_quantity: lockedQuantityByAsset.get(raw.id) ?? 0,
     }
@@ -472,6 +458,8 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
     s.value_ars += value.value_ars
     s.value_usd += value.value_usd
     s.asset_count += 1
+    if (value.price_unavailable) s.unpriced_asset_count = (s.unpriced_asset_count ?? 0) + 1
+    if (raw.cost_basis_known === false) s.unknown_cost_count = (s.unknown_cost_count ?? 0) + 1
   }
 
   return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }

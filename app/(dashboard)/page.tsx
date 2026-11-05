@@ -446,7 +446,7 @@ export default async function DashboardPage() {
       <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">
         <section aria-labelledby="resumen-posicion" className="space-y-5">
           <h2 id="resumen-posicion" className="tri-section-heading">01 — Posición y resultado</h2>
-          <NetWorthCard breakdown={netWorthBreakdown} />
+          <NetWorthCard breakdown={netWorthBreakdown} unpricedAssets={investmentOverview.total.unpriced_asset_count} />
           <KPICards
             data={kpiData}
             cumulativeBalance={cumulativeBalance}

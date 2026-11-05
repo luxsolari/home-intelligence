@@ -21,9 +21,51 @@ import {
   resolveInvestmentRates,
   estimateQuotedAmount,
   resolveAssetMovementDraft,
+  resolveAssetValuation,
+  hasUnknownRealizedCost,
+  valuationChartPoint,
 } from "./rules"
 import type { Asset, ExchangeRate, InvestmentHistoryEntry, InvestmentMovement, LiveUnitPrice } from "@/lib/types"
 import type { AssetMovementDraft, HistoryCorrectionContext } from "./rules"
+
+describe("missing prices and unknown acquisition cost", () => {
+  const position = { type: "crypto" as const, quantity: 2, cost_basis_ars: 0, cost_basis_usd: 0, stated_value_ars: null, stated_value_usd: null }
+  it("plots known market values without inventing missing acquisition costs or prices", () => {
+    const point = { recorded_at: "2026-11-04", value_ars: 24000, value_usd: 20, cost_ars: 0, cost_usd: 0 }
+    expect(valuationChartPoint({ ...point, cost_basis_known: false }, "usd")).toMatchObject({ value: 20, cost: null })
+    expect(valuationChartPoint({ ...point, valuation_complete: false }, "usd")).toMatchObject({ value: null, cost: null })
+    expect(valuationChartPoint(point, "usd")).toMatchObject({ value: 20, cost: 0 })
+  })
+  it("does not present an unpriced credited reward as a priced zero-value holding", () => {
+    expect(resolveAssetValuation(position, null)).toEqual({ value_ars: 0, value_usd: 0, price_unavailable: true })
+    expect(resolveAssetValuation(position, { currency: "USD", price: 12 })).toEqual({ value_ars: 0, value_usd: 24, price_unavailable: false })
+  })
+  it("does not substitute purchase cost for a missing current quote", () => {
+    expect(resolveAssetValuation({ ...position, cost_basis_usd: 100 }, null)).toMatchObject({ value_usd: 0, price_unavailable: true })
+  })
+  it("keeps genuine empty quantities at zero and rejects nonfinite reference prices", () => {
+    expect(resolveAssetValuation({ ...position, quantity: 0 }, null)).toMatchObject({ value_usd: 0, price_unavailable: false })
+    for (const price of [0, -1, NaN, Infinity]) expect(resolveAssetValuation(position, { currency: "USD", price }).price_unavailable).toBe(true)
+  })
+  it("distinguishes unknown disposal history from a known zero acquisition cost", () => {
+    expect(hasUnknownRealizedCost({ type: "sell", asset_id: "held", cost_basis_known: false })).toBe(true)
+    expect(hasUnknownRealizedCost({ type: "sell", asset_id: "reward", cost_basis_known: true })).toBe(false)
+    expect(hasUnknownRealizedCost({ type: "income", asset_id: "reward", cost_basis_known: false })).toBe(false)
+  })
+  it("requires a declared value for physical holdings with unknown cost, preserving an explicit zero valuation", () => {
+    const physical = { ...position, type: "hard_asset" as const, cost_basis_known: false }
+    expect(resolveAssetValuation(physical, null).price_unavailable).toBe(true)
+    expect(resolveAssetValuation({ ...physical, cost_basis_usd: 100 }, null)).toMatchObject({ value_usd: 0, price_unavailable: true })
+    expect(resolveAssetValuation({ ...physical, stated_value_usd: 0 }, null)).toEqual({ value_ars: 0, value_usd: 0, price_unavailable: false })
+    expect(resolveAssetValuation({ ...physical, stated_value_usd: 500 }, null).value_usd).toBe(500)
+  })
+  it("auto-fills the paid amount from units and quote, but preserves an actual manual pair", () => {
+    const draft: AssetMovementDraft = { quantity: "2", amount: "", currency: "USD", lastEdited: "quantity", independent: false }
+    expect(resolveAssetMovementDraft(draft, { currency: "USD", price: 12 }).amount).toBe("24.00")
+    expect(resolveAssetMovementDraft({ ...draft, independent: true, amount: "19" }, { currency: "USD", price: 12 }).amount).toBe("19")
+    expect(resolveAssetMovementDraft(draft, null).amount).toBe("")
+  })
+})
 
 describe("cent-conserving cost basis splits", () => {
   it("rounds a half cent once and leaves the exact remainder", () => {

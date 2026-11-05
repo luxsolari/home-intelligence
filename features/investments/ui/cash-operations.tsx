@@ -2,15 +2,19 @@
 
 import { useInvestmentRequest } from "./operation-request"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeftRight, ArrowRightLeft, Loader2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ArrowRightLeft, ChevronDown, CreditCard, Gift, Landmark, Loader2 } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/floating"
+import { DualInvestmentForm } from "./dual-investment"
 import { getAccountBalance } from "@/features/accounts/actions"
 
 import { Button, Input, Label } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
   Dialog,
+  useDialogState,
+  type DialogControlProps,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -24,7 +28,7 @@ import { toast } from "@/lib/toast"
 import type { Account, AssetView, Category, InvestmentRates } from "@/lib/types"
 import { RATE_LABELS, fmtArs, fmtByCurrency, fmtUsd, todayDateOnly, type RateKey } from "./constants"
 
-interface CashFlowDialogProps {
+interface CashFlowDialogProps extends DialogControlProps {
   assets?: AssetView[]
   rates?: InvestmentRates
   mode: "deposit" | "withdraw"
@@ -32,7 +36,7 @@ interface CashFlowDialogProps {
   counterpartyAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultInvestmentId?: string
-  trigger: ReactNode
+  trigger?: ReactNode
 }
 
 export function CashFlowDialog({
@@ -43,10 +47,11 @@ export function CashFlowDialog({
   investmentCashByAccount,
   defaultInvestmentId,
   trigger,
+  open: controlledOpen, onOpenChange, onCloseAutoFocus,
 }: CashFlowDialogProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [investmentId, setInvestmentId] = useState(defaultInvestmentId ?? investmentAccounts[0]?.id ?? "")
@@ -125,8 +130,8 @@ export function CashFlowDialog({
       setInvestmentId(defaultInvestmentId ?? investmentAccounts[0]?.id ?? ""); setCounterpartyId(counterpartyAccounts[0]?.id ?? "")
       setAmount(""); setDate(todayDateOnly()); setCounterpartyBalance(null); adjustments.reset()
     }} open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
+      {controlledOpen === undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{isDeposit ? "Depositar en cartera" : "Retirar de cartera"}</DialogTitle>
           <DialogDescription>
@@ -210,7 +215,7 @@ export function CashFlowDialog({
   )
 }
 
-interface CarteraCardDialogProps {
+interface CarteraCardDialogProps extends DialogControlProps {
   incomeCategories?: Category[]
   assets?: AssetView[]
   rates?: InvestmentRates
@@ -219,13 +224,13 @@ interface CarteraCardDialogProps {
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   categories: Category[]
   defaultAccountId?: string
-  trigger: ReactNode
+  trigger?: ReactNode
 }
 
-export function CarteraCardDialog({ assets = [], rates, incomeCategories = [], mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger }: CarteraCardDialogProps) {
+export function CarteraCardDialog({ assets = [], rates, incomeCategories = [], mode, investmentAccounts, investmentCashByAccount, categories, defaultAccountId, trigger, open: controlledOpen, onOpenChange, onCloseAutoFocus }: CarteraCardDialogProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [accountId, setAccountId] = useState(defaultAccountId ?? investmentAccounts[0]?.id ?? "")
@@ -280,8 +285,8 @@ export function CarteraCardDialog({ assets = [], rates, incomeCategories = [], m
       setAccountId(defaultAccountId ?? investmentAccounts[0]?.id ?? ""); setCurrency("ARS"); setCategoryId(categories[0]?.id ?? "")
       setAmount(""); setNotes(""); setDate(todayDateOnly()); adjustments.reset()
     }} open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
+      {controlledOpen === undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{isExpense ? "Gasto en efectivo" : "Ingreso en efectivo"}</DialogTitle>
           <DialogDescription>
@@ -347,19 +352,19 @@ export function CarteraCardDialog({ assets = [], rates, incomeCategories = [], m
   )
 }
 
-interface ConversionDialogProps {
+interface ConversionDialogProps extends DialogControlProps {
   assets?: AssetView[]
   investmentAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   rates: InvestmentRates
   defaultInvestmentId?: string
-  trigger: ReactNode
+  trigger?: ReactNode
 }
 
-export function ConversionDialog({ assets = [], investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger }: ConversionDialogProps) {
+export function ConversionDialog({ assets = [], investmentAccounts, investmentCashByAccount, rates, defaultInvestmentId, trigger, open: controlledOpen, onOpenChange, onCloseAutoFocus }: ConversionDialogProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [accountId, setAccountId] = useState(defaultInvestmentId ?? investmentAccounts[0]?.id ?? "")
@@ -419,8 +424,8 @@ export function ConversionDialog({ assets = [], investmentAccounts, investmentCa
       setAccountId(defaultInvestmentId ?? investmentAccounts[0]?.id ?? ""); setFromCurrency("ARS"); setRateKey("crypto")
       setAmountFrom(""); setManualAmountTo(null); setDate(todayDateOnly()); adjustments.reset()
     }} open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
+      {controlledOpen === undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Convertir efectivo</DialogTitle>
           <DialogDescription>Cambiar ARS↔USD dentro de la misma cartera.</DialogDescription>
@@ -505,19 +510,19 @@ export function ConversionDialog({ assets = [], investmentAccounts, investmentCa
   )
 }
 
-interface TransferBetweenDialogProps {
+interface TransferBetweenDialogProps extends DialogControlProps {
   assets?: AssetView[]
   rates?: InvestmentRates
   investmentAccounts: Account[]
   investmentCashByAccount: Record<string, { ars: number; usd: number }>
   defaultFromId?: string
-  trigger: ReactNode
+  trigger?: ReactNode
 }
 
-export function TransferBetweenDialog({ assets = [], rates, investmentAccounts, investmentCashByAccount, defaultFromId, trigger }: TransferBetweenDialogProps) {
+export function TransferBetweenDialog({ assets = [], rates, investmentAccounts, investmentCashByAccount, defaultFromId, trigger, open: controlledOpen, onOpenChange, onCloseAutoFocus }: TransferBetweenDialogProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [fromId, setFromId] = useState(defaultFromId ?? investmentAccounts[0]?.id ?? "")
@@ -571,8 +576,8 @@ export function TransferBetweenDialog({ assets = [], rates, investmentAccounts, 
       setFromId(defaultFromId ?? investmentAccounts[0]?.id ?? ""); setToId(investmentAccounts.find((a) => a.id !== (defaultFromId ?? investmentAccounts[0]?.id))?.id ?? "")
       setCurrency("USD"); setAmount(""); setDate(todayDateOnly()); adjustments.reset()
     }} open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
+      {controlledOpen === undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Transferir entre carteras</DialogTitle>
           <DialogDescription>Mover efectivo de una cartera de inversión a otra.</DialogDescription>
@@ -639,4 +644,55 @@ export function TransferBetweenDialog({ assets = [], rates, investmentAccounts, 
       </DialogContent>
     </Dialog>
   )
+}
+
+interface InvestmentOperationsMenuProps {
+  assets: AssetView[]
+  rates: InvestmentRates
+  investmentAccounts: Account[]
+  counterpartyAccounts: Account[]
+  investmentCashByAccount: Record<string, { ars: number; usd: number }>
+  expenseCategories: Category[]
+  incomeCategories: Category[]
+  defaultAccountId?: string
+}
+
+export function InvestmentOperationsMenu({ assets, rates, investmentAccounts, counterpartyAccounts, investmentCashByAccount, expenseCategories, incomeCategories, defaultAccountId }: InvestmentOperationsMenuProps) {
+  const [action, setAction] = useState<"expense" | "income" | "deposit" | "withdraw" | "convert" | "between" | "dual" | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  function dialogControl(kind: NonNullable<typeof action>) {
+    return { open: action === kind,
+      onOpenChange: (open: boolean) => { if (!open) setAction((current) => current === kind ? null : current) },
+      onCloseAutoFocus: (event: Event) => { event.preventDefault(); triggerRef.current?.focus() },
+    }
+  }
+  return <>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button ref={triggerRef} variant="outline" size="sm" className="gap-2">Operaciones<ChevronDown className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]" onCloseAutoFocus={(event) => { if (action) event.preventDefault() }}>
+        <DropdownMenuLabel>Pagos e ingresos</DropdownMenuLabel>
+        {expenseCategories.length > 0 && <DropdownMenuItem onSelect={() => setAction("expense")}><CreditCard className="mr-2 h-4 w-4" />Gasto en efectivo</DropdownMenuItem>}
+        {incomeCategories.length > 0 && <DropdownMenuItem onSelect={() => setAction("income")}><Gift className="mr-2 h-4 w-4" />Ingreso en efectivo</DropdownMenuItem>}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Movimientos de efectivo</DropdownMenuLabel>
+        {counterpartyAccounts.length > 0 && <>
+          <DropdownMenuItem onSelect={() => setAction("deposit")}><ArrowDownToLine className="mr-2 h-4 w-4" />Depositar</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setAction("withdraw")}><ArrowUpFromLine className="mr-2 h-4 w-4" />Retirar</DropdownMenuItem>
+        </>}
+        <DropdownMenuItem onSelect={() => setAction("convert")}><ArrowLeftRight className="mr-2 h-4 w-4" />Convertir moneda</DropdownMenuItem>
+        {investmentAccounts.length > 1 && <DropdownMenuItem onSelect={() => setAction("between")}><ArrowRightLeft className="mr-2 h-4 w-4" />Entre carteras</DropdownMenuItem>}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setAction("dual")}><Landmark className="mr-2 h-4 w-4" />Inversión dual</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    {expenseCategories.length > 0 && <CarteraCardDialog {...dialogControl("expense")} incomeCategories={incomeCategories} assets={assets} rates={rates} mode="expense" investmentAccounts={investmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={expenseCategories} defaultAccountId={defaultAccountId} />}
+    {incomeCategories.length > 0 && <CarteraCardDialog {...dialogControl("income")} incomeCategories={incomeCategories} assets={assets} rates={rates} mode="income" investmentAccounts={investmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={incomeCategories} defaultAccountId={defaultAccountId} />}
+    <DualInvestmentForm {...dialogControl("dual")} accounts={defaultAccountId ? investmentAccounts.filter((account) => account.id === defaultAccountId) : investmentAccounts} assets={assets} defaultAccountId={defaultAccountId} />
+    {counterpartyAccounts.length > 0 && <>
+      <CashFlowDialog {...dialogControl("deposit")} assets={assets} rates={rates} mode="deposit" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={defaultAccountId} investmentCashByAccount={investmentCashByAccount} />
+      <CashFlowDialog {...dialogControl("withdraw")} assets={assets} rates={rates} mode="withdraw" investmentAccounts={investmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={defaultAccountId} investmentCashByAccount={investmentCashByAccount} />
+    </>}
+    <ConversionDialog {...dialogControl("convert")} assets={assets} investmentAccounts={investmentAccounts} defaultInvestmentId={defaultAccountId} investmentCashByAccount={investmentCashByAccount} rates={rates} />
+    {investmentAccounts.length > 1 && <TransferBetweenDialog {...dialogControl("between")} assets={assets} rates={rates} investmentAccounts={investmentAccounts} defaultFromId={defaultAccountId} investmentCashByAccount={investmentCashByAccount} />}
+  </>
 }

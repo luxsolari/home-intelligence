@@ -18,7 +18,7 @@ import {
   Gift,
 } from "lucide-react"
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
+import { Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
   Dialog,
   DialogContent,
@@ -146,6 +146,9 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
   const [unitPrice, setUnitPrice] = useState("")
   const [statedUsd, setStatedUsd] = useState(asset.stated_value_usd != null ? String(asset.stated_value_usd) : "")
   const [statedArs, setStatedArs] = useState(asset.stated_value_ars != null ? String(asset.stated_value_ars) : "")
+  const [completeCost, setCompleteCost] = useState(false)
+  const [purchaseCostArs, setPurchaseCostArs] = useState("")
+  const [purchaseCostUsd, setPurchaseCostUsd] = useState("")
 
   // Swap
   const [swapQtyFrom, setSwapQtyFrom] = useState("")
@@ -266,10 +269,11 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
     try {
       const result = await submit("revalueAsset", {
         assetId: asset.id,
-        currentUnitPriceArs: !isStated && unitPriceCurrency === "ARS" && unitPrice ? Number.parseFloat(unitPrice) : null,
-        currentUnitPriceUsd: !isStated && unitPriceCurrency === "USD" && unitPrice ? Number.parseFloat(unitPrice) : null,
+        currentUnitPriceArs: completeCost && !unitPrice ? asset.current_unit_price_ars : !isStated && unitPriceCurrency === "ARS" && unitPrice ? Number.parseFloat(unitPrice) : null,
+        currentUnitPriceUsd: completeCost && !unitPrice ? asset.current_unit_price_usd : !isStated && unitPriceCurrency === "USD" && unitPrice ? Number.parseFloat(unitPrice) : null,
         statedValueArs: isStated && statedArs ? Number.parseFloat(statedArs) : null,
         statedValueUsd: isStated && statedUsd ? Number.parseFloat(statedUsd) : null,
+        ...(completeCost ? { purchaseCost: { ars: Number(purchaseCostArs), usd: Number(purchaseCostUsd), expectedPositionVersion: asset.position_version } } : {}),
       })
       if (!result.success) { notifyFailure(result); return }
       onDismiss(); router.refresh(); toast({ title: "Valuación actualizada" })
@@ -432,7 +436,7 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
       buy: { Cantidad: buyQty, Moneda: buyCostCurrency, Monto: buyCostAmount, Financiación: buyFunding === "cash" ? "Efectivo de la cartera" : "Externa", Fecha: buyDate },
       swap: { Cantidad: swapQtyFrom, Destino: swapToName, "Cantidad recibida": swapQtyTo },
       move: { Cantidad: moveQty, "Comisión informada": moveFee, Bonificación: moveFeeCovered, Cobertura: moveFeeCoverage, "Comisión a tu cargo": String(moveFeePaid), Destino: investmentAccounts.find((account) => account.id === moveTarget)?.name ?? "", Fecha: moveDate },
-      revalue: { "Precio unitario": unitPrice, Moneda: unitPriceCurrency, "Valor USD": statedUsd, "Valor ARS": statedArs },
+      revalue: { "Precio unitario": unitPrice, Moneda: unitPriceCurrency, "Valor USD": statedUsd, "Valor ARS": statedArs, "Costo conocido": completeCost ? "Sí" : "Sin cambios", "Costo USD": purchaseCostUsd, "Costo ARS": purchaseCostArs },
       expense: { Cantidad: expenseQty, Moneda: expenseDraft.currency, Monto: expenseDraft.amount, Categoría: expenseCategories.find((category) => category.id === expenseCategoryId)?.name ?? "", Fecha: expenseDate, Notas: expenseNotes },
       income: { Cantidad: incomeQty, Moneda: incomeDraft.currency, Monto: incomeDraft.amount, Categoría: incomeCategories.find((category) => category.id === incomeCategoryId)?.name ?? "", Fecha: incomeDate, Notas: incomeNotes },
       delete: {},
@@ -482,7 +486,8 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
             <fieldset disabled={Boolean(unavailableReason) || busy} className="min-w-0 space-y-4">
             <AssetMovementFields quote={livePrice} draft={sale} quoteLoading={quoteLoading} ticker={asset.ticker} available={hasQuantity ? Number(asset.quantity) : undefined} showQuantity={hasQuantity} amountLabel="Monto recibido" quantityLabel="Cantidad a vender" historical={sellDate !== todayDateOnly()} unavailable={Boolean(unavailableReason)} />
             {livePrice && livePrice.currency !== proceedsCurrency && <OperationRateSelect rates={rates} value={operationRateKey} onChange={setOperationRateKey} />}
-            {!unavailableReason && <OperationPreview quantity={asset.quantity} delta={-(Number(qtySold) || 0) - primaryPaidFee} ticker={asset.ticker} cash={proceedsCurrency === "ARS" ? accountCash?.ars : accountCash?.usd} cashDelta={(Number(proceeds) || 0) - (proceedsCurrency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={proceedsCurrency} costArs={saleBasis(Number(asset.cost_basis_ars))} costUsd={saleBasis(Number(asset.cost_basis_usd))} />}
+            {!unavailableReason && <OperationPreview quantity={asset.quantity} delta={-(Number(qtySold) || 0) - primaryPaidFee} ticker={asset.ticker} cash={proceedsCurrency === "ARS" ? accountCash?.ars : accountCash?.usd} cashDelta={(Number(proceeds) || 0) - (proceedsCurrency === "ARS" ? adjustments.cashFees.ars : adjustments.cashFees.usd)} currency={proceedsCurrency} costArs={asset.cost_basis_known === false ? undefined : saleBasis(Number(asset.cost_basis_ars))} costUsd={asset.cost_basis_known === false ? undefined : saleBasis(Number(asset.cost_basis_usd))} />}
+            {asset.cost_basis_known === false && <p className="text-xs text-muted-foreground">El costo de adquisición es desconocido. Registramos la venta sin calcular ganancia o pérdida.</p>}
             <div className="space-y-2"><Label className="text-xs">Fecha</Label><Input type="date" value={sellDate} onChange={(e) => { sale.keepActualValues(); adjustments.keepActualValues(); setSellDate(e.target.value) }} /></div>
             <OperationAdjustments draft={adjustments} />
             <DialogFooter><Button pending={busy} type="submit" disabled={busy || adjustments.invalid || adjustments.overBudget || quoteLoading || (hasQuantity && Number(qtySold) > Number(asset.quantity)) || !proceeds} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar venta</Button></DialogFooter>
@@ -589,7 +594,7 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
         <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-md overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">Revaluar {asset.name}</DialogTitle>
-            <DialogDescription>Actualizá el valor de referencia sin modificar el costo de adquisición.</DialogDescription>
+            <DialogDescription>Actualizá el valor de referencia. Si encontraste el importe de compra, podés completar el costo desconocido.</DialogDescription>
           </DialogHeader>
           {notice}
           <form onSubmit={handleRevalue} className="space-y-4">
@@ -611,6 +616,13 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
                 </div>
               </div>
             )}
+            {asset.cost_basis_known === false && <div className="space-y-3 border p-3">
+              <div className="flex gap-2"><Checkbox id="complete-purchase-cost" checked={completeCost} onCheckedChange={(checked) => setCompleteCost(checked === true)} /><Label htmlFor="complete-purchase-cost">Ahora sé cuánto pagué por esta posición</Label></div>
+              {completeCost && <><p className="text-xs text-muted-foreground">Ingresá el costo total de las unidades que todavía tenés, incluidas las comisiones de compra. Esto no cambia el efectivo ni reconstruye ventas anteriores.</p>
+                <Label htmlFor="purchase-cost-usd">Costo de adquisición USD</Label><Input id="purchase-cost-usd" type="number" min="0" step="0.01" required value={purchaseCostUsd} onChange={(event) => setPurchaseCostUsd(event.target.value)} />
+                <Label htmlFor="purchase-cost-ars">Costo de adquisición ARS</Label><Input id="purchase-cost-ars" type="number" min="0" step="0.01" required value={purchaseCostArs} onChange={(event) => setPurchaseCostArs(event.target.value)} />
+              </>}
+            </div>}
             <DialogFooter><Button pending={busy} type="submit" disabled={busy} className="gap-2">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Guardar valuación</Button></DialogFooter>
             </fieldset>
           </form>
@@ -627,7 +639,7 @@ export function AssetOperationDialog({ asset, operation, onDismiss, unavailableR
           {notice}
           <form onSubmit={handleBuyMore} className="space-y-4">
             <fieldset disabled={Boolean(unavailableReason) || busy} className="min-w-0 space-y-4">
-            <AssetMovementFields quote={livePrice} draft={purchase} quoteLoading={quoteLoading} ticker={asset.ticker} amountLabel="Costo pagado" quantityLabel="Cantidad a comprar" historical={buyFunding === "external" || buyDate !== todayDateOnly()} unavailable={Boolean(unavailableReason)} />
+            <AssetMovementFields quote={livePrice} draft={purchase} quoteLoading={quoteLoading} ticker={asset.ticker} amountLabel="Cuánto pagaste" quantityLabel="Cantidad a comprar" quantityFirst historical={buyFunding === "external" || buyDate !== todayDateOnly()} unavailable={Boolean(unavailableReason)} />
             <div className="space-y-2">
               <Label className="text-xs">Financiación</Label>
               <Select value={buyFunding} onValueChange={(v) => { purchase.keepActualValues(); setBuyFunding(v as "cash" | "external"); adjustments.reset() }}>

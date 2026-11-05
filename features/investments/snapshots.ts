@@ -34,6 +34,8 @@ export async function snapshotInvestmentValuations(): Promise<{ success: boolean
         value_usd: toUsd(totalArs, totalUsd, rates.oficial),
         cost_ars: toArs(s.cost_ars, s.cost_usd, rates.oficial),
         cost_usd: toUsd(s.cost_ars, s.cost_usd, rates.oficial),
+        cost_basis_known: !s.unknown_cost_count,
+        valuation_complete: !s.unpriced_asset_count,
       }
     })
 

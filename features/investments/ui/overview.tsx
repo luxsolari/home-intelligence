@@ -6,13 +6,6 @@ import { useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-  ArrowDownToLine,
-  ArrowLeftRight,
-  ArrowRightLeft,
-  ArrowUpFromLine,
-  CreditCard,
-  Gift,
-  Landmark,
   Loader2,
   Plus,
 } from "lucide-react"
@@ -20,6 +13,8 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { OwnerBadge, Badge, Card } from "@/components/ui/display"
 import {
   Dialog,
+  useDialogState,
+  type DialogControlProps,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -31,7 +26,7 @@ import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { updateAccount } from "@/features/accounts/actions"
 import { setInvestmentOpeningCash } from "@/features/investments/actions/portfolio"
-import { getActiveInvestmentOperationAccounts } from "@/features/investments/rules"
+import { getActiveInvestmentOperationAccounts, valuationChartPoint } from "@/features/investments/rules"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { CryptoTrackingDialog } from "@/features/market/ui/crypto-tracking"
 import { toast } from "@/lib/toast"
@@ -47,7 +42,7 @@ import type {
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { AssetDetailModal, AssetsList } from "./asset-ui"
-import { CarteraCardDialog, CashFlowDialog, ConversionDialog, TransferBetweenDialog } from "./cash-operations"
+import { InvestmentOperationsMenu } from "./cash-operations"
 import {
   RATE_LABELS,
   fmtArs,
@@ -61,7 +56,7 @@ import {
   todayDateOnly,
   type RateKey,
 } from "./constants"
-import { DualInvestmentCard, DualInvestmentForm } from "./dual-investment"
+import { DualInvestmentCard } from "./dual-investment"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
 
@@ -160,66 +155,7 @@ export function ActivosClient({
         </div>
         {!isViewer && activeInvestmentAccounts.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {expenseCategories.length > 0 && (
-              <CarteraCardDialog incomeCategories={incomeCategories} assets={overview.assets} rates={overview.rates}
-                mode="expense"
-                investmentAccounts={activeInvestmentAccounts}
-                investmentCashByAccount={investmentCashByAccount}
-                categories={expenseCategories}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto en efectivo</Button>}
-              />
-            )}
-            {incomeCategories.length > 0 && (
-              <CarteraCardDialog incomeCategories={incomeCategories} assets={overview.assets} rates={overview.rates}
-                mode="income"
-                investmentAccounts={activeInvestmentAccounts}
-                investmentCashByAccount={investmentCashByAccount}
-                categories={incomeCategories}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso en efectivo</Button>}
-              />
-            )}
-            <DualInvestmentForm
-              accounts={activeInvestmentAccounts}
-              assets={overview.assets}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
-            />
-            <details>
-              <summary className="cursor-pointer border px-3 py-1.5 text-xs font-medium">Más operaciones</summary>
-              <div className="mt-2 flex max-w-xl flex-wrap gap-2 border p-3">
-                <p className="w-full text-xs text-muted-foreground">Depósitos, retiros, conversión de moneda y transferencias entre carteras.</p>
-            {counterpartyAccounts.length > 0 && (
-              <>
-                <CashFlowDialog assets={overview.assets} rates={overview.rates}
-                  mode="deposit"
-                  investmentAccounts={activeInvestmentAccounts}
-                  counterpartyAccounts={counterpartyAccounts}
-                  investmentCashByAccount={investmentCashByAccount}
-                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>}
-                />
-                <CashFlowDialog assets={overview.assets} rates={overview.rates}
-                  mode="withdraw"
-                  investmentAccounts={activeInvestmentAccounts}
-                  counterpartyAccounts={counterpartyAccounts}
-                  investmentCashByAccount={investmentCashByAccount}
-                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>}
-                />
-              </>
-            )}
-            <ConversionDialog assets={overview.assets}
-              investmentAccounts={activeInvestmentAccounts}
-              investmentCashByAccount={investmentCashByAccount}
-              rates={overview.rates}
-              trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>}
-            />
-            {activeInvestmentAccounts.length > 1 && (
-              <TransferBetweenDialog assets={overview.assets} rates={overview.rates}
-                investmentAccounts={activeInvestmentAccounts}
-                investmentCashByAccount={investmentCashByAccount}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>}
-              />
-            )}
-              </div>
-            </details>
+            <InvestmentOperationsMenu assets={overview.assets} rates={overview.rates} investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} investmentCashByAccount={investmentCashByAccount} expenseCategories={expenseCategories} incomeCategories={incomeCategories} />
           </div>
         )}
       </div>
@@ -227,13 +163,14 @@ export function ActivosClient({
       <h2 className="tri-section-heading">01 — Posición de inversión</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Total inversiones</p>
+          <p className="text-sm text-muted-foreground">{overview.total.unpriced_asset_count ? "Total parcial de inversiones" : "Total inversiones"}</p>
           <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(totalValueUsd)}</p>
           <p className="privacy-sensitive text-[11px] text-muted-foreground">{fmtArs(totalValueArs)}</p>
+          {Boolean(overview.total.unpriced_asset_count) && <p className="text-xs text-muted-foreground">Hay posiciones sin cotización que no están incluidas.</p>}
         </Card>
         <Card className="p-4">
           <p className="text-sm text-muted-foreground">P&L no realizada</p>
-          {hasDeployed ? (
+          {overview.total.unknown_cost_count || overview.total.unpriced_asset_count ? <p className="text-xs text-muted-foreground">No disponible: falta el costo de adquisición o una cotización.</p> : hasDeployed ? (
             <>
               <p className={cn("privacy-sensitive font-mono text-2xl font-bold", pnlColor(unrealized.abs))}>{fmtSignedUsd(unrealized.abs)}</p>
               <p className={cn("text-[11px]", pnlColor(unrealized.abs))}>{unrealized.pct >= 0 ? "+" : ""}{unrealized.pct.toFixed(1)}%</p>
@@ -366,17 +303,17 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
           <div className="mt-2"><OwnerBadge creator={account.creator} /></div>
         )}
 
-        <p className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">Total valorizado en USD</p>
+        <p className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">{summary.unpriced_asset_count ? "Total parcial en USD" : "Total valorizado en USD"}</p>
         <p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p>
 
         <div className="mt-3 space-y-1 text-xs">
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo USD</span><span className="privacy-sensitive font-mono">{fmtUsd(summary.cash_usd)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Efectivo ARS</span><span className="privacy-sensitive font-mono">{fmtArs(summary.cash_ars)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Desplegado</span><span className="privacy-sensitive font-mono">{fmtUsd(deployedUsd)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Costo de adquisición</span><span className="privacy-sensitive font-mono">{summary.unknown_cost_count ? "Incompleto" : fmtUsd(deployedUsd)}</span></div>
           {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
             <div className="flex justify-between"><span className="text-muted-foreground">Bloqueado en inv. duales</span><span className="privacy-sensitive font-mono">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</span></div>
           )}
-          {hasDeployed && (
+          {summary.unknown_cost_count || summary.unpriced_asset_count ? <p className="text-muted-foreground">Ganancia o pérdida no disponible: faltan costos o cotizaciones.</p> : hasDeployed && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">P&L no realizada</span>
               <span className={cn("privacy-sensitive font-mono", pnlColor(u.abs))}>
@@ -399,7 +336,7 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
 }
 
 // Account creation and editing
-interface CarteraFormProps {
+interface CarteraFormProps extends DialogControlProps {
   cartera?: Account
   openingArs?: number
   openingUsd?: number
@@ -407,10 +344,10 @@ interface CarteraFormProps {
   trigger?: ReactNode
 }
 
-export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trigger }: CarteraFormProps) {
+export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trigger, open: controlledOpen, onOpenChange, onCloseAutoFocus }: CarteraFormProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [name, setName] = useState(cartera?.name ?? "")
@@ -476,14 +413,14 @@ export function CarteraForm({ cartera, openingArs, openingUsd, currentCash, trig
       setName(cartera?.name ?? ""); setCurrency(cartera?.currency ?? "USD"); setColor(cartera?.color ?? "#7C3AED"); setNotes(cartera?.notes ?? "")
       setCashArs(openingArs != null ? String(openingArs) : ""); setCashUsd(openingUsd != null ? String(openingUsd) : "")
     }} open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      {controlledOpen === undefined && <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm" className="gap-2">
             <Plus className="h-4 w-4" /> Nueva Cartera
           </Button>
         )}
-      </DialogTrigger>
-      <DialogContent className="app-privacy-scope max-w-md">
+      </DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">{cartera ? "Editar cartera" : "Nueva cartera de inversión"}</DialogTitle>
           <DialogDescription>
@@ -580,11 +517,7 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
 
   const chartData = useMemo(
     () =>
-      filtered.map((d) => ({
-        recorded_at: d.recorded_at,
-        value: currency === "usd" ? d.value_usd : d.value_ars,
-        cost: currency === "usd" ? d.cost_usd : d.cost_ars,
-      })),
+      filtered.map((point) => valuationChartPoint(point, currency)),
     [filtered, currency],
   )
 
@@ -662,12 +595,13 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
                 cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
                 content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null
-                  const point = payload[0].payload as { recorded_at: string; value: number; cost: number }
+                  const point = payload[0].payload as ReturnType<typeof valuationChartPoint>
+                  if (point.value == null) return null
                   return (
                     <div className="border border-foreground bg-background px-2.5 py-1.5 text-xs">
                       <p className="mb-1 font-medium">{formatDateOnlyCompactAR(label as string)}</p>
                       <p className="privacy-sensitive font-mono font-medium">{fmt(point.value)}</p>
-                      {point.cost > 0 && (
+                      {point.cost != null && (
                         <p className="privacy-sensitive text-muted-foreground">costo: {fmt(point.cost)}</p>
                       )}
                     </div>
@@ -702,12 +636,14 @@ export function ValuationChart({ title, data }: ValuationChartProps) {
             <span className="inline-block h-0.5 w-3 bg-foreground" />
             valor
           </span>
-          <span className="flex items-center gap-1.5">
+          {chartData.some((point) => point.cost != null) && <span className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-3 border-t border-dashed border-muted-foreground" />
             costo desplegado
-          </span>
+          </span>}
         </div>
       )}
+      {filtered.some((point) => point.cost_basis_known === false) && <p className="mt-2 text-xs text-muted-foreground">El costo no se grafica en los días con costo de adquisición desconocido.</p>}
+      {filtered.some((point) => point.valuation_complete === false) && <p className="mt-2 text-xs text-muted-foreground">Los días sin una valuación completa aparecen como cortes en el gráfico.</p>}
     </Card>
   )
 }

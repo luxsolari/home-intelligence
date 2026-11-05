@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
+import { Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/collections"
 
 import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
@@ -80,7 +80,10 @@ export function AssetForm({ assets = [], accounts, investmentCashByAccount, defa
   const [statedArs, setStatedArs] = useState("")
   const [statedUsd, setStatedUsd] = useState("")
   const [cedearRatio, setCedearRatio] = useState("")
-  const [funding, setFunding] = useState<"cash" | "external">("cash")
+  const initialCash = investmentCashByAccount[defaultAccountId ?? accounts[0]?.id ?? PATRIMONIO_ACCOUNT_ID]
+  const defaultFunding = initialCash && (initialCash.ars > 0 || initialCash.usd > 0) ? "cash" : "external"
+  const [funding, setFunding] = useState<"cash" | "external">(defaultFunding)
+  const [costKnown, setCostKnown] = useState(defaultFunding === "cash")
   const [openedAt, setOpenedAt] = useState(todayDateOnly())
   const [notes, setNotes] = useState("")
 
@@ -128,7 +131,7 @@ export function AssetForm({ assets = [], accounts, investmentCashByAccount, defa
     setName(""); setTicker(""); setCoin(null); cost.reset(); adjustments.reset()
     setUnitPrice(""); setStatedArs(""); setStatedUsd(""); setCedearRatio(""); setNotes("")
     setQuery(""); setResults([])
-    setType("crypto"); setOperationRateKey("crypto"); setFunding("cash"); setUnitPriceCurrency("ARS")
+    setType("crypto"); setOperationRateKey("crypto"); setFunding(defaultFunding); setCostKnown(defaultFunding === "cash"); setUnitPriceCurrency("ARS")
     setOpenedAt(todayDateOnly()); setAccountId(defaultAccountId ?? accounts[0]?.id ?? PATRIMONIO_ACCOUNT_ID)
   }
 
@@ -151,7 +154,8 @@ export function AssetForm({ assets = [], accounts, investmentCashByAccount, defa
         coinName: coin?.name ?? null,
         quantity: isStated ? null : Number.parseFloat(quantity) || null,
         costCurrency,
-        costAmount: Number.parseFloat(costAmount) || 0,
+        costAmount: costKnown ? Number.parseFloat(costAmount) || 0 : 0,
+        costBasisKnown: costKnown,
         currentUnitPriceArs: unitPriceCurrency === "ARS" && unitPrice ? Number.parseFloat(unitPrice) : null,
         currentUnitPriceUsd: unitPriceCurrency === "USD" && unitPrice ? Number.parseFloat(unitPrice) : null,
         statedValueArs: statedArs ? Number.parseFloat(statedArs) : null,
@@ -189,7 +193,7 @@ export function AssetForm({ assets = [], accounts, investmentCashByAccount, defa
       <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nuevo activo</DialogTitle>
-          <DialogDescription>Registrá la posición, su costo base y la valuación inicial.</DialogDescription>
+          <DialogDescription>Agregá una compra o una tenencia que ya tenías. La cotización muestra cuánto vale hoy.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -327,18 +331,23 @@ export function AssetForm({ assets = [], accounts, investmentCashByAccount, defa
 
           {!isStated && (
             <div className="space-y-2">
-              <Label>Financiación</Label>
-              <Select value={funding} onValueChange={(v) => { cost.keepActualValues(); setFunding(v as "cash" | "external"); adjustments.reset() }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label htmlFor="asset-funding">¿Cómo incorporás este activo?</Label>
+              <Select value={funding} onValueChange={(v) => { if (v === "cash" && !costKnown) cost.useAutomaticValues(); else cost.keepActualValues(); setFunding(v as "cash" | "external"); setCostKnown(v === "cash"); adjustments.reset() }}>
+                <SelectTrigger id="asset-funding"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cash">Comprado con efectivo de la cartera</SelectItem>
-                  <SelectItem value="external">Ya lo tenía / externo (no descuenta efectivo)</SelectItem>
+                  <SelectItem value="cash">Registrar una compra con efectivo de la cartera</SelectItem>
+                  <SelectItem value="external">Ya lo tenía (no descuenta efectivo)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           )}
 
-          <AssetMovementFields quote={quote} draft={cost} quoteLoading={quoteLoading} ticker={ticker} amountLabel={funding === "external" || isStated ? "Costo de adquisición" : "Costo pagado"} quantityLabel="Cantidad" showQuantity={!isStated} historical={isStated || funding === "external" || openedAt !== todayDateOnly()} />
+          {(funding === "external" || isStated) && <div className="space-y-2">
+            <div className="flex items-center gap-2"><Checkbox id="asset-cost-unknown" checked={!costKnown} onCheckedChange={(checked) => { cost.keepActualValues(); setCostKnown(checked !== true) }} /><Label htmlFor="asset-cost-unknown">No sé cuánto pagué</Label></div>
+            <p className="text-xs text-muted-foreground">{costKnown ? "Ingresá el total que pagaste por las unidades que incorporás. La cotización de hoy no reconstruye una compra anterior." : "Guardamos la cantidad y mostramos su valor actual cuando hay cotización. El costo y la ganancia o pérdida quedan como desconocidos; no los tomamos como cero."}</p>
+          </div>}
+          <AssetMovementFields quote={quote} draft={cost} quoteLoading={quoteLoading} ticker={ticker} amountLabel="Cuánto pagaste" quantityLabel="Cantidad" quantityFirst={!isStated} showAmount={costKnown} showQuantity={!isStated} historical={isStated || funding === "external" || openedAt !== todayDateOnly()} />
+          {costKnown && funding === "cash" && <p className="text-xs text-muted-foreground">{openedAt === todayDateOnly() ? "El importe se calcula al ingresar la cantidad si hay cotización. Ajustalo a lo que realmente pagaste, sin incluir las comisiones que cargás abajo." : "Ingresá el importe real de esa compra, sin incluir las comisiones que cargás abajo. La cotización de hoy no reconstruye un pago anterior."}</p>}
           {!isStated && <>
             {funding === "cash" && openedAt === todayDateOnly() && quote && quote.currency !== costCurrency && <OperationRateSelect rates={rates} value={operationRateKey} onChange={setOperationRateKey} />}
             <p className="privacy-sensitive text-xs">Se agregan {Math.max(0, (Number(quantity) || 0) - adjustments.receivedFees)} {ticker || "unidades"} a la cartera.</p>
@@ -407,15 +416,19 @@ export function AssetDetailModal({ asset, rate, open, onOpenChange }: AssetDetai
 
           <div className="border-t pt-4 space-y-1 text-sm">
             {asset.quantity != null && row("Cantidad", String(asset.quantity))}
-            {row("Valor actual USD", fmtUsd(asset.current_value_usd))}
-            {asset.current_value_ars > 0 && row("Valor actual ARS", fmtArs(asset.current_value_ars))}
+            {asset.price_unavailable ? row("Valor actual", asset.type === "real_estate" || asset.type === "hard_asset" ? "Sin valuación" : "Sin cotización") : <>
+              {row("Valor actual USD", fmtUsd(asset.current_value_usd))}
+              {asset.current_value_ars > 0 && row("Valor actual ARS", fmtArs(asset.current_value_ars))}
+            </>}
           </div>
 
           <div className="border-t pt-4 space-y-1 text-sm">
             <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Costo base</p>
-            {row("USD", fmtUsd(Number(asset.cost_basis_usd)))}
-            {row("ARS", fmtArs(Number(asset.cost_basis_ars)))}
-            {hasCost && asset.status === "open" && (
+            {asset.cost_basis_known === false ? <p>Costo de adquisición desconocido. No calculamos ganancia o pérdida.</p> : <>
+              {row("USD", fmtUsd(Number(asset.cost_basis_usd)))}
+              {row("ARS", fmtArs(Number(asset.cost_basis_ars)))}
+            </>}
+            {hasCost && asset.cost_basis_known !== false && !asset.price_unavailable && asset.status === "open" && (
               <div className="flex justify-between pt-1">
                 <span className="text-muted-foreground">P&L no realizada</span>
                 <span className={cn("privacy-sensitive font-mono", pnlColor(u.abs))}>
@@ -531,7 +544,7 @@ export function AssetsList({
               <h4 className="text-sm font-medium text-muted-foreground">
                 {accountNames[accountId] ?? "Cartera"} ({items.length})
               </h4>
-              <span className="privacy-sensitive font-mono text-xs text-muted-foreground">{fmtUsd(subtotalUsd)}</span>
+              <span className="privacy-sensitive font-mono text-xs text-muted-foreground">{items.some((asset) => asset.price_unavailable) ? "Parcial: " : ""}{fmtUsd(subtotalUsd)}</span>
             </div>
             <div className="overflow-x-auto border">
               <Table>
@@ -574,9 +587,10 @@ export function AssetsList({
                           {asset.quantity != null && asset.ticker && (
                             <div className="privacy-sensitive font-mono text-xs text-muted-foreground">{asset.quantity} {asset.ticker}</div>
                           )}
+                          {asset.cost_basis_known === false && <p className="text-xs text-muted-foreground">Costo de adquisición desconocido</p>}
                         </TableCell>
-                        <TableCell className="privacy-sensitive text-right font-mono">{fmtUsd(asset.current_value_usd || toUsd(asset.current_value_ars, 0, rate))}</TableCell>
-                        <TableCell className="privacy-sensitive hidden text-right font-mono sm:table-cell">{fmtArs(valueArs)}</TableCell>
+                        <TableCell className="privacy-sensitive text-right font-mono">{asset.price_unavailable ? asset.type === "real_estate" || asset.type === "hard_asset" ? "Sin valuación" : "Sin cotización" : fmtUsd(asset.current_value_usd || toUsd(asset.current_value_ars, 0, rate))}</TableCell>
+                        <TableCell className="privacy-sensitive hidden text-right font-mono sm:table-cell">{asset.price_unavailable ? "—" : fmtArs(valueArs)}</TableCell>
                         <TableCell
                           onClick={(e) => e.stopPropagation()}
                           onKeyDown={(e) => e.stopPropagation()}
