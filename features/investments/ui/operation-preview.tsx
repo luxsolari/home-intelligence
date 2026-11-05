@@ -43,12 +43,13 @@ export function useAssetMovementDraft(quote: LiveUnitPrice | null, rate?: number
     setAmount: (value: string) => edit("amount", value),
     setCurrency: (currency: "ARS" | "USD") => setDraft((previous) => ({ ...previous, ...values, currency })),
     keepActualValues: () => setDraft((previous) => ({ ...previous, ...values, independent: true })),
+    useAutomaticValues: () => setDraft((previous) => ({ ...previous, ...values, independent: false })),
     toggleIndependent: () => setDraft((previous) => ({ ...previous, ...values, independent: !previous.independent })),
     reset: () => setDraft({ ...emptyMovementDraft, ...initial }),
   }
 }
 
-export function AssetMovementFields({ draft, quoteLoading, ticker, available, historical = false, unavailable = false, amountLabel = "Monto de la operación", quantityLabel, showQuantity = true, quote, quantityFirst = false }: {
+export function AssetMovementFields({ draft, quoteLoading, ticker, available, historical = false, unavailable = false, amountLabel = "Monto de la operación", quantityLabel, showQuantity = true, showAmount = true, quote, quantityFirst = false }: {
   draft: ReturnType<typeof useAssetMovementDraft>
   quoteLoading: boolean
   ticker: string | null
@@ -58,12 +59,13 @@ export function AssetMovementFields({ draft, quoteLoading, ticker, available, hi
   amountLabel?: string
   quantityLabel?: string
   showQuantity?: boolean
+  showAmount?: boolean
   quote?: LiveUnitPrice | null
   quantityFirst?: boolean
 }) {
   const id = useId()
   const overAvailable = available != null && Number(draft.quantity) > available + 1e-9
-  const amountFields = (
+  const amountFields = showAmount && (
     <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
       <div className="space-y-2">
         <Label htmlFor={`${id}-amount`} className="text-xs">{amountLabel}</Label>
@@ -89,7 +91,7 @@ export function AssetMovementFields({ draft, quoteLoading, ticker, available, hi
   return <div className="space-y-3">
     {quantityFirst ? quantityFields : amountFields}
     {quantityFirst ? amountFields : quantityFields}
-    <div className="space-y-2 text-[11px] text-muted-foreground">
+    {showAmount && <div className="space-y-2 text-[11px] text-muted-foreground">
       <p>{unavailable ? "Estos son los valores de tu borrador sin registrar." : historical ? "Ingresá el monto y las unidades reales de esa fecha. No usamos la cotización de hoy para una operación anterior." : quoteLoading ? "Buscando cotización…" : draft.unitPrice == null ? "Sin cotización disponible. Ingresá el monto y las unidades reales." : draft.independent ? "Monto y unidades independientes: usá los valores reales de la operación." : "Ingresá el monto o las unidades; el otro valor se calcula con la cotización disponible."}</p>
       {!unavailable && draft.unitPrice != null && <>
         <p className="privacy-sensitive font-mono">1 {ticker ?? "unidad"} = {draft.unitPrice.toLocaleString("es-AR", { maximumFractionDigits: 8 })} {draft.currency}</p>
@@ -97,7 +99,7 @@ export function AssetMovementFields({ draft, quoteLoading, ticker, available, hi
       </>}
       {!unavailable && !historical && quote && <QuoteReference quote={quote} />}
       {!unavailable && <p>Se registran el monto y las unidades que ves, sin volver a cotizar al guardar.</p>}
-    </div>
+    </div>}
   </div>
 }
 

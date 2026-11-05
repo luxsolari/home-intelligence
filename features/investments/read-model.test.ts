@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { getAssetUnitPriceDirect, type QuoteAsset } from "./read-model"
+import { deriveInvestmentData, getAssetUnitPriceDirect, type QuoteAsset } from "./read-model"
+import { snapshotInvestmentValuations } from "./snapshots"
 
-const mocks = vi.hoisted(() => ({ client: vi.fn() }))
+const mocks = vi.hoisted(() => ({ client: vi.fn(), admin: vi.fn(), profile: vi.fn() }))
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }))
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }))
-vi.mock("@/features/settings/actions", () => ({ getDataScope: vi.fn() }))
-vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: vi.fn() }))
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }))
+vi.mock("@/features/settings/actions", () => ({ getDataScope: vi.fn(), getHouseholdTimezone: async () => "America/Argentina/Buenos_Aires" }))
+vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: mocks.profile }))
 
 let rows: { coin_id: string; symbol: string; price_usd: number; created_at?: string }[]
 const asset: QuoteAsset = { type: "crypto", name: "USDT en spot", ticker: "USDT", coin_id: "tether", current_unit_price_ars: null, current_unit_price_usd: null }
 beforeEach(() => {
   rows = []
+  mocks.profile.mockReset()
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ tether: { usd: 1.01 } }))))
   mocks.client.mockImplementation(async () => ({ from: (table: string) => {
     const filters: ((row: (typeof rows)[number]) => boolean)[] = []
@@ -29,6 +31,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("missing investment crypto quotes", () => {
+  it("keeps missing valuation and unknown cost explicit in portfolio read data", async () => {
+    const data: Record<string, unknown[]> = {
+      accounts: [{ id: "wallet", type: "investment" }],
+      assets: [{ id: "reward", account_id: "wallet", type: "crypto", name: "Reward", ticker: "RWD", coin_id: "reward-coin", quantity: 2, status: "open", cost_basis_usd: 0, cost_basis_ars: 0, cost_basis_known: false }],
+      exchange_rates: [{ rate_type: "usd_oficial", sell_rate: 1000 }, { rate_type: "usd_crypto", sell_rate: 1200 }],
+    }
+    const snapshots = vi.fn().mockResolvedValue({ error: null })
+    const client = { from: (table: string) => {
+      const query = { select: () => query, order: () => query, eq: () => query, in: () => query, or: () => query,
+        upsert: snapshots,
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: data[table] ?? [], error: null }).then(resolve) }
+      return query
+    } }
+    mocks.client.mockResolvedValue(client)
+    const missing = await deriveInvestmentData()
+    expect(missing).not.toHaveProperty("error")
+    if ("error" in missing) throw new Error(missing.error)
+    expect(missing.assetsByAccount.get("wallet")?.[0]).toMatchObject({ price_unavailable: true, current_value_usd: 0, cost_basis_known: false })
+    expect(missing.summaries.get("wallet")).toMatchObject({ unpriced_asset_count: 1, unknown_cost_count: 1 })
+    data.crypto_prices = [{ coin_id: "reward-coin", symbol: "RWD", price_usd: 8 }]
+    const priced = await deriveInvestmentData()
+    if ("error" in priced) throw new Error(priced.error)
+    expect(priced.assetsByAccount.get("wallet")?.[0]).toMatchObject({ price_unavailable: false, current_value_usd: 16, cost_basis_known: false })
+    expect(priced.summaries.get("wallet")).toMatchObject({ unpriced_asset_count: 0, unknown_cost_count: 1 })
+    mocks.admin.mockReturnValue(client)
+    mocks.profile.mockResolvedValue({ id: "administrator", role: "admin" })
+    expect(await snapshotInvestmentValuations()).toEqual({ success: true })
+    expect(snapshots).toHaveBeenLastCalledWith([expect.objectContaining({ value_usd: 16, cost_basis_known: false, valuation_complete: true })], { onConflict: "account_id,recorded_at" })
+    data.crypto_prices = []
+    expect(await snapshotInvestmentValuations()).toEqual({ success: true })
+    expect(snapshots).toHaveBeenLastCalledWith([expect.objectContaining({ value_usd: 0, cost_basis_known: false, valuation_complete: false })], { onConflict: "account_id,recorded_at" })
+    expect(fetch).not.toHaveBeenCalled()
+  })
   it("looks up a missing saved quote and uses its actual USD value", async () => {
     expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ currency: "USD", price: 1.01 })
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining("ids=tether"), expect.objectContaining({ signal: expect.any(AbortSignal) }))

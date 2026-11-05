@@ -374,6 +374,8 @@ export interface DualInvestment {
   principal_quantity: number
   principal_cost_basis_ars: number
   principal_cost_basis_usd: number
+  /** False means the numeric buckets are not a complete acquisition cost. */
+  cost_basis_known?: boolean
   strike_price: number
   apy: number // display-only estimate, never authoritative for settlement
   counter_coin_id: string | null
@@ -413,6 +415,7 @@ export interface Asset {
   quantity: number | null
   cost_basis_ars: number
   cost_basis_usd: number
+  cost_basis_known?: boolean
   stated_value_ars: number | null
   stated_value_usd: number | null
   current_unit_price_ars: number | null
@@ -443,6 +446,7 @@ export interface InvestmentMovement {
   counter_quantity_delta: number | null
   cost_basis_removed_ars: number | null
   cost_basis_removed_usd: number | null
+  cost_basis_known?: boolean
   category_id: string | null
   group_id: string | null
   dual_investment_id: string | null
@@ -467,6 +471,7 @@ export interface LiveUnitPrice {
 
 /** An open/closed position enriched with its current value split by currency bucket. */
 export interface AssetView extends Asset {
+  price_unavailable?: boolean
   current_value_ars: number
   current_value_usd: number
   /** Precio unitario vigente, o null si cotiza por valor declarado o no hay precio sincronizado. Cumple `price × quantity === current_value_*`. */
@@ -492,6 +497,9 @@ export interface RealizedBuckets {
 }
 
 export interface InvestmentAccountSummary extends RealizedBuckets {
+  unpriced_asset_count?: number
+  unknown_cost_count?: number
+  unknown_realized_count?: number
   account: Account
   cash_ars: number
   cash_usd: number
@@ -513,6 +521,9 @@ export interface InvestmentOverview {
   assets: AssetView[] // all open positions across accounts, for the grouped list
   dual_investments: DualInvestmentView[] // pending contracts across all accounts, for the grouped list
   total: {
+    unpriced_asset_count?: number
+    unknown_cost_count?: number
+    unknown_realized_count?: number
     cash_ars: number
     cash_usd: number
     cost_ars: number
@@ -530,6 +541,7 @@ export interface InvestmentOverview {
 }
 
 export interface InvestmentHistoryEntry {
+  cost_basis_known?: boolean
   id: string
   kind: "transfer" | "movement"
   type: string
@@ -569,6 +581,8 @@ export interface InvestmentAccountDetail {
 
 /** One day's unified valuation for an account (or summed across accounts for the portfolio view). */
 export interface ValuationSnapshotPoint {
+  cost_basis_known?: boolean
+  valuation_complete?: boolean
   recorded_at: string // YYYY-MM-DD
   value_ars: number
   value_usd: number

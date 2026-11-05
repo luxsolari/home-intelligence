@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.39.0";
+export const APP_VERSION = "0.40.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.40.0",
+    date: "2026-11-04",
+    title: "Tenencias claras, sin inventar costos",
+    description: "Simplificamos el registro de activos y las operaciones de las carteras, con valores y costos que muestran lo que realmente se conoce.",
+    changes: [
+      { type: "new", title: "Activos que ya tenías", description: "Registrá las unidades aunque no sepas cuánto pagaste. Podés dejar el costo como desconocido y completarlo más adelante, sin inventar una ganancia o pérdida." },
+      { type: "improved", title: "Compras más fáciles de cargar", description: "Ingresá la cantidad y revisá Cuánto pagaste, calculado con la cotización disponible. Podés ajustarlo al importe real de la compra." },
+      { type: "fixed", title: "Precios que faltan", description: "Un activo sin cotización ya no aparece como si valiera cero. Los totales indican cuándo son parciales y el historial distingue los valores que todavía no se conocen." },
+      { type: "improved", title: "Operaciones ordenadas", description: "Los pagos, ingresos y movimientos de efectivo se agrupan en un menú. La administración de la cartera queda separada, sin desplazar el resumen al abrir los controles." },
+    ],
+  },
   {
     version: "0.39.0",
     date: "2026-11-04",

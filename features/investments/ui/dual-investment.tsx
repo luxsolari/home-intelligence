@@ -17,6 +17,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   Dialog,
+  useDialogState,
+  type DialogControlProps,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -72,7 +74,7 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
   const valueUsd = toUsd(di.current_value_ars, di.current_value_usd, rate)
   const valueArs = toArs(di.current_value_ars, di.current_value_usd, rate)
   const u = pnl(di.current_value_ars, di.current_value_usd, di.principal_cost_basis_ars, di.principal_cost_basis_usd, rate)
-  const hasCost = Number(di.principal_cost_basis_ars) + Number(di.principal_cost_basis_usd) > 0
+  const hasCost = di.cost_basis_known !== false && Number(di.principal_cost_basis_ars) + Number(di.principal_cost_basis_usd) > 0
   const overdue = di.settlement_date < todayDateOnly()
 
   async function handleCancel() {
@@ -299,7 +301,7 @@ export function DualInvestmentClosedRow({ dualInvestment: di, canMutate, canDele
 }
 
 // Open a contract
-interface DualInvestmentFormProps {
+interface DualInvestmentFormProps extends DialogControlProps {
   accounts: Account[] // active investment portfolios
   assets: AssetView[] // posiciones abiertas (se filtran a cripto con cantidad)
   defaultAccountId?: string
@@ -308,10 +310,10 @@ interface DualInvestmentFormProps {
 
 type CoinResult = { id: string; symbol: string; name: string }
 
-export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger }: DualInvestmentFormProps) {
+export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger, open: controlledOpen, onOpenChange, onCloseAutoFocus }: DualInvestmentFormProps) {
   const router = useRouter()
   const submit = useInvestmentRequest()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useDialogState({ open: controlledOpen, onOpenChange })
   const [loading, setLoading] = useState(false)
 
   const [accountId, setAccountId] = useState(defaultAccountId ?? accounts[0]?.id ?? "")
@@ -399,14 +401,14 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
       setPrincipalQuantity(""); setStrikePrice(""); setApy(""); setSubscribedAt(todayDateOnly()); setSettlementDate(""); setNotes("")
       setCounterCoin(null); setCounterQuery(""); setCounterResults([])
     }} open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      {controlledOpen === undefined && <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm" className="gap-2">
             <Landmark className="h-4 w-4" /> Nueva inversión dual
           </Button>
         )}
-      </DialogTrigger>
-      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
+      </DialogTrigger>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nueva inversión dual</DialogTitle>
           <DialogDescription>Definí el activo, la contraparte, el rendimiento y la fecha de liquidación.</DialogDescription>
