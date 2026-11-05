@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { Button, Input, Label, Textarea, LoadingOverlay } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
@@ -82,6 +83,7 @@ function AccountBalanceHint({
 
 interface TransactionFormProps {
   open: boolean
+  warnOnUnsavedChanges?: boolean
   onOpenChange: (open: boolean) => void
   categories: Category[]
   accounts?: Account[]
@@ -93,9 +95,12 @@ interface TransactionFormProps {
 
 export function TransactionForm(props: TransactionFormProps) {
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog warnOnUnsavedChanges={props.warnOnUnsavedChanges} open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="app-privacy-scope sm:max-w-xl">
-        <TransactionFormFields key={props.transaction?.id ?? "new"} {...props} />
+        {props.transaction?.operation_id ? <>
+          <DialogHeader><DialogTitle>Operación de Activos</DialogTitle><DialogDescription>Esta transferencia incluye comisiones. Revisá todos sus movimientos juntos para conservar los saldos.</DialogDescription></DialogHeader>
+          <Link href="/activos" className="text-sm underline underline-offset-4">Revisar la operación completa en Activos</Link>
+        </> : <TransactionFormFields key={props.transaction?.id ?? "new"} {...props} />}
       </DialogContent>
     </Dialog>
   )

@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
+import { AmountInput } from "@/components/financial/money-inputs"
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
@@ -21,13 +22,14 @@ import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import {
   getInvestmentTransferUserNotes,
+  investmentOperationDeletionDefaults,
   type HistoryCorrectionAction,
   type HistoryCorrectionContext,
   type HistoryCorrectionInput,
   type CorrectedPosition,
   type LinkedHistoryMovement,
 } from "@/features/investments/rules"
-import type { Account, Category, InvestmentHistoryEntry } from "@/lib/types"
+import type { Account, Category, InvestmentFeeTerms, InvestmentMovement, InvestmentHistoryEntry } from "@/lib/types"
 
 type EditablePosition = {
   id: string
@@ -41,6 +43,7 @@ type EditablePosition = {
   statedValueArs: string
   statedValueUsd: string
   status: "open" | "closed"
+  requiresQuantity?: boolean
 }
 
 type EditableLinkedMovement = {
@@ -56,10 +59,41 @@ type EditableLinkedMovement = {
   principalCostBasisArs: string
   principalCostBasisUsd: string
   confirmed: boolean
+  feeSettings?: FeeEditSettings
+}
+
+type FeeEditSettings = { coverage: InvestmentFeeTerms["coverage"]; covered: string; denomination: string }
+type FeeEditValues = { amountArs: string; amountUsd: string; quantityDelta: string; costBasisRemovedArs: string; costBasisRemovedUsd: string }
+const initialFeeSettings = (movement: InvestmentMovement): FeeEditSettings => ({ coverage: movement.fee_terms?.coverage ?? "paid", covered: String(movement.fee_terms?.covered ?? 0), denomination: movement.fee_terms?.denomination ?? (movement.asset_id ? "unidades" : "USD") })
+function editedFeeTerms(movement: InvestmentMovement, value: FeeEditValues, settings: FeeEditSettings): InvestmentFeeTerms {
+  const mode = movement.fee_terms?.mode ?? (movement.asset_id ? "asset" : "cash")
+  const actual = mode === "cash" ? Math.abs(Number(value.amountArs) || 0) + Math.abs(Number(value.amountUsd) || 0) : Math.abs(Number(value.quantityDelta) || 0)
+  const covered = Number(settings.covered) || 0
+  const denomination = mode === "cash" ? Number(value.amountArs) ? "ARS" : Number(value.amountUsd) ? "USD" : settings.denomination : settings.denomination
+  const factor = mode === "cash" ? 100 : 1e8
+  return { coverage: settings.coverage, covered, reported: Math.round((actual + covered) * factor) / factor, denomination, mode }
+}
+function validEditedFee(movement: InvestmentMovement, value: FeeEditValues, settings: FeeEditSettings) {
+  const terms = editedFeeTerms(movement, value, settings)
+  const actual = terms.reported - terms.covered
+  return Number.isFinite(terms.covered) && terms.covered >= 0 && (settings.coverage !== "subsidized" || terms.covered > 0)
+    && (settings.coverage !== "paid" || terms.covered === 0) && (settings.coverage !== "free" || actual === 0)
+}
+function FeeCoverageFields({ movement, value, settings, onChange }: { movement: InvestmentMovement; value: FeeEditValues; settings: FeeEditSettings; onChange: (change: Partial<FeeEditValues> & { feeSettings: FeeEditSettings }) => void }) {
+  const id = useId()
+  const terms = editedFeeTerms(movement, value, settings)
+  return <div className="space-y-2 border p-3">
+    <Label htmlFor={`${id}-coverage`}>Cobro de la comisión</Label><Select value={settings.coverage} onValueChange={(coverage) => onChange({ feeSettings: { ...settings, coverage: coverage as InvestmentFeeTerms["coverage"], covered: coverage === "subsidized" ? settings.covered : "0" }, ...(coverage === "free" ? { amountArs: "0", amountUsd: "0", quantityDelta: movement.asset_id ? "0" : "", costBasisRemovedArs: "0", costBasisRemovedUsd: "0" } : {}) })}><SelectTrigger id={`${id}-coverage`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="paid">A tu cargo</SelectItem><SelectItem value="subsidized">Bonificada o subsidiada</SelectItem><SelectItem value="free">Sin cargo</SelectItem></SelectContent></Select>
+    {terms.mode === "cash" && <><Label htmlFor={`${id}-currency`}>Moneda de la comisión</Label><Select value={terms.denomination === "ARS" ? "ARS" : "USD"} onValueChange={(denomination) => { const actual = Math.abs(Number(value.amountArs) || 0) + Math.abs(Number(value.amountUsd) || 0); onChange({ feeSettings: { ...settings, denomination }, amountArs: denomination === "ARS" ? String(-actual) : "0", amountUsd: denomination === "USD" ? String(-actual) : "0" }) }}><SelectTrigger id={`${id}-currency`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ARS">ARS</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></>}
+    {settings.coverage === "subsidized" && <><Label htmlFor={`${id}-covered`}>Parte cubierta por la plataforma ({terms.denomination})</Label><AmountInput id={`${id}-covered`} value={settings.covered} onChange={(event) => onChange({ feeSettings: { ...settings, covered: event.target.value } })} required /></>}
+    <p className="privacy-sensitive text-xs">Comisión informada: {terms.reported.toLocaleString("es-AR", { maximumFractionDigits: 8 })} {terms.denomination} · A tu cargo: {(terms.reported - terms.covered).toLocaleString("es-AR", { maximumFractionDigits: 8 })}.</p>
+    <p className="text-xs text-muted-foreground">El total informado se calcula con el cargo efectivo de arriba más la parte cubierta. Revisá también los saldos y costos finales.</p>
+    {!validEditedFee(movement, value, settings) && <p className="text-xs text-destructive">Revisá el cargo efectivo y la parte bonificada.</p>}
+  </div>
 }
 
 const LINKED_LABELS: Record<string, string> = {
-  buy: "Compra", sell: "Venta", expense: "Gasto", income: "Ingreso",
+  fee: "Comisión", buy: "Compra", sell: "Venta", expense: "Gasto", income: "Ingreso",
   swap: "Swap", move: "Movimiento entre carteras", dual_lock: "Bloqueo dual",
   dual_settle: "Liquidación dual", opening: "Efectivo inicial", conversion: "Conversión",
 }
@@ -137,21 +171,22 @@ function PositionFields({
   showPrices: boolean
   onChange: (change: Partial<EditablePosition>) => void
 }) {
+  const id = useId()
   return (
-    <div className="space-y-3 border p-3">
+    <div role="group" aria-label={`Posición final de ${position.name}`} className="space-y-3 border p-3">
       <p className="privacy-sensitive text-sm font-medium">{position.name}</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
-          <Label>Cantidad actual corregida</Label>
-          <Input type="number" step="0.00000001" min="0" value={position.quantity} onChange={(event) => onChange({ quantity: event.target.value })} placeholder="Sin cantidad" />
+          <Label htmlFor={`${id}-quantity`}>{"Cantidad actual corregida"}</Label>
+          <Input id={`${id}-quantity`} type="number" step="0.00000001" min="0" value={position.quantity} onChange={(event) => onChange({ quantity: event.target.value })} required={position.requiresQuantity} placeholder={position.requiresQuantity ? "Completá la cantidad final" : "Sin cantidad"} />
         </div>
         <div className="space-y-1">
-          <Label>Costo base ARS corregido</Label>
-          <Input type="number" step="0.01" min="0" value={position.costBasisArs} onChange={(event) => onChange({ costBasisArs: event.target.value })} required />
+          <Label htmlFor={`${id}-cost-ars`}>{"Costo base ARS corregido"}</Label>
+          <Input id={`${id}-cost-ars`} type="number" step="0.01" min="0" value={position.costBasisArs} onChange={(event) => onChange({ costBasisArs: event.target.value })} required />
         </div>
         <div className="space-y-1">
-          <Label>Costo base USD corregido</Label>
-          <Input type="number" step="0.01" min="0" value={position.costBasisUsd} onChange={(event) => onChange({ costBasisUsd: event.target.value })} required />
+          <Label htmlFor={`${id}-cost-usd`}>{"Costo base USD corregido"}</Label>
+          <Input id={`${id}-cost-usd`} type="number" step="0.01" min="0" value={position.costBasisUsd} onChange={(event) => onChange({ costBasisUsd: event.target.value })} required />
         </div>
       </div>
       {showPrices && (
@@ -220,9 +255,10 @@ function LinkedMovementFields({
             <div className="space-y-1"><Label>Costo del principal USD</Label><Input type="number" step="0.01" min="0" value={value.principalCostBasisUsd} onChange={(event) => onChange({ principalCostBasisUsd: event.target.value, confirmed: false })} required /></div>
           </div>
         )}
+        {movement.type === "fee" && <FeeCoverageFields movement={movement} value={value} settings={value.feeSettings ?? initialFeeSettings(movement)} onChange={(change) => onChange({ ...change, confirmed: false })} />}
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" checked={value.confirmed} onChange={(event) => onChange({ confirmed: event.target.checked })} className="mt-0.5" />
-          Revisé esta operación posterior y sus importes corregidos.
+          Revisé este movimiento vinculado y sus importes corregidos.
         </label>
       </div>
     </details>
@@ -244,7 +280,7 @@ function CorrectionEditor({
 }) {
   const isMovement = context.kind === "movement"
   const movement = isMovement ? context.movement : null
-  const transaction = context.kind === "transfer" ? context.transaction : null
+  const transaction = context.kind === "transfer" ? context.transaction : context.operationTransfer ?? null
   const [busy, setBusy] = useState(false)
   const [reconciled, setReconciled] = useState(false)
   const [date, setDate] = useState(movement?.movement_date ?? transaction?.transaction_date ?? "")
@@ -255,12 +291,20 @@ function CorrectionEditor({
   const [counterQuantityDelta, setCounterQuantityDelta] = useState(nullableText(movement?.counter_quantity_delta ?? null))
   const [costBasisRemovedArs, setCostBasisRemovedArs] = useState(nullableText(movement?.cost_basis_removed_ars ?? null))
   const [costBasisRemovedUsd, setCostBasisRemovedUsd] = useState(nullableText(movement?.cost_basis_removed_usd ?? null))
+  const [feeSettings, setFeeSettings] = useState<FeeEditSettings>(() => movement ? initialFeeSettings(movement) : { coverage: "paid", covered: "0", denomination: "USD" })
   const [categoryId, setCategoryId] = useState(movement?.category_id ?? "")
   const [moveFrom, setMoveFrom] = useState(moveQuantity(context, "from"))
   const [moveTo, setMoveTo] = useState(moveQuantity(context, "to"))
-  const [positions, setPositions] = useState<EditablePosition[]>(isMovement ? context.positions.map((_, index) =>
-    editablePosition(context, index, context.linkedMovements.length > 0 ? "edit" : action),
-  ) : [])
+  const compoundDeletion = action === "delete" && isMovement && Boolean(context.movement.operation_id)
+  const inverseDefaults = compoundDeletion ? investmentOperationDeletionDefaults(context) : null
+  const manualDeletion = compoundDeletion && inverseDefaults === null
+  const [positions, setPositions] = useState<EditablePosition[]>(() => isMovement ? context.positions.map((position, index) => {
+    if (!compoundDeletion) return editablePosition(context, index, context.linkedMovements.length > 0 ? "edit" : action)
+    const inverse = inverseDefaults?.find((value) => value.id === position.id)
+    return { ...editablePosition(context, index, "edit"), quantity: inverse ? nullableText(inverse.quantity) : "",
+      costBasisArs: inverse ? String(inverse.costBasisArs) : "", costBasisUsd: inverse ? String(inverse.costBasisUsd) : "",
+      status: inverse?.status ?? position.status, requiresQuantity: !inverse && position.quantity != null }
+  }) : [])
   const [later, setLater] = useState<EditableLinkedMovement[]>(isMovement ? context.linkedMovements.map(({ movement: row, contract: linkedContract }) => ({
     id: row.id,
     expectedUpdatedAt: row.updated_at,
@@ -274,6 +318,7 @@ function CorrectionEditor({
     principalCostBasisArs: linkedContract ? String(Number(linkedContract.principal_cost_basis_ars)) : "",
     principalCostBasisUsd: linkedContract ? String(Number(linkedContract.principal_cost_basis_usd)) : "",
     confirmed: false,
+    feeSettings: row.type === "fee" ? initialFeeSettings(row) : undefined,
   })) : [])
   const [principalCostBasisArs, setPrincipalCostBasisArs] = useState(String(context.kind === "movement" ? context.contract?.principal_cost_basis_ars ?? 0 : 0))
   const [principalCostBasisUsd, setPrincipalCostBasisUsd] = useState(String(context.kind === "movement" ? context.contract?.principal_cost_basis_usd ?? 0 : 0))
@@ -281,6 +326,7 @@ function CorrectionEditor({
   const [apy, setApy] = useState(String(context.kind === "movement" ? context.contract?.apy ?? 0 : 0))
   const [exercised, setExercised] = useState(context.kind === "movement" ? context.contract?.exercised ?? false : false)
   const [transferAmount, setTransferAmount] = useState(String(Math.abs(Number(transaction?.amount_ars || transaction?.amount_usd_oficial || 0))))
+  const [transferNotes, setTransferNotes] = useState(getInvestmentTransferUserNotes(transaction?.notes ?? null))
   const [transferCurrency, setTransferCurrency] = useState<"ARS" | "USD">(Number(transaction?.amount_usd_oficial ?? 0) !== 0 ? "USD" : "ARS")
 
   const linked = positions.length > 0
@@ -294,7 +340,10 @@ function CorrectionEditor({
         ? "Eliminá primero el ciclo dual posterior y después esta liquidación."
         : null
     : null
-  const canSubmit = context.mode !== "block" && !deleteDependency && later.every((row) => row.confirmed)
+  const feeValues = { amountArs, amountUsd, quantityDelta, costBasisRemovedArs, costBasisRemovedUsd }
+  const mainFeeValid = movement?.type !== "fee" || validEditedFee(movement, feeValues, feeSettings)
+  const linkedFeesValid = context.kind !== "movement" || context.linkedMovements.every((linked, index) => linked.movement.type !== "fee" || validEditedFee(linked.movement, later[index], later[index].feeSettings ?? initialFeeSettings(linked.movement)))
+  const canSubmit = context.mode !== "block" && !deleteDependency && mainFeeValid && linkedFeesValid && later.every((row) => row.confirmed) && (!manualDeletion || positions.every((position) => position.costBasisArs.trim() && position.costBasisUsd.trim() && (context.kind !== "movement" || context.positions.find((value) => value.id === position.id)?.quantity == null || position.quantity.trim())))
 
   function updatePosition(index: number, change: Partial<EditablePosition>) {
     setPositions((previous) => previous.map((position, at) => at === index ? { ...position, ...change } : position))
@@ -330,6 +379,7 @@ function CorrectionEditor({
         id: context.movement.id,
         expectedUpdatedAt: context.movement.updated_at,
         confirmedPositions: reconciled,
+        transfer: context.operationTransfer ? { id: context.operationTransfer.id, expectedUpdatedAt: context.operationTransfer.updated_at, amount: Number(transferAmount), currency: transferCurrency, notes: transferNotes.trim() || null } : undefined,
         movement: {
           amountArs: Number(amountArs),
           amountUsd: Number(amountUsd),
@@ -338,6 +388,7 @@ function CorrectionEditor({
           costBasisRemovedArs: parseOptionalNumber(costBasisRemovedArs),
           costBasisRemovedUsd: parseOptionalNumber(costBasisRemovedUsd),
           categoryId: categoryId || null,
+          feeTerms: context.movement.type === "fee" ? editedFeeTerms(context.movement, feeValues, feeSettings) : undefined,
           date,
           notes: notes.trim() || null,
         },
@@ -347,7 +398,7 @@ function CorrectionEditor({
           expectedPairedUpdatedAt: context.pairedMovement.updated_at,
         } : null,
         positions: correctedPositions(),
-        linkedMovements: later.map((row) => ({
+        linkedMovements: later.map((row, index) => ({
           id: row.id,
           expectedUpdatedAt: row.expectedUpdatedAt,
           amountArs: Number(row.amountArs),
@@ -360,6 +411,7 @@ function CorrectionEditor({
           principalCostBasisArs: parseOptionalNumber(row.principalCostBasisArs),
           principalCostBasisUsd: parseOptionalNumber(row.principalCostBasisUsd),
           confirmed: true,
+          feeTerms: context.linkedMovements[index].movement.type === "fee" ? editedFeeTerms(context.linkedMovements[index].movement, row, row.feeSettings ?? initialFeeSettings(context.linkedMovements[index].movement)) : undefined,
         })),
         contract: context.contract ? {
           expectedUpdatedAt: context.contract.updated_at,
@@ -403,10 +455,11 @@ function CorrectionEditor({
   return (
     <form onSubmit={submit} className="min-w-0 space-y-4">
       {context.mode === "block" && <p className="text-sm text-destructive">No tenés permiso para corregir esta operación.</p>}
+      {compoundDeletion && <p className="border p-3 text-xs">{manualDeletion ? "Hay actividad posterior o faltan valores históricos para reconstruir la posición. Completá las cantidades y costos finales antes de confirmar; no usamos los saldos actuales como valores predeterminados." : "Se calcularon las cantidades y costos previos a la operación completa, incluidas sus comisiones y su cashback. Revisalos antes de confirmar."}</p>}
       {deleteDependency && <p className="border border-destructive p-3 text-sm text-destructive">{deleteDependency}</p>}
       {action === "delete" && (
         <p className="border border-destructive p-3 text-sm text-foreground">
-          Se quitará {movement?.type === "move" ? "el par de movimientos entre carteras" : "esta operación"} del historial. Revisá los saldos y posiciones afectados antes de confirmar.
+          Se quitará {movement?.operation_id ? "la operación completa, incluidas sus comisiones y su cashback" : movement?.type === "move" ? "el par de movimientos entre carteras" : "esta operación"} del historial. Revisá los saldos y posiciones afectados antes de confirmar.
         </p>
       )}
       {transaction && action === "edit" && (
@@ -414,21 +467,23 @@ function CorrectionEditor({
       )}
       {action === "edit" && transaction && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label>Monto</Label><Input type="number" step="0.01" min="0.01" value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} required /></div>
+          <div className="space-y-1"><Label>Monto transferido, sin comisiones</Label><Input type="number" step="0.01" min="0.01" value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} required /></div>
           <div className="space-y-1"><Label>Moneda</Label><Select value={transferCurrency} onValueChange={(value) => setTransferCurrency(value as "ARS" | "USD")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ARS">ARS</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></div>
         </div>
       )}
+      {action === "edit" && context.kind === "movement" && context.operationTransfer && <div className="space-y-1"><Label>Notas de la transferencia</Label><Textarea value={transferNotes} onChange={(event) => setTransferNotes(event.target.value)} maxLength={2000} /></div>}
       {action === "edit" && movement && (
         <>
           {!["move", "swap", "valuation", "dual_lock", "dual_settle"].includes(movement.type) && (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">Cambio de efectivo: negativo cuando sale de la cartera, positivo cuando entra.</p>
+              <p className="text-xs text-muted-foreground">{movement.asset_id ? "Valor registrado de las unidades. No modifica el efectivo de la cartera." : "Cambio de efectivo: negativo cuando sale de la cartera, positivo cuando entra."}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1"><Label>Cambio ARS</Label><Input type="number" step="0.01" value={amountArs} onChange={(event) => setAmountArs(event.target.value)} required /></div>
                 <div className="space-y-1"><Label>Cambio USD</Label><Input type="number" step="0.01" value={amountUsd} onChange={(event) => setAmountUsd(event.target.value)} required /></div>
               </div>
             </div>
           )}
+          {movement.type === "fee" && <FeeCoverageFields movement={movement} value={feeValues} settings={feeSettings} onChange={(change) => { setFeeSettings(change.feeSettings); if (change.amountArs != null) setAmountArs(change.amountArs); if (change.amountUsd != null) setAmountUsd(change.amountUsd); if (change.quantityDelta != null) setQuantityDelta(change.quantityDelta); if (change.costBasisRemovedArs != null) setCostBasisRemovedArs(change.costBasisRemovedArs); if (change.costBasisRemovedUsd != null) setCostBasisRemovedUsd(change.costBasisRemovedUsd) }} />}
           {movement.type === "move" ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><Label>Cantidad que sale</Label><Input type="number" step="0.00000001" min="0.00000001" value={moveFrom} onChange={(event) => setMoveFrom(event.target.value)} required /></div>
@@ -440,14 +495,14 @@ function CorrectionEditor({
           {movement.type === "swap" && (
             <div className="space-y-1"><Label>Cantidad recibida en el activo destino</Label><Input type="number" step="0.00000001" min="0.00000001" value={counterQuantityDelta} onChange={(event) => setCounterQuantityDelta(event.target.value)} required /></div>
           )}
-          {(movement.type === "sell" || (movement.type === "expense" && movement.asset_id)) && (
+          {(movement.type === "sell" || ((movement.type === "expense" || movement.type === "fee") && movement.asset_id)) && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><Label>Costo base retirado ARS</Label><Input type="number" step="0.01" min="0" value={costBasisRemovedArs} onChange={(event) => setCostBasisRemovedArs(event.target.value)} /></div>
               <div className="space-y-1"><Label>Costo base retirado USD</Label><Input type="number" step="0.01" min="0" value={costBasisRemovedUsd} onChange={(event) => setCostBasisRemovedUsd(event.target.value)} /></div>
             </div>
           )}
           {(movement.type === "expense" || movement.type === "income") && (
-            <div className="space-y-1"><Label>Categoría</Label><Select value={categoryId} onValueChange={setCategoryId}><SelectTrigger><SelectValue placeholder="Elegí una categoría" /></SelectTrigger><SelectContent>{categories.filter((category) => category.type === movement.type).map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Categoría</Label><Select value={movement.operation_component === "cashback" ? categoryId || "none" : categoryId} onValueChange={(value) => setCategoryId(value === "none" ? "" : value)}><SelectTrigger><SelectValue placeholder="Elegí una categoría" /></SelectTrigger><SelectContent>{movement.operation_component === "cashback" && <SelectItem value="none">Sin categoría</SelectItem>}{categories.filter((category) => category.type === movement.type).map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent></Select></div>
           )}
           {context.kind === "movement" && isDual && context.contract && (
             <div className="space-y-3 border p-3">
@@ -475,7 +530,7 @@ function CorrectionEditor({
       )}
       {context.kind === "movement" && context.linkedMovements.length > 0 && (
         <div className="space-y-3 border-t pt-4">
-          <p className="text-sm font-medium">Operaciones posteriores vinculadas ({context.linkedMovements.length})</p>
+          <p className="text-sm font-medium">Movimientos vinculados ({context.linkedMovements.length})</p>
           <p className="text-xs text-muted-foreground">Esta corrección también puede cambiar el costo y las cantidades que usaron operaciones posteriores. Revisá cada una; todas se guardarán junto con la operación elegida.</p>
           {context.linkedMovements.map((linkedMovement, index) => (
             <LinkedMovementFields
@@ -557,6 +612,7 @@ export function HistoryCorrectionDialog({
     const category = selectedCategories.find((item) => item.id === transaction.category_id)
     return (
       <TransactionForm
+        warnOnUnsavedChanges
         open={open}
         onOpenChange={onOpenChange}
         transaction={{ ...transaction, category: category ? { id: category.id, name: category.name } : null }}
@@ -568,7 +624,7 @@ export function HistoryCorrectionDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => {
+    <Dialog warnOnUnsavedChanges open={open} onOpenChange={(nextOpen) => {
       if (!nextOpen) { setContext(null); setError(null) }
       onOpenChange(nextOpen)
     }}>

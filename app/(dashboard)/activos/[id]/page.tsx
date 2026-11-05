@@ -1,3 +1,4 @@
+import { InvestmentRequestProvider } from "@/features/investments/ui/operation-request"
 import Link from "next/link"
 import { Header } from "@/components/layout/navigation"
 import { Card } from "@/components/ui/display"
@@ -57,7 +58,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
   )
 
   return (
-    <div className="flex flex-col">
+    <InvestmentRequestProvider key={profile?.id} actorId={profile?.id ?? null}><div className="flex flex-col">
       <Header title={detailResult.data.summary.account.name} subtitle="Detalle de cartera de inversión">
         <Button asChild variant="ghost" size="sm" className="gap-2">
           <Link href="/activos"><ArrowLeft className="h-4 w-4" /> Activos</Link>
@@ -78,6 +79,6 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           transferCategories={transferCategories.filter((category) => category.type === "transfer")}
         />
       </div>
-    </div>
+    </div></InvestmentRequestProvider>
   )
 }

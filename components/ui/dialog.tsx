@@ -8,10 +8,76 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { buttonVariants, PendingIndicator } from "@/components/ui/form-basics"
 
+const DraftContext = React.createContext<(() => void) | null>(null)
+
 function Dialog({
+  warnOnUnsavedChanges = false,
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  onDiscard,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { warnOnUnsavedChanges?: boolean; onDiscard?: () => void }) {
+  const [localOpen, setLocalOpen] = React.useState(defaultOpen)
+  const [dirty, setDirty] = React.useState(false)
+  const [discardOpen, setDiscardOpen] = React.useState(false)
+  const bypass = React.useRef(false)
+  const open = controlledOpen ?? localOpen
+  if (!open && dirty) setDirty(false)
+  if (!open && discardOpen) setDiscardOpen(false)
+  const guarded = warnOnUnsavedChanges && open && dirty
+
+  React.useEffect(() => {
+    if (!guarded) return
+    const message = "Tenés cambios sin guardar. ¿Querés salir y descartarlos?"
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (bypass.current) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    const click = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.download || anchor.target && anchor.target !== "_self") return
+      if (anchor.href === window.location.href || anchor.hash && anchor.pathname === window.location.pathname && anchor.search === window.location.search) return
+      if (!window.confirm(message)) { event.preventDefault(); event.stopImmediatePropagation() }
+      else bypass.current = true
+    }
+    // Traversals do not pass through link click handlers. Older browsers retain
+    // link/reload protection without modifying Next's history state.
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation
+    const navigate = (event: Event) => {
+      const navigationEvent = event as Event & { navigationType?: string }
+      if (navigationEvent.navigationType !== "traverse" || !event.cancelable || bypass.current) return
+      if (!window.confirm(message)) event.preventDefault()
+      else bypass.current = true
+    }
+    window.addEventListener("beforeunload", beforeUnload)
+    document.addEventListener("click", click, true)
+    navigation?.addEventListener("navigate", navigate)
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload)
+      document.removeEventListener("click", click, true)
+      navigation?.removeEventListener("navigate", navigate)
+      bypass.current = false
+    }
+  }, [guarded])
+
+  function changeOpen(next: boolean) {
+    if (!next && guarded) { setDiscardOpen(true); return }
+    setLocalOpen(next)
+    onOpenChange?.(next)
+  }
+
+  return <DraftContext.Provider value={warnOnUnsavedChanges ? () => setDirty(true) : null}>
+    <DialogPrimitive.Root data-slot="dialog" {...props} open={open} onOpenChange={changeOpen} />
+    {discardOpen && <AlertDialog open onOpenChange={setDiscardOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>¿Descartar los cambios?</AlertDialogTitle><AlertDialogDescription>Se descartan los cambios que todavía no enviaste. Salir no cancela una operación que ya enviaste.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>Seguir editando</AlertDialogCancel><AlertDialogAction onClick={() => { onDiscard?.(); setDirty(false); setLocalOpen(false); onOpenChange?.(false) }}>Descartar cambios</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>}
+  </DraftContext.Provider>
 }
 
 function DialogTrigger({
@@ -52,12 +118,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onChangeCapture,
+  onInputCapture,
+  onClickCapture,
   overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   overlayClassName?: string
 }) {
+  const markDirty = React.useContext(DraftContext)
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
@@ -68,6 +138,13 @@ function DialogContent({
           className,
         )}
         {...props}
+        onChangeCapture={(event) => { markDirty?.(); onChangeCapture?.(event) }}
+        onInputCapture={(event) => { markDirty?.(); onInputCapture?.(event) }}
+        onClickCapture={(event) => {
+          const target = event.target instanceof Element ? event.target.closest("button, [role=option], [role=checkbox]") : null
+          if (target && target.getAttribute("role") !== "combobox" && !target.closest('[data-slot="dialog-close"]') && target.closest("form") && !(target instanceof HTMLButtonElement && target.type === "submit")) markDirty?.()
+          onClickCapture?.(event)
+        }}
       >
         {children}
         {showCloseButton && (

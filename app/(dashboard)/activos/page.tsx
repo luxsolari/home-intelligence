@@ -1,3 +1,4 @@
+import { InvestmentRequestProvider } from "@/features/investments/ui/operation-request"
 import { Header } from "@/components/layout/navigation"
 import { Card } from "@/components/ui/display"
 import { AlertCircle } from "lucide-react"
@@ -55,12 +56,12 @@ export default async function ActivosPage() {
   )
 
   return (
-    <div className="flex flex-col">
+    <InvestmentRequestProvider key={profile?.id} actorId={profile?.id ?? null}><div className="flex flex-col">
       <Header title="Activos" subtitle="Carteras de inversión y patrimonio">
         {!isViewer && (
           <div className="flex gap-2">
             <CarteraForm />
-            <AssetForm accounts={investmentAccounts} investmentCashByAccount={investmentCashByAccount} />
+            <AssetForm assets={overviewResult.data.assets} accounts={investmentAccounts} investmentCashByAccount={investmentCashByAccount} rates={overviewResult.data.rates} />
           </div>
         )}
       </Header>
@@ -78,6 +79,6 @@ export default async function ActivosPage() {
           incomeCategories={incomeCategories}
         />
       </div>
-    </div>
+    </div></InvestmentRequestProvider>
   )
 }

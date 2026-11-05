@@ -1,5 +1,7 @@
 "use client"
 
+import { useInvestmentRequest } from "./operation-request"
+
 import { useMemo, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Ban, CheckCircle2, Landmark, Loader2, MoreHorizontal, Pencil, RefreshCw, Search, Trash2 } from "lucide-react"
@@ -31,14 +33,9 @@ import {
 } from "@/components/ui/floating"
 import { Button, Input, Label, Textarea } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@/components/ui/selections"
-import {
-  cancelDualInvestment,
-  createDualInvestment,
-  deleteDualInvestment,
-  settleDualInvestment,
-  updateDualInvestment,
-} from "@/features/investments/actions/positions"
+import { deleteDualInvestment, updateDualInvestment } from "@/features/investments/actions/positions"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
+import { OperationPreview, TrackedCryptoSelect } from "./operation-preview"
 import { toast } from "@/lib/toast"
 import type { Account, AssetView, DualInvestment, DualInvestmentDirection, DualInvestmentView } from "@/lib/types"
 import { fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toArs, toUsd, todayDateOnly } from "./constants"
@@ -62,6 +59,7 @@ interface DualInvestmentCardProps {
 
 export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, canMutate, rate }: DualInvestmentCardProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [settleOpen, setSettleOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -80,7 +78,7 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
   async function handleCancel() {
     setBusy(true)
     try {
-      const result = await cancelDualInvestment(di.id)
+      const result = await submit("cancelDualInvestment", di.id)
       if (!result.success) { toast({ title: "Error", description: result.error, variant: "destructive" }); return }
       router.refresh()
       toast({ title: "Inversión dual cancelada" })
@@ -148,7 +146,9 @@ export function DualInvestmentCard({ dualInvestment: di, heldAssets, isViewer, c
 
       <DualInvestmentSettleDialog dualInvestment={di} heldAssets={heldAssets} open={settleOpen} onOpenChange={setSettleOpen} />
 
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <Dialog warnOnUnsavedChanges onDiscard={() => {
+        setEditStrike(String(di.strike_price)); setEditApy(String(di.apy)); setEditSettlementDate(di.settlement_date); setEditNotes(di.notes ?? "")
+      }} open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle className="font-display">Editar inversión dual</DialogTitle></DialogHeader>
           <form onSubmit={handleEdit} className="space-y-4">
@@ -310,6 +310,7 @@ type CoinResult = { id: string; symbol: string; name: string }
 
 export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger }: DualInvestmentFormProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -364,7 +365,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
     }
     setLoading(true)
     try {
-      const result = await createDualInvestment({
+      const result = await submit("createDualInvestment", {
         accountId,
         sourceAssetId,
         direction,
@@ -379,6 +380,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
         notes: notes.trim() || null,
       })
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
@@ -392,7 +394,11 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setAccountId(defaultAccountId ?? accounts[0]?.id ?? ""); setSourceAssetId(""); setDirection("sell_high")
+      setPrincipalQuantity(""); setStrikePrice(""); setApy(""); setSubscribedAt(todayDateOnly()); setSettlementDate(""); setNotes("")
+      setCounterCoin(null); setCounterQuery(""); setCounterResults([])
+    }} open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm" className="gap-2">
@@ -400,7 +406,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Nueva inversión dual</DialogTitle>
           <DialogDescription>Definí el activo, la contraparte, el rendimiento y la fecha de liquidación.</DialogDescription>
@@ -476,6 +482,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
 
           <div className="space-y-2 border p-3">
             <Label className="text-xs">Contraparte si se ejecuta (opcional)</Label>
+            <TrackedCryptoSelect enabled={open} selected={counterCoin?.id} onSelect={setCounterCoin} />
             <div className="flex gap-2">
               <Input
                 value={counterQuery}
@@ -521,6 +528,7 @@ export function DualInvestmentForm({ accounts, assets, defaultAccountId, trigger
             <Textarea id="dual-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
           </div>
 
+          {sourceAsset && <OperationPreview quantity={available} delta={-principalNum} ticker={sourceAsset.ticker} />}
           <DialogFooter>
             <Button pending={loading} type="submit" disabled={loading || !sourceAsset || overAvailable} className="gap-2">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -556,6 +564,7 @@ function nextCyclePairLabel(dualInvestment: DualInvestmentView, exercised: boole
 
 export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, onOpenChange }: DualInvestmentSettleDialogProps) {
   const router = useRouter()
+  const submit = useInvestmentRequest()
   const [busy, setBusy] = useState(false)
 
   const [exercised, setExercised] = useState(false)
@@ -599,7 +608,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
     }
     setBusy(true)
     try {
-      const result = await settleDualInvestment({
+      const result = await submit("settleDualInvestment", {
         dualInvestmentId: dualInvestment.id,
         exercised,
         settledQuantity: Number.parseFloat(settledQuantity) || 0,
@@ -619,6 +628,7 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
           : null,
       })
       if (!result.success) {
+        if (result.conflict) router.refresh()
         toast({ title: "Error", description: result.error, variant: "destructive" })
         return
       }
@@ -631,8 +641,12 @@ export function DualInvestmentSettleDialog({ dualInvestment, heldAssets, open, o
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+    <Dialog warnOnUnsavedChanges onDiscard={() => {
+      setExercised(false); setSettledQuantity(""); setSettledAssetMode("existing"); setSettledAssetId(dualInvestment.source_asset_id)
+      setNewAssetName(""); setNewCoin(null); setNewQuery(""); setNewResults([]); setSettledAt(todayDateOnly()); setNotes("")
+      setAutoCompound(false); setNextStrike(""); setNextApy(""); setNextSettlementDate("")
+    }} open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="app-privacy-scope max-h-[90vh] sm:max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Liquidar inversión dual</DialogTitle>
           <DialogDescription>Registrá el resultado y, si corresponde, configurá el próximo ciclo.</DialogDescription>

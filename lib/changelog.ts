@@ -12,11 +12,62 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.38.2";
+export const APP_VERSION = "0.39.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.39.0",
+    date: "2026-11-04",
+    title: "Activos más simples y operaciones completas",
+    description:
+      "Mejoramos los cálculos, los saldos y el seguimiento de tus inversiones, con comisiones, cashback y guardados sin duplicados.",
+    changes: [
+      {
+        type: "new",
+        title: "Comisiones y cashback",
+        description:
+          "Sumá las comisiones de cada operación, incluso en retiros y transferencias, y el cashback ya acreditado. Podés indicar cargos bonificados o sin costo.",
+      },
+      {
+        type: "improved",
+        title: "Importes y cantidades conectados",
+        description:
+          "Ingresá el monto o las unidades y revisá el cálculo con la cotización guardada. Para operaciones pasadas podés cargar los valores reales.",
+      },
+      {
+        type: "improved",
+        title: "Saldos antes de confirmar",
+        description:
+          "Revisá cómo cambian el efectivo, las unidades y el costo registrado antes de guardar cada operación.",
+      },
+      {
+        type: "improved",
+        title: "Historial con contexto",
+        description:
+          "Buscá y filtrá movimientos, consultá sus cargos y corregí una operación completa junto con sus movimientos vinculados.",
+      },
+      {
+        type: "fixed",
+        title: "Seguimiento de criptomonedas",
+        description:
+          "Las criptos que agregás desde los formularios quedan guardadas. Una configuración abierta no sobrescribe cambios posteriores.",
+      },
+      {
+        type: "fixed",
+        title: "Guardados sin duplicados",
+        description:
+          "Si se pierde la confirmación, podés verificar o cancelar el guardado pendiente desde la misma pestaña. Reintentar conserva los valores enviados y evita registrar la operación otra vez.",
+      },
+      {
+        type: "fixed",
+        title: "Tenencias y costos consistentes",
+        description:
+          "Los guardados simultáneos respetan los saldos disponibles. Al eliminar compras o gastos con comisiones o cashback, revisás las cantidades y los costos finales de toda la operación.",
+      },
+    ],
+  },
   {
     version: "0.38.2",
     date: "2026-10-24",

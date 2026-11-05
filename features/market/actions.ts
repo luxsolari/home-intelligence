@@ -1,13 +1,37 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { getHouseholdTimezone, getSettingsMap, upsertSetting } from "@/features/settings/actions"
+import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDateOnlyInTZ } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 import type { CryptoPrice, ExchangeRate } from "@/lib/types"
-import { COIN_META, toFallbackName, toFallbackSymbol } from "./crypto"
+import { COIN_META, DEFAULT_TRACKED_CRYPTOS, toFallbackName, toFallbackSymbol } from "./crypto"
 import { getCurrentProfile } from "@/features/people/profiles"
+
+async function readCryptoTrackingSettings(userId: string): Promise<Record<string, string>> {
+  const supabase = await createClient()
+  const keys = ["tracked_cryptos", "custom_cryptos"]
+  const [global, personal] = await Promise.all([
+    supabase.from("settings").select("key, value").in("key", keys),
+    supabase.from("user_settings").select("key, value").eq("user_id", userId).in("key", keys),
+  ])
+  if (global.error) throw global.error
+  if (personal.error) throw personal.error
+  const result: Record<string, string> = {}
+  for (const row of [...(global.data ?? []), ...(personal.data ?? [])]) {
+    if (row.value != null) result[row.key] = row.value
+    else delete result[row.key]
+  }
+  return result
+}
+
+/** A failed read must not turn a saved personal watchlist into defaults. */
+export async function getCryptoTrackingSettings(): Promise<Record<string, string>> {
+  const profile = await getCurrentProfile()
+  if (!profile || profile.deleted_at) throw new Error("No autenticado")
+  return readCryptoTrackingSettings(profile.id)
+}
 
 export async function getLatestExchangeRates(): Promise<{ success: boolean; data: ExchangeRate[]; error?: string }> {
   try {
@@ -116,16 +140,15 @@ export async function getExchangeRateHistory(
 export async function getTrackedCryptoOptions(): Promise<{
   success: boolean
   data: CryptoPrice[]
+  snapshot?: { tracked_cryptos: string | null; custom_cryptos: string | null }
   error?: string
 }> {
   try {
     const supabase = await createClient()
 
-    // Use getSettingsMap() so user_settings overrides are applied correctly
-    const settingsMap = await getSettingsMap()
+    const settingsMap = await getCryptoTrackingSettings()
 
-    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
-    const trackedIds = (settingsMap.tracked_cryptos || defaultCoins)
+    const trackedIds = (settingsMap.tracked_cryptos ?? DEFAULT_TRACKED_CRYPTOS)
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
@@ -156,15 +179,12 @@ export async function getTrackedCryptoOptions(): Promise<{
       .order("created_at", { ascending: false })
 
     const priceByCoinId = new Map<string, CryptoPrice>()
-    const priceBySymbol = new Map<string, CryptoPrice>()
     for (const row of (priceRows ?? []) as CryptoPrice[]) {
       if (row.coin_id && !priceByCoinId.has(row.coin_id)) priceByCoinId.set(row.coin_id, row)
-      const sym = row.symbol.toUpperCase()
-      if (!priceBySymbol.has(sym)) priceBySymbol.set(sym, row)
     }
 
     const result: CryptoPrice[] = []
-    const seenSymbols = new Set<string>()
+    const seenCoins = new Set<string>()
     const now = new Date().toISOString()
 
     for (const coinId of trackedIds) {
@@ -173,10 +193,10 @@ export async function getTrackedCryptoOptions(): Promise<{
         name: toFallbackName(coinId),
       }
       const symbol = meta.symbol.toUpperCase()
-      if (seenSymbols.has(symbol)) continue
-      seenSymbols.add(symbol)
+      if (seenCoins.has(coinId)) continue
+      seenCoins.add(coinId)
 
-      const existing = priceByCoinId.get(coinId) || priceBySymbol.get(symbol)
+      const existing = priceByCoinId.get(coinId)
       if (existing) {
         // Always use the canonical symbol/name from settings metadata
         result.push({ ...existing, symbol, name: meta.name })
@@ -204,6 +224,7 @@ export async function getTrackedCryptoOptions(): Promise<{
     return {
       success: true,
       data: result.sort((a, b) => a.symbol.localeCompare(b.symbol)),
+      snapshot: { tracked_cryptos: settingsMap.tracked_cryptos ?? null, custom_cryptos: settingsMap.custom_cryptos ?? null },
     }
   } catch (error: unknown) {
     logServerError("Exception fetching tracked crypto options:", error)
@@ -277,35 +298,23 @@ export async function addCryptoToTracked(
   name: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const settingsMap = await getSettingsMap()
-    const defaultCoins = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
-    const current = (settingsMap.tracked_cryptos || defaultCoins)
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-
-    if (current.includes(coinId)) return { success: true }
-
-    const newTracked = [...current, coinId].join(",")
-
-    let customCryptos: Array<{ id: string; symbol: string; name: string }> = []
-    try {
-      customCryptos = JSON.parse(settingsMap.custom_cryptos || "[]")
-    } catch { /* ignore */ }
-
-    const isBuiltIn = !!COIN_META[coinId]
-    if (!isBuiltIn && !customCryptos.some((c) => c.id === coinId)) {
-      customCryptos = [...customCryptos, { id: coinId, symbol: symbol.toUpperCase(), name }]
+    const profile = await getCurrentProfile()
+    if (!profile || profile.deleted_at) return { success: false, error: "No autenticado" }
+    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    coinId = coinId.trim()
+    symbol = symbol.trim().toUpperCase()
+    name = name.trim()
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(coinId) || !symbol || symbol.length > 30 || !name || name.length > 120) {
+      return { success: false, error: "Datos de cripto inválidos" }
     }
-
-    const [r1, r2] = await Promise.all([
-      upsertSetting("tracked_cryptos", newTracked),
-      upsertSetting("custom_cryptos", JSON.stringify(customCryptos)),
-    ])
-    if (!r1.success) return { success: false, error: r1.error }
-    if (!r2.success) return { success: false, error: r2.error }
+    const supabase = await createClient()
+    const canonical = COIN_META[coinId]
+    const { error } = await supabase.rpc("add_tracked_crypto", { p_coin_id: coinId, p_symbol: canonical?.symbol ?? symbol, p_name: canonical?.name ?? name })
+    if (error) return { success: false, error: error.message }
 
     revalidatePath("/cotizaciones")
+    revalidatePath("/activos")
+    revalidatePath("/transacciones")
 
     return { success: true }
   } catch (error: unknown) {

@@ -105,8 +105,8 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
+  const selectableTransactions = transactions.filter((transaction) => !transaction.is_account_opening_balance && !transaction.operation_id)
   const toggleAll = () => {
-    const selectableTransactions = transactions.filter((transaction) => !transaction.is_account_opening_balance)
     if (selectedIds.size === selectableTransactions.length && selectableTransactions.length > 0) {
       setSelectedIds(new Set())
     } else {
@@ -209,7 +209,8 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
             <TableRow>
               <TableHead className="w-8 text-center">
                 <Checkbox
-                  checked={transactions.length > 0 && selectedIds.size === transactions.length}
+                  checked={selectableTransactions.length > 0 && selectedIds.size === selectableTransactions.length}
+                  disabled={selectableTransactions.length === 0}
                   onCheckedChange={toggleAll}
                   aria-label="Seleccionar todas"
                 />
@@ -278,7 +279,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                     <Checkbox 
                       checked={selectedIds.has(transaction.id)} 
                       onCheckedChange={() => toggleOne(transaction.id)}
-                      disabled={transaction.is_account_opening_balance}
+                      disabled={transaction.is_account_opening_balance || Boolean(transaction.operation_id)}
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
@@ -379,6 +380,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          {transaction.operation_id ? <DropdownMenuItem onClick={(event) => { event.stopPropagation(); router.push(transaction.account?.type === "investment" ? `/activos/${transaction.account_id}` : transaction.destination_account?.type === "investment" ? `/activos/${transaction.destination_account_id}` : "/activos") }}>Revisar operación completa en Activos</DropdownMenuItem> : <>
                           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditingTransaction(transaction) }}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Editar
@@ -391,6 +393,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                             <Trash2 className="mr-2 h-4 w-4" />
                             Eliminar
                           </DropdownMenuItem>
+                          </>}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}

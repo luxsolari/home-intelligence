@@ -4,9 +4,11 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getDataScope } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
+import { COIN_META } from "@/features/market/crypto"
 import {
   resolveInvestmentRates,
   computeAccountCash,
+  investmentRealizedContribution,
   isAssetLinkedCardMovement,
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
@@ -23,6 +25,7 @@ import type {
   ExchangeRate,
   InvestmentAccountSummary,
   InvestmentRates,
+  InvestmentMovement,
   LiveUnitPrice,
   MarketPrice,
 } from "@/lib/types"
@@ -41,7 +44,7 @@ type InvestmentClient = Awaited<ReturnType<typeof createClient>>
 async function getInvestmentRates(supabase: InvestmentClient): Promise<InvestmentRates> {
   const { data, error } = await supabase
     .from("exchange_rates")
-    .select("rate_type, buy_rate, sell_rate, recorded_at, created_at")
+    .select("rate_type, buy_rate, sell_rate, source, recorded_at, created_at")
     .order("recorded_at", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -67,13 +70,34 @@ async function getCryptoPriceMaps(client?: InvestmentClient): Promise<CryptoPric
   const bySymbol = new Map<string, CryptoPrice>()
   for (const row of (data ?? []) as CryptoPrice[]) {
     if (!byCoinId.has(row.coin_id)) byCoinId.set(row.coin_id, row)
-    const sym = row.symbol?.toUpperCase()
+    const sym = row.symbol?.trim().toUpperCase()
     if (sym && !bySymbol.has(sym)) bySymbol.set(sym, row)
   }
   return { byCoinId, bySymbol }
 }
 
 type MarketPriceMaps = Map<string, MarketPrice>
+
+export type QuoteAsset = Pick<Asset, "type" | "name" | "ticker" | "coin_id" | "current_unit_price_ars" | "current_unit_price_usd">
+
+async function fetchMissingCryptoQuote(asset: QuoteAsset): Promise<LiveUnitPrice | null> {
+  const coinId = asset.coin_id || Object.entries(COIN_META).find(([, coin]) => coin.symbol === asset.ticker?.trim().toUpperCase())?.[0]
+  if (!coinId) return null
+  try {
+    const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd&include_last_updated_at=true`, {
+      next: { revalidate: 120 },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return null
+    const data = await response.json() as Record<string, { usd?: number; last_updated_at?: number }>
+    const price = data[coinId]?.usd
+    const timestamp = data[coinId]?.last_updated_at
+    const recordedAt = typeof timestamp === "number" && Number.isFinite(timestamp) && timestamp > 0 && timestamp < 8640000000000 ? new Date(timestamp * 1000).toISOString() : null
+    return typeof price === "number" && Number.isFinite(price) && price > 0 ? { currency: "USD", price, source: "coingecko", recordedAt } : null
+  } catch {
+    return null
+  }
+}
 
 
 async function getMarketPriceMaps(client?: InvestmentClient): Promise<MarketPriceMaps> {
@@ -101,14 +125,13 @@ function getCryptoUnitPriceUsd(
   asset: { coin_id: string | null; ticker: string | null },
   prices: CryptoPriceMaps,
 ): number | null {
-  const price =
-    (asset.coin_id ? prices.byCoinId.get(asset.coin_id) : undefined) ??
-    (asset.ticker ? prices.bySymbol.get(asset.ticker.toUpperCase()) : undefined)
+  const price = asset.coin_id ? prices.byCoinId.get(asset.coin_id)
+    : asset.ticker ? prices.bySymbol.get(asset.ticker.trim().toUpperCase()) : undefined
   return price ? Number(price.price_usd) : null
 }
 
 
-function getMarketUnitPriceArs(asset: Asset, marketPrices: MarketPriceMaps): number | null {
+function getMarketUnitPriceArs(asset: QuoteAsset, marketPrices: MarketPriceMaps): number | null {
   // Match FCI by fund name and other listed assets by ticker.
   const symbol = asset.type === "fci" ? asset.name : asset.ticker
   if (!symbol) return null
@@ -124,29 +147,29 @@ function likeLiteral(value: string): string {
 /** Fetch one synced quote; manual prices are resolved by the caller. */
 async function querySyncedUnitPrice(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  asset: Asset,
-): Promise<number | null> {
+  asset: QuoteAsset,
+): Promise<LiveUnitPrice | null> {
   if (asset.type === "crypto") {
     // Separate filters avoid interpolating ticker punctuation into PostgREST's OR syntax.
     if (asset.coin_id) {
       const { data } = await supabase
         .from("crypto_prices")
-        .select("price_usd")
+        .select("price_usd, created_at")
         .eq("coin_id", asset.coin_id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle()
-      if (data) return Number(data.price_usd)
+      if (data) return { currency: "USD", price: Number(data.price_usd), source: "saved_crypto", recordedAt: data.created_at ?? null }
     }
-    if (asset.ticker) {
+    if (!asset.coin_id && asset.ticker) {
       const { data } = await supabase
         .from("crypto_prices")
-        .select("price_usd")
+        .select("price_usd, created_at")
         .ilike("symbol", likeLiteral(asset.ticker))
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle()
-      if (data) return Number(data.price_usd)
+      if (data) return { currency: "USD", price: Number(data.price_usd), source: "saved_crypto", recordedAt: data.created_at ?? null }
     }
     return null
   }
@@ -156,46 +179,50 @@ async function querySyncedUnitPrice(
   if (!symbol?.trim()) return null
   const { data } = await supabase
     .from("market_prices")
-    .select("price_ars")
+    .select("price_ars, created_at")
     .eq("asset_class", asset.type)
     .ilike("symbol", likeLiteral(symbol.trim()))
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()
-  return data ? Number(data.price_ars) : null
+  return data ? { currency: "ARS", price: Number(data.price_ars), source: "saved_market", recordedAt: data.created_at ?? null } : null
 }
 
 /** Query one asset first; use price maps when no valid quote is found.
  * Maps also match symbols stored with surrounding spaces. */
-export async function getAssetUnitPriceDirect(asset: Asset): Promise<LiveUnitPrice | null> {
+export async function getAssetUnitPriceDirect(asset: QuoteAsset): Promise<LiveUnitPrice | null> {
   if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
 
   const supabase = await createClient()
   const synced = await querySyncedUnitPrice(supabase, asset)
   // Invalid synced prices still leave manual-price fallback available.
-  if (synced != null && synced > 0) {
-    return resolveAssetUnitPrice(
-      asset.type,
-      asset.type === "crypto" ? { cryptoPriceUsd: synced } : { marketPriceArs: synced },
-    )
-  }
+  if (synced != null && synced.price > 0 && Number.isFinite(synced.price)) return synced
 
   const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
-  return getAssetUnitPrice(asset, prices, marketPrices)
+  const saved = getAssetUnitPrice(asset, prices, marketPrices)
+  return saved ?? (asset.type === "crypto" ? await fetchMissingCryptoQuote(asset) : null)
 }
 
 
 function getAssetUnitPrice(
-  asset: Asset,
+  asset: QuoteAsset,
   prices: CryptoPriceMaps,
   marketPrices: MarketPriceMaps,
 ): LiveUnitPrice | null {
-  return resolveAssetUnitPrice(asset.type, {
+  const unit = resolveAssetUnitPrice(asset.type, {
     cryptoPriceUsd: getCryptoUnitPriceUsd(asset, prices),
     marketPriceArs: getMarketUnitPriceArs(asset, marketPrices),
     manualUnitPriceUsd: asset.current_unit_price_usd,
     manualUnitPriceArs: asset.current_unit_price_ars,
   })
+  if (!unit) return null
+  const crypto = asset.coin_id ? prices.byCoinId.get(asset.coin_id) : prices.bySymbol.get(asset.ticker?.trim().toUpperCase() ?? "")
+  const market = marketPrices.get(marketPriceKey(asset.type, asset.type === "fci" ? asset.name : asset.ticker ?? ""))
+  return {
+    ...unit,
+    source: asset.type === "crypto" ? "saved_crypto" : market && Number(market.price_ars) > 0 ? "saved_market" : "manual",
+    recordedAt: (asset.type === "crypto" ? crypto?.created_at : market && Number(market.price_ars) > 0 ? market.created_at : null) ?? null,
+  }
 }
 
 
@@ -333,7 +360,7 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
   // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
   const { data: movements, error: movError } = await supabase
     .from("investment_movements")
-    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd")
+    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd, operation_component")
     .in("account_id", accountIds)
   if (movError) return { error: movError.message }
   for (const m of movements ?? []) {
@@ -343,13 +370,11 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
       s.cash_ars += Number(m.amount_ars ?? 0)
       s.cash_usd += Number(m.amount_usd ?? 0)
     }
-    // Asset expenses realize P&L like sales; stored negative amounts become proceeds.
-    if (m.type === "sell" || (m.type === "expense" && m.asset_id != null)) {
-      s.realized_proceeds_ars += Math.abs(Number(m.amount_ars ?? 0))
-      s.realized_proceeds_usd += Math.abs(Number(m.amount_usd ?? 0))
-      s.realized_cost_ars += Number(m.cost_basis_removed_ars ?? 0)
-      s.realized_cost_usd += Number(m.cost_basis_removed_usd ?? 0)
-    }
+    const realized = investmentRealizedContribution(m as InvestmentMovement)
+    s.realized_proceeds_ars += realized.realized_proceeds_ars
+    s.realized_proceeds_usd += realized.realized_proceeds_usd
+    s.realized_cost_ars += realized.realized_cost_ars
+    s.realized_cost_usd += realized.realized_cost_usd
   }
 
   // Transfers touching an investment account → cash deltas (single-currency)

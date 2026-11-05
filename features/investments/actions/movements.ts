@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { prepareInvestmentRequest, type InvestmentRequestKey, applyInvestmentOperation, feeTermsSchema, operationExtrasSchema } from "./adjustments"
 import {
   canDirectlyMutateAsset,
   canMutateInvestmentAccount,
   getErrorMessage,
+  getInvestmentWriteError,
   memberOwnsOrAdmin,
   revalidateInvestmentPaths,
 } from "@/features/investments/access"
@@ -13,6 +15,8 @@ import {
   type HistoryCorrectionContext,
   type HistoryCorrectionInput,
   buildInvestmentTransferMetadata,
+  getPositionIdentity,
+  splitCostBasis,
   INVESTMENT_CATEGORY_IDS,
   MAX_HISTORY_CORRECTION_ITEMS,
 } from "@/features/investments/rules"
@@ -64,6 +68,7 @@ const movementSchema = z.object({
   id: uuidSchema,
   expectedUpdatedAt: z.string().min(1),
   confirmedPositions: z.boolean(),
+  transfer: z.object({ id: uuidSchema, expectedUpdatedAt: z.string().min(1), amount: finite.positive(), currency: z.enum(["ARS", "USD"]), notes: notesSchema, occurredAt: z.string().nullable().optional() }).optional(),
   movement: z.object({
     amountArs: finite,
     amountUsd: finite,
@@ -74,6 +79,7 @@ const movementSchema = z.object({
     categoryId: uuidSchema.nullable(),
     date: dateSchema,
     notes: notesSchema,
+    feeTerms: feeTermsSchema.optional(),
   }),
   move: z.object({
     quantityFrom: finite.positive(),
@@ -94,6 +100,7 @@ const movementSchema = z.object({
     principalCostBasisArs: optionalMoney,
     principalCostBasisUsd: optionalMoney,
     confirmed: z.literal(true),
+    feeTerms: feeTermsSchema.optional(),
   }), MAX_HISTORY_CORRECTION_ITEMS, "Demasiadas operaciones vinculadas para una corrección"),
   contract: z.object({
     expectedUpdatedAt: z.string().min(1),
@@ -141,7 +148,7 @@ async function queueHistoryCorrection(
   resourceId: string,
   proposedData: Record<string, unknown>,
   originalData: Record<string, unknown>,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   const { data: existing, error: lookupError } = await supabase.from("pending_edits").select("id")
     .eq("resource_type", resourceType).eq("resource_id", resourceId).eq("status", "pending").maybeSingle()
   if (lookupError) return { success: false, error: lookupError.message }
@@ -214,6 +221,7 @@ export async function getInvestmentHistoryCorrectionContext(historyId: string): 
   success: boolean
   context?: HistoryCorrectionContext
   error?: string
+  conflict?: boolean
 }> {
   try {
     const parsed = parseHistoryId(historyId)
@@ -238,6 +246,11 @@ export async function getInvestmentHistoryCorrectionContext(historyId: string): 
       if ((await getDataScope()) === "mine" && !accounts.some((account) => account.type === "investment" && account.created_by === profile.id)) {
         return { success: false, error: "La transferencia está fuera de tu vista de datos" }
       }
+      if (transaction.operation_id) {
+        const { data: anchor, error: anchorError } = await supabase.from("investment_movements").select("id").eq("operation_id", transaction.operation_id).order("created_at").limit(1).maybeSingle()
+        if (anchorError || !anchor) return { success: false, error: "No se pudieron cargar las comisiones vinculadas a la transferencia" }
+        return getInvestmentHistoryCorrectionContext(`mov-${anchor.id}`)
+      }
       return {
         success: true,
         context: {
@@ -261,6 +274,12 @@ export async function getInvestmentHistoryCorrectionContext(historyId: string): 
       return { success: false, error: "El movimiento está fuera de tu vista de datos" }
     }
 
+    let operationTransfer: Transaction | null = null
+    if (movement.operation_id) {
+      const { data: transfer, error: transferError } = await supabase.from("transactions").select("*").eq("operation_id", movement.operation_id).maybeSingle()
+      if (transferError) return { success: false, error: "No se pudo cargar la transferencia vinculada" }
+      operationTransfer = transfer as Transaction | null
+    }
     let pairedMovement: InvestmentMovement | null = null
     const linkedAccounts = [account]
     if (movement.type === "move" && movement.group_id) {
@@ -328,7 +347,7 @@ export async function getInvestmentHistoryCorrectionContext(historyId: string): 
       return { success: false, error: "No se pudieron cargar todas las posiciones vinculadas" }
     }
     const positions = (rawPositions ?? []) as Asset[]
-    const linkedAccountIds = [...new Set(linkedRows.map((row) => row.account_id))]
+    const linkedAccountIds = [...new Set([...linkedRows.map((row) => row.account_id), ...(operationTransfer ? [operationTransfer.account_id, operationTransfer.destination_account_id].filter((id): id is string => Boolean(id)) : [])])]
       .filter((id) => !linkedAccounts.some((existing) => existing.id === id))
     if (linkedAccountIds.length > 0) {
       const { data: otherAccounts, error: otherAccountsError } = await supabase
@@ -349,12 +368,13 @@ export async function getInvestmentHistoryCorrectionContext(historyId: string): 
         kind: "movement",
         movement,
         pairedMovement,
+        operationTransfer,
         positions,
         contract,
         linkedMovements,
         mode: await correctionMode(
           profile, movement.created_by, linkedAccounts, positions, true,
-          [...(pairedMovement ? [pairedMovement.created_by] : []), ...linkedRows.map((row) => row.created_by)],
+          [...(pairedMovement ? [pairedMovement.created_by] : []), ...(operationTransfer ? [operationTransfer.created_by] : []), ...linkedRows.map((row) => row.created_by)],
         ),
       },
     }
@@ -368,6 +388,7 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
   success: boolean
   pending?: boolean
   error?: string
+  conflict?: boolean
 }> {
   try {
     const profile = await getCurrentProfile()
@@ -391,6 +412,24 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
     const supabase = await createClient()
 
     if (d.kind === "movement" && context.kind === "movement") {
+      if (Boolean(context.operationTransfer) !== Boolean(d.transfer)) return { success: false, error: "Revisá la transferencia vinculada junto con sus comisiones" }
+      if (context.operationTransfer && d.transfer) {
+        const transfer = context.operationTransfer
+        if (transfer.id !== d.transfer.id) return { success: false, error: "La transferencia vinculada cambió" }
+        const operation = Object.entries(INVESTMENT_CATEGORY_IDS).find(([, categoryId]) => categoryId === transfer.category_id)?.[0] as "deposit" | "withdraw" | "between" | undefined
+        if (!operation) return { success: false, error: "La transferencia no corresponde a una operación de cartera" }
+        const { data: accounts, error } = await supabase.from("accounts").select("id, name").in("id", [transfer.account_id, transfer.destination_account_id])
+        if (error) return { success: false, error: "No se pudieron cargar las cuentas vinculadas" }
+        const metadata = buildInvestmentTransferMetadata({ operation, originName: accounts?.find((account) => account.id === transfer.account_id)?.name ?? "Cuenta origen",
+          destinationName: accounts?.find((account) => account.id === transfer.destination_account_id)?.name ?? "Cuenta destino", currency: d.transfer.currency, amount: d.transfer.amount, userNotes: d.transfer.notes })
+        d.transfer.notes = metadata.notes
+        if (transfer.transaction_occurred_at) {
+          const timezone = await getHouseholdTimezone()
+          const occurredAt = combineDateOnlyAndTimeToISOString(d.movement.date, getTimeHHmmInTZ(new Date(transfer.transaction_occurred_at), timezone), timezone)
+          if (!occurredAt) return { success: false, error: "Fecha u hora de la transferencia inválida" }
+          d.transfer.occurredAt = occurredAt
+        } else d.transfer.occurredAt = null
+      }
       if (context.mode === "request") {
         const result = await queueHistoryCorrection(
           supabase, profile.id, "investment_movement", d.id,
@@ -404,7 +443,7 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
         p_movement_id: d.id,
         p_correction: d,
       })
-      if (error) return { success: false, error: error.message }
+      if (error) return getInvestmentWriteError(error)
       revalidateHistoryPaths()
       return { success: true }
     }
@@ -484,7 +523,7 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
     const writer = isOtherMemberRecord ? createAdminClient() : supabase
     const { data: updated, error } = await writer.from("transactions").update(updateData)
       .eq("id", d.id).eq("updated_at", d.expectedUpdatedAt).select("id").maybeSingle()
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
     if (!updated) return { success: false, error: "La transferencia cambió; volvé a abrirla" }
     revalidateHistoryPaths()
     return { success: true }
@@ -497,6 +536,7 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
 export async function editOrdinaryInvestmentTransfer(id: string | null, formData: FormData): Promise<{
   success: boolean
   error?: string
+  conflict?: boolean
   pending?: boolean
 }> {
   if (!id) return { success: false, error: "Transferencia no encontrada" }
@@ -513,17 +553,18 @@ async function findOpenAsset(
   type: AssetType,
   coinId: string | null,
   ticker: string | null,
+  name: string,
 ): Promise<Asset | null> {
-  let q = supabase
+  const identity = getPositionIdentity(type, name, ticker, coinId)
+  if (!identity) return null
+  const q = supabase
     .from("assets")
     .select("*")
     .eq("account_id", accountId)
     .eq("type", type)
     .eq("status", "open")
+    .eq(identity.field, identity.value)
     .limit(1)
-  if (type === "crypto" && coinId) q = q.eq("coin_id", coinId)
-  else if (ticker) q = q.eq("ticker", ticker)
-  else return null
   const { data } = await q.maybeSingle()
   return (data as Asset) ?? null
 }
@@ -534,10 +575,11 @@ function reducedSourcePayload(asset: Asset, fraction: number, qtySold: number, u
   const totalQty = Number(asset.quantity ?? 0)
   return {
     id: asset.id,
+    expected_position_version: asset.position_version,
     account_id: asset.account_id,
     quantity: close ? 0 : Math.max(0, totalQty - qtySold),
-    cost_basis_ars: close ? 0 : Number(asset.cost_basis_ars) * (1 - fraction),
-    cost_basis_usd: close ? 0 : Number(asset.cost_basis_usd) * (1 - fraction),
+    cost_basis_ars: splitCostBasis(Number(asset.cost_basis_ars), close ? totalQty : qtySold, totalQty).remaining,
+    cost_basis_usd: splitCostBasis(Number(asset.cost_basis_usd), close ? totalQty : qtySold, totalQty).remaining,
     status: close ? "closed" : "open",
     closed_at: close ? date : null,
     updated_by: userId,
@@ -545,6 +587,7 @@ function reducedSourcePayload(asset: Asset, fraction: number, qtySold: number, u
 }
 
 const swapSchema = z.object({
+  extras: operationExtrasSchema.optional(),
   fromAssetId: z.guid(),
   quantityFrom: z.number().positive(),
   // Destination: new crypto or a matching ticker/type.
@@ -561,13 +604,16 @@ const swapSchema = z.object({
 
 export async function swapAsset(
   input: z.infer<typeof swapSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = swapSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "swapAsset", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -585,18 +631,21 @@ export async function swapAsset(
     if (d.quantityFrom > totalQty + 1e-9) return { success: false, error: "No podés intercambiar más de lo que tenés" }
 
     const fraction = Math.min(1, d.quantityFrom / totalQty)
-    const costMovedArs = Number(from.cost_basis_ars) * fraction
-    const costMovedUsd = Number(from.cost_basis_usd) * fraction
+    const costMovedArs = splitCostBasis(Number(from.cost_basis_ars), fraction >= 1 - 1e-9 ? totalQty : d.quantityFrom, totalQty).removed
+    const costMovedUsd = splitCostBasis(Number(from.cost_basis_usd), fraction >= 1 - 1e-9 ? totalQty : d.quantityFrom, totalQty).removed
 
     if (d.toType === "crypto" && d.toCoinId && d.toCoinSymbol) {
-      await addCryptoToTracked(d.toCoinId, d.toCoinSymbol, d.toCoinName ?? d.toCoinSymbol)
+      const tracked = await addCryptoToTracked(d.toCoinId, d.toCoinSymbol, d.toCoinName ?? d.toCoinSymbol)
+      if (!tracked.success) return { success: false, error: tracked.error ?? "No se pudo guardar la cripto en seguimiento" }
     }
 
-    const foundTarget = await findOpenAsset(supabase, from.account_id, d.toType, d.toCoinId ?? null, d.toTicker ?? null)
+    const foundTarget = await findOpenAsset(supabase, from.account_id, d.toType, d.toCoinId ?? null, d.toTicker ?? null, d.toName)
+    if (foundTarget?.id === from.id) return { success: false, error: "Elegí un activo de destino distinto al de origen" }
     const target = foundTarget && memberOwnsOrAdmin(profile, foundTarget.created_by) ? foundTarget : null
     const toPayload = target
       ? {
           id: target.id,
+          expected_position_version: target.position_version,
           account_id: from.account_id,
           quantity: Number(target.quantity ?? 0) + d.quantityTo,
           cost_basis_ars: Number(target.cost_basis_ars) + costMovedArs,
@@ -617,10 +666,11 @@ export async function swapAsset(
           updated_by: profile.id,
         }
 
-    const { error } = await supabase.rpc("apply_asset_swap", {
-      p_from: reducedSourcePayload(from, fraction, d.quantityFrom, profile.id, d.date),
-      p_to: toPayload,
-      p_movement: {
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "swap", account_id: from.account_id, date: d.date,
+      from: reducedSourcePayload(from, fraction, d.quantityFrom, profile.id, d.date),
+      to: toPayload,
+      movement: {
         account_id: from.account_id,
         quantity_delta: -d.quantityFrom,
         counter_quantity_delta: d.quantityTo,
@@ -628,8 +678,8 @@ export async function swapAsset(
         notes: d.notes ?? null,
         created_by: profile.id,
       },
-    })
-    if (error) return { success: false, error: error.message }
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -639,23 +689,28 @@ export async function swapAsset(
 }
 
 const moveSchema = z.object({
+  extras: operationExtrasSchema.optional(),
   fromAssetId: z.guid(),
   quantity: z.number().positive(),
   toAccountId: z.guid(),
   networkFee: z.number().nonnegative().optional().default(0),
+  networkFeeTerms: feeTermsSchema.optional(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
-})
+}).refine((value) => !value.networkFeeTerms || Math.round((value.networkFeeTerms.reported - value.networkFeeTerms.covered) * 1e8) / 1e8 === value.networkFee, "Revisá la comisión de red y la parte bonificada")
 
 export async function moveAssetBetweenAccounts(
   input: z.infer<typeof moveSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = moveSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "moveAssetBetweenAccounts", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -690,19 +745,20 @@ export async function moveAssetBetweenAccounts(
     // Transfer cost basis in proportion to quantity received after network fees.
     const receivedQuantity = d.quantity - d.networkFee
     const fraction = Math.min(1, d.quantity / totalQty)
-    const costMovedArs = Number(from.cost_basis_ars) * fraction
-    const costMovedUsd = Number(from.cost_basis_usd) * fraction
-    const costArrivedArs = costMovedArs * (receivedQuantity / d.quantity)
-    const costArrivedUsd = costMovedUsd * (receivedQuantity / d.quantity)
+    const costMovedArs = splitCostBasis(Number(from.cost_basis_ars), fraction >= 1 - 1e-9 ? totalQty : d.quantity, totalQty).removed
+    const costMovedUsd = splitCostBasis(Number(from.cost_basis_usd), fraction >= 1 - 1e-9 ? totalQty : d.quantity, totalQty).removed
+    const costArrivedArs = splitCostBasis(costMovedArs, d.networkFee, d.quantity).remaining
+    const costArrivedUsd = splitCostBasis(costMovedUsd, d.networkFee, d.quantity).remaining
 
     const feeNote = d.networkFee > 0 ? `Comisión de red: ${d.networkFee} ${from.ticker ?? ""}`.trim() : null
     const notes = [feeNote, d.notes ?? null].filter(Boolean).join(" · ") || null
 
-    const foundTarget = await findOpenAsset(supabase, d.toAccountId, from.type, from.coin_id, from.ticker)
+    const foundTarget = await findOpenAsset(supabase, d.toAccountId, from.type, from.coin_id, from.ticker, from.name)
     const target = foundTarget && memberOwnsOrAdmin(profile, foundTarget.created_by) ? foundTarget : null
     const toPayload = target
       ? {
           id: target.id,
+          expected_position_version: target.position_version,
           account_id: d.toAccountId,
           quantity: Number(target.quantity ?? 0) + receivedQuantity,
           cost_basis_ars: Number(target.cost_basis_ars) + costArrivedArs,
@@ -724,18 +780,19 @@ export async function moveAssetBetweenAccounts(
           updated_by: profile.id,
         }
 
-    const { error } = await supabase.rpc("apply_asset_move", {
-      p_from: reducedSourcePayload(from, fraction, d.quantity, profile.id, d.date),
-      p_to: toPayload,
-      p_move: {
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "move", account_id: from.account_id, date: d.date, network_fee: d.networkFee, network_fee_terms: d.networkFeeTerms,
+      from: reducedSourcePayload(from, fraction, d.quantity, profile.id, d.date),
+      to: toPayload,
+      movement: {
         quantity_from: d.quantity,
         quantity_to: receivedQuantity,
         movement_date: d.date,
         notes,
         created_by: profile.id,
       },
-    })
-    if (error) return { success: false, error: error.message }
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {

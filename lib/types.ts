@@ -197,6 +197,8 @@ export interface MarketPrice {
 }
 
 export interface Transaction {
+  operation_id?: string | null
+  operation_component?: InvestmentOperationComponent | null
   id: string
   category_id: string | null
   category?: Category
@@ -321,6 +323,44 @@ export type InvestmentMovementType =
   | "income"
   | "dual_lock"
   | "dual_settle"
+  | "fee"
+
+export type InvestmentOperationComponent = "principal" | "fee_acquisition" | "fee_disposal" | "fee_expense" | "fee_received" | "cashback"
+
+export interface InvestmentFeeTerms {
+  coverage: "paid" | "free" | "subsidized"
+  reported: number
+  covered: number
+  denomination: string
+  mode?: "cash" | "asset" | "received"
+}
+
+export interface InvestmentFeeInput {
+  mode: "cash" | "asset" | "received"
+  currency: CurrencyType
+  amount: number
+  quantity: number
+  assetId?: string | null
+  label?: string
+  terms?: InvestmentFeeTerms
+}
+
+export interface InvestmentCashbackInput {
+  accountId: string
+  coinId: string
+  symbol: string
+  name: string
+  quantity: number
+  currency: CurrencyType
+  amount: number
+  categoryId?: string | null
+  date: string
+}
+
+export interface InvestmentOperationExtras {
+  fees?: InvestmentFeeInput[]
+  cashback?: InvestmentCashbackInput | null
+}
 
 export type DualInvestmentDirection = "buy_low" | "sell_high"
 export type DualInvestmentStatus = "pending" | "settling" | "settled" | "cancelled"
@@ -386,6 +426,7 @@ export interface Asset {
   created_by: string | null
   updated_by: string | null
   created_at: string
+  position_version: number
   updated_at: string
   creator?: { full_name: string; avatar_color: string | null } | null
 }
@@ -411,12 +452,17 @@ export interface InvestmentMovement {
   created_by: string | null
   created_at: string
   updated_at: string
+  operation_id?: string | null
+  operation_component?: InvestmentOperationComponent | null
+  fee_terms?: InvestmentFeeTerms | null
 }
 
   /** Current unit price in the asset's quoted currency. */
 export interface LiveUnitPrice {
   currency: "ARS" | "USD"
   price: number
+  source?: "saved_crypto" | "saved_market" | "manual" | "coingecko"
+  recordedAt?: string | null
 }
 
 /** An open/closed position enriched with its current value split by currency bucket. */
@@ -434,6 +480,7 @@ export interface InvestmentRates {
   oficial: number
   crypto: number
   mep: number
+  references?: Partial<Record<"oficial" | "crypto" | "mep", { label: string; recordedAt: string | null }>>
 }
 
 /** Raw per-currency components for one investment account; the client applies the FX toggle. */
@@ -493,6 +540,19 @@ export interface InvestmentHistoryEntry {
   description: string | null
   asset_name: string | null
   category_name: string | null
+  created_at?: string | null
+  asset_id?: string | null
+  counter_asset_id?: string | null
+  counter_asset_name?: string | null
+  quantity_delta?: number | null
+  counter_quantity_delta?: number | null
+  cost_basis_removed_ars?: number | null
+  cost_basis_removed_usd?: number | null
+  operation_id?: string | null
+  operation_component?: InvestmentOperationComponent | null
+  account_id?: string | null
+  account_name?: string | null
+  fee_terms?: InvestmentFeeTerms | null
 }
 
 export interface InvestmentAccountDetail {
