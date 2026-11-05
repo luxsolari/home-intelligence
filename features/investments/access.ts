@@ -15,6 +15,10 @@ export function getErrorMessage(error: unknown, fallback: string) {
   return fallback
 }
 
+export function getInvestmentWriteError(error: { code?: string; message: string }) {
+  return { success: false as const, error: error.code === "40P01" ? "Otra operación cambió los saldos. Actualizalos y revisá los importes antes de volver a guardar." : error.message, ...(error.code === "HI_UNKNOWN" ? { uncertain: true } : {}), ...(["40001", "40P01"].includes(error.code ?? "") ? { conflict: true } : {}) }
+}
+
 export function revalidateInvestmentPaths() {
   revalidatePath("/activos")
   revalidatePath("/activos/[id]", "page")

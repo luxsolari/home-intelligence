@@ -140,6 +140,20 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it("syncs personal watchlists and held crypto with their canonical identities", async () => {
+  tables.user_settings = [
+    { key: "tracked_cryptos", value: "new-coin,tether" },
+    { key: "custom_cryptos", value: JSON.stringify([{ id: "new-coin", symbol: "NEW", name: "New Coin" }]) },
+  ]
+  tables.assets = [{ type: "crypto", status: "open", coin_id: "held-coin", ticker: "HELD" }]
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ "new-coin": { usd: 2, ars: 3000 } })))
+  expect(await syncCryptoPricesFromAPI("bitcoin")).toMatchObject({ success: true })
+  const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0])).searchParams.get("ids")!.split(",")
+  expect(requested).toEqual(["bitcoin", "new-coin", "tether", "held-coin"])
+  expect(writes.find((write) => write.table === "crypto_prices")?.payload)
+    .toEqual([expect.objectContaining({ coin_id: "new-coin", symbol: "NEW", name: "New Coin", price_usd: 2 })])
+})
+
 describe.each(jobs)("$name authorization", ({ run }) => {
   it.each(deniedActors)("rejects $name before clients, reads, writes or upstream calls", async ({ profile }) => {
     mocks.profile.mockResolvedValue(profile)

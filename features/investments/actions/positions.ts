@@ -1,16 +1,18 @@
 "use server"
 
 import { z } from "zod"
+import { prepareInvestmentRequest, executeInvestmentRequest, type InvestmentRequestKey, applyInvestmentOperation, operationExtrasSchema } from "./adjustments"
 import {
   authorizeInvestmentDeletion,
   canDirectlyMutateAsset,
   canMutateInvestmentAccount,
   getErrorMessage,
+  getInvestmentWriteError,
   memberOwnsOrAdmin,
   revalidateInvestmentPaths,
 } from "@/features/investments/access"
 import { getAccountCash, getAssetUnitPriceDirect } from "@/features/investments/read-model"
-import { QUANTITY_ASSET_TYPES, resolveMovementAmount, type MovementAmount } from "@/features/investments/rules"
+import { getPositionIdentity, splitCostBasis, QUANTITY_ASSET_TYPES, resolveMovementAmount, type MovementAmount } from "@/features/investments/rules"
 import { addCryptoToTracked } from "@/features/market/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getHouseholdTimezone } from "@/features/settings/actions"
@@ -18,7 +20,30 @@ import { PATRIMONIO_ACCOUNT_ID } from "@/lib/constants"
 import { getDateOnlyInTZ, normalizeDateOnly } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
-import type { Asset, DualInvestment } from "@/lib/types"
+import type { Asset, DualInvestment, LiveUnitPrice } from "@/lib/types"
+
+const quoteSchema = z.object({
+  type: z.enum(["crypto", "stock", "cedear", "bond", "fci", "real_estate", "hard_asset"]),
+  name: z.string().max(120),
+  ticker: z.string().max(30).nullable(),
+  coin_id: z.string().max(80).nullable(),
+  current_unit_price_ars: z.number().nonnegative().nullable(),
+  current_unit_price_usd: z.number().nonnegative().nullable(),
+})
+
+/** Read-only quote lookup; it does not sync prices or change tracked coins. */
+export async function getInvestmentQuote(input: z.infer<typeof quoteSchema>): Promise<LiveUnitPrice | null> {
+  const profile = await getCurrentProfile()
+  if (!profile || profile.deleted_at) return null
+  const parsed = quoteSchema.safeParse(input)
+  if (!parsed.success) return null
+  try {
+    return await getAssetUnitPriceDirect(parsed.data)
+  } catch (error) {
+    logServerError("Error fetching investment quote:", error)
+    return null
+  }
+}
 
 /** Idempotently create the Patrimonio portfolio for platform-free assets. */
 async function ensurePatrimonioAccount(userId: string): Promise<void> {
@@ -62,19 +87,23 @@ const assetBaseSchema = z.object({
   statedValueUsd: z.number().nonnegative().nullable().optional(),
   cedearRatio: z.number().positive().nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
   openedAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   funding: z.enum(["cash", "external"]),
 })
 
 export async function createAsset(
   input: z.infer<typeof assetBaseSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = assetBaseSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "createAsset", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     // Real estate and physical assets belong to the Patrimonio portfolio.
@@ -115,24 +144,24 @@ export async function createAsset(
 
     // Start tracking a previously unknown crypto asset.
     if (d.type === "crypto" && d.coinId && d.coinSymbol) {
-      await addCryptoToTracked(d.coinId, d.coinSymbol, d.coinName ?? d.coinSymbol)
+      const tracked = await addCryptoToTracked(d.coinId, d.coinSymbol, d.coinName ?? d.coinSymbol)
+      if (!tracked.success) return { success: false, error: tracked.error ?? "No se pudo guardar la cripto en seguimiento" }
     }
 
     const supabase = await createClient()
 
     // Merge with an existing own open position using weighted average cost.
     let mergeTarget: Asset | null = null
-    if (QUANTITY_ASSET_TYPES.includes(d.type)) {
-      let mergeQuery = supabase
+    const identity = getPositionIdentity(d.type, d.name, d.ticker, d.coinId)
+    if (QUANTITY_ASSET_TYPES.includes(d.type) && identity) {
+      const mergeQuery = supabase
         .from("assets")
         .select("*")
         .eq("account_id", d.accountId)
         .eq("type", d.type)
         .eq("status", "open")
+        .eq(identity.field, identity.value)
         .limit(1)
-      mergeQuery = d.type === "crypto" && d.coinId
-        ? mergeQuery.eq("coin_id", d.coinId)
-        : mergeQuery.eq("ticker", d.ticker ?? "")
       const { data: found } = await mergeQuery.maybeSingle()
       mergeTarget = (found as Asset) ?? null
       // Never merge into another member's position.
@@ -157,6 +186,7 @@ export async function createAsset(
     if (mergeTarget) {
       assetPayload = {
         id: mergeTarget.id,
+        expected_position_version: mergeTarget.position_version,
         quantity: Number(mergeTarget.quantity ?? 0) + Number(d.quantity ?? 0),
         cost_basis_ars: Number(mergeTarget.cost_basis_ars) + costArs,
         cost_basis_usd: Number(mergeTarget.cost_basis_usd) + costUsd,
@@ -186,11 +216,11 @@ export async function createAsset(
       }
     }
 
-    const { error } = await supabase.rpc("apply_asset_change", {
-      p_asset: assetPayload,
-      p_movement: movement,
-    })
-    if (error) return { success: false, error: error.message }
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "change", account_id: d.accountId, date: d.openedAt,
+      asset: assetPayload, movement,
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -207,17 +237,21 @@ const sellSchema = z.object({
   proceedsAmount: z.number().nonnegative(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: operationExtrasSchema.optional(),
 })
 
 export async function sellAsset(
   input: z.infer<typeof sellSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = sellSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "sellAsset", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -239,16 +273,19 @@ export async function sellAsset(
     }
 
     const fraction = hasQuantity && totalQty > 0 ? Math.min(1, qtySold / totalQty) : 1
-    const costRemovedArs = Number(a.cost_basis_ars) * fraction
-    const costRemovedUsd = Number(a.cost_basis_usd) * fraction
     const close = !hasQuantity || fraction >= 1 - 1e-9
+    const costArs = splitCostBasis(Number(a.cost_basis_ars), close ? 1 : qtySold, close ? 1 : totalQty)
+    const costUsd = splitCostBasis(Number(a.cost_basis_usd), close ? 1 : qtySold, close ? 1 : totalQty)
+    const costRemovedArs = costArs.removed
+    const costRemovedUsd = costUsd.removed
     const newQty = hasQuantity ? Math.max(0, totalQty - qtySold) : 0
 
     const assetPayload = {
       id: a.id,
+      expected_position_version: a.position_version,
       quantity: close ? 0 : newQty,
-      cost_basis_ars: close ? 0 : Number(a.cost_basis_ars) - costRemovedArs,
-      cost_basis_usd: close ? 0 : Number(a.cost_basis_usd) - costRemovedUsd,
+      cost_basis_ars: costArs.remaining,
+      cost_basis_usd: costUsd.remaining,
       status: close ? "closed" : "open",
       closed_at: close ? d.date : null,
       updated_by: profile.id,
@@ -267,11 +304,11 @@ export async function sellAsset(
       created_by: profile.id,
     }
 
-    const { error } = await supabase.rpc("apply_asset_change", {
-      p_asset: assetPayload,
-      p_movement: movement,
-    })
-    if (error) return { success: false, error: error.message }
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "change", account_id: a.account_id, date: d.date,
+      asset: assetPayload, movement,
+    }, d.extras, profile, attempt.request)
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -290,14 +327,17 @@ const assetExpenseSchema = z.object({
   categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
-})
+  extras: operationExtrasSchema.optional(),
+}).refine((value) => (value.spendCurrency == null) === (value.spendAmount == null), "Indicá la moneda y el monto del gasto juntos")
 
 /** Spend position units without touching cartera cash. */
 export async function registerAssetExpense(
   input: z.infer<typeof assetExpenseSchema>,
+  requestId?: InvestmentRequestKey,
 ): Promise<{
   success: boolean
   error?: string
+  conflict?: boolean
   amount?: MovementAmount
   /** Tell the client to request an amount when no price is available. */
   needsManualAmount?: boolean
@@ -308,6 +348,8 @@ export async function registerAssetExpense(
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = assetExpenseSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "registerAssetExpense", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -336,7 +378,7 @@ export async function registerAssetExpense(
         : null
     const spend = resolveMovementAmount(
       d.quantitySpent,
-      await getAssetUnitPriceDirect(a),
+      override ? null : await getAssetUnitPriceDirect(a),
       override,
     )
     if (!spend) {
@@ -348,16 +390,19 @@ export async function registerAssetExpense(
     }
 
     const fraction = totalQty > 0 ? Math.min(1, d.quantitySpent / totalQty) : 1
-    const costRemovedArs = Number(a.cost_basis_ars) * fraction
-    const costRemovedUsd = Number(a.cost_basis_usd) * fraction
     const close = fraction >= 1 - 1e-9
+    const costArs = splitCostBasis(Number(a.cost_basis_ars), close ? totalQty : d.quantitySpent, totalQty)
+    const costUsd = splitCostBasis(Number(a.cost_basis_usd), close ? totalQty : d.quantitySpent, totalQty)
+    const costRemovedArs = costArs.removed
+    const costRemovedUsd = costUsd.removed
     const newQty = Math.max(0, totalQty - d.quantitySpent)
 
     const assetPayload = {
       id: a.id,
+      expected_position_version: a.position_version,
       quantity: close ? 0 : newQty,
-      cost_basis_ars: close ? 0 : Number(a.cost_basis_ars) - costRemovedArs,
-      cost_basis_usd: close ? 0 : Number(a.cost_basis_usd) - costRemovedUsd,
+      cost_basis_ars: costArs.remaining,
+      cost_basis_usd: costUsd.remaining,
       status: close ? "closed" : "open",
       closed_at: close ? d.date : null,
       updated_by: profile.id,
@@ -377,11 +422,11 @@ export async function registerAssetExpense(
       created_by: profile.id,
     }
 
-    const { error } = await supabase.rpc("apply_asset_change", {
-      p_asset: assetPayload,
-      p_movement: movement,
-    })
-    if (error) return { success: false, error: error.message }
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "change", account_id: a.account_id, date: d.date,
+      asset: assetPayload, movement,
+    }, d.extras, profile, attempt.request, { success: true, amount: spend })
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     // Return the recorded amount; a price sync may change it after UI preview.
@@ -401,14 +446,17 @@ const assetIncomeSchema = z.object({
   categoryId: z.guid(),
   date: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
-})
+  extras: operationExtrasSchema.optional(),
+}).refine((value) => (value.valueCurrency == null) === (value.valueAmount == null), "Indicá la moneda y el monto del ingreso juntos")
 
 /** Credit position units without cost basis or cartera cash movement. */
 export async function registerAssetIncome(
   input: z.infer<typeof assetIncomeSchema>,
+  requestId?: InvestmentRequestKey,
 ): Promise<{
   success: boolean
   error?: string
+  conflict?: boolean
   amount?: MovementAmount
   /** Tell the client to request an amount when no price is available. */
   needsManualAmount?: boolean
@@ -419,6 +467,8 @@ export async function registerAssetIncome(
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = assetIncomeSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "registerAssetIncome", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -442,7 +492,7 @@ export async function registerAssetIncome(
         : null
     const value = resolveMovementAmount(
       d.quantityReceived,
-      await getAssetUnitPriceDirect(a),
+      override ? null : await getAssetUnitPriceDirect(a),
       override,
     )
     if (!value) {
@@ -455,6 +505,7 @@ export async function registerAssetIncome(
 
     const assetPayload = {
       id: a.id,
+      expected_position_version: a.position_version,
       quantity: Number(a.quantity ?? 0) + d.quantityReceived,
       updated_by: profile.id,
     }
@@ -471,11 +522,11 @@ export async function registerAssetIncome(
       created_by: profile.id,
     }
 
-    const { error } = await supabase.rpc("apply_asset_change", {
-      p_asset: assetPayload,
-      p_movement: movement,
-    })
-    if (error) return { success: false, error: error.message }
+    const { error } = await applyInvestmentOperation(supabase, {
+      kind: "change", account_id: a.account_id, date: d.date,
+      asset: assetPayload, movement,
+    }, d.extras, profile, attempt.request, { success: true, amount: value })
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     // Return the recorded value, as in registerAssetExpense.
@@ -492,55 +543,25 @@ export async function revalueAsset(params: {
   currentUnitPriceUsd?: number | null
   statedValueArs?: number | null
   statedValueUsd?: number | null
-}): Promise<{ success: boolean; error?: string }> {
+}, requestId?: InvestmentRequestKey): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
-    if (!profile) return { success: false, error: "No autenticado" }
-    if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
-
-    const supabase = await createClient()
-    const { data: existing } = await supabase.from("assets").select("created_by, account_id").eq("id", params.assetId).maybeSingle()
-    if (!existing) return { success: false, error: "Activo no encontrado" }
-    const assetPermission = await canDirectlyMutateAsset(profile, existing.created_by as string | null)
-    if (!assetPermission.allowed) return { success: false, error: assetPermission.error }
-    const accountPermission = await canMutateInvestmentAccount(existing.account_id as string, profile)
-    if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
-
-    const { error } = await supabase
-      .from("assets")
-      .update({
-        current_unit_price_ars: params.currentUnitPriceArs ?? null,
-        current_unit_price_usd: params.currentUnitPriceUsd ?? null,
-        stated_value_ars: params.statedValueArs ?? null,
-        stated_value_usd: params.statedValueUsd ?? null,
-        updated_by: profile.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", params.assetId)
-    if (error) return { success: false, error: error.message }
-
-    // A valuation-history movement does not change cash.
+    if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
+    const attempt = await prepareInvestmentRequest(requestId ?? { id: crypto.randomUUID(), actorId: profile.id }, "revalueAsset", params)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const parts: string[] = []
     if (params.currentUnitPriceUsd != null) parts.push(`Precio US$${params.currentUnitPriceUsd}`)
     if (params.currentUnitPriceArs != null) parts.push(`Precio $${params.currentUnitPriceArs}`)
     if (params.statedValueUsd != null) parts.push(`Valor US$${params.statedValueUsd}`)
     if (params.statedValueArs != null) parts.push(`Valor $${params.statedValueArs}`)
-    await supabase.from("investment_movements").insert({
-      account_id: existing.account_id,
-      type: "valuation",
-      asset_id: params.assetId,
-      amount_ars: 0,
-      amount_usd: 0,
-      notes: parts.join(" · ") || "Revaluación",
-      created_by: profile.id,
+    const { error } = await executeInvestmentRequest(await createClient(), attempt.request, "valuation", {
+      asset: { id: params.assetId, current_unit_price_ars: params.currentUnitPriceArs ?? null, current_unit_price_usd: params.currentUnitPriceUsd ?? null,
+        stated_value_ars: params.statedValueArs ?? null, stated_value_usd: params.statedValueUsd ?? null }, notes: parts.join(" · ") || "Revaluación",
     })
-
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
-  } catch (error: unknown) {
-    logServerError("Error revaluing asset:", error)
-    return { success: false, error: getErrorMessage(error, "Error al revaluar el activo") }
-  }
+  } catch (error) { return { success: false, error: getErrorMessage(error, "Error al revaluar el activo") } }
 }
 
 export async function updateAsset(params: {
@@ -549,7 +570,7 @@ export async function updateAsset(params: {
   ticker?: string | null
   notes?: string | null
   cedearRatio?: number | null
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -570,7 +591,7 @@ export async function updateAsset(params: {
     if (params.cedearRatio !== undefined) update.cedear_ratio = params.cedearRatio
 
     const { error } = await supabase.from("assets").update(update).eq("id", params.assetId)
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -583,6 +604,7 @@ export async function deleteAsset(id: string): Promise<{
   success: boolean
   pending?: boolean
   error?: string
+  conflict?: boolean
 }> {
   try {
     const profile = await getCurrentProfile()
@@ -614,7 +636,7 @@ export async function deleteAsset(id: string): Promise<{
     }
 
     const { error } = await supabase.rpc("delete_investment_asset", { p_asset_id: id })
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -624,6 +646,8 @@ export async function deleteAsset(id: string): Promise<{
 }
 
 // Dual contracts lock held crypto; settlement is manual and may start a new cycle.
+
+const dualExtrasSchema = operationExtrasSchema.refine((value) => !value.fees?.length && !value.cashback, "Las inversiones duales todavía no admiten comisiones ni cashback. No se registró ningún cambio.").optional()
 
 const createDualInvestmentSchema = z.object({
   accountId: z.guid(),
@@ -638,17 +662,21 @@ const createDualInvestmentSchema = z.object({
   subscribedAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   settlementDate: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: dualExtrasSchema,
 })
 
 export async function createDualInvestment(
   input: z.infer<typeof createDualInvestmentSchema>,
-): Promise<{ success: boolean; error?: string; data?: { id: string } }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean; data?: { id: string } }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = createDualInvestmentSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "createDualInvestment", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     const supabase = await createClient()
@@ -668,16 +696,20 @@ export async function createDualInvestment(
     if (d.principalQuantity > totalQty + 1e-9) {
       return { success: false, error: "No hay suficiente cantidad disponible en el activo" }
     }
-    const fraction = totalQty > 0 ? d.principalQuantity / totalQty : 0
 
-    const { data, error } = await supabase.rpc("apply_dual_investment_open", {
-      p_source: { id: a.id },
+    if (d.counterCoinId && d.counterTicker) {
+      const tracked = await addCryptoToTracked(d.counterCoinId, d.counterTicker, d.counterName ?? d.counterTicker)
+      if (!tracked.success) return { success: false, error: tracked.error ?? "No se pudo guardar la cripto en seguimiento" }
+    }
+
+    const { data, error } = await executeInvestmentRequest(supabase, attempt.request, "apply_dual_investment_open", {
+      p_source: { id: a.id, expected_position_version: a.position_version },
       p_contract: {
         account_id: d.accountId,
         direction: d.direction,
         principal_quantity: d.principalQuantity,
-        principal_cost_basis_ars: Number(a.cost_basis_ars) * fraction,
-        principal_cost_basis_usd: Number(a.cost_basis_usd) * fraction,
+        principal_cost_basis_ars: splitCostBasis(Number(a.cost_basis_ars), d.principalQuantity, totalQty).removed,
+        principal_cost_basis_usd: splitCostBasis(Number(a.cost_basis_usd), d.principalQuantity, totalQty).removed,
         strike_price: d.strikePrice,
         apy: d.apy,
         counter_coin_id: d.counterCoinId ?? null,
@@ -688,7 +720,7 @@ export async function createDualInvestment(
         notes: d.notes ?? null,
       },
     })
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true, data: { id: data as string } }
@@ -713,6 +745,7 @@ const settleDualInvestmentSchema = z.object({
     .optional(), // create a new asset row — used only when settledAssetId is absent
   settledAt: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
   notes: z.string().trim().max(2000).nullable().optional(),
+  extras: dualExtrasSchema,
   // Auto-compound, same pair only: server derives the new cycle's source/direction/counter
   // from the settling contract's own outcome; only these three genuinely-per-cycle terms
   // are user-entered.
@@ -722,6 +755,7 @@ const settleDualInvestmentSchema = z.object({
       apy: z.number().nonnegative(),
       settlementDate: z.string().refine((v) => normalizeDateOnly(v) === v, "Fecha inválida"),
       notes: z.string().trim().max(2000).nullable().optional(),
+      extras: dualExtrasSchema,
     })
     .nullable()
     .optional(),
@@ -729,13 +763,16 @@ const settleDualInvestmentSchema = z.object({
 
 export async function settleDualInvestment(
   input: z.infer<typeof settleDualInvestmentSchema>,
-): Promise<{ success: boolean; error?: string }> {
+  requestId?: InvestmentRequestKey,
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
     const parsed = settleDualInvestmentSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+    const attempt = await prepareInvestmentRequest(requestId, "settleDualInvestment", input)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
 
     if (!d.settledAssetId && !d.newAsset) {
@@ -764,7 +801,7 @@ export async function settleDualInvestment(
           coin_id: d.newAsset!.coinId ?? null,
         }
 
-    const { error } = await supabase.rpc("apply_dual_investment_settle", {
+    const { error } = await executeInvestmentRequest(supabase, attempt.request, "apply_dual_investment_settle", {
       p_settlement: {
         id: d.dualInvestmentId,
         exercised: d.exercised,
@@ -782,7 +819,7 @@ export async function settleDualInvestment(
           }
         : null,
     })
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -792,12 +829,14 @@ export async function settleDualInvestment(
   }
 }
 
-export async function cancelDualInvestment(id: string): Promise<{ success: boolean; error?: string }> {
+export async function cancelDualInvestment(id: string, requestId?: InvestmentRequestKey): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
     if (profile.role === "viewer") return { success: false, error: "Sin permisos" }
 
+    const attempt = await prepareInvestmentRequest(requestId, "cancelDualInvestment", id)
+    if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const supabase = await createClient()
     const { data: diRaw } = await supabase.from("dual_investments").select("*").eq("id", id).maybeSingle()
     if (!diRaw) return { success: false, error: "Inversión dual no encontrada" }
@@ -810,8 +849,8 @@ export async function cancelDualInvestment(id: string): Promise<{ success: boole
     const accountPermission = await canMutateInvestmentAccount(di.account_id, profile)
     if (!accountPermission.allowed) return { success: false, error: accountPermission.error }
 
-    const { error } = await supabase.rpc("apply_dual_investment_cancel", { p_cancel: { id } })
-    if (error) return { success: false, error: error.message }
+    const { error } = await executeInvestmentRequest(supabase, attempt.request, "apply_dual_investment_cancel", { p_cancel: { id } })
+    if (error) return getInvestmentWriteError(error)
 
     revalidateInvestmentPaths()
     return { success: true }
@@ -830,7 +869,7 @@ export async function updateDualInvestment(params: {
   counterTicker?: string | null
   counterName?: string | null
   notes?: string | null
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   try {
     const profile = await getCurrentProfile()
     if (!profile) return { success: false, error: "No autenticado" }
@@ -861,7 +900,7 @@ export async function updateDualInvestment(params: {
     if (params.notes !== undefined) update.notes = params.notes
 
     const { error } = await supabase.from("dual_investments").update(update).eq("id", params.dualInvestmentId)
-    if (error) return { success: false, error: error.message }
+    if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
     return { success: true }
   } catch (error: unknown) {
@@ -875,6 +914,7 @@ export async function deleteDualInvestment(id: string): Promise<{
   success: boolean
   pending?: boolean
   error?: string
+  conflict?: boolean
 }> {
   try {
     const profile = await getCurrentProfile()

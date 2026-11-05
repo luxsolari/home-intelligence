@@ -81,6 +81,10 @@ export async function upsertSetting(key: string, value: string): Promise<{ succe
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
 
+  if (key === "tracked_cryptos" || key === "custom_cryptos") {
+    return { success: false, error: "Usá la configuración de cotizaciones para modificar el seguimiento" }
+  }
+
   const invalid = invalidTimezoneError([{ key, value }])
   if (invalid) return { success: false, error: invalid }
 
@@ -102,7 +106,8 @@ export async function upsertSetting(key: string, value: string): Promise<{ succe
 
 export async function upsertMultipleSettings(
   entries: { key: string; value: string }[],
-): Promise<{ success: boolean; error?: string }> {
+  expectedTracking?: { tracked_cryptos: string | null; custom_cryptos: string | null },
+): Promise<{ success: boolean; error?: string; conflict?: boolean }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -110,6 +115,16 @@ export async function upsertMultipleSettings(
 
   const invalid = invalidTimezoneError(entries)
   if (invalid) return { success: false, error: invalid }
+
+  if (entries.some((entry) => entry.key === "tracked_cryptos" || entry.key === "custom_cryptos")) {
+    if (!expectedTracking) return { success: false, error: "Recargá la configuración antes de guardar el seguimiento", conflict: true }
+    const { error } = await supabase.rpc("save_crypto_tracking", { p_entries: entries, p_expected: expectedTracking })
+    if (error) return { success: false, error: error.message, ...(error.code === "40001" ? { conflict: true } : {}) }
+    revalidatePath("/configuracion")
+    revalidatePath("/cotizaciones")
+    revalidatePath("/activos")
+    return { success: true }
+  }
 
   const rows = entries.map((entry) => ({
     user_id: user.id,
@@ -209,6 +224,9 @@ export async function deleteSetting(key: string): Promise<{ success: boolean; er
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
+  if (key === "tracked_cryptos" || key === "custom_cryptos") {
+    return { success: false, error: "Usá la configuración de cotizaciones para modificar el seguimiento" }
+  }
 
   const { error } = await supabase.from("user_settings").delete().eq("key", key).eq("user_id", user.id)
   
@@ -223,6 +241,9 @@ export async function deleteMultipleSettings(keys: string[]): Promise<{ success:
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
+  if (keys.some((key) => key === "tracked_cryptos" || key === "custom_cryptos")) {
+    return { success: false, error: "Usá la configuración de cotizaciones para modificar el seguimiento" }
+  }
 
   const { error } = await supabase.from("user_settings").delete().in("key", keys).eq("user_id", user.id)
   

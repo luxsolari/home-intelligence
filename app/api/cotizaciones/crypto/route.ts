@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { logClientError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
+import { getCryptoTrackingSettings } from "@/features/market/actions"
+import { COIN_META as CANONICAL_COIN_META, DEFAULT_TRACKED_CRYPTOS } from "@/features/market/crypto"
 
 export const dynamic = "force-dynamic"
 
@@ -11,9 +13,6 @@ function getErrorMessage(error: unknown) {
   }
   return "Error desconocido"
 }
-
-// Top cryptos to track by default
-const DEFAULT_COINS = "bitcoin,ethereum,solana,ripple,cardano,polkadot,chainlink,avalanche-2"
 
 interface CoinGeckoResponse {
   [coinId: string]: {
@@ -57,6 +56,7 @@ async function fetchWithRetry(url: string, init?: RequestInit, retries = 3, base
 }
 
 const COIN_META: Record<string, { symbol: string; name: string; color: string }> = {
+  ...Object.fromEntries(Object.entries(CANONICAL_COIN_META).map(([id, meta]) => [id, { ...meta, color: "#888888" }])),
   bitcoin: { symbol: "BTC", name: "Bitcoin", color: "#F7931A" },
   ethereum: { symbol: "ETH", name: "Ethereum", color: "#627EEA" },
   solana: { symbol: "SOL", name: "Solana", color: "#9945FF" },
@@ -73,19 +73,15 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const queryCoins = searchParams.get("coins")
-    let coins = queryCoins || DEFAULT_COINS
+    let coins = queryCoins || DEFAULT_TRACKED_CRYPTOS
 
     // The authenticated settings read needs no service-role key.
     const supabase = await createClient()
-    const { data: customMetaSetting } = await supabase
-      .from("settings")
-      .select("value")
-      .eq("key", "custom_cryptos")
-      .maybeSingle()
+    const settings = await getCryptoTrackingSettings()
 
     let customMetaById: Record<string, { symbol: string; name: string }> = {}
     try {
-      const parsed = JSON.parse(customMetaSetting?.value || "[]") as CustomCryptoMeta[]
+      const parsed = JSON.parse(settings.custom_cryptos || "[]") as CustomCryptoMeta[]
       customMetaById = Object.fromEntries(
         (Array.isArray(parsed) ? parsed : [])
           .filter((item) => item?.id)
@@ -96,8 +92,10 @@ export async function GET(request: Request) {
     }
 
     if (!queryCoins) {
-      const { data } = await supabase.from("settings").select("value").eq("key", "tracked_cryptos").maybeSingle()
-      const tracked = data?.value?.trim()
+      if (settings.tracked_cryptos === "") {
+        return NextResponse.json({ success: true, data: [], source: "personal-watchlist", fetched_at: new Date().toISOString() })
+      }
+      const tracked = settings.tracked_cryptos?.trim()
       if (tracked) coins = tracked
     }
 

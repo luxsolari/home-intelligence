@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import type { CSSProperties } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/display"
@@ -75,6 +76,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
         </DialogHeader>
 
         <div className="space-y-6">
+          {transaction.operation_id && <p className="border p-3 text-sm">Esta transferencia incluye comisiones. <Link className="underline underline-offset-4" href={transaction.account?.type === "investment" ? `/activos/${transaction.account_id}` : transaction.destination_account?.type === "investment" ? `/activos/${transaction.destination_account_id}` : "/activos"}>Revisá o corregí la operación completa en Activos.</Link></p>}
           {/* Type and Category */}
           <div className="flex flex-wrap gap-4">
             <div>
