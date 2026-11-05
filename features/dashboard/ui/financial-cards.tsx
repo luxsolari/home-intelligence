@@ -18,6 +18,7 @@ import { cn, getCategoryBadgeStyle, getChangeBadgeStyle } from "@/lib/utils"
 
 interface NetWorthCardProps {
   breakdown: NetWorthBreakdown
+  unpricedAssets?: number
 }
 
 function formatUsd(value: number): string {
@@ -28,7 +29,7 @@ function formatArs(value: number): string {
   return `$${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-export function NetWorthCard({ breakdown }: NetWorthCardProps) {
+export function NetWorthCard({ breakdown, unpricedAssets = 0 }: NetWorthCardProps) {
   return (
     <Card className="border border-border">
       <CardContent className="p-5 sm:p-6">
@@ -60,6 +61,7 @@ export function NetWorthCard({ breakdown }: NetWorthCardProps) {
             </div>
             <p className="privacy-sensitive font-mono text-3xl font-bold tracking-tight tabular-nums">{formatUsd(breakdown.totalUsd)}</p>
             <p className="text-xs text-muted-foreground">cuentas + reservas + tarjetas + inversiones</p>
+            {unpricedAssets > 0 && <p className="text-xs text-muted-foreground">Total parcial: hay activos sin cotización que no están incluidos.</p>}
           </div>
 
           <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[34rem]">

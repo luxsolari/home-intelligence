@@ -10,6 +10,17 @@ import { buttonVariants, PendingIndicator } from "@/components/ui/form-basics"
 
 const DraftContext = React.createContext<(() => void) | null>(null)
 
+export interface DialogControlProps {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  onCloseAutoFocus?: (event: Event) => void
+}
+
+export function useDialogState({ open: controlledOpen, onOpenChange }: DialogControlProps): [boolean, (open: boolean) => void] {
+  const [localOpen, setLocalOpen] = React.useState(false)
+  return [controlledOpen ?? localOpen, (next) => { setLocalOpen(next); onOpenChange?.(next) }]
+}
+
 function Dialog({
   warnOnUnsavedChanges = false,
   open: controlledOpen,

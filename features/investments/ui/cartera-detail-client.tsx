@@ -1,21 +1,15 @@
 "use client"
 
 import useSWR from "swr"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  ArrowLeftRight,
-  ArrowRightLeft,
   Archive,
+  ChevronDown,
   RotateCcw,
   Pencil,
   Trash2,
   Loader2,
-  CreditCard,
-  Gift,
-  Landmark,
   MoreHorizontal,
 } from "lucide-react"
 import { Card, Badge, OwnerBadge } from "@/components/ui/display"
@@ -38,16 +32,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/dialog"
 import { CryptoTrackingDialog } from "@/features/market/ui/crypto-tracking"
 import { toast } from "@/lib/toast"
 import { getInvestmentOperationHistory, deleteInvestmentAccount, setInvestmentAccountActive } from "@/features/investments/actions/portfolio"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList, AssetDetailModal, AssetForm } from "./asset-ui"
-import { DualInvestmentForm, DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
+import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
 import { CarteraForm, ValuationChart } from "./overview"
-import { CarteraCardDialog, CashFlowDialog, ConversionDialog, TransferBetweenDialog } from "./cash-operations"
+import { InvestmentOperationsMenu } from "./cash-operations"
 import { HistoryCorrectionDialog } from "./history-correction-dialog"
 import { isAssetLinkedCardMovement, filterInvestmentHistory, INVESTMENT_HISTORY_LABELS as HISTORY_LABELS, getActiveInvestmentOperationAccounts, type HistoryCorrectionAction } from "@/features/investments/rules"
 import { cn } from "@/lib/utils"
@@ -91,6 +84,15 @@ export function CarteraDetailClient({
   transferCategories,
 }: Props) {
   const router = useRouter()
+  const [toolbarAction, setToolbarAction] = useState<"edit" | "delete" | null>(null)
+  const administrationTrigger = useRef<HTMLButtonElement>(null)
+  function dialogControl(action: NonNullable<typeof toolbarAction>) {
+    return { open: toolbarAction === action,
+      onOpenChange: (open: boolean) => { if (!open) setToolbarAction((current) => current === action ? null : current) },
+      onCloseAutoFocus: (event: Event) => { event.preventDefault(); administrationTrigger.current?.focus() },
+    }
+  }
+
   const [rateKey, setRateKey] = useState<RateKey>(() => {
     if (typeof window === "undefined") return "crypto"
     const saved = localStorage.getItem(RATE_STORAGE_KEY)
@@ -212,77 +214,21 @@ export function CarteraDetailClient({
         {!isViewer && (
           <div className="flex flex-wrap gap-2">
             {canOperate && <AssetForm assets={detail.assets} accounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} defaultAccountId={account.id} rates={detail.rates} />}
-            {canOperate && expenseCategories.length > 0 && (
-              <CarteraCardDialog incomeCategories={incomeCategories} assets={detail.assets} rates={detail.rates} mode="expense" investmentAccounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={expenseCategories} defaultAccountId={account.id}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><CreditCard className="h-4 w-4" /> Gasto en efectivo</Button>} />
-            )}
-            {canOperate && incomeCategories.length > 0 && (
-              <CarteraCardDialog incomeCategories={incomeCategories} assets={detail.assets} rates={detail.rates} mode="income" investmentAccounts={activeInvestmentAccounts} investmentCashByAccount={investmentCashByAccount} categories={incomeCategories} defaultAccountId={account.id}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><Gift className="h-4 w-4" /> Ingreso en efectivo</Button>} />
-            )}
-            {canOperate && (
-              <details className="relative">
-                <summary className="cursor-pointer border px-3 py-1.5 text-xs font-medium">Más operaciones</summary>
-                <div className="mt-2 flex max-w-xl flex-wrap gap-2 border p-3">
-                  <p className="w-full text-xs text-muted-foreground">Mové efectivo entre cuentas, cambiá de moneda o abrí una inversión dual.</p>
-            {canOperate && (
-              <DualInvestmentForm
-                accounts={[account]}
-                assets={detail.assets}
-                defaultAccountId={account.id}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><Landmark className="h-4 w-4" /> Inversión dual</Button>}
-              />
-            )}
-            {canOperate && counterpartyAccounts.length > 0 && (
-              <>
-                <CashFlowDialog assets={detail.assets} rates={detail.rates} mode="deposit" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
-                  investmentCashByAccount={investmentCashByAccount}
-                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowDownToLine className="h-4 w-4" /> Depositar</Button>} />
-                <CashFlowDialog assets={detail.assets} rates={detail.rates} mode="withdraw" investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} defaultInvestmentId={account.id}
-                  investmentCashByAccount={investmentCashByAccount}
-                  trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowUpFromLine className="h-4 w-4" /> Retirar</Button>} />
-              </>
-            )}
-            {canOperate && (
-              <ConversionDialog assets={detail.assets} investmentAccounts={activeInvestmentAccounts} defaultInvestmentId={account.id}
-                investmentCashByAccount={investmentCashByAccount} rates={detail.rates}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowLeftRight className="h-4 w-4" /> Convertir</Button>} />
-            )}
-            {canOperate && activeInvestmentAccounts.length > 1 && (
-              <TransferBetweenDialog assets={detail.assets} rates={detail.rates} investmentAccounts={activeInvestmentAccounts} defaultFromId={account.id}
-                investmentCashByAccount={investmentCashByAccount}
-                trigger={<Button variant="outline" size="sm" className="gap-2"><ArrowRightLeft className="h-4 w-4" /> Entre carteras</Button>} />
-            )}
-                </div>
-              </details>
-            )}
-            <details>
-              <summary className="cursor-pointer px-3 py-1.5 text-xs text-muted-foreground">Administrar cartera</summary>
-              <div className="mt-2 flex flex-wrap gap-2 border p-3">
-            <CarteraForm
-              cartera={account}
-              openingArs={detail.opening_cash.ars}
-              openingUsd={detail.opening_cash.usd}
-              currentCash={{ ars: summary.cash_ars, usd: summary.cash_usd }}
-              trigger={<Button variant="ghost" size="sm" className="gap-2"><Pencil className="h-4 w-4" /> Editar</Button>}
-            />
-            <Button pending={statusLoading}
-              variant="ghost"
-              size="sm"
-              className="gap-2"
-              disabled={statusLoading}
-              onClick={() => handleSetActive(!accountIsActive)}
-            >
-              {statusLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : accountIsActive ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-              {accountIsActive ? "Cerrar" : "Reactivar"}
-            </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive">
-                  <Trash2 className="h-4 w-4" /> {canDeleteCarteraDirectly ? "Eliminar" : "Solicitar baja"}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
+            {canOperate && <InvestmentOperationsMenu assets={detail.assets} rates={detail.rates} investmentAccounts={activeInvestmentAccounts} counterpartyAccounts={counterpartyAccounts} investmentCashByAccount={investmentCashByAccount} expenseCategories={expenseCategories} incomeCategories={incomeCategories} defaultAccountId={account.id} />}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button ref={administrationTrigger} variant="outline" size="sm" className="gap-2">Administrar cartera<ChevronDown className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw-2rem)]" onCloseAutoFocus={(event) => { if (toolbarAction) event.preventDefault() }}>
+                <DropdownMenuItem onSelect={() => setToolbarAction("edit")}><Pencil className="mr-2 h-4 w-4" />Editar cartera</DropdownMenuItem>
+                <DropdownMenuItem disabled={statusLoading} onSelect={() => { void handleSetActive(!accountIsActive) }}>
+                  {accountIsActive ? <Archive className="mr-2 h-4 w-4" /> : <RotateCcw className="mr-2 h-4 w-4" />}{accountIsActive ? "Cerrar cartera" : "Reactivar cartera"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive" onSelect={() => setToolbarAction("delete")}><Trash2 className="mr-2 h-4 w-4" />{canDeleteCarteraDirectly ? "Eliminar cartera" : "Solicitar baja"}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <CarteraForm {...dialogControl("edit")} cartera={account} openingArs={detail.opening_cash.ars} openingUsd={detail.opening_cash.usd} currentCash={{ ars: summary.cash_ars, usd: summary.cash_usd }} />
+            <AlertDialog open={toolbarAction === "delete"} onOpenChange={(open) => { if (!open) setToolbarAction((current) => current === "delete" ? null : current) }}>
+              <AlertDialogContent onCloseAutoFocus={dialogControl("delete").onCloseAutoFocus}>
                 <AlertDialogHeader>
                   <AlertDialogTitle>{canDeleteCarteraDirectly ? "¿Eliminar cartera?" : "¿Solicitar baja de la cartera?"}</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -300,8 +246,6 @@ export function CarteraDetailClient({
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-              </div>
-            </details>
           </div>
         )}
       </div>
@@ -311,25 +255,28 @@ export function CarteraDetailClient({
       {/* Resumen */}
       <h2 className="tri-section-heading">{sectionIndex.resumen} — Resumen</h2>
       <Card className="p-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: account.color }} />
-          <h2 className="font-display text-lg font-semibold">{account.name}</h2>
+          <h2 className="min-w-0 max-w-full break-words font-display text-lg font-semibold">{account.name}</h2>
           {!account.is_active && <Badge variant="outline" className="text-[9px]">cerrada</Badge>}
           {!account.impacts_balance && <Badge variant="secondary" className="text-[9px]">excluida del balance</Badge>}
           <OwnerBadge creator={account.creator} />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-4">
-          <div><p className="text-[10px] uppercase text-muted-foreground">Total valorizado</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">{summary.unpriced_asset_count ? "Total parcial" : "Total valorizado"}</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo USD</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(summary.cash_usd)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo ARS</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
-          <div><p className="text-[10px] uppercase text-muted-foreground">Desplegado</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">Costo de adquisición</p><p className="privacy-sensitive font-mono text-lg">{summary.unknown_cost_count ? "Incompleto" : fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
           {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
             <div><p className="text-[10px] uppercase text-muted-foreground">Bloqueado en inversiones duales</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</p></div>
           )}
         </div>
+        {Boolean(summary.unpriced_asset_count) && <p className="mt-3 text-xs text-muted-foreground">Hay posiciones sin cotización que no están incluidas en el total.</p>}
+        {Boolean(summary.unknown_cost_count || summary.unpriced_asset_count) && <p className="mt-3 text-xs text-muted-foreground">Ganancia o pérdida no disponible: falta el costo de adquisición o una cotización.</p>}
+        {Boolean(summary.unknown_realized_count) && <p className="mt-3 text-xs text-muted-foreground">Ganancia o pérdida realizada no disponible: hay operaciones con costo de adquisición desconocido.</p>}
         {(hasDeployed || hasRealized) && (
           <div className="mt-4 flex flex-wrap gap-8 border-t pt-4">
-            {hasDeployed && (
+            {hasDeployed && !summary.unknown_cost_count && !summary.unpriced_asset_count && (
               <div>
                 <p className="text-[10px] uppercase text-muted-foreground">P&L no realizada</p>
                 <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(unrealized.abs))}>
@@ -337,7 +284,7 @@ export function CarteraDetailClient({
                 </p>
               </div>
             )}
-            {hasRealized && (
+            {hasRealized && !summary.unknown_realized_count && (
               <div>
                 <p className="text-[10px] uppercase text-muted-foreground">P&L realizada</p>
                 <p className={cn("privacy-sensitive font-mono text-lg", pnlColor(realizedAbs))}>{fmtSignedUsd(realizedAbs)}</p>
@@ -496,7 +443,7 @@ export function CarteraDetailClient({
             {historyEntry.quantity_delta != null && <><dt>Cambio de unidades</dt><dd className="font-mono">{historyEntry.quantity_delta.toLocaleString("es-AR", { maximumFractionDigits: 8 })}</dd></>}
             {historyEntry.operation_id && operationHistory?.success && historyEntry.asset_id && <><dt>Cambio neto de unidades</dt><dd className="font-mono">{operationUnits(historyEntry.asset_id).toLocaleString("es-AR", { maximumFractionDigits: 8 })}</dd></>}
             {historyEntry.counter_quantity_delta != null && <><dt>Unidades recibidas</dt><dd className="font-mono">{historyEntry.counter_quantity_delta.toLocaleString("es-AR", { maximumFractionDigits: 8 })}</dd></>}
-            {(historyEntry.cost_basis_removed_ars != null || historyEntry.cost_basis_removed_usd != null) && <><dt>Costo base retirado</dt><dd className="font-mono">{fmtArs(historyEntry.cost_basis_removed_ars ?? 0)} · {fmtUsd(historyEntry.cost_basis_removed_usd ?? 0)}</dd></>}
+            {historyEntry.cost_basis_known === false ? <><dt>Costo de adquisición</dt><dd>Desconocido. Ganancia o pérdida no disponible.</dd></> : (historyEntry.cost_basis_removed_ars != null || historyEntry.cost_basis_removed_usd != null) && <><dt>Costo base retirado</dt><dd className="font-mono">{fmtArs(historyEntry.cost_basis_removed_ars ?? 0)} · {fmtUsd(historyEntry.cost_basis_removed_usd ?? 0)}</dd></>}
             {historyEntry.fee_terms && <><dt>Cobro</dt><dd>{historyEntry.fee_terms.coverage === "free" ? "Sin cargo" : historyEntry.fee_terms.coverage === "subsidized" ? "Bonificado o subsidiado" : "A tu cargo"}</dd><dt>Comisión informada</dt><dd>{historyEntry.fee_terms.reported.toLocaleString("es-AR", { maximumFractionDigits: 8 })} {historyEntry.fee_terms.denomination}</dd>{historyEntry.fee_terms.covered > 0 && <><dt>Parte cubierta</dt><dd>{historyEntry.fee_terms.covered.toLocaleString("es-AR", { maximumFractionDigits: 8 })} {historyEntry.fee_terms.denomination}</dd></>}<dt>A tu cargo</dt><dd>{(historyEntry.fee_terms.reported - historyEntry.fee_terms.covered).toLocaleString("es-AR", { maximumFractionDigits: 8 })} {historyEntry.fee_terms.denomination}</dd></>}
             {historyEntry.category_name && <><dt>Categoría</dt><dd>{historyEntry.category_name}</dd></>}
             {historyEntry.description && <><dt>Notas y comisiones</dt><dd className="whitespace-pre-wrap">{historyEntry.description}</dd></>}

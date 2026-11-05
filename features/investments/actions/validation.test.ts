@@ -211,6 +211,15 @@ describe("setup early account bound", () => {
 })
 
 describe("new purchases preserve existing edit grants", () => {
+  it("records unknown existing holdings without invented purchase cash or basis", async () => {
+    tables.accounts = [{ id: account, created_by: actor, type: "investment" }]
+    expect(await createAsset({ accountId: account, type: "stock", name: "Existing holding", ticker: "EXIST", quantity: 4, costCurrency: "USD", costAmount: 0, costBasisKnown: false, funding: "external", openedAt: "2026-11-03" })).toEqual({ success: true })
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_asset_change", expect.objectContaining({ p_asset: expect.objectContaining({ quantity: 4, cost_basis_known: false, cost_basis_usd: 0 }), p_movement: null }))
+  })
+  it.each(["cash", "external"] as const)("rejects an invented nonzero cost for unknown %s holdings", async (funding) => {
+    expect((await createAsset({ accountId: account, type: "stock", name: "Existing holding", quantity: 4, costCurrency: "USD", costAmount: 100, costBasisKnown: false, funding, openedAt: "2026-11-03" })).success).toBe(false)
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
   it("does not write an asset after its tracking save fails", async () => {
     tables.accounts = [{ id: account, type: "investment", created_by: actor, is_active: true }]
     vi.mocked(addCryptoToTracked).mockResolvedValue({ success: false, error: "Tracking write rejected" })

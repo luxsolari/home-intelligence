@@ -12,6 +12,7 @@ import type {
   LiveUnitPrice,
   Transaction,
   TransactionType,
+  ValuationSnapshotPoint,
 } from "@/lib/types"
 
 type InvestmentTransferOperation = "deposit" | "withdraw" | "between"
@@ -183,6 +184,31 @@ export function investmentRealizedContribution(movement: Pick<InvestmentMovement
   }
 }
 
+/** Unknown purchase history is not a zero-cost acquisition. */
+export function hasUnknownRealizedCost(movement: Pick<InvestmentMovement, "type" | "asset_id" | "cost_basis_known">) {
+  return movement.cost_basis_known === false && (movement.type === "sell" || (movement.type === "expense" || movement.type === "fee") && movement.asset_id != null)
+}
+
+export function resolveAssetValuation(asset: Pick<Asset, "type" | "quantity" | "cost_basis_ars" | "cost_basis_usd" | "stated_value_ars" | "stated_value_usd" | "cost_basis_known">, unit: LiveUnitPrice | null) {
+  if (QUANTITY_ASSET_TYPES.includes(asset.type)) {
+    const quantity = Number(asset.quantity ?? 0)
+    const available = unit != null && Number.isFinite(unit.price) && unit.price > 0
+    return { value_ars: available && unit.currency === "ARS" ? unit.price * quantity : 0,
+      value_usd: available && unit.currency === "USD" ? unit.price * quantity : 0,
+      price_unavailable: quantity > 0 && !available }
+  }
+  const ars = Number(asset.stated_value_ars ?? 0), usd = Number(asset.stated_value_usd ?? 0)
+  const declared = asset.stated_value_ars != null || asset.stated_value_usd != null
+  const unavailable = !declared && asset.cost_basis_known === false
+  return { value_ars: unavailable ? 0 : declared ? ars : Number(asset.cost_basis_ars), value_usd: unavailable ? 0 : declared ? usd : Number(asset.cost_basis_usd), price_unavailable: unavailable }
+}
+
+export function valuationChartPoint(point: ValuationSnapshotPoint, currency: "ars" | "usd") {
+  return { recorded_at: point.recorded_at,
+    value: point.valuation_complete === false ? null : currency === "usd" ? point.value_usd : point.value_ars,
+    cost: point.valuation_complete === false || point.cost_basis_known === false ? null : currency === "usd" ? point.cost_usd : point.cost_ars }
+}
+
 /** Portfolio cash combines internal movements and transfers, excluding asset-linked expenses and income. */
 export function computeAccountCash(
   accountId: string,
@@ -280,9 +306,9 @@ export function resolveAssetMovementDraft(draft: AssetMovementDraft, quote: Live
   return { quantity, amount, currency, unitPrice }
 }
 
-/** Zero or negative quotes are unavailable; valuation can fall back to cost. */
+/** Nonfinite, zero and negative quotes are unavailable. */
 function positive(value: number | null | undefined): number | null {
-  return value != null && value > 0 ? value : null
+  return value != null && Number.isFinite(value) && value > 0 ? value : null
 }
 
 /**

@@ -136,6 +136,89 @@ class InvestmentReconciliationTests(unittest.TestCase):
                 positions.append({"id": payer["id"], "expected_position_version": payer["position_version"]})
         return rpc("apply_investment_operation", {"kind": "change", "date": "2026-11-04", "asset": asset, "movement": movement}, fees, cashback, positions)
 
+    def test_unknown_existing_holding_persists_without_cash_or_invented_basis(self):
+        before = self.sql(f"SELECT usd FROM home_intelligence_private.investment_cash_balance('{ACCOUNT}');").stdout
+        payload = {"account_id": ACCOUNT, "type": "crypto", "name": "Existing unknown holding", "ticker": "OLD", "coin_id": "old-coin", "quantity": 5, "cost_basis_ars": 0, "cost_basis_usd": 0, "cost_basis_known": False, "created_by": ACTOR}
+        _, _, command = self.request("apply_asset_change", {"p_asset": payload, "p_movement": None})
+        first = self.sql(command, actor=ACTOR).stdout
+        self.assertEqual(first, self.sql(command, actor=ACTOR).stdout)
+        row = json.loads(self.sql("SELECT row_to_json(a) FROM public.assets a WHERE coin_id='old-coin';").stdout)
+        self.assertFalse(row["cost_basis_known"])
+        self.assertEqual(row["cost_basis_usd"], 0)
+        self.assertEqual(row["quantity"], 5)
+        self.assertEqual(before, self.sql(f"SELECT usd FROM home_intelligence_private.investment_cash_balance('{ACCOUNT}');").stdout)
+
+    def test_snapshot_completeness_distinguishes_unknown_values_from_actual_zero(self):
+        self.sql(f"INSERT INTO public.investment_valuation_snapshots(account_id,recorded_at,value_ars,value_usd,cost_ars,cost_usd,cost_basis_known,valuation_complete) VALUES('{ACCOUNT}','2026-11-04',220000,200,0,0,false,true);")
+        row=json.loads(self.sql(f"SELECT row_to_json(s) FROM public.investment_valuation_snapshots s WHERE account_id='{ACCOUNT}';").stdout)
+        self.assertEqual(row['value_usd'],200)
+        self.assertFalse(row['cost_basis_known'])
+        self.assertTrue(row['valuation_complete'])
+        self.sql(f"UPDATE public.investment_valuation_snapshots SET valuation_complete=false,value_usd=0,value_ars=0 WHERE account_id='{ACCOUNT}';")
+        self.assertEqual(self.sql(f"SELECT valuation_complete FROM public.investment_valuation_snapshots WHERE account_id='{ACCOUNT}';").stdout.strip(),'f')
+
+    def test_unknown_cost_survives_sale_and_fee_even_after_current_cost_is_completed(self):
+        self.sql(f"UPDATE public.assets SET cost_basis_known=false WHERE id='{SOURCE}';")
+        self.sql(self.change(), actor=ACTOR)
+        self.assertFalse(json.loads(self.sql("SELECT row_to_json(m) FROM public.investment_movements m WHERE type='sell';").stdout)["cost_basis_known"])
+        row = self.position()
+        args = {"asset": {"id": SOURCE, "expected_position_version": row["position_version"], "cost_basis_known": True, "cost_basis_ars": 0, "cost_basis_usd": 500}}
+        _, _, command = self.request("valuation", args)
+        first = self.sql(command, actor=ACTOR).stdout
+        self.assertEqual(first, self.sql(command, actor=ACTOR).stdout)
+        self.assertTrue(self.position()["cost_basis_known"])
+        self.assertEqual(self.position()["cost_basis_usd"], 500)
+        self.assertEqual(self.sql("SELECT cost_basis_known FROM public.investment_movements WHERE type='sell';").stdout.strip(), "f")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.investment_movements WHERE type='valuation';").stdout.strip(), "1")
+
+    def test_unknown_cost_transfers_and_swaps_do_not_turn_target_basis_known(self):
+        for kind in ["apply_asset_move", "apply_asset_swap"]:
+            with self.subTest(kind=kind):
+                self.setUp()
+                self.sql(f"UPDATE public.assets SET cost_basis_known=false WHERE id='{SOURCE}';")
+                source,target=self.position(),self.position(TARGET)
+                left={"id":SOURCE,"account_id":ACCOUNT,"expected_position_version":source["position_version"],"quantity":90,"cost_basis_ars":0,"cost_basis_usd":900,"updated_by":ACTOR}
+                right={"id":TARGET,"account_id":DESTINATION,"expected_position_version":target["position_version"],"quantity":60,"cost_basis_ars":0,"cost_basis_usd":600,"updated_by":ACTOR}
+                movement={"account_id":ACCOUNT,"quantity_from":10,"quantity_to":10,"quantity_delta":-10,"counter_quantity_delta":10,"created_by":ACTOR}
+                self.sql(rpc(kind,left,right,movement),actor=ACTOR)
+                self.assertFalse(self.position()["cost_basis_known"])
+                self.assertFalse(self.position(TARGET)["cost_basis_known"])
+                self.assertEqual(self.position(TARGET)["cost_basis_usd"],600)
+
+    def test_unknown_dual_principal_survives_cancel_settle_and_compound(self):
+        for mode in ["cancel","settle","compound"]:
+            with self.subTest(mode=mode):
+                self.setUp()
+                self.sql(f"UPDATE public.assets SET cost_basis_known=false WHERE id='{SOURCE}';")
+                contract=self.sql(self.dual_open(),actor=ACTOR).stdout.strip()
+                self.assertEqual(self.sql(f"SELECT cost_basis_known FROM public.dual_investments WHERE id='{contract}';").stdout.strip(),"f")
+                self.sql(f"UPDATE public.assets SET cost_basis_known=true WHERE id='{SOURCE}';")
+                if mode=='cancel':command=rpc('apply_dual_investment_cancel',{'id':contract})
+                else:command=rpc('apply_dual_investment_settle',{'id':contract,'settled_asset':{'id':TARGET,'account_id':DESTINATION},'settled_quantity':11,'exercised':False},{'strike_price':20,'apy':10,'settlement_date':'2027-01-01'} if mode=='compound' else None)
+                self.sql(command,actor=ACTOR)
+                self.assertFalse(self.position(SOURCE if mode=='cancel' else TARGET)['cost_basis_known'])
+                if mode=='compound':self.assertEqual(self.sql("SELECT cost_basis_known FROM public.dual_investments WHERE status='pending';").stdout.strip(),'f')
+
+    def test_cost_completion_rejects_stale_position_and_rolls_back_its_receipt(self):
+        self.sql(f"UPDATE public.assets SET cost_basis_known=false WHERE id='{SOURCE}';")
+        row=self.position()
+        key,_,command=self.request('valuation',{'asset':{'id':SOURCE,'expected_position_version':row['position_version'],'cost_basis_known':True,'cost_basis_ars':0,'cost_basis_usd':500}})
+        self.sql(self.change(kind='income',quantity=1),actor=ACTOR)
+        before=self.state()
+        self.assertIn('40001',self.sql(command,actor=ACTOR,check=False).stderr)
+        self.assertEqual(self.state(),before)
+        self.assertEqual(self.sql(f"SELECT count(*) FROM home_intelligence_private.investment_request_receipts WHERE request_id='{key}';").stdout.strip(),'0')
+
+    def test_zero_cost_reward_is_known_but_unknown_fee_payer_is_not(self):
+        self.sql(f"UPDATE public.assets SET cost_basis_known=false WHERE id='{TARGET}';")
+        self.sql(f"UPDATE public.assets SET account_id='{ACCOUNT}' WHERE id='{TARGET}';")
+        self.sql(identity()+self.adjusted_buy([{'mode':'asset','asset_id':TARGET,'quantity':1,'currency':'USD','amount':10}]))
+        self.assertEqual(self.sql("SELECT cost_basis_known FROM public.investment_movements WHERE type='fee';").stdout.strip(),'f')
+        reward={'account_id':ACCOUNT,'coin_id':'free-reward','symbol':'FREE','name':'Reward','quantity':1,'currency':'USD','amount':10}
+        command=rpc('apply_investment_operation',{'kind':'cash','date':'2026-11-04','movement':{'account_id':ACCOUNT,'type':'expense','amount_usd':-1,'created_by':ACTOR}},[],reward,[])
+        self.sql(command,actor=ACTOR)
+        self.assertEqual(self.sql("SELECT cost_basis_known FROM public.assets WHERE coin_id='free-reward';").stdout.strip(),'t')
+
     def test_adjusted_purchase_cash_commission_is_capitalized_in_native_buckets(self):
         self.sql(identity() + self.adjusted_buy([{"mode": "cash", "currency": "USD", "amount": 2}]))
         self.assertEqual(self.position()["quantity"], 110)
