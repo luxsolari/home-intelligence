@@ -3,14 +3,13 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
+import { getAccountBalanceSnapshot } from "@/lib/account-balance-snapshot"
+import { transactionCursorFilter } from "@/lib/transaction-cursor"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getDataScope, getMemberPermissions } from "@/features/settings/actions"
 import { requestDeletion, requestEdit } from "@/features/requests/actions"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
 import {
-  calculateAccountBalances,
-  calculateDayEndBalances,
-  type AccountBalanceTransaction,
   type DayEndBalance,
   canConvertAccountType,
 } from "@/lib/money-utils"
@@ -112,99 +111,23 @@ export async function getDayEndBalances(params: {
   if (params.dates.length === 0) return empty
 
   try {
-    const accountsResult = await getAccounts()
-    const allAccounts = accountsResult.data ?? []
-
-    const scopedAccounts = params.accountId
-      ? allAccounts.filter((account) => account.id === params.accountId)
-      : allAccounts.filter((account) => Boolean(account.impacts_balance))
-
-    if (scopedAccounts.length === 0) return empty
-
-    const supabase = await createClient()
-    const scopeUserId = await getScopeUserId()
-    const latestDate = params.dates.reduce((max, date) => (date > max ? date : max), params.dates[0])
-
-    let query = supabase
-      .from("transactions")
-      .select(`
-        transaction_type,
-        transaction_date,
-        account_id,
-        destination_account_id,
-        amount_ars,
-        amount_usd_oficial,
-        is_account_opening_balance,
-        category:categories(is_internal_transfer)
-      `)
-      .eq("is_projected", false)
-      .lte("transaction_date", latestDate)
-
-    if (scopeUserId) query = query.eq("created_by", scopeUserId)
-
-    const { data, error } = await query
-    if (error) throw error
+    const mine = await getDataScope() === "mine"
+    const scopeUserId = mine ? await getScopeUserId() : null
+    if (mine && !scopeUserId) throw new Error("No se pudo identificar tu sesión")
+    const snapshot = await getAccountBalanceSnapshot({
+      mine, dates: params.dates, accountIds: params.accountId ? [params.accountId] : null,
+    })
+    if (snapshot.accountIds.length === 0) return empty
 
     return {
       success: true,
-      balances: calculateDayEndBalances(
-        scopedAccounts,
-        (data ?? []) as AccountBalanceTransaction[],
-        params.dates,
-      ),
-      hasArs: scopedAccounts.some((account) => account.currency !== "USD"),
-      hasUsd: scopedAccounts.some((account) => account.currency === "USD"),
+      balances: snapshot.days,
+      hasArs: snapshot.hasArs,
+      hasUsd: snapshot.hasUsd,
     }
   } catch (error: unknown) {
     logServerError("Error calculating day-end balances:", error)
     return { ...empty, success: false, error: getErrorMessage(error, "Error al calcular saldos diarios") }
-  }
-}
-
-export async function getAccountBalances(accounts: Account[]): Promise<{
-  success: boolean
-  balances: Record<string, number>
-  error?: string
-}> {
-  if (accounts.length === 0) return { success: true, balances: {} }
-
-  try {
-    const supabase = await createClient()
-    const scopeUserId = await getScopeUserId()
-
-    let query = supabase
-      .from("transactions")
-      .select(`
-        transaction_type,
-        transaction_date,
-        account_id,
-        destination_account_id,
-        amount_ars,
-        amount_usd_oficial,
-        is_account_opening_balance,
-        category:categories(is_internal_transfer)
-      `)
-      .eq("is_projected", false)
-
-    if (scopeUserId) query = query.eq("created_by", scopeUserId)
-
-    const { data, error } = await query
-    if (error) throw error
-
-    return {
-      success: true,
-      balances: calculateAccountBalances(
-        accounts,
-        (data ?? []) as AccountBalanceTransaction[],
-      ),
-    }
-  } catch (error: unknown) {
-    logServerError("Error calculating account balances:", error)
-    return {
-      success: false,
-      balances: Object.fromEntries(accounts.map((account) => [account.id, Number(account.initial_balance)])),
-      error: getErrorMessage(error, "Error al calcular saldos"),
-    }
   }
 }
 
@@ -214,17 +137,14 @@ export async function getAccountsWithBalances(): Promise<{
   balances: Record<string, number>
   error?: string
 }> {
-  const result = await getAccounts()
-  if (!result.success || !result.data) {
-    return { success: false, accounts: [], balances: {}, error: result.error ?? undefined }
-  }
-
-  const balanceResult = await getAccountBalances(result.data)
-  return {
-    success: balanceResult.success,
-    accounts: result.data,
-    balances: balanceResult.balances,
-    error: balanceResult.error,
+  try {
+    const mine = await getDataScope() === "mine"
+    if (mine && !(await getScopeUserId())) throw new Error("No se pudo identificar tu sesión")
+    const snapshot = await getAccountBalanceSnapshot({ mine, includeAll: true })
+    return { success: true, accounts: snapshot.accounts, balances: snapshot.balances }
+  } catch (error: unknown) {
+    logServerError("Error calculating account balances:", error)
+    return { success: false, accounts: [], balances: {}, error: getErrorMessage(error, "Error al calcular saldos") }
   }
 }
 
@@ -393,141 +313,44 @@ export async function deleteAccount(id: string): Promise<{
   }
 }
 
-export async function getAccountMonthlyBreakdown(year: number): Promise<{
+export async function getAccountTransactions(accountId: string, after?: string): Promise<{
   success: boolean
-  accounts: Account[]
-  monthlyNets: Record<string, Record<string, number>>
+  transactions: Record<string, unknown>[]
   error?: string
 }> {
   try {
-    const accountsResult = await getAccounts()
-    if (!accountsResult.success || !accountsResult.data) {
-      throw new Error(accountsResult.error ?? "Error al cargar cuentas")
-    }
-
-    const accounts = accountsResult.data
-    const accountMap = new Map(accounts.map((account) => [account.id, account]))
     const supabase = await createClient()
-    const scopeUserId = await getScopeUserId()
-
-    let query = supabase
-      .from("transactions")
-      .select(`
-        transaction_date,
-        transaction_type,
-        account_id,
-        destination_account_id,
-        amount_ars,
-        amount_usd_oficial
-      `)
+    const mine = await getDataScope() === "mine"
+    const scopeUserId = mine ? await getScopeUserId() : null
+    if (mine && !scopeUserId) throw new Error("No se pudo identificar tu sesión")
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) throw new Error("La cuenta no es válida")
+    if (mine) {
+      const { data: ownedAccount, error: accountError } = await supabase.from("accounts")
+        .select("id").eq("id", accountId).eq("created_by", scopeUserId).maybeSingle()
+      if (accountError) throw accountError
+      if (!ownedAccount) throw new Error("Cuenta no encontrada")
+    }
+    let query = supabase.from("transactions")
+      .select(`id, description, transaction_type, transaction_date, transaction_occurred_at,
+        amount_ars, amount_usd_oficial, amount_usd_crypto, account_id, destination_account_id,
+        category:categories(id, name, type, color, icon)`)
       .eq("is_projected", false)
-      .gte("transaction_date", `${year}-01-01`)
-      .lte("transaction_date", `${year}-12-31`)
-
-    if (scopeUserId) query = query.eq("created_by", scopeUserId)
+      .or(`account_id.eq.${accountId},and(destination_account_id.eq.${accountId},transaction_type.in.(transfer,expense))`)
+      .order("transaction_date", { ascending: false, nullsFirst: false })
+      .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false })
+      .limit(51)
+    if (after) {
+      const filter = transactionCursorFilter(after)
+      if (!filter) throw new Error("El cursor de movimientos no es válido")
+      query = query.or(filter)
+    }
     const { data, error } = await query
     if (error) throw error
-
-    const monthlyNets: Record<string, Record<string, number>> = {}
-    const addNet = (accountId: string, monthKey: string, amount: number) => {
-      monthlyNets[accountId] ??= {}
-      monthlyNets[accountId][monthKey] = (monthlyNets[accountId][monthKey] ?? 0) + amount
-    }
-
-    for (const transaction of (data ?? []) as AccountBalanceTransaction[]) {
-      const monthKey = transaction.transaction_date.substring(0, 7)
-      if (transaction.account_id) {
-        const origin = accountMap.get(transaction.account_id)
-        if (origin && transaction.transaction_date >= origin.initial_balance_date) {
-          const amount = origin.currency === "USD"
-            ? Number(transaction.amount_usd_oficial ?? 0)
-            : Number(transaction.amount_ars ?? 0)
-          addNet(origin.id, monthKey, transaction.transaction_type === "income" ? amount : -amount)
-        }
-      }
-
-      if (transaction.transaction_type === "transfer" && transaction.destination_account_id) {
-        const destination = accountMap.get(transaction.destination_account_id)
-        if (destination && transaction.transaction_date >= destination.initial_balance_date) {
-          const amount = destination.currency === "USD"
-            ? Number(transaction.amount_usd_oficial ?? 0)
-            : Number(transaction.amount_ars ?? 0)
-          addNet(destination.id, monthKey, amount)
-        }
-      }
-    }
-
-    return { success: true, accounts, monthlyNets }
-  } catch (error: unknown) {
-    logServerError("Error fetching account monthly breakdown:", error)
-    return {
-      success: false,
-      accounts: [],
-      monthlyNets: {},
-      error: getErrorMessage(error, "Error al calcular desglose por cuenta"),
-    }
-  }
-}
-
-export async function getAccountTransactions(accountId: string): Promise<{
-  success: boolean
-  charges: Record<string, unknown>[]
-  payments: Record<string, unknown>[]
-  error?: string
-}> {
-  try {
-    const supabase = await createClient()
-    const scopeUserId = await getScopeUserId()
-    const select = `
-      id, description, transaction_type, transaction_date, transaction_occurred_at,
-      amount_ars, amount_usd_oficial, amount_usd_crypto,
-      account_id, destination_account_id,
-      category:categories(id, name, type, color, icon)
-    `
-
-    let chargesQuery = supabase
-      .from("transactions")
-      .select(select)
-      .eq("account_id", accountId)
-      .eq("is_projected", false)
-      .order("transaction_date", { ascending: false })
-      .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
-
-    let paymentsQuery = supabase
-      .from("transactions")
-      .select(select)
-      .eq("destination_account_id", accountId)
-      .eq("transaction_type", "transfer")
-      .eq("is_projected", false)
-      .order("transaction_date", { ascending: false })
-      .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
-
-    if (scopeUserId) {
-      chargesQuery = chargesQuery.eq("created_by", scopeUserId)
-      paymentsQuery = paymentsQuery.eq("created_by", scopeUserId)
-    }
-
-    const [
-      { data: charges, error: chargesError },
-      { data: payments, error: paymentsError },
-    ] = await Promise.all([chargesQuery, paymentsQuery])
-
-    if (chargesError) throw chargesError
-    if (paymentsError) throw paymentsError
-
-    return {
-      success: true,
-      charges: (charges ?? []) as Record<string, unknown>[],
-      payments: (payments ?? []) as Record<string, unknown>[],
-    }
+    return { success: true, transactions: (data ?? []) as Record<string, unknown>[] }
   } catch (error: unknown) {
     logServerError("Error fetching account transactions:", error)
-    return {
-      success: false,
-      charges: [],
-      payments: [],
-      error: getErrorMessage(error, "Error al cargar movimientos de la cuenta"),
-    }
+    return { success: false, transactions: [], error: getErrorMessage(error, "Error al cargar movimientos de la cuenta") }
   }
 }
 
@@ -536,15 +359,16 @@ export async function getAccountBalance(accountId: string): Promise<{
   balance: number
   error?: string
 }> {
-  const accountsResult = await getAccounts()
-  const account = accountsResult.data?.find((item) => item.id === accountId)
-  if (!account) return { success: false, balance: 0, error: "Cuenta no encontrada" }
-
-  const result = await getAccountBalances([account])
-  return {
-    success: result.success,
-    balance: result.balances[accountId] ?? Number(account.initial_balance),
-    error: result.error,
+  try {
+    const mine = await getDataScope() === "mine"
+    if (mine && !(await getScopeUserId())) throw new Error("No se pudo identificar tu sesión")
+    const snapshot = await getAccountBalanceSnapshot({ mine, accountIds: [accountId] })
+    if (snapshot.accountIds.length !== 1 || snapshot.accountIds[0] !== accountId) {
+      return { success: false, balance: 0, error: "Cuenta no encontrada" }
+    }
+    return { success: true, balance: snapshot.balances[accountId] }
+  } catch (error: unknown) {
+    logServerError("Error calculating account balance:", error)
+    return { success: false, balance: 0, error: getErrorMessage(error, "Error al calcular saldo") }
   }
 }
-

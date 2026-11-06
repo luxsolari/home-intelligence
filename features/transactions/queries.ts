@@ -11,9 +11,9 @@ import {
   type LargeAmountWindow,
   type WindowAvg,
 } from "@/lib/constants"
-import { aggregateGlobalTotals, buildImpactsBalanceMap, getGlobalBalanceFactor } from "@/lib/money-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
+import { transactionCursorFilter } from "@/lib/transaction-cursor"
 import type { Transaction, TransactionType } from "@/lib/types"
 
 export async function getTransactions(params?: {
@@ -29,6 +29,8 @@ export async function getTransactions(params?: {
   dateTo?: string   // YYYY-MM-DD; overrides year/month when present
   includeProjected?: boolean // false by default; excludes is_projected rows
   search?: string // free text across description, notes, category, account, and person
+  after?: string
+  throwOnError?: boolean
 }) {
   try {
     const supabase = await createClient()
@@ -46,8 +48,15 @@ export async function getTransactions(params?: {
         creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
         updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
       `)
-      .order("transaction_date", { ascending: false })
+      .order("transaction_date", { ascending: false, nullsFirst: false })
       .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false })
+
+    if (params?.after) {
+      const filter = transactionCursorFilter(params.after)
+      if (!filter) throw new Error("El cursor de movimientos no es válido")
+      query = query.or(filter)
+    }
 
     // Exclude projections unless explicitly requested.
     if (!params?.includeProjected) {
@@ -116,15 +125,15 @@ export async function getTransactions(params?: {
 
     if (scope === "mine") {
       const currentProfile = await getCurrentProfile()
-      if (currentProfile) {
-        query = query.eq("created_by", currentProfile.id)
-      }
+      if (!currentProfile) throw new Error("No se pudo identificar tu sesión")
+      query = query.eq("created_by", currentProfile.id)
     }
 
     const { data, error } = await query
 
     if (error) {
       console.error("Error fetching transactions:", error)
+      if (params?.throwOnError) throw error
       return []
     }
 
@@ -135,6 +144,7 @@ export async function getTransactions(params?: {
     })[]
   } catch (err) {
     logServerError("Exception in getTransactions:", err)
+    if (params?.throwOnError) throw err
     return []
   }
 }
@@ -193,223 +203,6 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
   } catch (err) {
     logServerError("Exception in getTopTransactionsByAmount:", err)
     return []
-  }
-}
-
-export async function getMonthlyTotals(
-  year: number,
-  month: number,
-  options: { isProjected?: boolean } = {},
-) {
-  const { isProjected = false } = options
-  const supabase = await createClient()
-  const scope = await getDataScope()
-
-  let query = supabase
-    .from("transactions")
-    .select(`
-      transaction_type,
-      amount_ars,
-      amount_usd_oficial,
-      amount_usd_crypto,
-      is_balance_deducting,
-      transaction_date,
-      account_id,
-      destination_account_id,
-      is_account_opening_balance,
-      category:categories(is_savings_transfer)
-    `)
-    .eq("is_projected", isProjected)
-    .eq("year", year)
-    .eq("month", month)
-
-  if (scope === "mine") {
-    const currentProfile = await getCurrentProfile()
-    if (currentProfile) {
-      query = query.eq("created_by", currentProfile.id)
-    }
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    console.error("Error fetching monthly totals:", error)
-    return null
-  }
-
-  const typedData = (data || []) as unknown as Array<{
-    transaction_type: TransactionType
-    amount_ars: number | null
-    amount_usd_oficial: number | null
-    amount_usd_crypto: number | null
-    is_balance_deducting?: boolean | null
-    transaction_date: string
-    account_id: string | null
-    destination_account_id: string | null
-    is_account_opening_balance?: boolean | null
-    category: { is_savings_transfer: boolean } | null
-  }>
-
-  const { data: accounts, error: accountsError } = await supabase
-    .from("accounts")
-    .select("id, impacts_balance")
-  if (accountsError) return null
-  const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
-
-  return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
-}
-
-export async function getYearlyTotals(year: number) {
-  const supabase = await createClient()
-  const scope = await getDataScope()
-
-  let yearQuery = supabase
-    .from("transactions")
-    .select(`
-      transaction_type,
-      amount_ars,
-      amount_usd_oficial,
-      amount_usd_crypto,
-      is_balance_deducting,
-      transaction_date,
-      account_id,
-      destination_account_id,
-      is_account_opening_balance,
-      category:categories(is_savings_transfer)
-    `)
-    .eq("is_projected", false)
-    .eq("year", year)
-
-  if (scope === "mine") {
-    const currentProfile = await getCurrentProfile()
-    if (currentProfile) {
-      yearQuery = yearQuery.eq("created_by", currentProfile.id)
-    }
-  }
-
-  const { data, error } = await yearQuery
-
-  if (error) {
-    console.error("Error fetching yearly totals:", error)
-    return null
-  }
-
-  const typedData = (data || []) as unknown as Array<{
-    transaction_type: TransactionType
-    amount_ars: number | null
-    amount_usd_oficial: number | null
-    amount_usd_crypto: number | null
-    is_balance_deducting?: boolean | null
-    transaction_date: string
-    account_id: string | null
-    destination_account_id: string | null
-    is_account_opening_balance?: boolean | null
-    category: { is_savings_transfer: boolean } | null
-  }>
-
-  const { data: accounts, error: accountsError } = await supabase
-    .from("accounts")
-    .select("id, impacts_balance")
-  if (accountsError) return null
-  const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
-
-  return aggregateGlobalTotals(typedData, impactsBalanceByAccount)
-}
-
-export async function getCumulativeBalance(params?: { upToDate?: string }): Promise<{
-  success: boolean
-  data?: {
-    balance: { ars: number; usd_oficial: number; usd_crypto: number }
-    firstTransactionDate: string | null
-  }
-  error?: string
-}> {
-  try {
-    const supabase = await createClient()
-    const scope = await getDataScope()
-
-    let query = supabase
-      .from("transactions")
-      .select(`
-        transaction_type,
-        amount_ars,
-        amount_usd_oficial,
-        amount_usd_crypto,
-        is_balance_deducting,
-        account_id,
-        destination_account_id,
-        category:categories(is_savings_transfer)
-      `)
-      .eq("is_projected", false)
-
-    if (params?.upToDate) {
-      query = query.lt("transaction_date", params.upToDate)
-    }
-
-    if (scope === "mine") {
-      const currentProfile = await getCurrentProfile()
-      if (currentProfile) {
-        query = query.eq("created_by", currentProfile.id)
-      }
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-      logServerError("Error fetching cumulative balance:", error)
-      return { success: false, error: error.message }
-    }
-
-    const typedData = (data || []) as unknown as Array<{
-      transaction_type: TransactionType
-      amount_ars: number | null
-      amount_usd_oficial: number | null
-      amount_usd_crypto: number | null
-      is_balance_deducting?: boolean | null
-      account_id: string | null
-      destination_account_id: string | null
-      category: { is_savings_transfer: boolean } | null
-    }>
-
-    const { data: accounts, error: accountsError } = await supabase
-      .from("accounts")
-      .select("id, impacts_balance")
-    if (accountsError) throw accountsError
-    const impactsBalanceByAccount = buildImpactsBalanceMap(accounts ?? [])
-
-    const balance = typedData.reduce((total, transaction) => {
-      const factor = getGlobalBalanceFactor(transaction, impactsBalanceByAccount)
-      total.ars += factor * Number(transaction.amount_ars ?? 0)
-      total.usd_oficial += factor * Number(transaction.amount_usd_oficial ?? 0)
-      total.usd_crypto += factor * Number(transaction.amount_usd_crypto ?? 0)
-      return total
-    }, {
-      ars: 0,
-      usd_oficial: 0,
-      usd_crypto: 0,
-    })
-
-    // Only fetch firstTransactionDate when no upToDate ceiling (dashboard use case)
-    let firstTransactionDate: string | null = null
-    if (!params?.upToDate) {
-      let firstQuery = supabase
-        .from("transactions")
-        .select("transaction_date")
-        .eq("is_projected", false)
-        .order("transaction_date", { ascending: true })
-        .limit(1)
-      if (scope === "mine") {
-        const currentProfile = await getCurrentProfile()
-        if (currentProfile) firstQuery = firstQuery.eq("created_by", currentProfile.id)
-      }
-      const { data: firstRows } = await firstQuery
-      firstTransactionDate = firstRows?.[0]?.transaction_date ?? null
-    }
-
-    return { success: true, data: { balance, firstTransactionDate } }
-  } catch (error: unknown) {
-    logServerError("Error fetching cumulative balance:", error)
-    return { success: false, error: "Error al calcular saldo acumulado" }
   }
 }
 

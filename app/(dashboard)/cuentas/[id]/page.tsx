@@ -9,13 +9,16 @@ import { getSetting } from "@/features/settings/actions"
 import { cn, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
 import { getAccountTypeLabel } from "@/lib/constants"
+import { encodeTransactionCursor } from "@/lib/transaction-cursor"
 
 interface PageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ after?: string }>
 }
 
-export default async function CuentaDetailPage({ params }: PageProps) {
+export default async function CuentaDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params
+  const { after } = await searchParams
 
   const [accountsResult, userTimezoneSetting] = await Promise.all([
     getAccounts(),
@@ -31,16 +34,15 @@ export default async function CuentaDetailPage({ params }: PageProps) {
 
   const [balanceResult, txResult] = await Promise.all([
     getAccountBalance(id),
-    getAccountTransactions(id),
+    getAccountTransactions(id, after),
   ])
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
   const balance = balanceResult.balance
 
-  const allTransactions = [...txResult.charges, ...txResult.payments].sort((a, b) => {
-    const dateA = (a.transaction_occurred_at as string) || `${a.transaction_date as string}T00:00:00`
-    const dateB = (b.transaction_occurred_at as string) || `${b.transaction_date as string}T00:00:00`
-    return dateB.localeCompare(dateA)
-  })
+  const allTransactions = txResult.transactions.slice(0, 50)
+  const hasNext = txResult.transactions.length > 50
+  const last = allTransactions[allTransactions.length - 1]
+  const nextCursor = hasNext ? encodeTransactionCursor({ id: last.id as string, transaction_date: last.transaction_date as string | null, transaction_occurred_at: last.transaction_occurred_at as string | null }) : null
 
   return (
     <div className="flex flex-col">
@@ -63,17 +65,17 @@ export default async function CuentaDetailPage({ params }: PageProps) {
           <Card className="p-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">
-                {isCreditCard
+                {balanceResult.success && isCreditCard
                   ? balance < 0 ? "Deuda actual" : balance > 0 ? "Crédito a favor" : "Tarjeta saldada"
                   : "Saldo actual"}
               </p>
-              <p className={cn(
+              {!balanceResult.success ? <p role="alert" className="text-sm text-destructive">No se pudo calcular el saldo. Actualizá la página para intentar de nuevo.</p> : <p className={cn(
                 "privacy-sensitive font-mono text-2xl font-bold",
                 isCreditCard && balance < 0 ? "text-destructive" : "",
               )}>
                 {balance < 0 ? "-" : ""}{currencySymbol}{Math.abs(balance).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
                 <span className="ml-1 text-sm font-normal text-muted-foreground">{account.currency}</span>
-              </p>
+              </p>}
             </div>
           </Card>
           <Card className="p-4">
@@ -104,10 +106,12 @@ export default async function CuentaDetailPage({ params }: PageProps) {
         <Card>
           <div className="p-4 border-b">
             <h2 className="font-medium text-sm">
-              {isCreditCard ? "Cargos y pagos" : "Movimientos"} ({allTransactions.length})
+              {isCreditCard ? "Cargos y pagos" : "Movimientos"} ({allTransactions.length} en esta página)
             </h2>
           </div>
-          {allTransactions.length === 0 ? (
+          {!txResult.success ? (
+            <div role="alert" className="p-8 text-center text-destructive text-sm">No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo.</div>
+          ) : allTransactions.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground text-sm">
               No hay movimientos registrados para esta cuenta.
             </div>
@@ -148,6 +152,10 @@ export default async function CuentaDetailPage({ params }: PageProps) {
             </div>
           )}
         </Card>
+        {txResult.success && (after || nextCursor) && <nav aria-label="Páginas de movimientos" className="flex gap-3 text-sm">
+          {after && <Link className="border border-border px-4 py-2" href={`/cuentas/${id}`}>Volver al inicio</Link>}
+          {nextCursor && <Link className="border border-border px-4 py-2" href={`/cuentas/${id}?after=${encodeURIComponent(nextCursor)}`}>Movimientos anteriores</Link>}
+        </nav>}
       </div>
     </div>
   )

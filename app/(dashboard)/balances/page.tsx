@@ -1,9 +1,7 @@
 import { Header } from "@/components/layout/navigation"
-import { getMonthlyBalanceByYear, getAnnualBalanceComparison } from "@/features/balances/actions"
-import { getCumulativeBalance } from "@/features/transactions/queries"
-import { getHouseholdTimezone } from "@/features/settings/actions"
+import { getBalancePageSnapshot } from "@/lib/balance-page"
+import { getDataScope, getHouseholdTimezone } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
-import { getAccountMonthlyBreakdown } from "@/features/accounts/actions"
 import {
   AccountMonthlyBreakdown,
   AnnualBalanceTable,
@@ -23,12 +21,14 @@ export default async function BalancesPage({ searchParams }: PageProps) {
   const params = await searchParams
   const tab = params.tab === "anual" ? "anual" : "mensual"
   // Use the household year, not the server year. See TD-003.
-  const currentYear = getDatePartsInTZ(new Date(), await getHouseholdTimezone()).year
+  const [timezone, dataScope] = await Promise.all([getHouseholdTimezone(), getDataScope()])
+  const currentYear = getDatePartsInTZ(new Date(), timezone).year
   const selectedYear = params.year ? Number.parseInt(params.year, 10) : currentYear
 
   if (tab === "anual") {
-    const yearsToCompare = [currentYear - 2, currentYear - 1, currentYear]
-    const result = await getAnnualBalanceComparison(yearsToCompare)
+    const result = await getBalancePageSnapshot(currentYear, 1)
+      .then((data) => ({ success: true as const, data }))
+      .catch(() => ({ success: false as const, data: null }))
 
     return (
       <div className="flex flex-col">
@@ -36,12 +36,13 @@ export default async function BalancesPage({ searchParams }: PageProps) {
 
         <div className="mx-auto w-full max-w-[1500px] space-y-8 p-4 sm:p-6 lg:p-8">
           <BalanceTabs activeTab="anual" year={selectedYear} />
+          {dataScope === "mine" && <p className="text-sm text-muted-foreground">Estos balances incluyen todos los movimientos de tus cuentas, aunque los haya registrado otra persona.</p>}
 
           {!result.success || !result.data ? (
             <Card className="border-destructive bg-card p-6">
               <div className="flex items-center gap-3">
                 <AlertCircle className="h-5 w-5 text-destructive" />
-                <p className="text-foreground">Error al cargar los datos: {result.error}</p>
+                <p className="text-foreground">No se pudieron calcular los saldos. Reintentá para actualizar los datos.</p>
               </div>
             </Card>
           ) : (
@@ -116,7 +117,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
                   })}
               </div>
               <h2 className="tri-section-heading">02 — Desglose por categoría</h2>
-              <AnnualBalanceTable years={result.data.years} categories={result.data.categories} />
+              <AnnualBalanceTable years={result.data.years} categories={[...result.data.categories].sort((a, b) => a.sort_order - b.sort_order)} />
             </>
           )}
         </div>
@@ -124,12 +125,9 @@ export default async function BalancesPage({ searchParams }: PageProps) {
     )
   }
 
-  // Monthly tab.
-  const [result, carryInResult, accountBreakdown] = await Promise.all([
-    getMonthlyBalanceByYear(selectedYear),
-    getCumulativeBalance({ upToDate: `${selectedYear}-01-01` }),
-    getAccountMonthlyBreakdown(selectedYear),
-  ])
+  const result = await getBalancePageSnapshot(selectedYear, 1)
+    .then((data) => ({ success: true as const, data }))
+    .catch(() => ({ success: false as const, data: null }))
 
   return (
     <div className="flex flex-col">
@@ -144,12 +142,14 @@ export default async function BalancesPage({ searchParams }: PageProps) {
           </div>
         </div>
 
+        {dataScope === "mine" && <p className="text-sm text-muted-foreground">Estos balances incluyen todos los movimientos de tus cuentas, aunque los haya registrado otra persona.</p>}
+
         {!result.success || !result.data ? (
           <Card className="border-destructive bg-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <AlertCircle className="h-5 w-5 text-destructive" />
-                <p className="text-foreground">{result.error || "Error de conexión"}</p>
+                <p className="text-foreground">{"No se pudieron calcular los saldos. Reintentá para actualizar los datos."}</p>
               </div>
               <Link
                 href={`/balances?tab=mensual&year=${selectedYear}`}
@@ -162,32 +162,23 @@ export default async function BalancesPage({ searchParams }: PageProps) {
           </Card>
         ) : (
           <>
-            {(() => {
-              const carryIn = carryInResult.success && carryInResult.data
-                ? carryInResult.data.balance
-                : { ars: 0, usd_oficial: 0, usd_crypto: 0 }
-              return (
-                <>
-                  <h2 className="tri-section-heading">01 — Evolución mensual</h2>
-                  <MonthlyBalanceTable
-                    months={result.data!.months}
-                    categories={result.data!.categories}
-                    year={selectedYear}
-                    carryInBalance={carryIn}
-                  />
-                  {accountBreakdown.success && accountBreakdown.accounts.length > 0 && (
-                    <section className="space-y-5" aria-labelledby="balance-cuentas">
-                      <h2 id="balance-cuentas" className="tri-section-heading">02 — Cuentas</h2>
-                      <AccountMonthlyBreakdown
-                        year={selectedYear}
-                        accounts={accountBreakdown.accounts}
-                        monthlyNets={accountBreakdown.monthlyNets}
-                      />
-                    </section>
-                  )}
-                </>
-              )
-            })()}
+            <h2 className="tri-section-heading">01 — Evolución mensual</h2>
+            <MonthlyBalanceTable
+              months={result.data.months}
+              categories={result.data.categories}
+              year={selectedYear}
+              carryInBalance={result.data.carryIn}
+            />
+            {result.data.accounts.length > 0 && (
+              <section className="space-y-5" aria-labelledby="balance-cuentas">
+                <h2 id="balance-cuentas" className="tri-section-heading">02 — Cuentas</h2>
+                <AccountMonthlyBreakdown
+                  year={selectedYear}
+                  accounts={result.data.accounts}
+                  monthlyNets={result.data.monthlyNets}
+                />
+              </section>
+            )}
           </>
         )}
       </div>

@@ -155,6 +155,7 @@ export function getBalancePerimeterTransferFactor(
   isBalanceDeducting: boolean,
 ): number {
   if (originImpactsBalance === null || destinationImpactsBalance === null) {
+    if (originImpactsBalance === false || destinationImpactsBalance === false) return 0
     return isBalanceDeducting ? -1 : 0
   }
   if (originImpactsBalance === destinationImpactsBalance) return 0

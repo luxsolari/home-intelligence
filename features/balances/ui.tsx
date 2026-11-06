@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Card } from "@/components/ui/display"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/collections"
-import type { AnnualBalance, MonthlyBalance } from "@/features/balances/actions"
+import type { AnnualBalance, MonthlyBalance } from "@/features/balances/types"
 import { computeRunningBalances, type CurrencyBalance } from "@/lib/money-utils"
 import type { Account, Category } from "@/lib/types"
 import { ACCOUNT_TYPE_BADGE_CLASS, cn } from "@/lib/utils"
@@ -774,7 +774,7 @@ export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: Account
         </table>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Movimiento neto = ingresos − gastos ± transferencias. Cuentas sin movimiento en el año están ocultas.{" "}
+        Movimiento neto = ingresos − gastos ± transferencias y pagos a tarjetas. Cuentas sin movimiento en el año están ocultas.{" "}
         <Link href="/cuentas" className="underline hover:text-foreground">Ver todas las cuentas →</Link>
       </p>
     </div>
