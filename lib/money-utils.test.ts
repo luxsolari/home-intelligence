@@ -343,6 +343,11 @@ describe("getBalancePerimeterTransferFactor", () => {
     expect(getBalancePerimeterTransferFactor(true, null, true)).toBe(-1)
     expect(getBalancePerimeterTransferFactor(null, null, false)).toBe(0)
   })
+
+  it("keeps a known excluded account outside the perimeter when the other endpoint is missing", () => {
+    expect(getBalancePerimeterTransferFactor(false, null, true)).toBe(0)
+    expect(getBalancePerimeterTransferFactor(null, false, true)).toBe(0)
+  })
 })
 
 describe("buildImpactsBalanceMap", () => {

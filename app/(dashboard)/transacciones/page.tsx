@@ -7,7 +7,10 @@ import { getCategories } from "@/features/transactions/categories"
 import { getAllProfiles } from "@/features/people/profiles"
 import { getAccounts, getDayEndBalances } from "@/features/accounts/actions"
 import { getLatestExchangeRates } from "@/features/market/actions"
+import { getDataScope } from "@/features/settings/actions"
 import { normalizeSearchParam } from "@/features/transactions/search"
+import { encodeTransactionCursor } from "@/lib/transaction-cursor"
+import Link from "next/link"
 import type { TransactionType } from "@/lib/types"
 
 interface PageProps {
@@ -23,6 +26,7 @@ interface PageProps {
     dateTo?: string
     showProjected?: string
     q?: string
+    after?: string
   }>
 }
 
@@ -40,14 +44,24 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const showProjected = params.showProjected === "true"
   const search = normalizeSearchParam(params.q)
 
-  const [transactions, categories, profiles, accountsResult, largeAmountThreshold, exchangeRatesResult] = await Promise.all([
-    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected, search }),
+  const [transactionResult, categories, profiles, accountsResult, largeAmountThreshold, exchangeRatesResult, dataScope] = await Promise.all([
+    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected, search, after: params.after, limit: 51, throwOnError: true })
+      .then((rows) => ({ success: true as const, rows }))
+      .catch(() => ({ success: false as const, rows: [] })),
     getCategories(),
     getAllProfiles(),
     getAccounts(),
     getLargeAmountThreshold(),
     getLatestExchangeRates(),
+    getDataScope(),
   ])
+  const transactions = transactionResult.rows.slice(0, 50)
+  const hasNextPage = transactionResult.rows.length > 50
+  const nextParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) if (typeof value === "string" && key !== "after") nextParams.set(key, value)
+  const firstPageUrl = `/transacciones?${nextParams.toString()}`
+  if (hasNextPage) nextParams.set("after", encodeTransactionCursor(transactions[transactions.length - 1]))
+  const nextPageUrl = `/transacciones?${nextParams.toString()}`
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
 
@@ -78,7 +92,17 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
 
         <section aria-labelledby="transacciones-registro" className="space-y-4">
           <h2 id="transacciones-registro" className="tri-section-heading">02 — Registro</h2>
+          {dataScope === "mine" && (
+            <p className="text-sm text-muted-foreground">La lista muestra los movimientos que registraste. Los saldos incluyen todos los movimientos de tus cuentas.</p>
+          )}
+          {!transactionResult.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo.</p>}
+          {!dayBalances.success && (
+            <p role="alert" className="border border-destructive p-4 text-sm text-destructive">
+              No se pudieron calcular los saldos diarios. Actualizá la página para intentar de nuevo.
+            </p>
+          )}
           <TransactionsTable
+            selectionContext={JSON.stringify([dataScope, params])}
             transactions={transactions}
             categories={categories}
             accounts={accounts}
@@ -88,6 +112,12 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
             hasArs={dayBalances.hasArs}
             hasUsd={dayBalances.hasUsd}
           />
+          {transactionResult.success && (params.after || hasNextPage) && (
+            <nav aria-label="Páginas de movimientos" className="flex gap-3 text-sm">
+              {params.after && <Link className="border border-border px-4 py-2" href={firstPageUrl}>Volver al inicio</Link>}
+              {hasNextPage && <Link className="border border-border px-4 py-2" href={nextPageUrl}>Movimientos anteriores</Link>}
+            </nav>
+          )}
         </section>
       </div>
     </div>

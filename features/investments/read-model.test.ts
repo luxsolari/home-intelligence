@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { deriveInvestmentData, getAssetUnitPriceDirect, type QuoteAsset } from "./read-model"
 import { snapshotInvestmentValuations } from "./snapshots"
+import { deriveDashboardInvestment, type DashboardInvestmentInput } from "./dashboard-snapshot"
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), admin: vi.fn(), profile: vi.fn() }))
 vi.mock("server-only", () => ({}))
@@ -31,6 +32,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("missing investment crypto quotes", () => {
+  it("matches portfolio cash and valuation when consuming one dashboard snapshot", async () => {
+    const asset = { id: "coin", account_id: "wallet", type: "crypto", status: "open", name: "Coin", ticker: "SYM", coin_id: "coin-id", quantity: 2, cost_basis_ars: 0, cost_basis_usd: 9, cost_basis_known: true }
+    const dual = { account_id: "wallet", source_asset_id: "coin", status: "pending", direction: "sell_high", principal_quantity: 2, strike_price: 8, principal_cost_basis_ars: 0, principal_cost_basis_usd: 9, counter_coin_id: null, counter_ticker: null }
+    const rates = [{ rate_type: "usd_oficial", sell_rate: 1000 }, { rate_type: "usd_crypto", sell_rate: 1200 }]
+    const prices = [{ coin_id: "coin-id", symbol: "SYM", price_usd: 10 }]
+    const data: Record<string, unknown[]> = {
+      accounts: [{ id: "wallet", type: "investment" }], assets: [asset], dual_investments: [dual], crypto_prices: prices, exchange_rates: rates,
+      investment_movements: [
+        { account_id: "wallet", type: "opening", asset_id: null, amount_ars: 50, amount_usd: 0 },
+        { account_id: "wallet", type: "expense", asset_id: "coin", amount_ars: -90, amount_usd: 0 },
+      ],
+      transactions: [{ account_id: "bank", destination_account_id: "wallet", amount_ars: 100, amount_usd_oficial: 0 }],
+    }
+    mocks.client.mockResolvedValue({ from: (table: string) => {
+      const query = { select: () => query, order: () => query, eq: () => query, in: () => query, or: () => query,
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: data[table] ?? [], error: null }).then(resolve) }
+      return query
+    } })
+    const legacy = await deriveInvestmentData()
+    if ("error" in legacy) throw new Error(legacy.error)
+    const summary = legacy.summaries.get("wallet")!
+    const snapshot = deriveDashboardInvestment({ cash_ars: 150, cash_usd: 0, assets: [asset], duals: [dual], crypto_coins: prices, crypto_symbols: [], market_quotes: [], exchange_rates: rates } as unknown as DashboardInvestmentInput)
+    expect(snapshot.total).toEqual({ cash_ars: summary.cash_ars, cash_usd: summary.cash_usd, value_ars: summary.value_ars, value_usd: summary.value_usd, unpriced_asset_count: summary.unpriced_asset_count })
+    expect(snapshot.rates.crypto).toBe(legacy.rates.crypto)
+  })
   it("keeps missing valuation and unknown cost explicit in portfolio read data", async () => {
     const data: Record<string, unknown[]> = {
       accounts: [{ id: "wallet", type: "investment" }],

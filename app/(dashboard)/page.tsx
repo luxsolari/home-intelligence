@@ -14,14 +14,10 @@ import { isDemoMode } from "@/lib/constants"
 import {
   getTopTransactionsByAmount,
   getTransactions,
-  getMonthlyTotals,
-  getYearlyTotals,
-  getCumulativeBalance,
 } from "@/features/transactions/queries"
-import { getExchangeRateHistory, getLatestExchangeRates, getCryptoPriceHistory } from "@/features/market/actions"
-import { getInvestmentOverview } from "@/features/investments/actions/portfolio"
+import { getExchangeRateHistory, getCryptoPriceHistory } from "@/features/market/actions"
 import { getUpcomingMilestones } from "@/features/dashboard/attention"
-import { getAccountsWithBalances } from "@/features/accounts/actions"
+import { getBalancePageSnapshot } from "@/lib/balance-page"
 import { getSetting } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
@@ -99,15 +95,9 @@ export default async function DashboardPage() {
   const [
     recentTransactions,
     topTransactions,
-    currentMonthTotals,
-    lastMonthTotals,
-    scheduledMonthTotals,
-    yearlyTotals,
-    initialExchangeRatesResult,
+    financialSnapshot,
     exchangeHistoryResult,
     cryptoHistoryResult,
-    accountsResult,
-    cumulativeResult,
     projectionModelSetting,
     projectionSensitivitySetting,
     projectionIncludeTransfersSetting,
@@ -115,7 +105,6 @@ export default async function DashboardPage() {
     refreshIntervalSetting,
     trackedCryptosSetting,
     customCryptosSetting,
-    investmentOverviewResult,
     upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
@@ -124,15 +113,9 @@ export default async function DashboardPage() {
       month: currentMonth,
       year: currentYear,
     }),
-    getMonthlyTotals(currentYear, currentMonth),
-    getMonthlyTotals(lastMonthYear, lastMonth),
-    getMonthlyTotals(currentYear, currentMonth, { isProjected: true }),
-    getYearlyTotals(currentYear),
-    getLatestExchangeRates(),
+    getBalancePageSnapshot(currentYear, currentMonth, true).catch(() => null),
     getExchangeRateHistory(5000),
     getCryptoPriceHistory(5000),
-    getAccountsWithBalances(),
-    getCumulativeBalance(),
     // Personal preference overrides the admin's household default.
     getSetting("projection_model"),
     getSetting("projection_sensitivity"),
@@ -141,25 +124,26 @@ export default async function DashboardPage() {
     getSetting("rates_refresh_interval"),
     getSetting("tracked_cryptos"),
     getSetting("custom_cryptos"),
-    getInvestmentOverview(),
     getUpcomingMilestones({ limit: 6 }),
   ])
 
-  const investmentOverview = investmentOverviewResult.success ? investmentOverviewResult.data : null
+  const investmentOverview = financialSnapshot?.investment
+  const currentMonthTotals = financialSnapshot?.periods.current
+  const lastMonthTotals = financialSnapshot?.periods.previous
+  const scheduledMonthTotals = financialSnapshot?.periods.scheduled
+  const yearlyTotals = financialSnapshot?.periods.year
   if (
     !currentMonthTotals || !lastMonthTotals || !scheduledMonthTotals || !yearlyTotals
-    || !accountsResult.success || !cumulativeResult.success || !cumulativeResult.data
-    || !initialExchangeRatesResult.success || !investmentOverview
+    || !financialSnapshot
+    || !investmentOverview
     || !Number.isFinite(investmentOverview.rates.crypto) || investmentOverview.rates.crypto <= 0
   ) {
     return <DashboardUnavailable />
   }
 
-  const exchangeRatesResult = initialExchangeRatesResult
-
-  const dashboardAccounts = accountsResult.accounts.map((account) => ({
+  const dashboardAccounts = financialSnapshot.accounts.map((account) => ({
     ...account,
-    balance: accountsResult.balances[account.id] ?? Number(account.initial_balance),
+    balance: financialSnapshot.accountBalances[account.id] ?? Number(account.initial_balance),
   }))
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
   const trackedCoinIds = (trackedCryptosSetting || "")
@@ -181,7 +165,7 @@ export default async function DashboardPage() {
     }
   })()
 
-  const exchangeRates = exchangeRatesResult.success ? exchangeRatesResult.data : []
+  const exchangeRates = investmentOverview.exchangeRates
   const exchangeHistory = exchangeHistoryResult.success ? exchangeHistoryResult.data : []
   const cryptoHistory = cryptoHistoryResult.success ? cryptoHistoryResult.data : []
 
@@ -282,9 +266,7 @@ export default async function DashboardPage() {
     expenseChange,
   }
 
-  const cumulativeBalance = cumulativeResult.success && cumulativeResult.data
-    ? cumulativeResult.data
-    : null
+  const cumulativeBalance = { balance: financialSnapshot.balance, firstTransactionDate: financialSnapshot.firstTransactionDate }
   const investmentTotal = investmentOverview.total
   const liquidNetWorth = calculateLiquidNetWorthFromAccounts(dashboardAccounts)
   const netWorthBreakdown = calculateNetWorthUsd({

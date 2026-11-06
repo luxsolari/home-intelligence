@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition, type ComponentType } from "react"
 import Link from "next/link"
+import { withoutMovementCursor } from "@/lib/movement-navigation"
 import { usePathname, useRouter } from "next/navigation"
 import {
   AlertTriangle,
@@ -589,7 +590,9 @@ export function DataScopeToggle({ initialScope }: DataScopeToggleProps) {
     setScope(newScope) // optimistic update
     startTransition(async () => {
       await setDataScope(newScope)
-      router.refresh()
+      const target = withoutMovementCursor(window.location.pathname, window.location.search, window.location.hash)
+      if (target) router.replace(target)
+      else router.refresh()
     })
   }
 
