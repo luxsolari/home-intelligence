@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { visibleSelection } from "@/features/transactions/selection"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,6 +80,7 @@ interface TransactionsTableProps {
   dayBalances?: Record<string, DayEndBalance>
   hasArs?: boolean
   hasUsd?: boolean
+  selectionContext?: string
 }
 
 /** Group the date-sorted list into day sections. */
@@ -93,7 +95,7 @@ function groupByDay(transactions: TransactionWithCategory[]) {
   return groups
 }
 
-export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false }: TransactionsTableProps) {
+export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false, selectionContext = "" }: TransactionsTableProps) {
   const router = useRouter()
   const dayGroups = useMemo(() => groupByDay(transactions), [transactions])
   const timezone = useTimezone()
@@ -105,9 +107,20 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
-  const selectableTransactions = transactions.filter((transaction) => !transaction.is_account_opening_balance && !transaction.operation_id)
+  const selectableTransactions = useMemo(() => transactions.filter((transaction) => !transaction.is_account_opening_balance && !transaction.operation_id), [transactions])
+  const selectableIds = useMemo(() => new Set(selectableTransactions.map((transaction) => transaction.id)), [selectableTransactions])
+  const [previousSelectableIds, setPreviousSelectableIds] = useState(selectableIds)
+  const [previousSelectionContext, setPreviousSelectionContext] = useState(selectionContext)
+  if (previousSelectableIds !== selectableIds || previousSelectionContext !== selectionContext) {
+    setPreviousSelectableIds(selectableIds)
+    setPreviousSelectionContext(selectionContext)
+    setSelectedIds(new Set())
+    setShowBulkDeleteDialog(false)
+  }
+  const visibleSelectedIds = useMemo(() => visibleSelection(selectedIds, selectableIds), [selectedIds, selectableIds])
+
   const toggleAll = () => {
-    if (selectedIds.size === selectableTransactions.length && selectableTransactions.length > 0) {
+    if (visibleSelectedIds.size === selectableTransactions.length && selectableTransactions.length > 0) {
       setSelectedIds(new Set())
     } else {
       setSelectedIds(new Set(selectableTransactions.map((transaction) => transaction.id)))
@@ -115,7 +128,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   }
 
   const toggleOne = (id: string) => {
-    const newSet = new Set(selectedIds)
+    const newSet = new Set(visibleSelectedIds)
     if (newSet.has(id)) newSet.delete(id)
     else newSet.add(id)
     setSelectedIds(newSet)
@@ -163,8 +176,13 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   }
 
   async function handleBulkDeleteConfirm() {
+    const targets = [...visibleSelectedIds]
+    if (targets.length === 0) {
+      setShowBulkDeleteDialog(false)
+      return
+    }
     setDeleteLoading(true)
-    const result = await deleteMultipleTransactions(Array.from(selectedIds))
+    const result = await deleteMultipleTransactions(targets)
     setDeleteLoading(false)
     setShowBulkDeleteDialog(false)
     
@@ -193,9 +211,9 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
 
   return (
     <>
-      {selectedIds.size > 0 && (
+      {visibleSelectedIds.size > 0 && (
         <div className="mb-4 flex items-center justify-between border bg-muted p-3 animate-in slide-in-from-top-2">
-          <span className="text-sm font-medium">{selectedIds.size} transacciones seleccionadas</span>
+          <span className="text-sm font-medium">{visibleSelectedIds.size} transacciones seleccionadas</span>
           <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteDialog(true)}>
             <Trash2 className="mr-2 h-4 w-4" /> Eliminar selección
           </Button>
@@ -209,7 +227,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
             <TableRow>
               <TableHead className="w-8 text-center">
                 <Checkbox
-                  checked={selectableTransactions.length > 0 && selectedIds.size === selectableTransactions.length}
+                  checked={selectableTransactions.length > 0 && visibleSelectedIds.size === selectableTransactions.length}
                   disabled={selectableTransactions.length === 0}
                   onCheckedChange={toggleAll}
                   aria-label="Seleccionar todas"
@@ -277,7 +295,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                 >
                   <TableCell className="px-2 text-center @max-2xl:hidden" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
-                      checked={selectedIds.has(transaction.id)} 
+                      checked={visibleSelectedIds.has(transaction.id)}
                       onCheckedChange={() => toggleOne(transaction.id)}
                       disabled={transaction.is_account_opening_balance || Boolean(transaction.operation_id)}
                       aria-label="Seleccionar transacción"
@@ -430,7 +448,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
       <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar {selectedIds.size} transacciones?</AlertDialogTitle>
+            <AlertDialogTitle>¿Eliminar {visibleSelectedIds.size} transacciones?</AlertDialogTitle>
             <AlertDialogDescription>
               Esta acción eliminará todas las transacciones seleccionadas. Dependiendo de tus permisos, 
               algunas podrían requerir la aprobación de un administrador.
@@ -589,6 +607,7 @@ export function TransactionsFilters({
 
   function pushParams(mutate: (params: URLSearchParams) => void) {
     const params = new URLSearchParams(searchParams.toString())
+    params.delete("after")
     mutate(params)
     const query = params.toString()
     startTransition(() => {
@@ -864,7 +883,7 @@ export function TransactionsFilters({
       {/* Summary of the active filter set */}
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
         <span className="tri-label shrink-0">
-          {resultCount} {resultCount === 1 ? "registro" : "registros"}
+          {resultCount} {resultCount === 1 ? "registro" : "registros"} en esta página
         </span>
 
         {activeChips.length > 0 && <span className="text-muted-foreground/40">·</span>}

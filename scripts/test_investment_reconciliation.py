@@ -56,7 +56,7 @@ class InvestmentReconciliationTests(unittest.TestCase):
         cls.addClassCleanup(cls.cleanup)
         subprocess.run([
             "docker", "run", "--detach", "--pull=never", "--name", cls.container,
-            "--label", "codex.position-test=" + cls.token, "--network", "none",
+            "--label", "codex.position-test=" + cls.token, "--network", getattr(cls, "test_network", "none"),
             "-e", "POSTGRES_PASSWORD=disposable-test-only", IMAGE,
         ], check=True, capture_output=True, text=True, timeout=60)
         deadline = time.monotonic() + 45

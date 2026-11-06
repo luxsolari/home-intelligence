@@ -12,11 +12,24 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.40.0";
+export const APP_VERSION = "0.41.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.41.0",
+    date: "2026-11-06",
+    title: "Saldos que respetan tu historia",
+    description: "Corregimos los saldos y sumamos páginas para recorrer los movimientos sin perder registros.",
+    changes: [
+      { type: "fixed", title: "Saldos de días anteriores", description: "Las transferencias nuevas ya no cambian el saldo de los días anteriores por dejar movimientos fuera del cálculo." },
+      { type: "improved", title: "Tus cuentas en Mis datos", description: "Los saldos incluyen todos los movimientos de tus cuentas, aunque los haya registrado otra persona. La lista de transacciones sigue mostrando las que registraste vos." },
+      { type: "fixed", title: "Pagos de tarjetas", description: "Cuando otra persona paga tu tarjeta, el saldo se actualiza sin contar ese pago como un gasto tuyo." },
+      { type: "new", title: "Movimientos por páginas", description: "Recorré los movimientos de transacciones y cuentas por páginas. La selección se limpia al cambiar de página o de vista." },
+      { type: "fixed", title: "Cuentas fuera del balance", description: "Los movimientos hacia o desde el exterior de una cuenta excluida ya no alteran el balance general." },
+    ],
+  },
   {
     version: "0.40.0",
     date: "2026-11-05",
