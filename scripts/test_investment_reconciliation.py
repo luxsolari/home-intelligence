@@ -6,6 +6,7 @@ prerequisites stand in for those services; application SQL is replayed unchanged
 """
 
 import concurrent.futures
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -625,12 +626,13 @@ class InvestmentReconciliationTests(unittest.TestCase):
         row = stale or self.position()
         return rpc("apply_dual_investment_open", {"id": SOURCE, "expected_position_version": row["position_version"]}, {"account_id": ACCOUNT, "direction": "sell_high", "principal_quantity": 10, "principal_cost_basis_usd": row["cost_basis_usd"] * 10 / row["quantity"], "strike_price": 20, "apy": 10, "settlement_date": "2026-12-01"})
 
-    def race(self, winner, stale, expect_rejection=True):
-        """Hold a real write transaction until a second connection waits on its lock."""
+    def race(self, winner, stale, expect_rejection=True, allow_valuation_abort=False):
+        """Overlap real transactions; accept only the explicitly requested fast abort."""
         blocker = subprocess.Popen(self.command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
             try:
-                blocker.stdin.write(identity() + "BEGIN;" + winner + "SELECT 'ready';\n")
+                blocker_name = "hi_blocker_" + self.token
+                blocker.stdin.write(identity(application=blocker_name) + "BEGIN;" + winner + "SELECT 'ready';\n")
                 blocker.stdin.flush()
                 while True:
                     line = blocker.stdout.readline()
@@ -643,11 +645,16 @@ class InvestmentReconciliationTests(unittest.TestCase):
                 deadline = time.monotonic() + 6
                 blocked = False
                 while time.monotonic() < deadline and not future.done():
-                    blocked = self.sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='{waiter_name}' AND wait_event_type='Lock');").stdout.strip() == "t"
+                    blocked = self.sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity w JOIN pg_stat_activity b ON b.pid=ANY(pg_blocking_pids(w.pid)) WHERE w.application_name='{waiter_name}' AND w.wait_event_type='Lock' AND b.application_name='{blocker_name}');").stdout.strip() == "t"
                     if blocked:
                         break
                     time.sleep(0.05)
-                self.assertTrue(blocked, "Second database connection never waited for the position lock")
+                if not blocked:
+                    self.assertTrue(future.done(), "Second database connection neither waited nor finished")
+                    early = future.result()
+                    self.assertTrue(allow_valuation_abort and expect_rejection, early.stderr)
+                    self.assertNotEqual(early.returncode, 0, early.stdout)
+                    self.assertIn("ERROR:  40001: investment valuation contention; retry the entire transaction with a fresh valuation", early.stderr)
                 blocker.stdin.write("COMMIT;\n\\q\n")
                 blocker.stdin.flush()
                 blocker.wait(timeout=10)
@@ -844,22 +851,50 @@ class InvestmentReconciliationTests(unittest.TestCase):
     def cash_transfer(self, amount=700, source=ACCOUNT, target=DESTINATION, projected=False):
         return f"INSERT INTO public.transactions(category_id,description,transaction_type,amount_ars,amount_usd_oficial,transaction_date,month,year,account_id,destination_account_id,created_by,updated_by,is_projected) VALUES ('00000000-0000-0000-0000-000000000012','Test cash transfer','transfer',0,{amount},'2026-11-03',11,2026,'{source}','{target}','{ACTOR}','{ACTOR}',{'true' if projected else 'false'});"
 
+    @contextmanager
+    def cash_layer_without_valuation_trigger(self, positions=False):
+        # Disable only conflicting 0600 statement triggers in the disposable DB.
+        tables = ["investment_movements"] + (["assets"] if positions else [])
+        for table in tables:
+            self.sql(f"ALTER TABLE public.{table} DISABLE TRIGGER valuation_revision;")
+        try:
+            yield
+        finally:
+            for table in tables:
+                self.sql(f"ALTER TABLE public.{table} ENABLE TRIGGER valuation_revision;")
+                self.assertEqual(self.sql(f"SELECT tgenabled FROM pg_trigger WHERE tgrelid='public.{table}'::regclass AND tgname='valuation_revision';").stdout.strip(), "O")
+
     def test_cash_guard_serializes_purchases_of_different_positions(self):
-        self.sql(f"UPDATE public.investment_movements SET amount_usd=2500 WHERE account_id='{ACCOUNT}' AND type='opening'; UPDATE public.assets SET account_id='{ACCOUNT}' WHERE id='{TARGET}'; UPDATE public.investment_movements SET account_id='{ACCOUNT}' WHERE asset_id='{TARGET}';")
-        before_target = self.position(TARGET)
-        self.race(self.change("buy", quantity=70), self.change("buy", asset=TARGET, quantity=70))
-        self.assertEqual(self.cash()["usd"], 300)
-        self.assertEqual(self.position(TARGET), before_target)
-        self.assert_reconciled()
+        for valuation_enabled in (True, False):
+            with self.subTest(valuation_enabled=valuation_enabled):
+                self.setUp()
+                self.sql(f"UPDATE public.investment_movements SET amount_usd=2500 WHERE account_id='{ACCOUNT}' AND type='opening'; UPDATE public.assets SET account_id='{ACCOUNT}' WHERE id='{TARGET}'; UPDATE public.investment_movements SET account_id='{ACCOUNT}' WHERE asset_id='{TARGET}';")
+                before_target = self.position(TARGET)
+                winner, stale = self.change("buy", quantity=70), self.change("buy", asset=TARGET, quantity=70)
+                if valuation_enabled:
+                    self.race(winner, stale, allow_valuation_abort=True)
+                else:
+                    with self.cash_layer_without_valuation_trigger(positions=True):
+                        self.race(winner, stale)
+                self.assertEqual(self.cash()["usd"], 300)
+                self.assertEqual(self.position(TARGET), before_target)
+                self.assert_reconciled()
 
     def test_cash_guard_covers_expenses_conversion_and_transfers(self):
         for second in (self.cash_movement(-700), self.cash_movement(-700, 1000000, kind="conversion"), self.cash_transfer()):
-            with self.subTest(second=second):
-                self.setUp()
-                self.race(self.cash_movement(-700), second)
-                self.assertEqual(self.cash(), {"ars": 0, "usd": 300})
-                self.assertEqual(self.cash(DESTINATION)["usd"], 1500)
-                self.assert_reconciled()
+            for valuation_enabled in (True, False):
+                with self.subTest(second=second, valuation_enabled=valuation_enabled):
+                    self.setUp()
+                    if valuation_enabled:
+                        self.race(self.cash_movement(-700), second, allow_valuation_abort=True)
+                    else:
+                        with self.cash_layer_without_valuation_trigger():
+                            self.race(self.cash_movement(-700), second)
+                    self.assertEqual(self.cash(), {"ars": 0, "usd": 300})
+                    self.assertEqual(self.cash(DESTINATION)["usd"], 1500)
+                    self.assertEqual(self.sql("SELECT count(*) FROM public.transactions;").stdout.strip(), "0")
+                    self.assertEqual(self.sql("SELECT count(*) FROM public.investment_movements WHERE type IN ('expense','conversion');").stdout.strip(), "1")
+                    self.assert_reconciled()
 
     def test_opposite_cash_transfers_serialize_and_both_can_commit(self):
         self.race(self.cash_transfer(200), self.cash_transfer(100, source=DESTINATION, target=ACCOUNT), expect_rejection=False)

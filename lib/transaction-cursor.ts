@@ -9,6 +9,10 @@ type CursorRow = {
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 
+function isRealDate(value: string): boolean {
+  return isDateOnlyString(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+
 export function encodeTransactionCursor(row: CursorRow): string {
   return Buffer.from(JSON.stringify([row.transaction_date, row.transaction_occurred_at ?? null, row.id])).toString("base64url")
 }
@@ -19,8 +23,8 @@ export function transactionCursorFilter(cursor: string): string | null {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
     if (!Array.isArray(value) || value.length !== 3) return null
     const [date, occurredAt, id]: unknown[] = value
-    if (!(date === null || (typeof date === "string" && isDateOnlyString(date)))) return null
-    if (!(occurredAt === null || (typeof occurredAt === "string" && timestampPattern.test(occurredAt) && Number.isFinite(Date.parse(occurredAt))))) return null
+    if (!(date === null || (typeof date === "string" && isRealDate(date)))) return null
+    if (!(occurredAt === null || (typeof occurredAt === "string" && timestampPattern.test(occurredAt) && isRealDate(occurredAt.slice(0, 10)) && Number.isFinite(Date.parse(occurredAt))))) return null
     if (typeof id !== "string" || !uuidPattern.test(id)) return null
 
     const sameDate = occurredAt === null

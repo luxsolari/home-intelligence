@@ -3,7 +3,11 @@
 -- SELECT demo.capture_baseline();  -- verify with demo.baseline_drift()
 --
 -- Hourly restore covers additions, edits, and deletions. It refuses empty or
--- schema-stale baselines. User triggers are disabled within the transaction;
+-- schema-stale baselines. After the investment guard migration it also refuses
+-- saved investment review candidates and unresolved private review metadata;
+-- reconcile and recapture rather than clearing flags or forcing a restore.
+-- Resets require READ COMMITTED isolation once that guard is installed.
+-- User triggers are disabled within the transaction;
 -- foreign keys still apply, so managed_tables() order matters.
 -- Storage objects and unknown Auth users are excluded; 01 blocks demo uploads,
 -- and 03 handles deliberate reseeding. See the private Operations/Demo guide.
@@ -110,6 +114,11 @@ DECLARE
   strays    text;
   orphan_avatars bigint;
 BEGIN
+  -- The candidate migration installs this hook and retrofits existing resets.
+  -- Dynamic lookup keeps demo provisioning usable before that migration.
+  IF to_regprocedure('home_intelligence_private.prepare_demo_investment_reset()') IS NOT NULL THEN
+    EXECUTE 'SELECT home_intelligence_private.prepare_demo_investment_reset()';
+  END IF;
   -- A reset that cannot restore must not delete.
   IF NOT EXISTS (SELECT 1 FROM demo.baseline_meta) THEN
     RAISE EXCEPTION

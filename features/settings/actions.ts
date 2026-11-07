@@ -155,7 +155,8 @@ export async function getHouseholdTimezone(): Promise<string> {
   if (!stored) return DEFAULT_TIMEZONE
 
   // Older rows may contain invalid zones despite current write validation.
-  if (isValidTimeZone(stored)) return stored
+  // Intl also accepts numeric UTC offsets, but pg_timezone_names does not.
+  if (!/^[+-]/.test(stored) && isValidTimeZone(stored)) return stored
 
   console.error(`[settings] user_timezone is not a valid IANA zone: ${JSON.stringify(stored)}. Falling back to ${DEFAULT_TIMEZONE}.`)
   return DEFAULT_TIMEZONE

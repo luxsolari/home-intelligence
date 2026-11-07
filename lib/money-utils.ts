@@ -2,12 +2,13 @@ import type { Account, AccountType, ExchangeRate, TransactionType } from "@/lib/
 
 export interface AccountBalanceTransaction {
   transaction_type: TransactionType
-  transaction_date: string
+  transaction_date: string | null
   account_id: string | null
   destination_account_id: string | null
   amount_ars: number | null
   amount_usd_oficial: number | null
   is_account_opening_balance?: boolean | null
+  is_projected?: boolean | null
   amount_usd_crypto?: number | null
   is_balance_deducting?: boolean | null
   category?: { is_savings_transfer?: boolean | null; is_internal_transfer?: boolean | null } | null
@@ -52,7 +53,7 @@ function isOnOrAfterOpeningDate(
   transaction: AccountBalanceTransaction,
   account: BalanceAccount,
 ): boolean {
-  return transaction.transaction_date >= account.initial_balance_date
+  return transaction.transaction_date !== null && transaction.transaction_date >= account.initial_balance_date
 }
 
 /** Apply a transaction identically to current and day-end balances. */
@@ -61,7 +62,7 @@ function applyTransactionToBalances(
   accountMap: Map<string, BalanceAccount>,
   balances: Record<string, number>,
 ): void {
-  if (transaction.is_account_opening_balance) return
+  if (transaction.is_account_opening_balance || transaction.is_projected) return
 
   if (transaction.account_id) {
     const origin = accountMap.get(transaction.account_id)
@@ -104,6 +105,13 @@ export function calculateAccountBalances(
 export interface DayEndBalance {
   ars: number
   usd: number
+  partial_ars: boolean
+  partial_usd: boolean
+}
+
+/** The future classification is supplied only by the database snapshot clock. */
+export interface SnapshotDayEndBalance extends DayEndBalance {
+  future: boolean
 }
 
 /** Closing balances use all history, regardless of visible transaction filters.
@@ -121,10 +129,19 @@ export function calculateDayEndBalances(
     accounts.map((account) => [account.id, Number(account.initial_balance)]),
   )
 
+  const undatedAccounts = new Set<string>()
+  for (const transaction of transactions) {
+    if (transaction.transaction_date !== null || transaction.is_projected || transaction.is_account_opening_balance) continue
+    const origin = transaction.account_id && accountMap.get(transaction.account_id)
+    if (origin && getAmountForAccount(transaction, origin) !== 0) undatedAccounts.add(origin.id)
+    const destination = transaction.destination_account_id && accountMap.get(transaction.destination_account_id)
+    if (destination && (transaction.transaction_type === "transfer" || transaction.transaction_type === "expense")
+      && getAmountForAccount(transaction, destination) !== 0) undatedAccounts.add(destination.id)
+  }
   const orderedDates = [...new Set(dates)].sort()
-  const orderedTransactions = [...transactions].sort((a, b) =>
-    a.transaction_date < b.transaction_date ? -1 : a.transaction_date > b.transaction_date ? 1 : 0,
-  )
+  const orderedTransactions = transactions
+    .filter((transaction): transaction is AccountBalanceTransaction & { transaction_date: string } => transaction.transaction_date !== null)
+    .sort((a, b) => a.transaction_date.localeCompare(b.transaction_date))
 
   let cursor = 0
   for (const date of orderedDates) {
@@ -133,8 +150,13 @@ export function calculateDayEndBalances(
       cursor += 1
     }
 
-    const snapshot: DayEndBalance = { ars: 0, usd: 0 }
+    const snapshot: DayEndBalance = { ars: 0, usd: 0, partial_ars: false, partial_usd: false }
     for (const account of accounts) {
+      if (account.initial_balance_date > date || undatedAccounts.has(account.id)) {
+        if (account.currency === "USD") snapshot.partial_usd = true
+        else snapshot.partial_ars = true
+        continue
+      }
       const balance = balances[account.id]
       if (account.currency === "USD") snapshot.usd += balance
       else snapshot.ars += balance

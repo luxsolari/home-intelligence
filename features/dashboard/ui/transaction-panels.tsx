@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, type CSSProperties } from "react"
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { Receipt, ArrowRight, Trophy } from "lucide-react"
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
@@ -23,7 +23,7 @@ interface Transaction {
   category: string
   amount: number
   type: "expense" | "income" | "transfer"
-  date: string
+  date: string | null
   creator?: { full_name: string; avatar_color: string } | null
 }
 
@@ -118,7 +118,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                       <Badge className={cn("max-w-[160px] text-xs font-normal", getCategoryBadgeStyle())}>
                         <span className="truncate">{transaction.category}</span>
                       </Badge>
-                      <span className="text-xs text-muted-foreground">{formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}</span>
+                      <span className="text-xs text-muted-foreground">{transaction.date ? formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat }) : "Sin fecha"}</span>
                       {transaction.creator && (
                         <Badge
                           variant="outline"
@@ -153,6 +153,8 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
 interface TopTransactionsProps {
   initialTransactions: Transaction[]
   initialScope?: "all" | "month"
+  referenceDate: string
+  initialLoadError?: boolean
 }
 
 type TopTransactionsApiResponse = {
@@ -161,13 +163,30 @@ type TopTransactionsApiResponse = {
   error?: string
 }
 
-export function TopTransactions({ initialTransactions, initialScope = "month" }: TopTransactionsProps) {
+export function TopTransactions({ initialTransactions, initialScope = "month", referenceDate, initialLoadError = false }: TopTransactionsProps) {
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
   const [scope, setScope] = useState<"all" | "month">(initialScope)
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
+  const [snapshot, setSnapshot] = useState({ initialTransactions, referenceDate, initialScope, initialLoadError })
+  const [loadError, setLoadError] = useState(initialLoadError)
+  const [isPending, setIsPending] = useState(false)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const request = useRef<AbortController | null>(null)
+
+  if (snapshot.initialTransactions !== initialTransactions || snapshot.referenceDate !== referenceDate || snapshot.initialScope !== initialScope || snapshot.initialLoadError !== initialLoadError) {
+    setSnapshot({ initialTransactions, referenceDate, initialScope, initialLoadError })
+    if (scope === initialScope) {
+      setTransactions(initialTransactions)
+      setLoadError(initialLoadError)
+    }
+    setIsPending(false)
+  }
+
+  useLayoutEffect(() => () => {
+    request.current?.abort()
+    request.current = null
+  }, [initialTransactions, referenceDate, initialScope])
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("es-AR", {
@@ -207,25 +226,37 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
   const handleScopeChange = (nextScope: "all" | "month") => {
     if (nextScope === scope || isPending) return
 
-    startTransition(async () => {
+    setLoadError(false)
+    setIsPending(true)
+    const controller = new AbortController()
+    request.current = controller
+    void (async () => {
       try {
-        const response = await fetch(`/api/dashboard/top-transactions?scope=${nextScope}`, {
+        const response = await fetch(`/api/dashboard/top-transactions?scope=${nextScope}&referenceDate=${encodeURIComponent(referenceDate)}`, {
           method: "GET",
           cache: "no-store",
           headers: { Accept: "application/json" },
+          signal: controller.signal,
         })
 
         const payload = (await response.json().catch(() => null)) as TopTransactionsApiResponse | null
+        if (request.current !== controller) return
         if (!response.ok || !payload?.success || !Array.isArray(payload.transactions)) {
+          setLoadError(true)
           return
         }
 
         setScope(nextScope)
         setTransactions(payload.transactions)
       } catch {
-        // Keep the previous state on transient fetch errors.
+        if (request.current === controller) setLoadError(true)
+      } finally {
+        if (request.current === controller) {
+          request.current = null
+          setIsPending(false)
+        }
       }
-    })
+    })()
   }
 
   const handleOpenTransactionDetails = async (transactionId: string) => {
@@ -284,7 +315,8 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
         </div>
       </CardHeader>
       <CardContent className="pt-0">
-        {transactions.length === 0 ? (
+        {loadError && <p role="alert" className="text-sm text-destructive">No se pudieron cargar las transacciones. Intentá nuevamente.</p>}
+        {transactions.length === 0 && !loadError ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No hay transacciones para mostrar</p>
         ) : (
           <div className="divide-y divide-border/60">
@@ -304,7 +336,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month" }:
                         {getTypeLabel(transaction.type)}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
-                        {formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat })}
+                        {transaction.date ? formatDateTimeInTZ(transaction.date, timezone, { includeYear: false, timeFormat }) : "Sin fecha"}
                       </span>
                       {transaction.creator && (
                         <Badge

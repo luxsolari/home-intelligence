@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }))
 vi.mock("@/features/requests/actions", () => ({ requestDeletion: vi.fn(), requestEdit: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
-import { getAccountTransactions, getDayEndBalances } from "./actions"
+import { getAccountBalance, getAccountsWithBalances, getAccountTransactions, getDayEndBalances } from "./actions"
 
 describe("day-end balance snapshots", () => {
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe("day-end balance snapshots", () => {
     mocks.profile.mockResolvedValue({ id: "user" })
     mocks.snapshot.mockResolvedValue({
       accountIds: ["a"], balances: { a: 421604.01 },
-      days: { "2026-09-08": { ars: 621604.01, usd: 0 }, "2026-09-09": { ars: 421604.01, usd: 0 } },
+      days: { "2026-09-08": { ars: 621604.01, usd: 0, partial_ars: false, partial_usd: false, future: false }, "2026-09-09": { ars: 421604.01, usd: 0, partial_ars: false, partial_usd: false, future: true } },
       hasArs: true, hasUsd: false,
     })
   })
@@ -29,6 +29,19 @@ describe("day-end balance snapshots", () => {
     expect(result.balances["2026-09-08"].ars).toBe(621604.01)
     expect(result.balances["2026-09-09"].ars).toBe(421604.01)
     expect(mocks.snapshot).toHaveBeenCalledWith({ mine: true, dates: ["2026-09-08", "2026-09-09"], accountIds: ["a"] })
+  })
+
+  it("preserves database date classifications even when there are no accounts", async () => {
+    const day = { ars: 0, usd: 0, partial_ars: false, partial_usd: false, future: true }
+    mocks.snapshot.mockResolvedValue({ accountIds: [], days: { "2027-01-01": day }, hasArs: false, hasUsd: false })
+    expect(await getDayEndBalances({ dates: ["2027-01-01"] })).toMatchObject({ success: true, balances: { "2027-01-01": day } })
+  })
+
+  it("does not expose unknown account placeholders as usable balances", async () => {
+    mocks.snapshot.mockResolvedValue({ accounts: [{ id: "a" }, { id: "b" }], accountIds: ["a", "b"], balances: { a: 0, b: 125 }, balanceKnown: { a: false, b: true } })
+    expect(await getAccountsWithBalances()).toMatchObject({ success: true, balances: { b: 125 }, balanceKnown: { a: false, b: true } })
+    mocks.snapshot.mockResolvedValue({ accountIds: ["a"], balances: { a: 0 }, balanceKnown: { a: false } })
+    expect(await getAccountBalance("a")).toMatchObject({ success: false, balanceKnown: false })
   })
 
   it("reports a failed snapshot instead of returning a successful balance", async () => {

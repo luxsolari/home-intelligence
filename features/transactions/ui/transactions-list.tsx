@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { visibleSelection } from "@/features/transactions/selection"
 import {
@@ -57,12 +57,13 @@ import { deleteMultipleTransactions, deleteTransaction } from "@/features/transa
 import { TransactionDetailsModal } from "@/features/transactions/ui/transaction-details-modal"
 import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { formatDateOnlyCompactAR, formatDateTimeInTZ } from "@/lib/date-utils"
-import type { DayEndBalance } from "@/lib/money-utils"
+import type { SnapshotDayEndBalance } from "@/lib/money-utils"
 import { toast } from "@/lib/toast"
 import type { Account, Category, ExchangeRate, Transaction } from "@/lib/types"
 import { ACCOUNT_TYPE_BADGE_CLASS, cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
 
-type TransactionWithCategory = Transaction & {
+type TransactionWithCategory = Omit<Transaction, "transaction_date"> & {
+  transaction_date: string | null
   category: { id: string; name: string; type: string; color: string; icon: string } | null
   account?: { id: string; name: string; type: string; color: string; currency: string } | null
   destination_account?: { id: string; name: string; type: string; color: string; currency: string } | null
@@ -77,17 +78,35 @@ interface TransactionsTableProps {
   largeAmountThreshold?: number
   exchangeRates?: ExchangeRate[]
   /** Closing balance by date for visible accounts. */
-  dayBalances?: Record<string, DayEndBalance>
+  dayBalances?: Record<string, SnapshotDayEndBalance>
   hasArs?: boolean
   hasUsd?: boolean
   selectionContext?: string
 }
 
+const DELETE_QUARANTINE_KEY = "transactions:delete-quarantine:v1"
+
+function readDeleteQuarantine(): Set<string> {
+  const raw = sessionStorage.getItem(DELETE_QUARANTINE_KEY)
+  if (raw === null) return new Set()
+  const ids: unknown = JSON.parse(raw)
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && id.length > 0)) throw new Error("Invalid quarantine")
+  return new Set(ids)
+}
+
+function changeDeleteQuarantine(add: string[], remove: string[]): Set<string> {
+  const ids = readDeleteQuarantine()
+  for (const id of add) ids.add(id)
+  for (const id of remove) ids.delete(id)
+  sessionStorage.setItem(DELETE_QUARANTINE_KEY, JSON.stringify([...ids]))
+  return ids
+}
+
 /** Group the date-sorted list into day sections. */
 function groupByDay(transactions: TransactionWithCategory[]) {
-  const groups: Array<{ date: string; rows: TransactionWithCategory[] }> = []
+  const groups: Array<{ date: string | null; rows: TransactionWithCategory[] }> = []
   for (const transaction of transactions) {
-    const date = transaction.transaction_date
+    const date = transaction.transaction_date ?? null
     const last = groups[groups.length - 1]
     if (last && last.date === date) last.rows.push(transaction)
     else groups.push({ date, rows: [transaction] })
@@ -100,21 +119,45 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   const dayGroups = useMemo(() => groupByDay(transactions), [transactions])
   const timezone = useTimezone()
   const timeFormat = useTimeFormat()
+  // The DB flag is a snapshot: after household midnight it changes on the next
+  // server refresh/navigation, not on a device-clock timer.
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithCategory | null>(null)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionWithCategory | null>(null)
   const [deletingTransaction, setDeletingTransaction] = useState<TransactionWithCategory | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  // A lost response can still be processing; changing filters is not reconciliation.
+  const [uncertainIds, setUncertainIds] = useState<Set<string>>(new Set())
+  const [storageReady, setStorageReady] = useState(false)
+  const [storageFailed, setStorageFailed] = useState(false)
+  useLayoutEffect(() => {
+    // Hydrate browser-only storage before the table can accept destructive actions.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setUncertainIds(readDeleteQuarantine()); setStorageReady(true) }
+    catch { setStorageFailed(true) }
+  }, [])
+  function persistQuarantine(add: string[], remove: string[]) {
+    try { return changeDeleteQuarantine(add, remove) }
+    catch { setStorageFailed(true); return null }
+  }
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
+  const bulkInFlight = useRef(false)
+  const singleInFlight = useRef(false)
+  const selectionEpoch = useRef(0)
+  // Only committed scope changes invalidate in-flight requests; abandoned renders
+  // must not mutate the epoch shared with the currently visible tree.
+  useLayoutEffect(() => { selectionEpoch.current++ }, [selectionContext])
 
-  const selectableTransactions = useMemo(() => transactions.filter((transaction) => !transaction.is_account_opening_balance && !transaction.operation_id), [transactions])
+  const selectableTransactions = useMemo(() => transactions.filter((transaction) => !transaction.is_account_opening_balance && !transaction.operation_id && !uncertainIds.has(transaction.id)), [transactions, uncertainIds])
   const selectableIds = useMemo(() => new Set(selectableTransactions.map((transaction) => transaction.id)), [selectableTransactions])
   const [previousSelectableIds, setPreviousSelectableIds] = useState(selectableIds)
   const [previousSelectionContext, setPreviousSelectionContext] = useState(selectionContext)
   if (previousSelectableIds !== selectableIds || previousSelectionContext !== selectionContext) {
+    const scopeChanged = previousSelectionContext !== selectionContext
+
     setPreviousSelectableIds(selectableIds)
     setPreviousSelectionContext(selectionContext)
-    setSelectedIds(new Set())
+    setSelectedIds(scopeChanged ? new Set() : visibleSelection(selectedIds, selectableIds))
     setShowBulkDeleteDialog(false)
   }
   const visibleSelectedIds = useMemo(() => visibleSelection(selectedIds, selectableIds), [selectedIds, selectableIds])
@@ -160,15 +203,34 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
   }
 
   async function handleDeleteConfirm() {
-    if (!deletingTransaction) return
+    if (!deletingTransaction || uncertainIds.has(deletingTransaction.id) || singleInFlight.current || bulkInFlight.current) return
+    if (!storageReady || storageFailed || !persistQuarantine([deletingTransaction.id], [])) return
+    singleInFlight.current = true
     setDeleteLoading(true)
-    const result = await deleteTransaction(deletingTransaction.id)
+    let result: Awaited<ReturnType<typeof deleteTransaction>>
+    try {
+      result = await deleteTransaction(deletingTransaction.id)
+    } catch {
+      result = { success: false, unknown: true }
+    }
+    singleInFlight.current = false
     setDeleteLoading(false)
     setDeletingTransaction(null)
-    if (result.success && !result.pending) {
+    if (!result.unknown) {
+      const remaining = persistQuarantine([], [deletingTransaction.id])
+      if (remaining) setUncertainIds(remaining)
+    }
+    if (result.unknown) {
+      setUncertainIds((current) => new Set([...current, deletingTransaction.id]))
+      setSelectedIds((current) => { const next = new Set(current); next.delete(deletingTransaction.id); return next })
+      router.refresh()
+      toast({ title: "Resultado desconocido", description: "La eliminación o solicitud podría haber ocurrido o seguir procesándose. Comprueba el estado antes de actuar de nuevo.", variant: "destructive" })
+    } else if (result.success && !result.pending) {
       router.refresh()
       toast({ title: "Transacción eliminada", description: "La transacción se eliminó correctamente" })
     } else if (result.pending) {
+      setSelectedIds((current) => { const next = new Set(current); next.delete(deletingTransaction.id); return next })
+      router.refresh()
       toast({ title: "Solicitud enviada", description: "Tu pedido de eliminación fue enviado al administrador" })
     } else {
       toast({ title: "Error al eliminar", description: result.error, variant: "destructive" })
@@ -181,19 +243,46 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
       setShowBulkDeleteDialog(false)
       return
     }
+    if (bulkInFlight.current || singleInFlight.current) return
+    if (!storageReady || storageFailed || !persistQuarantine(targets, [])) return
+    bulkInFlight.current = true
+    const epoch = selectionEpoch.current
     setDeleteLoading(true)
-    const result = await deleteMultipleTransactions(targets)
-    setDeleteLoading(false)
+    let result: Awaited<ReturnType<typeof deleteMultipleTransactions>>
+    try {
+      result = await deleteMultipleTransactions(targets)
+    } catch {
+      const affected = new Set(targets)
+      setUncertainIds((current) => new Set([...current, ...affected]))
+      setSelectedIds((current) => new Set([...current].filter((id) => !affected.has(id))))
+      setShowBulkDeleteDialog(false)
+      router.refresh()
+      toast({ title: "Resultado desconocido", description: "Algunas eliminaciones o solicitudes podrían haber ocurrido o seguir procesándose. Comprueba el estado antes de actuar de nuevo.", variant: "destructive" })
+      return
+    } finally {
+      bulkInFlight.current = false
+      setDeleteLoading(false)
+    }
     setShowBulkDeleteDialog(false)
+    const definite = result.outcomes.filter((outcome) => outcome.status !== "unknown" && outcome.status !== "unattempted").map((outcome) => outcome.id)
+    const remaining = persistQuarantine([], definite)
+    if (remaining) setUncertainIds(remaining)
+    const uncertain = result.outcomes.some((outcome) => outcome.status === "unknown")
+    if (uncertain) {
+      const affected = new Set(targets)
+      setSelectedIds((current) => new Set([...current].filter((id) => !affected.has(id))))
+    } else if (selectionEpoch.current === epoch) {
+      const completed = new Set(result.outcomes.filter((outcome) => outcome.status !== "error").map((outcome) => outcome.id))
+      setSelectedIds((current) => new Set([...current].filter((id) => !completed.has(id))))
+    }
     
     if (result.successCount > 0 || result.pendingCount > 0) {
-      setSelectedIds(new Set())
       const parts = []
       if (result.successCount > 0) parts.push(`${result.successCount} eliminadas directamente`)
       if (result.pendingCount > 0) parts.push(`${result.pendingCount} enviadas a aprobación`)
       
       toast({
-        title: "Acción masiva completada",
+        title: uncertain ? "Resultados confirmados" : "Acción masiva completada",
         description: parts.join(" y ") + ".",
       })
     }
@@ -206,11 +295,22 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
       })
     }
     
+    if (uncertain) {
+      const unattempted = result.outcomes.filter((outcome) => outcome.status === "unattempted").length
+      toast({ title: "Resultado desconocido", description: `Algunas eliminaciones o solicitudes podrían haber ocurrido o seguir procesándose. ${unattempted} transacciones no se intentaron. Comprueba el estado antes de actuar de nuevo.`, variant: "destructive" })
+    }
     router.refresh()
   }
 
   return (
     <>
+      {(storageFailed || !storageReady) && <div role="alert" className="mb-4 border border-destructive p-3 text-sm">No se puede acceder al almacenamiento de esta sesión. Las eliminaciones están bloqueadas para evitar reintentos inseguros.</div>}
+      {uncertainIds.size > 0 && (
+        <div role="alert" className="mb-4 border border-destructive p-3 text-sm">
+          <p>El resultado de una eliminación o solicitud es desconocido y podría seguir procesándose. Las transacciones afectadas están bloqueadas en cualquier filtro. Comprobá su estado y reconciliá el resultado antes de desbloquearlas; actualizar la página no garantiza que el procesamiento haya terminado.</p>
+          <Button variant="outline" size="sm" disabled={storageFailed || deleteLoading} onClick={() => { const remaining = persistQuarantine([], [...uncertainIds]); if (remaining) setUncertainIds(remaining) }}>Confirmar revisión</Button>
+        </div>
+      )}
       {visibleSelectedIds.size > 0 && (
         <div className="mb-4 flex items-center justify-between border bg-muted p-3 animate-in slide-in-from-top-2">
           <span className="text-sm font-medium">{visibleSelectedIds.size} transacciones seleccionadas</span>
@@ -254,27 +354,27 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
               </TableRow>
             ) : (
               dayGroups.map((group) => (
-                <Fragment key={group.date}>
+                <Fragment key={group.date ?? "undated"}>
                   <TableRow className="hover:bg-transparent @max-2xl:block">
                     <TableCell colSpan={11} className="border-t-2 border-border px-2 pb-1 pt-3 @max-2xl:block">
                       {/* Keep the day summary visible while the table scrolls horizontally. */}
                       <div className="sticky left-2 inline-flex flex-col items-start gap-x-4 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
                         <span className="font-mono text-xs font-bold uppercase tracking-[0.14em]">
-                          {formatDateOnlyCompactAR(group.date)}
+                          {group.date ? formatDateOnlyCompactAR(group.date) : "Sin fecha"}
                         </span>
-                        {dayBalances?.[group.date] && (
+                        {group.date && dayBalances?.[group.date] && (
                           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                              Saldo del día
+                              {dayBalances[group.date].future === false ? "Saldo del día" : dayBalances[group.date].future === true ? "Saldo futuro · no es saldo actual" : "Saldo de la fecha · podría ser futuro"}
                             </span>
                             {hasArs && (
                               <span className="privacy-sensitive font-mono text-xs tabular-nums">
-                                {formatCurrency(dayBalances[group.date].ars, "ARS")}
+                                {dayBalances[group.date].partial_ars && "Parcial · "}{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(dayBalances[group.date].ars)}
                               </span>
                             )}
                             {hasUsd && (
                               <span className="privacy-sensitive font-mono text-xs tabular-nums">
-                                {formatCurrency(dayBalances[group.date].usd, "USD")}
+                                {dayBalances[group.date].partial_usd && "Parcial · "}{new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(dayBalances[group.date].usd)}
                               </span>
                             )}
                           </span>
@@ -297,12 +397,12 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                     <Checkbox 
                       checked={visibleSelectedIds.has(transaction.id)}
                       onCheckedChange={() => toggleOne(transaction.id)}
-                      disabled={transaction.is_account_opening_balance || Boolean(transaction.operation_id)}
+                      disabled={transaction.is_account_opening_balance || Boolean(transaction.operation_id) || uncertainIds.has(transaction.id)}
                       aria-label="Seleccionar transacción"
                     />
                   </TableCell>
                   <TableCell className="font-mono text-xs tabular-nums @max-2xl:col-start-1 @max-2xl:row-start-1">
-                    {formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false })}
+                    {transaction.transaction_date ? formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false }) : "Sin fecha"}
                   </TableCell>
                   <TableCell className="privacy-sensitive truncate text-sm font-medium max-w-[300px] @max-2xl:col-start-2 @max-2xl:col-span-2 @max-2xl:row-start-1 @max-2xl:min-w-0 @max-2xl:max-w-none">
                     {transaction.description}
@@ -406,6 +506,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
+                            disabled={uncertainIds.has(transaction.id)}
                             onClick={(e) => { e.stopPropagation(); setDeletingTransaction(transaction) }}
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -438,7 +539,7 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteLoading}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteConfirm} disabled={deleteLoading}>
+            <AlertDialogAction onClick={handleDeleteConfirm} disabled={deleteLoading || (deletingTransaction !== null && uncertainIds.has(deletingTransaction.id))}>
               Eliminar
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -488,6 +589,7 @@ interface TransactionsFiltersProps {
   categories: Category[]
   profiles: Profile[]
   accounts: Account[]
+  householdYear: number
   showProjected: boolean
   resultCount: number
 }
@@ -569,6 +671,7 @@ export function TransactionsFilters({
   categories,
   profiles,
   accounts,
+  householdYear,
   showProjected,
   resultCount,
 }: TransactionsFiltersProps) {
@@ -577,7 +680,7 @@ export function TransactionsFilters({
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  const currentYear = searchParams.get("year") || new Date().getFullYear().toString()
+  const currentYear = searchParams.get("year") || householdYear.toString()
   const currentMonth = searchParams.get("month") || ""
   const currentType = searchParams.get("type") || ""
   const currentCategory = searchParams.get("category") || ""
@@ -725,7 +828,7 @@ export function TransactionsFilters({
   }
 
   const years = Array.from({ length: 5 }, (_, i) => {
-    const year = new Date().getFullYear() - i
+    const year = householdYear - i
     return { value: year.toString(), label: year.toString() }
   })
 

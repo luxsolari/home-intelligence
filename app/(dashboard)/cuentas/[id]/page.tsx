@@ -13,12 +13,19 @@ import { encodeTransactionCursor } from "@/lib/transaction-cursor"
 
 interface PageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ after?: string }>
+  searchParams: Promise<{ after?: string; [key: string]: string | string[] | undefined }>
 }
 
 export default async function CuentaDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params
-  const { after } = await searchParams
+  const query = await searchParams
+  const { after } = query
+  const nextParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "after") continue
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) nextParams.append(key, item)
+  }
+  const firstPageUrl = `/cuentas/${id}${nextParams.size ? `?${nextParams}` : ""}`
 
   const [accountsResult, userTimezoneSetting] = await Promise.all([
     getAccounts(),
@@ -43,6 +50,8 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
   const hasNext = txResult.transactions.length > 50
   const last = allTransactions[allTransactions.length - 1]
   const nextCursor = hasNext ? encodeTransactionCursor({ id: last.id as string, transaction_date: last.transaction_date as string | null, transaction_occurred_at: last.transaction_occurred_at as string | null }) : null
+  if (nextCursor) nextParams.set("after", nextCursor)
+  const nextPageUrl = `/cuentas/${id}?${nextParams}`
 
   return (
     <div className="flex flex-col">
@@ -69,7 +78,7 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
                   ? balance < 0 ? "Deuda actual" : balance > 0 ? "Crédito a favor" : "Tarjeta saldada"
                   : "Saldo actual"}
               </p>
-              {!balanceResult.success ? <p role="alert" className="text-sm text-destructive">No se pudo calcular el saldo. Actualizá la página para intentar de nuevo.</p> : <p className={cn(
+              {!balanceResult.success ? <p role="alert" className="text-sm text-destructive">{balanceResult.balanceKnown === false ? "Saldo desconocido. Revisá la fecha del saldo inicial y los movimientos sin fecha." : "No se pudo calcular el saldo. Actualizá la página para intentar de nuevo."}</p> : <p className={cn(
                 "privacy-sensitive font-mono text-2xl font-bold",
                 isCreditCard && balance < 0 ? "text-destructive" : "",
               )}>
@@ -110,7 +119,9 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
             </h2>
           </div>
           {!txResult.success ? (
-            <div role="alert" className="p-8 text-center text-destructive text-sm">No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo.</div>
+            <div role="alert" className="p-8 text-center text-destructive text-sm">
+              {txResult.error === "El cursor de movimientos no es válido" ? <>El cursor de movimientos no es válido. <Link className="underline" href={firstPageUrl}>Volver al inicio conservando los filtros</Link></> : "No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo."}
+            </div>
           ) : allTransactions.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground text-sm">
               No hay movimientos registrados para esta cuenta.
@@ -124,7 +135,8 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
                   : Number(tx.amount_ars ?? 0)
                 const isPositive = tx.transaction_type === "income" || isIncoming
                 const category = tx.category as { name: string } | null
-                const dateStr = (tx.transaction_occurred_at as string) || (tx.transaction_date as string)
+                const date = typeof tx.transaction_date === "string" ? tx.transaction_date : null
+                const dateStr = date && (typeof tx.transaction_occurred_at === "string" ? tx.transaction_occurred_at : date)
 
                 return (
                   <div key={tx.id as string} className="flex items-center justify-between gap-4 px-4 py-3">
@@ -136,7 +148,7 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
                         )}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {formatDateTimeInTZ(dateStr, timezone, {})}
+                        {dateStr ? formatDateTimeInTZ(dateStr, timezone, {}) : "Sin fecha"}
                         {category?.name && <> · {category.name}</>}
                       </p>
                     </div>
@@ -153,8 +165,8 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
           )}
         </Card>
         {txResult.success && (after || nextCursor) && <nav aria-label="Páginas de movimientos" className="flex gap-3 text-sm">
-          {after && <Link className="border border-border px-4 py-2" href={`/cuentas/${id}`}>Volver al inicio</Link>}
-          {nextCursor && <Link className="border border-border px-4 py-2" href={`/cuentas/${id}?after=${encodeURIComponent(nextCursor)}`}>Movimientos anteriores</Link>}
+          {after && <Link className="border border-border px-4 py-2" href={firstPageUrl}>Volver al inicio</Link>}
+          {nextCursor && <Link className="border border-border px-4 py-2" href={nextPageUrl}>Movimientos anteriores</Link>}
         </nav>}
       </div>
     </div>

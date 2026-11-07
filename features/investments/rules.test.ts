@@ -432,11 +432,12 @@ describe("resolveDualInvestmentLockedValue", () => {
     expect(value.value_usd).toBeCloseTo(9531.59, 2)
   })
 
-  it("falls back to principal spot when buy_low has no counterasset quote", () => {
-    expect(
-      resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: null })
-        .value_usd,
-    ).toBeCloseTo(10689, 2)
+  it("reports an unavailable buy_low valuation without the counterasset quote", () => {
+    expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: null })).toEqual({
+      value_ars: null,
+      value_usd: null,
+      price_unavailable: true,
+    })
   })
 
   it("caps sell_high at the strike that quotes the locked asset", () => {
@@ -460,18 +461,21 @@ describe("resolveDualInvestmentLockedValue", () => {
     ).toBeCloseTo(40000, 6)
   })
 
-  it("falls back to cost basis without a locked-asset price", () => {
+  it("reports an unavailable locked valuation rather than acquisition cost", () => {
     expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: null })).toEqual({
-      value_ars: 0,
-      value_usd: 8882.17,
+      value_ars: null,
+      value_usd: null,
+      price_unavailable: true,
     })
   })
 
-  it("treats a synced zero as no price", () => {
-    expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 0 })).toEqual({
-      value_ars: 0,
-      value_usd: 8882.17,
-    })
+  it("treats nonpositive and nonfinite source or counter quotes as unavailable", () => {
+    for (const quote of [0, -1, NaN, Infinity]) {
+      expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: quote, counterUnitPriceUsd: 80000 }))
+        .toEqual({ value_ars: null, value_usd: null, price_unavailable: true })
+      expect(resolveDualInvestmentLockedValue(buyLow, { sourceUnitPriceUsd: 1, counterUnitPriceUsd: quote }))
+        .toEqual({ value_ars: null, value_usd: null, price_unavailable: true })
+    }
   })
 
   it("does not value the position at zero for a nonpositive strike", () => {
@@ -533,7 +537,7 @@ describe("investment history review", () => {
   })
   it("combines inclusive date, type and identity filters without conflating equal asset names", () => {
     const other = { ...entry, id: "mov-b", asset_id: "asset-b" }
-    expect(filterInvestmentHistory([entry, other], { ...all, from: entry.date, to: entry.date, type: "expense", assetId: "asset-a" })).toEqual([entry])
+    expect(filterInvestmentHistory([entry, other], { ...all, from: entry.date!, to: entry.date!, type: "expense", assetId: "asset-a" })).toEqual([entry])
     expect(filterInvestmentHistory([entry], { ...all, from: "2026-11-05", to: "2026-11-04" })).toEqual([])
   })
   it("orders equal-day records by occurrence then creation then stable identity", () => {

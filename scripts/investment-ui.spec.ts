@@ -4,6 +4,7 @@ import { expect, test, type Page } from "playwright/test"
 import type { Asset } from "../lib/types"
 
 // Requires an already running, explicitly marked disposable local app/backend.
+// The checks below do not attest the app's backend or prevent loopback proxies.
 const appUrl = process.env.INVESTMENT_E2E_APP_URL ?? ""
 const apiUrl = process.env.INVESTMENT_E2E_API_URL ?? ""
 let admin: SupabaseClient
@@ -119,15 +120,9 @@ test("zero-cash existing holdings default to unknown cost and can complete it la
   await dialog.getByLabel("Cantidad", { exact: true }).fill("2")
   await dialog.getByRole("button", { name: "Registrar activo", exact: true }).click()
   await expect(dialog).toBeHidden()
-  const history = await admin.from("investment_valuation_snapshots").insert([
-    { account_id: wallet!.id, recorded_at: "2026-11-02", value_ars: 0, value_usd: 0, cost_ars: 0, cost_usd: 0, cost_basis_known: false, valuation_complete: false },
-    { account_id: wallet!.id, recorded_at: "2026-11-03", value_ars: 110000000, value_usd: 100000, cost_ars: 0, cost_usd: 0, cost_basis_known: false, valuation_complete: true },
-    { account_id: wallet!.id, recorded_at: "2026-11-04", value_ars: 220000000, value_usd: 200000, cost_ars: 0, cost_usd: 0, cost_basis_known: false, valuation_complete: true },
-  ])
-  expect(history.error?.message).toBeUndefined()
+  // Historical chart warnings are exercised with deterministic data in
+  // features/investments/ui/valuation-chart.browser.test.ts; no privileged seed here.
   await page.reload()
-  await expect(page.getByText("El costo no se grafica en los días con costo de adquisición desconocido.", { exact: true })).toBeVisible()
-  await expect(page.getByText("Los días sin una valuación completa aparecen como cortes en el gráfico.", { exact: true })).toBeVisible()
   await expect(page.getByText("costo desplegado", { exact: true })).toHaveCount(0)
   const row = page.locator("tr").filter({ hasText: "BTC en spot" })
   await expect(row).toContainText("Costo de adquisición desconocido")
@@ -361,8 +356,13 @@ test("settings retain their draft baseline through a real server refresh and con
   await expect(page.getByText(/El seguimiento cambió en otra operación/)).toBeVisible()
   const { data: tracked } = await admin.from("user_settings").select("value").eq("user_id", owner).eq("key", "tracked_cryptos").single()
   expect(tracked?.value).toBe("bitcoin,tether")
-  await page.getByRole("button", { name: "Recargar configuración", exact: true }).click()
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Recargar configuración", exact: true }).click(),
+  ])
+  await expect(page.getByRole("heading", { name: "Nombre del hogar", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Cotizaciones", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Cotizaciones y Criptomonedas", exact: true })).toBeVisible()
   for (let repeat = 0; repeat < 2; repeat++) {
     const reset = page.getByRole("button", { name: "Restaurar predeterminados", exact: true })
     await reset.click()

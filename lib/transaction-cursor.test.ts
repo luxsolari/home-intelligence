@@ -14,6 +14,16 @@ describe("transaction cursor", () => {
     expect(transactionCursorFilter(cursor)).toBe(`and(transaction_date.is.null,or(and(transaction_occurred_at.is.null,id.lt.${id})))`)
   })
 
+  it("rejects impossible cursor dates rather than generating invalid database filters", () => {
+    const invalid = encodeTransactionCursor({ id, transaction_date: "2026-02-30" })
+    expect(transactionCursorFilter(invalid)).toBeNull()
+  })
+
+  it("rejects impossible dates in cursor timestamps", () => {
+    const invalid = encodeTransactionCursor({ id, transaction_date: "2026-03-01", transaction_occurred_at: "2026-02-30T12:00:00Z" })
+    expect(transactionCursorFilter(invalid)).toBeNull()
+  })
+
   it("rejects malformed and injected cursors", () => {
     expect(transactionCursorFilter("invalid")).toBeNull()
     expect(transactionCursorFilter(encodeTransactionCursor({ id: "x),id.not.is.null", transaction_date: "2026-09-09" }))).toBeNull()

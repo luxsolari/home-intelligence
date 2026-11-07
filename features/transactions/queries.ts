@@ -28,6 +28,7 @@ export async function getTransactions(params?: {
   dateFrom?: string // YYYY-MM-DD; overrides year/month when present
   dateTo?: string   // YYYY-MM-DD; overrides year/month when present
   includeProjected?: boolean // false by default; excludes is_projected rows
+  includeUndated?: boolean // include unassigned dates alongside the selected period
   search?: string // free text across description, notes, category, account, and person
   after?: string
   throwOnError?: boolean
@@ -63,7 +64,27 @@ export async function getTransactions(params?: {
       query = query.eq("is_projected", false)
     }
 
-    if (hasDateRange) {
+    if (params?.includeUndated && (hasDateRange || params.month || params.year)) {
+      const datedConditions: string[] = []
+      if (hasDateRange) {
+        for (const [operator, date] of [["gte", params.dateFrom], ["lte", params.dateTo]] as const) {
+          if (!date) continue
+          // Values inside a PostgREST logic expression must not contain operators.
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("La fecha de filtro no es válida")
+          datedConditions.push(`transaction_date.${operator}.${date}`)
+        }
+      } else {
+        if (params.month) {
+          if (!Number.isSafeInteger(params.month)) throw new Error("El mes de filtro no es válido")
+          datedConditions.push(`month.eq.${params.month}`)
+        }
+        if (params.year) {
+          if (!Number.isSafeInteger(params.year)) throw new Error("El año de filtro no es válido")
+          datedConditions.push(`year.eq.${params.year}`)
+        }
+      }
+      query = query.or(`transaction_date.is.null,and(${datedConditions.join(",")})`)
+    } else if (hasDateRange) {
       // A date range overrides year and month filters.
       if (params?.dateFrom) query = query.gte("transaction_date", params.dateFrom)
       if (params?.dateTo) query = query.lte("transaction_date", params.dateTo)
@@ -172,11 +193,15 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
       .order("amount_ars", { ascending: false })
       .order("transaction_date", { ascending: false })
 
-    if (params?.month) {
-      query = query.eq("month", params.month)
-    }
-    if (params?.year) {
-      query = query.eq("year", params.year)
+    const { month, year } = params ?? {}
+    if (month !== undefined || year !== undefined) {
+      if (!Number.isInteger(month) || !Number.isInteger(year) || month! < 1 || month! > 12 || year! < 1 || year! > 9999) {
+        throw new Error("El período de transacciones no es válido")
+      }
+      const start = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`
+      const days = new Date(Date.UTC(year! < 100 ? year! + 400 : year!, month!, 0)).getUTCDate()
+      const end = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${days}`
+      query = query.gte("transaction_date", start).lte("transaction_date", end)
     }
 
     query = query.limit(limit)
@@ -192,7 +217,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
 
     if (error) {
       console.error("Error fetching top transactions by amount:", error)
-      return []
+      throw error
     }
 
     return data as (Transaction & {
@@ -202,7 +227,7 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
     })[]
   } catch (err) {
     logServerError("Exception in getTopTransactionsByAmount:", err)
-    return []
+    throw err
   }
 }
 

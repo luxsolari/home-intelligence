@@ -176,8 +176,10 @@ export function CarteraDetailClient({
     [accounts],
   )
   const accountNames = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.name])), [accounts])
-  // The selector can switch portfolios; detail data includes all visible balances.
-  const investmentCashByAccount = detail.cash_by_account
+  // The detail contract has completeness only for this account; never show
+  // another account's unqualified amount as an available balance.
+  const investmentCashByAccount = summary.cash_ars_partial === false && summary.cash_usd_partial === false && detail.cash_by_account[account.id]
+    ? { [account.id]: detail.cash_by_account[account.id] } : {}
 
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
   const unrealized = pnl(summary.value_ars, summary.value_usd, summary.cost_ars, summary.cost_usd, rate)
@@ -191,6 +193,8 @@ export function CarteraDetailClient({
 
   // Compute section indices after filtering so optional duals leave no gaps.
   const hasActiveDuals = detail.dual_investments.length > 0
+  const unpricedDuals = detail.dual_investments.filter((di) => di.price_unavailable).length
+  const allDualsUnpriced = unpricedDuals > 0 && unpricedDuals === detail.dual_investments.length
   const sectionIndex = {
     resumen: "01",
     posiciones: "02",
@@ -226,7 +230,7 @@ export function CarteraDetailClient({
                 <DropdownMenuItem className="text-destructive" onSelect={() => setToolbarAction("delete")}><Trash2 className="mr-2 h-4 w-4" />{canDeleteCarteraDirectly ? "Eliminar cartera" : "Solicitar baja"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <CarteraForm {...dialogControl("edit")} cartera={account} openingArs={detail.opening_cash.ars} openingUsd={detail.opening_cash.usd} currentCash={{ ars: summary.cash_ars, usd: summary.cash_usd }} />
+            <CarteraForm {...dialogControl("edit")} cartera={account} openingArs={detail.opening_cash.ars} openingUsd={detail.opening_cash.usd} currentCash={investmentCashByAccount[account.id]} />
             <AlertDialog open={toolbarAction === "delete"} onOpenChange={(open) => { if (!open) setToolbarAction((current) => current === "delete" ? null : current) }}>
               <AlertDialogContent onCloseAutoFocus={dialogControl("delete").onCloseAutoFocus}>
                 <AlertDialogHeader>
@@ -263,15 +267,16 @@ export function CarteraDetailClient({
           <OwnerBadge creator={account.creator} />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-4">
-          <div><p className="text-[10px] uppercase text-muted-foreground">{summary.unpriced_asset_count ? "Total parcial" : "Total valorizado"}</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
-          <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo USD</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(summary.cash_usd)}</p></div>
-          <div><p className="text-[10px] uppercase text-muted-foreground">Efectivo ARS</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">{summary.unpriced_asset_count || summary.cash_ars_partial || summary.cash_usd_partial ? "Total parcial" : "Total valorizado"}</p><p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">{summary.cash_usd_partial ? "Efectivo USD parcial" : "Efectivo USD"}</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(summary.cash_usd)}</p></div>
+          <div><p className="text-[10px] uppercase text-muted-foreground">{summary.cash_ars_partial ? "Efectivo ARS parcial" : "Efectivo ARS"}</p><p className="privacy-sensitive font-mono text-lg">{fmtArs(summary.cash_ars)}</p></div>
           <div><p className="text-[10px] uppercase text-muted-foreground">Costo de adquisición</p><p className="privacy-sensitive font-mono text-lg">{summary.unknown_cost_count ? "Incompleto" : fmtUsd(toUsd(summary.cost_ars, summary.cost_usd, rate))}</p></div>
-          {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
-            <div><p className="text-[10px] uppercase text-muted-foreground">Bloqueado en inversiones duales</p><p className="privacy-sensitive font-mono text-lg">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</p></div>
+          {(hasActiveDuals || summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
+            <div><p className="text-[10px] uppercase text-muted-foreground">{unpricedDuals && !allDualsUnpriced ? "Bloqueado parcial en inversiones duales" : "Bloqueado en inversiones duales"}</p><p className="privacy-sensitive font-mono text-lg">{allDualsUnpriced ? "Sin cotización" : fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</p></div>
           )}
         </div>
         {Boolean(summary.unpriced_asset_count) && <p className="mt-3 text-xs text-muted-foreground">Hay posiciones sin cotización que no están incluidas en el total.</p>}
+        {(summary.cash_ars_partial || summary.cash_usd_partial) && <p className="mt-3 text-xs text-muted-foreground">Hay transferencias sin fecha; el efectivo y el total son parciales.</p>}
         {Boolean(summary.unknown_cost_count || summary.unpriced_asset_count) && <p className="mt-3 text-xs text-muted-foreground">Ganancia o pérdida no disponible: falta el costo de adquisición o una cotización.</p>}
         {Boolean(summary.unknown_realized_count) && <p className="mt-3 text-xs text-muted-foreground">Ganancia o pérdida realizada no disponible: hay operaciones con costo de adquisición desconocido.</p>}
         {(hasDeployed || hasRealized) && (
@@ -401,7 +406,7 @@ export function CarteraDetailClient({
                   </div>
                   <div className="flex items-center gap-3">
                     <span className={`privacy-sensitive font-mono ${positive ? "text-income" : "text-foreground"}`}>{amount}</span>
-                    <span className="text-xs text-muted-foreground">{formatDateOnlyCompactAR(h.date)}</span>
+                    <span className="text-xs text-muted-foreground">{h.date ? formatDateOnlyCompactAR(h.date) : "Sin fecha"}</span>
                     {!isViewer && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -433,7 +438,7 @@ export function CarteraDetailClient({
           <DialogHeader><DialogTitle>Detalle del movimiento</DialogTitle><DialogDescription>Valores guardados de la operación. Las cotizaciones actuales no modifican este registro.</DialogDescription></DialogHeader>
           {historyEntry && <dl className="privacy-sensitive grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm [&_dd]:break-words">
             <dt>Operación</dt><dd>{historyEntry.operation_component === "cashback" ? "Cashback acreditado" : HISTORY_LABELS[historyEntry.type] ?? historyEntry.type}</dd>
-            <dt>Fecha</dt><dd>{formatDateOnlyCompactAR(historyEntry.date)}</dd>
+            <dt>Fecha</dt><dd>{historyEntry.date ? formatDateOnlyCompactAR(historyEntry.date) : "Sin fecha"}</dd>
             {historyEntry.asset_name && <><dt>Activo</dt><dd>{historyEntry.asset_name}</dd></>}
             {historyEntry.counter_asset_name && <><dt>Otro activo</dt><dd>{historyEntry.counter_asset_name}</dd></>}
             {historyEntry.type === "fee" && historyEntry.asset_id && historyEntry.amount_ars === 0 && historyEntry.amount_usd === 0 ? <><dt>Cargo</dt><dd>En unidades, sin débito de efectivo.</dd></> : <>

@@ -7,14 +7,10 @@ import { getCurrentProfile } from "@/features/people/profiles"
 import { COIN_META } from "@/features/market/crypto"
 import {
   resolveInvestmentRates,
-  computeAccountCash,
-  investmentRealizedContribution,
-  isAssetLinkedCardMovement,
   QUANTITY_ASSET_TYPES,
   resolveAssetUnitPrice,
   resolveDualInvestmentLockedValue,
   resolveAssetValuation,
-  hasUnknownRealizedCost,
 } from "@/features/investments/rules"
 import type {
   Account,
@@ -27,7 +23,6 @@ import type {
   ExchangeRate,
   InvestmentAccountSummary,
   InvestmentRates,
-  InvestmentMovement,
   LiveUnitPrice,
   MarketPrice,
 } from "@/lib/types"
@@ -35,7 +30,8 @@ import type {
 export async function getScopeUserId(): Promise<string | null> {
   if ((await getDataScope()) !== "mine") return null
   const profile = await getCurrentProfile()
-  return profile?.id ?? null
+  if (!profile?.id || profile.deleted_at) throw new Error("No se pudo identificar tu sesión")
+  return profile.id
 }
 
 // ─── FX & prices ─────────────────────────────────────────────────────────────
@@ -43,39 +39,9 @@ export async function getScopeUserId(): Promise<string | null> {
 
 type InvestmentClient = Awaited<ReturnType<typeof createClient>>
 
-async function getInvestmentRates(supabase: InvestmentClient): Promise<InvestmentRates> {
-  const { data, error } = await supabase
-    .from("exchange_rates")
-    .select("rate_type, buy_rate, sell_rate, source, recorded_at, created_at")
-    .order("recorded_at", { ascending: false })
-    .order("created_at", { ascending: false })
-
-  if (error) throw error
-  const rates = resolveInvestmentRates((data ?? []) as ExchangeRate[])
-  if (!rates) throw new Error("No hay cotizaciones válidas de USD Oficial y Cripto")
-  return rates
-}
-
 type CryptoPriceMaps = {
   byCoinId: Map<string, CryptoPrice>
   bySymbol: Map<string, CryptoPrice>
-}
-
-async function getCryptoPriceMaps(client?: InvestmentClient): Promise<CryptoPriceMaps> {
-  const supabase = client ?? await createClient()
-  const { data } = await supabase
-    .from("crypto_prices")
-    .select("*")
-    .order("created_at", { ascending: false })
-
-  const byCoinId = new Map<string, CryptoPrice>()
-  const bySymbol = new Map<string, CryptoPrice>()
-  for (const row of (data ?? []) as CryptoPrice[]) {
-    if (!byCoinId.has(row.coin_id)) byCoinId.set(row.coin_id, row)
-    const sym = row.symbol?.trim().toUpperCase()
-    if (sym && !bySymbol.has(sym)) bySymbol.set(sym, row)
-  }
-  return { byCoinId, bySymbol }
 }
 
 type MarketPriceMaps = Map<string, MarketPrice>
@@ -102,21 +68,6 @@ async function fetchMissingCryptoQuote(asset: QuoteAsset): Promise<LiveUnitPrice
 }
 
 
-async function getMarketPriceMaps(client?: InvestmentClient): Promise<MarketPriceMaps> {
-  const supabase = client ?? await createClient()
-  const { data } = await supabase
-    .from("market_prices")
-    .select("*")
-    .order("created_at", { ascending: false })
-
-  const byKey: MarketPriceMaps = new Map()
-  for (const row of (data ?? []) as MarketPrice[]) {
-    const key = marketPriceKey(row.asset_class, row.symbol)
-    if (!byKey.has(key)) byKey.set(key, row)
-  }
-  return byKey
-}
-
 function marketPriceKey(assetClass: string, symbol: string): string {
   const normalized = assetClass === "fci" ? symbol.trim().toLowerCase() : symbol.trim().toUpperCase()
   return `${assetClass}:${normalized}`
@@ -141,66 +92,24 @@ function getMarketUnitPriceArs(asset: QuoteAsset, marketPrices: MarketPriceMaps)
   return live ? Number(live.price_ars) : null
 }
 
-/** Escape LIKE wildcards before an ilike exact-name lookup. */
-function likeLiteral(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
-}
-
-/** Fetch one synced quote; manual prices are resolved by the caller. */
-async function querySyncedUnitPrice(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  asset: QuoteAsset,
-): Promise<LiveUnitPrice | null> {
-  if (asset.type === "crypto") {
-    // Separate filters avoid interpolating ticker punctuation into PostgREST's OR syntax.
-    if (asset.coin_id) {
-      const { data } = await supabase
-        .from("crypto_prices")
-        .select("price_usd, created_at")
-        .eq("coin_id", asset.coin_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (data) return { currency: "USD", price: Number(data.price_usd), source: "saved_crypto", recordedAt: data.created_at ?? null }
-    }
-    if (!asset.coin_id && asset.ticker) {
-      const { data } = await supabase
-        .from("crypto_prices")
-        .select("price_usd, created_at")
-        .ilike("symbol", likeLiteral(asset.ticker))
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (data) return { currency: "USD", price: Number(data.price_usd), source: "saved_crypto", recordedAt: data.created_at ?? null }
-    }
-    return null
-  }
-
-  // Match FCI by fund name and other listed assets by ticker.
-  const symbol = asset.type === "fci" ? asset.name : asset.ticker
-  if (!symbol?.trim()) return null
-  const { data } = await supabase
-    .from("market_prices")
-    .select("price_ars, created_at")
-    .eq("asset_class", asset.type)
-    .ilike("symbol", likeLiteral(symbol.trim()))
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  return data ? { currency: "ARS", price: Number(data.price_ars), source: "saved_market", recordedAt: data.created_at ?? null } : null
-}
-
-/** Query one asset first; use price maps when no valid quote is found.
- * Maps also match symbols stored with surrounding spaces. */
+/** Resolve the same normalized latest quote as the portfolio snapshot. */
 export async function getAssetUnitPriceDirect(asset: QuoteAsset): Promise<LiveUnitPrice | null> {
   if (!QUANTITY_ASSET_TYPES.includes(asset.type)) return null
 
   const supabase = await createClient()
-  const synced = await querySyncedUnitPrice(supabase, asset)
-  // Invalid synced prices still leave manual-price fallback available.
-  if (synced != null && synced.price > 0 && Number.isFinite(synced.price)) return synced
-
-  const [prices, marketPrices] = await Promise.all([getCryptoPriceMaps(), getMarketPriceMaps()])
+  const { data, error } = await supabase.rpc("investment_quote_snapshot", {
+    p_type: asset.type, p_name: asset.name, p_ticker: asset.ticker, p_coin_id: asset.coin_id,
+  })
+  if (error) throw new Error(error.message)
+  const quote = data as { crypto: CryptoPrice | null; market: MarketPrice | null } | null
+  if (!quote || !("crypto" in quote) || !("market" in quote)) throw new Error("No se pudo consultar la cotización")
+  const prices: CryptoPriceMaps = { byCoinId: new Map(), bySymbol: new Map() }
+  if (quote.crypto) {
+    prices.byCoinId.set(quote.crypto.coin_id, quote.crypto)
+    prices.bySymbol.set(quote.crypto.symbol.trim().toUpperCase(), quote.crypto)
+  }
+  const marketPrices: MarketPriceMaps = new Map()
+  if (quote.market) marketPrices.set(marketPriceKey(quote.market.asset_class, quote.market.symbol), quote.market)
   const saved = getAssetUnitPrice(asset, prices, marketPrices)
   return saved ?? (asset.type === "crypto" ? await fetchMissingCryptoQuote(asset) : null)
 }
@@ -249,7 +158,7 @@ function computeDualInvestmentLockedValue(
   },
   sourceAsset: { coin_id: string | null; ticker: string | null } | undefined,
   prices: CryptoPriceMaps,
-): { value_ars: number; value_usd: number } {
+): ReturnType<typeof resolveDualInvestmentLockedValue> {
   return resolveDualInvestmentLockedValue(
     {
       direction: di.direction,
@@ -283,6 +192,17 @@ export function emptyBuckets() {
 
 // ─── Core derivation ─────────────────────────────────────────────────────────
 
+type InvestmentReadSnapshot = {
+  accounts: Account[]
+  totals: { account_id: string; cash_ars: number; cash_usd: number; cash_ars_partial: boolean; cash_usd_partial: boolean; future_event_review: boolean; realized_proceeds_ars: number; realized_proceeds_usd: number; realized_cost_ars: number; realized_cost_usd: number; unknown_realized_count: number }[]
+  assets: Asset[]
+  duals: DualInvestment[]
+  crypto_coins: CryptoPrice[]
+  crypto_symbols: CryptoPrice[]
+  market_quotes: MarketPrice[]
+  exchange_rates: ExchangeRate[]
+}
+
 type DerivedData = {
   accounts: Account[]
   summaries: Map<string, InvestmentAccountSummary>
@@ -307,19 +227,28 @@ export async function deriveHouseholdInvestmentData(): Promise<DerivedData | { e
 
 async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeUserId: string | null): Promise<DerivedData | { error: string }> {
 
-  let accountsQuery = supabase
-    .from("accounts")
-    .select(`*, creator:profiles!accounts_created_by_fkey(full_name, avatar_color)`)
-    .eq("type", "investment")
-    .order("name", { ascending: true })
-  if (scopeUserId) accountsQuery = accountsQuery.eq("created_by", scopeUserId)
-
-  const { data: accountsData, error: accountsError } = await accountsQuery
-  if (accountsError) return { error: accountsError.message }
-
-  const accounts = (accountsData ?? []) as Account[]
-  const accountIds = accounts.map((a) => a.id)
-  const idSet = new Set(accountIds)
+  const { data, error } = await supabase.rpc("investment_read_snapshot", {
+    p_mine: scopeUserId !== null, p_account_id: null, p_cash_only: false,
+  })
+  if (error) return { error: error.message }
+  const snapshot = data as InvestmentReadSnapshot | null
+  if (!snapshot || !Array.isArray(snapshot.accounts) || !Array.isArray(snapshot.totals)
+    || !Array.isArray(snapshot.assets) || !Array.isArray(snapshot.duals)
+    || !Array.isArray(snapshot.crypto_coins) || !Array.isArray(snapshot.crypto_symbols)
+    || !Array.isArray(snapshot.market_quotes) || !Array.isArray(snapshot.exchange_rates)) {
+    return { error: "No se pudo consultar la valuación de las carteras" }
+  }
+  if (snapshot.totals.some((total) => total.future_event_review !== false)) {
+    return { error: "Valuación no disponible: una cartera requiere revisión manual por operaciones futuras o información incompleta" }
+  }
+  const accounts = snapshot.accounts
+  const prices: CryptoPriceMaps = { byCoinId: new Map(), bySymbol: new Map() }
+  for (const row of snapshot.crypto_coins) prices.byCoinId.set(row.coin_id, row)
+  for (const row of snapshot.crypto_symbols) prices.bySymbol.set(row.symbol.trim().toUpperCase(), row)
+  const marketPrices: MarketPriceMaps = new Map()
+  for (const row of snapshot.market_quotes) marketPrices.set(marketPriceKey(row.asset_class, row.symbol), row)
+  const rates = resolveInvestmentRates(snapshot.exchange_rates)
+  if (!rates) throw new Error("No hay cotizaciones válidas de USD Oficial y Cripto")
 
   const summaries = new Map<string, InvestmentAccountSummary>()
   const assetsByAccount = new Map<string, AssetView[]>()
@@ -334,79 +263,27 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
     dualClosedByAccount.set(account.id, [])
   }
 
-  const [prices, marketPrices, rates] = await Promise.all([getCryptoPriceMaps(supabase), getMarketPriceMaps(supabase), getInvestmentRates(supabase)])
-
-  if (accountIds.length === 0) {
-    return { accounts, summaries, assetsByAccount, closedByAccount, dualByAccount, dualClosedByAccount, prices, rates }
+  const totalFields = ["cash_ars", "cash_usd", "realized_proceeds_ars", "realized_proceeds_usd", "realized_cost_ars", "realized_cost_usd", "unknown_realized_count"] as const
+  if (snapshot.totals.length !== accounts.length
+    || accounts.some((account) => !snapshot.totals.some((total) => total.account_id === account.id))
+    || snapshot.totals.some((total) => typeof total.cash_ars_partial !== "boolean" || typeof total.cash_usd_partial !== "boolean" || totalFields.some((field) => total[field] == null || !Number.isFinite(Number(total[field]))))) {
+    return { error: "No se pudo consultar el efectivo de las carteras" }
   }
-
-  // Movements (incl. opening) → cash deltas; sells → realized P&L buckets
-  const { data: movements, error: movError } = await supabase
-    .from("investment_movements")
-    .select("account_id, type, asset_id, amount_ars, amount_usd, cost_basis_removed_ars, cost_basis_removed_usd, operation_component, cost_basis_known")
-    .in("account_id", accountIds)
-  if (movError) return { error: movError.message }
-  for (const m of movements ?? []) {
-    const s = summaries.get(m.account_id as string)
-    if (!s) continue
-    if (!isAssetLinkedCardMovement(m.type as string, m.asset_id as string | null)) {
-      s.cash_ars += Number(m.amount_ars ?? 0)
-      s.cash_usd += Number(m.amount_usd ?? 0)
-    }
-    const realized = investmentRealizedContribution(m as InvestmentMovement)
-    s.unknown_realized_count = (s.unknown_realized_count ?? 0) + Number(hasUnknownRealizedCost(m as InvestmentMovement))
-    s.realized_proceeds_ars += realized.realized_proceeds_ars
-    s.realized_proceeds_usd += realized.realized_proceeds_usd
-    s.realized_cost_ars += realized.realized_cost_ars
-    s.realized_cost_usd += realized.realized_cost_usd
+  for (const total of snapshot.totals) {
+    const summary = summaries.get(total.account_id)
+    if (!summary) continue
+    summary.cash_ars = Number(total.cash_ars)
+    summary.cash_usd = Number(total.cash_usd)
+    summary.cash_ars_partial = total.cash_ars_partial
+    summary.cash_usd_partial = total.cash_usd_partial
+    summary.realized_proceeds_ars = Number(total.realized_proceeds_ars)
+    summary.realized_proceeds_usd = Number(total.realized_proceeds_usd)
+    summary.realized_cost_ars = Number(total.realized_cost_ars)
+    summary.realized_cost_usd = Number(total.realized_cost_usd)
+    summary.unknown_realized_count = Number(total.unknown_realized_count)
   }
-
-  // Transfers touching an investment account → cash deltas (single-currency)
-  const { data: transfers, error: txError } = await supabase
-    .from("transactions")
-    .select("account_id, destination_account_id, amount_ars, amount_usd_oficial")
-    .eq("transaction_type", "transfer")
-    .eq("is_projected", false)
-    .or(
-      `account_id.in.(${accountIds.join(",")}),destination_account_id.in.(${accountIds.join(",")})`,
-    )
-  if (txError) return { error: txError.message }
-  for (const t of transfers ?? []) {
-    const ars = Number(t.amount_ars ?? 0)
-    const usd = Number(t.amount_usd_oficial ?? 0)
-    if (t.destination_account_id && idSet.has(t.destination_account_id as string)) {
-      const s = summaries.get(t.destination_account_id as string)
-      if (s) { s.cash_ars += ars; s.cash_usd += usd }
-    }
-    if (t.account_id && idSet.has(t.account_id as string)) {
-      const s = summaries.get(t.account_id as string)
-      if (s) { s.cash_ars -= ars; s.cash_usd -= usd }
-    }
-  }
-
-  // Assets → cost (deployed) + current value buckets
-  const { data: assetsData, error: assetsError } = await supabase
-    .from("assets")
-    .select(`*, creator:profiles!assets_created_by_fkey(full_name, avatar_color)`)
-    .in("account_id", accountIds)
-    .order("created_at", { ascending: true })
-  if (assetsError) return { error: assetsError.message }
-
-  const assetById = new Map<string, Asset>()
-  for (const raw of (assetsData ?? []) as Asset[]) assetById.set(raw.id, raw)
-
-  // Aggregate locked quantities before building asset views.
-  const { data: dualData, error: dualError } = await supabase
-    .from("dual_investments")
-    .select(`
-      *,
-      creator:profiles!dual_investments_created_by_fkey(full_name, avatar_color),
-      source_asset:assets!dual_investments_source_asset_id_fkey(name, ticker, coin_id, created_by),
-      settled_asset:assets!dual_investments_settled_asset_id_fkey(name, ticker, coin_id)
-    `)
-    .in("account_id", accountIds)
-    .order("subscribed_at", { ascending: false })
-  if (dualError) return { error: dualError.message }
+  const assetById = new Map(snapshot.assets.map((asset) => [asset.id, asset]))
+  const dualData = snapshot.duals
 
   const lockedQuantityByAsset = new Map<string, number>()
   for (const raw of (dualData ?? []) as DualInvestment[]) {
@@ -421,14 +298,16 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
 
     const sourceAsset = assetById.get(raw.source_asset_id)
     const locked = computeDualInvestmentLockedValue(raw, sourceAsset, prices)
-    dualByAccount.get(raw.account_id)?.push({ ...raw, current_value_ars: locked.value_ars, current_value_usd: locked.value_usd })
+    const dualView = { ...raw, current_value_ars: locked.value_ars ?? 0, current_value_usd: locked.value_usd ?? 0, price_unavailable: locked.price_unavailable }
+    dualByAccount.get(raw.account_id)?.push(dualView)
 
     const s = summaries.get(raw.account_id)
     if (!s) continue
-    s.value_ars += locked.value_ars
-    s.value_usd += locked.value_usd
-    s.locked_ars += locked.value_ars
-    s.locked_usd += locked.value_usd
+    if (locked.price_unavailable) s.unpriced_asset_count = (s.unpriced_asset_count ?? 0) + 1
+    s.value_ars += locked.value_ars ?? 0
+    s.value_usd += locked.value_usd ?? 0
+    s.locked_ars += locked.value_ars ?? 0
+    s.locked_usd += locked.value_usd ?? 0
     s.cost_ars += Number(raw.principal_cost_basis_ars)
     s.cost_usd += Number(raw.principal_cost_basis_usd)
     s.locked_cost_ars += Number(raw.principal_cost_basis_ars)
@@ -468,18 +347,17 @@ async function deriveInvestmentDataWithClient(supabase: InvestmentClient, scopeU
 
 export async function getAccountCash(accountId: string): Promise<{ ars: number; usd: number }> {
   const supabase = await createClient()
-
-  const { data: movements } = await supabase
-    .from("investment_movements")
-    .select("type, asset_id, amount_ars, amount_usd")
-    .eq("account_id", accountId)
-
-  const { data: transfers } = await supabase
-    .from("transactions")
-    .select("account_id, destination_account_id, amount_ars, amount_usd_oficial")
-    .eq("transaction_type", "transfer")
-    .eq("is_projected", false)
-    .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
-
-  return computeAccountCash(accountId, movements ?? [], transfers ?? [])
+  const { data, error } = await supabase.rpc("investment_read_snapshot", { p_mine: false, p_account_id: accountId, p_cash_only: true })
+  if (error) throw new Error(error.message)
+  const total = (data as { totals?: { account_id: string; cash_ars: number; cash_usd: number; cash_ars_partial: boolean; cash_usd_partial: boolean; future_event_review: boolean }[] } | null)?.totals?.find((row) => row.account_id === accountId)
+  if (!total || total.cash_ars == null || total.cash_usd == null || !Number.isFinite(Number(total.cash_ars)) || !Number.isFinite(Number(total.cash_usd))) {
+    throw new Error("No se pudo consultar el efectivo de la cartera")
+  }
+  if (total.future_event_review !== false) {
+    throw new Error("La cartera requiere revisión manual por operaciones futuras o información incompleta")
+  }
+  if (total.cash_ars_partial !== false || total.cash_usd_partial !== false) {
+    throw new Error("El efectivo de la cartera es incierto por transferencias sin fecha; corregí las fechas antes de operar")
+  }
+  return { ars: Number(total.cash_ars), usd: Number(total.cash_usd) }
 }
