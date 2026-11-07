@@ -10,7 +10,7 @@ import { getDataScope, getMemberPermissions } from "@/features/settings/actions"
 import { requestDeletion, requestEdit } from "@/features/requests/actions"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
 import {
-  type DayEndBalance,
+  type SnapshotDayEndBalance,
   canConvertAccountType,
 } from "@/lib/money-utils"
 import { normalizeDateOnly } from "@/lib/date-utils"
@@ -102,7 +102,7 @@ export async function getDayEndBalances(params: {
   accountId?: string
 }): Promise<{
   success: boolean
-  balances: Record<string, DayEndBalance>
+  balances: Record<string, SnapshotDayEndBalance>
   hasArs: boolean
   hasUsd: boolean
   error?: string
@@ -117,8 +117,6 @@ export async function getDayEndBalances(params: {
     const snapshot = await getAccountBalanceSnapshot({
       mine, dates: params.dates, accountIds: params.accountId ? [params.accountId] : null,
     })
-    if (snapshot.accountIds.length === 0) return empty
-
     return {
       success: true,
       balances: snapshot.days,
@@ -135,16 +133,18 @@ export async function getAccountsWithBalances(): Promise<{
   success: boolean
   accounts: Account[]
   balances: Record<string, number>
+  balanceKnown: Record<string, boolean>
   error?: string
 }> {
   try {
     const mine = await getDataScope() === "mine"
     if (mine && !(await getScopeUserId())) throw new Error("No se pudo identificar tu sesión")
     const snapshot = await getAccountBalanceSnapshot({ mine, includeAll: true })
-    return { success: true, accounts: snapshot.accounts, balances: snapshot.balances }
+    const balances = Object.fromEntries(Object.entries(snapshot.balances).filter(([id]) => snapshot.balanceKnown[id] === true))
+    return { success: true, accounts: snapshot.accounts, balances, balanceKnown: snapshot.balanceKnown }
   } catch (error: unknown) {
     logServerError("Error calculating account balances:", error)
-    return { success: false, accounts: [], balances: {}, error: getErrorMessage(error, "Error al calcular saldos") }
+    return { success: false, accounts: [], balances: {}, balanceKnown: {}, error: getErrorMessage(error, "Error al calcular saldos") }
   }
 }
 
@@ -357,6 +357,7 @@ export async function getAccountTransactions(accountId: string, after?: string):
 export async function getAccountBalance(accountId: string): Promise<{
   success: boolean
   balance: number
+  balanceKnown?: boolean
   error?: string
 }> {
   try {
@@ -366,7 +367,8 @@ export async function getAccountBalance(accountId: string): Promise<{
     if (snapshot.accountIds.length !== 1 || snapshot.accountIds[0] !== accountId) {
       return { success: false, balance: 0, error: "Cuenta no encontrada" }
     }
-    return { success: true, balance: snapshot.balances[accountId] }
+    if (!snapshot.balanceKnown[accountId]) return { success: false, balance: 0, balanceKnown: false, error: "Saldo desconocido" }
+    return { success: true, balance: snapshot.balances[accountId], balanceKnown: true }
   } catch (error: unknown) {
     logServerError("Error calculating account balance:", error)
     return { success: false, balance: 0, error: getErrorMessage(error, "Error al calcular saldo") }

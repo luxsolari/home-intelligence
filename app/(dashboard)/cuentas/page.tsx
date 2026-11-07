@@ -29,7 +29,9 @@ export default async function CuentasPage() {
     )
   }
 
-  const { accounts, balances } = result
+  const { accounts, balances, balanceKnown } = result
+  const unknownAccounts = accounts.filter((account) => balanceKnown[account.id] !== true)
+  const isPartial = (items: typeof accounts) => items.some((account) => balanceKnown[account.id] !== true)
   const isAdmin = profile?.role === "admin"
   const isViewer = profile?.role === "viewer"
   const exchangeRates = exchangeRatesResult.data ?? []
@@ -64,7 +66,7 @@ export default async function CuentasPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Total ARS</p>
+              <p className="text-sm text-muted-foreground">{isPartial(liquidAccounts.filter((a) => a.currency === "ARS")) ? "Parcial · subtotal conocido ARS" : "Total ARS"}</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold">
                 ${totalARS.toLocaleString("es-AR", { minimumFractionDigits: 2 })}{" "}
                 <span className="text-sm font-normal text-muted-foreground">ARS</span>
@@ -73,7 +75,7 @@ export default async function CuentasPage() {
           </Card>
           <Card className="p-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Total USD</p>
+              <p className="text-sm text-muted-foreground">{isPartial(liquidAccounts.filter((a) => a.currency === "USD")) ? "Parcial · subtotal conocido USD" : "Total USD"}</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold">
                 US${totalUSD.toLocaleString("es-AR", { minimumFractionDigits: 2 })}{" "}
                 <span className="text-sm font-normal text-muted-foreground">USD</span>
@@ -82,7 +84,7 @@ export default async function CuentasPage() {
           </Card>
           <Card className="p-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Deuda tarjetas</p>
+              <p className="text-sm text-muted-foreground">{isPartial(creditCardsARS) ? "Parcial · deuda conocida ARS" : "Deuda tarjetas"}</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold text-destructive">
                 ${totalDebtARS.toLocaleString("es-AR", { minimumFractionDigits: 2 })}{" "}
                 <span className="text-sm font-normal text-muted-foreground">ARS</span>
@@ -91,7 +93,7 @@ export default async function CuentasPage() {
           </Card>
           <Card className="p-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Deuda tarjetas USD</p>
+              <p className="text-sm text-muted-foreground">{isPartial(creditCardsUSD) ? "Parcial · deuda conocida USD" : "Deuda tarjetas USD"}</p>
               <p className="privacy-sensitive font-mono text-2xl font-bold text-destructive">
                 US${totalDebtUSD.toLocaleString("es-AR", { minimumFractionDigits: 2 })}{" "}
                 <span className="text-sm font-normal text-muted-foreground">USD</span>
@@ -103,6 +105,7 @@ export default async function CuentasPage() {
 
         <section aria-labelledby="cuentas-directorio" className="space-y-5">
           <h2 id="cuentas-directorio" className="tri-section-heading">02 — Directorio de cuentas</h2>
+          {unknownAccounts.length > 0 && <p role="status" className="text-sm text-muted-foreground">Saldo desconocido: {unknownAccounts.map((account) => `${account.name} (${account.currency})`).join(", ")}. Revisá la fecha del saldo inicial y los movimientos sin fecha.</p>}
           <AccountsList
             accounts={accounts.filter((a) => a.type !== "investment")}
             isAdmin={isAdmin}

@@ -13,10 +13,13 @@ export type InvestmentRequestKey = { id: string; actorId: string }
 export type InvestmentRequest = { id: string; intent: { actorId: string; action: string; input: unknown } }
 type InvestmentReply = { success: boolean; error?: string; data?: { id: string }; amount?: MovementAmount; canceled?: boolean }
 
+const requestSchema = z.object({ id: z.guid(), intent: z.object({ actorId: z.guid(), action: z.string().min(1), input: z.unknown() }) })
+const isValidRequest = (request: InvestmentRequest | undefined): request is InvestmentRequest =>
+  requestSchema.safeParse(request).success && Object.hasOwn(request!.intent, "input")
+
 /** Read a committed outcome before balance checks can mistake a retry for a new operation. */
 export async function prepareInvestmentRequest(key: InvestmentRequestKey | undefined, action: string, input: unknown): Promise<{ request?: InvestmentRequest; replay?: InvestmentReply }> {
-  if (key === undefined) return {}
-  if (!z.object({ id: z.guid(), actorId: z.guid() }).safeParse(key).success) throw new Error("La solicitud de la operación no es válida")
+  if (!key || !z.object({ id: z.guid(), actorId: z.guid() }).safeParse(key).success) throw new Error("La solicitud de la operación no es válida")
   const request = { id: key.id, intent: { actorId: key.actorId, action, input } }
   const client = await createClient()
   const { data, error } = await client.rpc("get_investment_request", { p_request_id: key.id, p_intent: request.intent })
@@ -27,12 +30,13 @@ export async function prepareInvestmentRequest(key: InvestmentRequestKey | undef
 /** The receipt and the existing accounting RPC commit or roll back together. */
 export async function executeInvestmentRequest(client: Awaited<ReturnType<typeof createClient>>, request: InvestmentRequest | undefined,
   command: string, args: Record<string, unknown>, reply: InvestmentReply = { success: true }): Promise<WriteResult> {
-  if (!request) return client.rpc(command, args)
+  if (!isValidRequest(request)) return { error: { message: "La solicitud de la operación no es válida" } }
   try {
     const { data, error } = await client.rpc("apply_investment_request", {
       p_request_id: request.id, p_intent: request.intent, p_command: command, p_args: args, p_reply: reply,
     })
-    if (error && !error.code || !error && data?.reply?.success !== true && data?.reply?.canceled !== true) return { error: { code: "HI_UNKNOWN", message: "No pudimos confirmar el guardado. Verificá la operación pendiente antes de registrar otra." } }
+    // Neither HTTP status nor a SQL-shaped envelope proves where an error originated.
+    if (error || data?.reply?.success !== true && data?.reply?.canceled !== true) return { error: { code: "HI_UNKNOWN", message: "No pudimos confirmar el guardado. Verificá la operación pendiente antes de registrar otra." } }
     if (data?.reply?.canceled) return { error: { code: "HI_CANCELED", message: data.reply.error } }
     return { error, data: data?.result }
   } catch {
@@ -93,13 +97,13 @@ export async function applyInvestmentOperation(
   request?: InvestmentRequest,
   reply?: InvestmentReply,
 ): Promise<WriteResult> {
+  if (!isValidRequest(request)) return { error: { message: "La solicitud de la operación no es válida" } }
+  if ((operation.kind !== "transfer" || extras?.fees?.length || extras?.cashback) && operation.date > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { error: { message: "La fecha de una operación realizada no puede ser futura" } }
   if (!extras?.fees?.length && !extras?.cashback && !(operation.kind === "move" && ((operation.network_fee ?? 0) > 0 || operation.network_fee_terms))) {
-    if (operation.kind === "change") return executeInvestmentRequest(client, request, "apply_asset_change", { p_asset: operation.asset, p_movement: operation.movement }, reply)
+    if (operation.kind === "change") return executeInvestmentRequest(client, request, "apply_asset_change", { p_asset: operation.movement ? operation.asset : { ...operation.asset, event_date: operation.date }, p_movement: operation.movement }, reply)
     if (operation.kind === "swap") return executeInvestmentRequest(client, request, "apply_asset_swap", { p_from: operation.from, p_to: operation.to, p_movement: operation.movement }, reply)
     if (operation.kind === "move") return executeInvestmentRequest(client, request, "apply_asset_move", { p_from: operation.from, p_to: operation.to, p_move: operation.movement }, reply)
-    if (request) return executeInvestmentRequest(client, request, operation.kind, { transaction: operation.transaction, movement: operation.movement }, reply)
-    if (operation.kind === "transfer") return client.from("transactions").insert(operation.transaction)
-    return client.from("investment_movements").insert(operation.movement)
+    return executeInvestmentRequest(client, request, operation.kind, { transaction: operation.transaction, movement: operation.movement }, reply)
   }
   const parsed = operationExtrasSchema.safeParse(extras ?? {})
   if (!parsed.success) return { error: { message: parsed.error.issues[0]?.message ?? "Comisiones o cashback inválidos" } }

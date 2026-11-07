@@ -19,6 +19,7 @@ import { cn, getCategoryBadgeStyle, getChangeBadgeStyle } from "@/lib/utils"
 interface NetWorthCardProps {
   breakdown: NetWorthBreakdown
   unpricedAssets?: number
+  liquidPartial?: { ars: boolean; usd: boolean }
 }
 
 function formatUsd(value: number): string {
@@ -29,7 +30,7 @@ function formatArs(value: number): string {
   return `$${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-export function NetWorthCard({ breakdown, unpricedAssets = 0 }: NetWorthCardProps) {
+export function NetWorthCard({ breakdown, unpricedAssets = 0, liquidPartial }: NetWorthCardProps) {
   return (
     <Card className="border border-border">
       <CardContent className="p-5 sm:p-6">
@@ -61,6 +62,7 @@ export function NetWorthCard({ breakdown, unpricedAssets = 0 }: NetWorthCardProp
             </div>
             <p className="privacy-sensitive font-mono text-3xl font-bold tracking-tight tabular-nums">{formatUsd(breakdown.totalUsd)}</p>
             <p className="text-xs text-muted-foreground">cuentas + reservas + tarjetas + inversiones</p>
+            {(liquidPartial?.ars || liquidPartial?.usd) && <p className="text-xs text-muted-foreground">Parcial: faltan saldos de cuentas {liquidPartial.ars && "ARS"}{liquidPartial.ars && liquidPartial.usd && " y "}{liquidPartial.usd && "USD"}. Se muestra el subtotal conocido.</p>}
             {unpricedAssets > 0 && <p className="text-xs text-muted-foreground">Total parcial: hay activos sin cotización que no están incluidos.</p>}
           </div>
 
@@ -94,6 +96,8 @@ export function NetWorthCard({ breakdown, unpricedAssets = 0 }: NetWorthCardProp
 interface BalanceData {
   balance: { ars: number; usd_oficial: number; usd_crypto: number }
   firstTransactionDate: string | null
+  partial?: { ars: boolean; usd_oficial: boolean; usd_crypto: boolean }
+  previousClosingPartial?: boolean
 }
 
 interface SaldoActualCardProps {
@@ -120,7 +124,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
       maximumFractionDigits: 2,
     }).format(value)
 
-  const tooltipText = `Saldo acumulado desde el primer registro: suma de todos los ingresos menos egresos y transferencias que impactan balance, en todos los meses hasta hoy. El desglose muestra cómo se llegó a este total desde el cierre de ${prevMonthLabel}.`
+  const tooltipText = `Subtotal de referencias conocidas y equivalentes registrados de movimientos posteriores a cada referencia, hasta hoy. Es parcial si faltan referencias o hay movimientos sin fecha; no convierte saldos de cuentas. El desglose usa el cierre de ${prevMonthLabel}.`
 
   const footerText = cumulativeBalance?.firstTransactionDate
     ? `desde ${formatDateOnlyCompactAR(cumulativeBalance.firstTransactionDate)}`
@@ -154,7 +158,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                 valueVariant === "expense" && "text-expense",
               )}
             >
-              {cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
+              {cumulativeBalance?.partial?.ars && "Parcial · "}{cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
             </p>
 
             <div className="space-y-3">
@@ -163,13 +167,13 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                 <div className="min-w-0">
                   <p className="tri-label">USD Of.</p>
                   <p className="privacy-sensitive truncate font-mono text-sm font-semibold tabular-nums">
-                    {cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_oficial) : "—"}
+                    {cumulativeBalance?.partial?.usd_oficial && "Parcial · "}{cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_oficial) : "—"}
                   </p>
                 </div>
                 <div className="min-w-0">
                   <p className="tri-label">USD Crypto</p>
                   <p className="privacy-sensitive truncate font-mono text-sm font-semibold tabular-nums">
-                    {cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_crypto) : "—"}
+                    {cumulativeBalance?.partial?.usd_crypto && "Parcial · "}{cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_crypto) : "—"}
                   </p>
                 </div>
 
@@ -179,7 +183,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                   <div className="col-span-2 min-w-0">
                     <p className="tri-label">Cierre {prevMonthLabel}</p>
                     <p className="privacy-sensitive truncate font-mono text-base font-bold tabular-nums">
-                      {formatCurrency(prevMonthClosingARS)}
+                      {cumulativeBalance?.previousClosingPartial && "Parcial · "}{formatCurrency(prevMonthClosingARS)}
                     </p>
                   </div>
                 )}

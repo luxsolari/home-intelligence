@@ -11,30 +11,25 @@ import {
 import type { ExchangeRate } from "@/lib/types"
 
 // Sanitized decimal field
-export const AmountInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ onChange, ...props }, ref) => {
+export const AmountInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input"> & { allowNegative?: boolean }>(
+  ({ onChange, allowNegative = false, ...props }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const input = e.target
       const rawValue = input.value
       const cursorPos = input.selectionStart ?? rawValue.length
 
-      // Normalise: commas → dots, strip non-numeric/dot chars, collapse extra dots.
-      let cleaned = rawValue.replace(/,/g, ".").replace(/[^0-9.]/g, "")
-      const parts = cleaned.split(".")
-      if (parts.length > 2) {
-        cleaned = parts[0] + "." + parts.slice(1).join("")
+      // Preserve a leading sign only when explicitly enabled.
+      const normalize = (value: string) => {
+        const sign = allowNegative && value.startsWith("-") ? "-" : ""
+        const parts = value.replace(/,/g, ".").replace(/[^0-9.]/g, "").split(".")
+        return sign + parts[0] + (parts.length > 1 ? "." + parts.slice(1).join("") : "")
       }
+      const cleaned = normalize(rawValue)
 
       if (cleaned !== rawValue) {
         // Apply the same transforms to the substring before the cursor to find
         // where the cursor lands in the cleaned string.
-        const beforeCursor = rawValue.slice(0, cursorPos).replace(/,/g, ".").replace(/[^0-9.]/g, "")
-        let dotSeen = false
-        const normalizedBefore = beforeCursor.replace(/\./g, () => {
-          if (!dotSeen) { dotSeen = true; return "." }
-          return ""
-        })
-        const newCursorPos = Math.min(normalizedBefore.length, cleaned.length)
+        const newCursorPos = Math.min(normalize(rawValue.slice(0, cursorPos)).length, cleaned.length)
 
         // Set cleaned DOM value before onChange so React preserves the cursor.
         input.value = cleaned
@@ -56,6 +51,7 @@ interface MultiCurrencyAmountsProps {
   names?: Partial<Record<CurrencyField, string>>
   visibleFields?: CurrencyField[]
   onValuesChange?: (values: CurrencyAmounts) => void
+  allowNegative?: boolean
   authoritativeField?: CurrencyField
   authoritativeValue?: number
 }
@@ -72,6 +68,7 @@ export function MultiCurrencyAmounts({
   names = {},
   visibleFields = ["ars", "usdOficial", "usdCrypto"],
   onValuesChange,
+  allowNegative = false,
   authoritativeField,
   authoritativeValue,
 }: MultiCurrencyAmountsProps) {
@@ -179,6 +176,7 @@ export function MultiCurrencyAmounts({
             </div>
             <AmountInput
               id={`currency-${field}`}
+              allowNegative={allowNegative}
               name={names[field]}
               value={drafts[field]}
               onChange={(event) => handleAmountChange(field, event.target.value)}

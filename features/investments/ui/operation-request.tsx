@@ -17,7 +17,7 @@ const labels: Record<keyof typeof actions, string> = {
   depositToInvestment: "Depósito", withdrawFromInvestment: "Retiro", registerCashExpense: "Gasto en efectivo", registerCashIncome: "Ingreso en efectivo", convertCash: "Conversión", transferBetweenInvestmentAccounts: "Transferencia entre carteras",
 }
 type Name = keyof typeof actions
-type Reply = { success: boolean; error?: string; uncertain?: boolean }
+type Reply = { success: boolean; error?: string; uncertain?: boolean; canceled?: boolean }
 type Pending = { id: string; actorId: string; action: Name; input: unknown; uncertain: boolean }
 type Submit = <K extends Name>(action: K, input: Parameters<typeof actions[K]>[0]) => Promise<Awaited<ReturnType<typeof actions[K]>>>
 const RequestContext = createContext<Submit | null>(null)
@@ -71,7 +71,9 @@ export function InvestmentRequestProvider({ actorId, children }: { actorId: stri
       persist(value)
       const action = actions[value.action] as (input: unknown, key: { id: string; actorId: string }) => Promise<Reply>
       const result = await action(value.input, { id: value.id, actorId: value.actorId })
-      if (result.success || !value.uncertain && !result.uncertain) persist(null)
+      // Wrappers can catch post-commit exceptions as ordinary failures. Only a
+      // confirmed outcome can release this ID, even for an actionable error.
+      if (result.success || result.canceled) persist(null)
       else persist({ ...value, uncertain: true })
       return result
     } catch {
@@ -83,9 +85,14 @@ export function InvestmentRequestProvider({ actorId, children }: { actorId: stri
   async function submit<K extends Name>(action: K, input: Parameters<typeof actions[K]>[0]): Promise<Awaited<ReturnType<typeof actions[K]>>> {
     type Result = Awaited<ReturnType<typeof actions[K]>>
     if (!ready.current || !actorId || storageError) return { success: false, error: "No podemos conservar la confirmación del guardado en este navegador. Revisá el almacenamiento de la pestaña antes de continuar." } as Result
+    // Snapshot the same JSON intent persisted in the tab before the caller can
+    // mutate its form object; first send and every replay must use that snapshot.
+    let snapshot: unknown
+    try { snapshot = JSON.parse(JSON.stringify(input)) }
+    catch { return { success: false, error: "No se pueden conservar los datos de esta operación." } as Result }
     const prior = current.current
-    if (prior && JSON.stringify([prior.action, prior.input]) !== JSON.stringify([action, input])) return { success: false, error: "Hay una operación pendiente con otros valores. Verificala o cancelala antes de registrar otra." } as Result
-    return await send(prior ?? { id: crypto.randomUUID(), actorId, action, input, uncertain: false }) as Result
+    if (prior && JSON.stringify([prior.action, prior.input]) !== JSON.stringify([action, snapshot])) return { success: false, error: "Hay una operación pendiente con otros valores. Verificala o cancelala antes de registrar otra." } as Result
+    return await send(prior ?? { id: crypto.randomUUID(), actorId, action, input: snapshot, uncertain: false }) as Result
   }
 
   async function recover(cancel: boolean) {
@@ -112,7 +119,7 @@ export function InvestmentRequestProvider({ actorId, children }: { actorId: stri
     {storageError && <p role="alert" className="m-4 border p-3 text-sm">No pudimos recuperar el guardado pendiente de esta pestaña. Revisá el almacenamiento del navegador antes de continuar.</p>}
     {pending?.uncertain && <section aria-label="Operación sin confirmar" className="m-4 space-y-3 border p-4">
       <p className="font-display text-sm">Guardado sin confirmar · {labels[pending.action]}</p>
-      <p className="text-xs text-muted-foreground">Conservamos los valores enviados. Verificá el guardado original para continuar sin duplicarlo, o cancelalo si todavía no se registró.</p>
+      <p className="text-xs text-muted-foreground">Conservamos los valores enviados. Verificar consultará el resultado y, si no existe un comprobante, puede volver a ejecutar y registrar la operación. Para impedir que se registre una operación pendiente, elegí cancelar; si ya se registró, se conservará el guardado.</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" pending={working} disabled={working} onClick={() => recover(false)}>Verificar guardado</Button>
         <Button type="button" variant="outline" disabled={working} onClick={() => recover(true)}>Cancelar si no se registró</Button>

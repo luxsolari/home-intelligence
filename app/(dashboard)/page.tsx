@@ -63,7 +63,7 @@ const CRYPTO_COLORS: Record<string, string> = {
 
 const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
-function DashboardUnavailable() {
+function DashboardUnavailable({ reviewRequired = false }: { reviewRequired?: boolean }) {
   return (
     <div className="flex flex-col">
       <Header title="Resumen" subtitle="Resumen de tus finanzas personales" />
@@ -71,7 +71,7 @@ function DashboardUnavailable() {
         <Card role="alert" className="space-y-3 p-6">
           <h2 className="font-display text-lg font-semibold">No pudimos cargar el resumen</h2>
           <p className="text-sm text-muted-foreground">
-            Faltan datos necesarios para calcular cifras confiables. Reintentá para ver el resumen completo.
+            {reviewRequired ? "Inversiones no disponibles: una cartera requiere revisión manual por operaciones futuras o información incompleta." : "Faltan datos necesarios para calcular cifras confiables. Reintentá para ver el resumen completo."}
           </p>
           <DashboardRetryButton />
         </Card>
@@ -84,18 +84,10 @@ export default async function DashboardPage() {
   const [userTimezoneSetting, profile] = await Promise.all([getSetting("user_timezone"), getCurrentProfile()])
   const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
   const now = new Date()
-  const todayParts = parseDateOnly(getDateOnlyInTZ(now, userTimezone))!
-  const currentYear = todayParts.year
-  const currentMonth = todayParts.month
-  const elapsedDays = Math.max(todayParts.day, 1)
-  const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
-  const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
-  const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
 
   const [
     recentTransactions,
-    topTransactions,
-    financialSnapshot,
+    financialSnapshotResult,
     exchangeHistoryResult,
     cryptoHistoryResult,
     projectionModelSetting,
@@ -108,12 +100,10 @@ export default async function DashboardPage() {
     upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
-    getTopTransactionsByAmount({
-      limit: 5,
-      month: currentMonth,
-      year: currentYear,
-    }),
-    getBalancePageSnapshot(currentYear, currentMonth, true).catch(() => null),
+    getBalancePageSnapshot(null, null, true).then(
+      (snapshot) => ({ snapshot, reviewRequired: false }),
+      (error: unknown) => ({ snapshot: null, reviewRequired: error instanceof Error && error.message.includes("revisión manual") }),
+    ),
     getExchangeRateHistory(5000),
     getCryptoPriceHistory(5000),
     // Personal preference overrides the admin's household default.
@@ -127,6 +117,7 @@ export default async function DashboardPage() {
     getUpcomingMilestones({ limit: 6 }),
   ])
 
+  const financialSnapshot = financialSnapshotResult.snapshot
   const investmentOverview = financialSnapshot?.investment
   const currentMonthTotals = financialSnapshot?.periods.current
   const lastMonthTotals = financialSnapshot?.periods.previous
@@ -138,13 +129,33 @@ export default async function DashboardPage() {
     || !investmentOverview
     || !Number.isFinite(investmentOverview.rates.crypto) || investmentOverview.rates.crypto <= 0
   ) {
-    return <DashboardUnavailable />
+    return <DashboardUnavailable reviewRequired={financialSnapshotResult.reviewRequired} />
   }
 
-  const dashboardAccounts = financialSnapshot.accounts.map((account) => ({
+  const todayParts = parseDateOnly(financialSnapshot.referenceDate)
+  if (!todayParts) return <DashboardUnavailable />
+  const currentYear = todayParts.year
+  const currentMonth = todayParts.month
+  const elapsedDays = todayParts.day
+  const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1
+  const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear
+  const prevMonthLabel = `${MESES_ES[lastMonth - 1]} ${lastMonthYear}`
+  // This later query uses the same period, but not the snapshot's MVCC view.
+  const topTransactionsResult = await getTopTransactionsByAmount({ limit: 5, month: currentMonth, year: currentYear }).then(
+    (transactions) => ({ transactions, failed: false }),
+    () => ({ transactions: [], failed: true }),
+  )
+
+  const undatedCurrencies = [financialSnapshot.undatedReportActivity.ars && "ARS", financialSnapshot.undatedReportActivity.usd_oficial && "USD Oficial", financialSnapshot.undatedReportActivity.usd_crypto && "USD Crypto"].filter(Boolean)
+  const unknownAccounts = financialSnapshot.accounts.filter((account) => financialSnapshot.accountBalanceKnown[account.id] !== true)
+  const dashboardAccounts = financialSnapshot.accounts.filter((account) => financialSnapshot.accountBalanceKnown[account.id] === true).map((account) => ({
     ...account,
-    balance: financialSnapshot.accountBalances[account.id] ?? Number(account.initial_balance),
+    balance: financialSnapshot.accountBalances[account.id],
   }))
+  const liquidPartial = {
+    ars: unknownAccounts.some((account) => account.type !== "investment" && account.currency === "ARS"),
+    usd: unknownAccounts.some((account) => account.type !== "investment" && account.currency === "USD"),
+  }
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
   const trackedCoinIds = (trackedCryptosSetting || "")
     .split(",")
@@ -266,7 +277,15 @@ export default async function DashboardPage() {
     expenseChange,
   }
 
-  const cumulativeBalance = { balance: financialSnapshot.balance, firstTransactionDate: financialSnapshot.firstTransactionDate }
+  const previousClosing = currentMonth === 1
+    ? { balance: financialSnapshot.carryIn, partial: financialSnapshot.carryInPartial, future: false }
+    : financialSnapshot.monthlyClosings[`${lastMonthYear}-${String(lastMonth).padStart(2, "0")}`]
+  const cumulativeBalance = {
+    balance: financialSnapshot.balance,
+    partial: financialSnapshot.balancePartial,
+    previousClosingPartial: previousClosing?.partial.ars,
+    firstTransactionDate: financialSnapshot.firstTransactionDate,
+  }
   const investmentTotal = investmentOverview.total
   const liquidNetWorth = calculateLiquidNetWorthFromAccounts(dashboardAccounts)
   const netWorthBreakdown = calculateNetWorthUsd({
@@ -278,12 +297,7 @@ export default async function DashboardPage() {
     rate: investmentOverview.rates.crypto,
   })
 
-  // Prior-month closing balance = cumulative balance minus this month's net.
-  const currentMonthNetARS =
-    (currentMonthTotals?.income.ars || 0) -
-    (currentMonthTotals?.expense.ars || 0) -
-    (currentMonthTotals?.transfer_deducting?.ars || 0)
-  const prevMonthClosingARS = (cumulativeBalance?.balance.ars ?? 0) - currentMonthNetARS
+  const prevMonthClosingARS = previousClosing && !previousClosing.future ? previousClosing.balance.ars : undefined
 
   const rateLabels: Record<string, string> = {
     usd_oficial: "Oficial",
@@ -311,7 +325,7 @@ export default async function DashboardPage() {
     creator: t.creator,
   }))
 
-  const formattedTopTransactions = topTransactions.map((t) => ({
+  const formattedTopTransactions = topTransactionsResult.transactions.map((t) => ({
     id: t.id,
     description: t.description || "Sin descripción",
     category: t.category?.name || "Sin categoría",
@@ -428,7 +442,9 @@ export default async function DashboardPage() {
       <div className="mx-auto w-full max-w-[1600px] space-y-10 p-4 sm:p-6 lg:p-8">
         <section aria-labelledby="resumen-posicion" className="space-y-5">
           <h2 id="resumen-posicion" className="tri-section-heading">01 — Posición y resultado</h2>
-          <NetWorthCard breakdown={netWorthBreakdown} unpricedAssets={investmentOverview.total.unpriced_asset_count} />
+          <NetWorthCard breakdown={netWorthBreakdown} unpricedAssets={investmentOverview.total.unpriced_asset_count} liquidPartial={liquidPartial} />
+          {(investmentOverview.cashPartial?.ars !== false || investmentOverview.cashPartial?.usd !== false) && <p role="status" className="text-sm text-muted-foreground">Patrimonio neto y carteras / activos parciales: efectivo de inversiones {[investmentOverview.cashPartial?.ars !== false && "ARS", investmentOverview.cashPartial?.usd !== false && "USD"].filter(Boolean).join(" y ")} tiene transferencias sin fecha o información incompleta. Se muestra el subtotal conocido.</p>}
+          {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">Las cifras mensuales, comparaciones y proyecciones pueden ser parciales en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un período.</p>}
           <KPICards
             data={kpiData}
             cumulativeBalance={cumulativeBalance}
@@ -442,13 +458,15 @@ export default async function DashboardPage() {
           <section aria-labelledby="resumen-movimiento" className="min-w-0 space-y-5">
             <h2 id="resumen-movimiento" className="tri-section-heading">02 — Movimiento</h2>
             <RecentTransactions transactions={formattedTransactions} />
-            <TopTransactions initialTransactions={formattedTopTransactions} initialScope="month" />
+            <TopTransactions initialTransactions={formattedTopTransactions} initialLoadError={topTransactionsResult.failed} initialScope="month" referenceDate={financialSnapshot.referenceDate} />
+            {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">El balance anual puede ser parcial en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un año.</p>}
             <BalanceSummary data={balanceData} />
           </section>
 
           <section aria-labelledby="resumen-cuentas" className="min-w-0 space-y-5">
             <h2 id="resumen-cuentas" className="tri-section-heading">03 — Cuentas y próximos hitos</h2>
             <AccountsSummaryWidget accounts={dashboardAccounts} />
+            {unknownAccounts.some((account) => account.impacts_balance && account.type !== "investment") && <p role="status" className="text-sm text-muted-foreground">Saldo desconocido: {unknownAccounts.filter((account) => account.impacts_balance && account.type !== "investment").map((account) => `${account.name} (${account.currency})`).join(", ")}.</p>}
             <UpcomingMilestones milestones={upcomingMilestones} today={todayDateOnly} />
           </section>
         </div>

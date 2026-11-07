@@ -12,11 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.41.0";
+export const APP_VERSION = "0.41.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.41.1",
+    date: "2026-11-07",
+    title: "Saldos y operaciones más claros",
+    description: "Ajustamos los cálculos y mostramos cuándo falta información para completar un saldo o una valuación.",
+    changes: [
+      { type: "fixed", title: "Saldos de referencia", description: "El saldo de referencia se aplica desde el comienzo de la fecha elegida. Si falta información, vas a ver un saldo parcial." },
+      { type: "fixed", title: "Movimientos sin fecha", description: "Los movimientos sin fecha siguen visibles para que puedas revisarlos y corregirlos." },
+      { type: "fixed", title: "Valuaciones incompletas", description: "Cuando faltan cotizaciones para una inversión dual, el valor se muestra como no disponible y los totales pueden quedar parciales." },
+      { type: "fixed", title: "Guardados por confirmar", description: "Si no se confirma una operación de inversión, conservamos los datos enviados. Verificar puede volver a registrar la operación; si se confirma la cancelación, se impide el registro si todavía no se guardó." },
+    ],
+  },
   {
     version: "0.41.0",
     date: "2026-11-06",

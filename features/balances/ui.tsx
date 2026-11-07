@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/display"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/collections"
 import type { AnnualBalance, MonthlyBalance } from "@/features/balances/types"
-import { computeRunningBalances, type CurrencyBalance } from "@/lib/money-utils"
+import type { CurrencyBalance } from "@/lib/money-utils"
+import type { MonthlyClosing } from "@/lib/balance-page"
 import type { Account, Category } from "@/lib/types"
 import { ACCOUNT_TYPE_BADGE_CLASS, cn } from "@/lib/utils"
 
@@ -343,6 +344,7 @@ interface MonthlyBalanceTableProps {
   categories: Category[]
   year: number
   carryInBalance?: CurrencyBalance
+  monthlyClosings?: Record<string, MonthlyClosing>
 }
 
 const MONTH_NAMES = [
@@ -360,7 +362,7 @@ const MONTH_NAMES = [
   "Diciembre",
 ]
 
-export function MonthlyBalanceTable({ months, categories, year, carryInBalance }: MonthlyBalanceTableProps) {
+export function MonthlyBalanceTable({ months, categories, year, monthlyClosings }: MonthlyBalanceTableProps) {
   const [currency, setCurrency] = useState<"ars" | "usd_oficial" | "usd_crypto">("ars")
 
   const formatCurrency = (value: number, curr: typeof currency) => {
@@ -383,15 +385,10 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
   const incomeCategories = categories.filter((cat) => cat.type === "income")
   const transferCategories = categories.filter((cat) => cat.type === "transfer")
 
-  const effectiveCarryIn = carryInBalance ?? { ars: 0, usd_oficial: 0, usd_crypto: 0 }
-
-  const monthlyDeltas = months.map((month) => ({
-    ars: month.totals.income.ars - month.totals.expenses.ars - month.totals.deductingTransfers.ars,
-    usd_oficial: month.totals.income.usd_oficial - month.totals.expenses.usd_oficial - month.totals.deductingTransfers.usd_oficial,
-    usd_crypto: month.totals.income.usd_crypto - month.totals.expenses.usd_crypto - month.totals.deductingTransfers.usd_crypto,
-  }))
-
-  const runningBalances = computeRunningBalances(effectiveCarryIn, monthlyDeltas)
+  const closingText = (closing: MonthlyClosing | undefined) => {
+    if (!closing || closing.future) return "No disponible"
+    return `${closing.partial[currency] ? "Parcial: " : ""}${formatCurrency(closing.balance[currency], currency)}`
+  }
 
   return (
     <div className="space-y-4">
@@ -477,27 +474,13 @@ export function MonthlyBalanceTable({ months, categories, year, carryInBalance }
                 <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2 font-display text-xs uppercase tracking-wide text-muted-foreground">
                   Saldo arrastrado
                 </td>
-                {runningBalances.map((rb, i) => {
-                  const value = rb[currency]
-                  const isPositive = value > 0
-                  const isNegative = value < 0
-                  const colorClass = isPositive ? "text-income" : isNegative ? "text-expense" : ""
-                  return (
-                    <td key={months[i].month} className={`privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums ${colorClass}`}>
-                      {formatCurrency(value, currency)}
-                    </td>
-                  )
-                })}
-                <td className={`privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums ${
-                  runningBalances.length > 0 && runningBalances[runningBalances.length - 1][currency] > 0
-                    ? "text-income"
-                    : runningBalances.length > 0 && runningBalances[runningBalances.length - 1][currency] < 0
-                    ? "text-expense"
-                    : ""
-                }`}>
-                  {runningBalances.length > 0
-                    ? formatCurrency(runningBalances[runningBalances.length - 1][currency], currency)
-                    : formatCurrency(effectiveCarryIn[currency], currency)}
+                {months.map((month) => (
+                  <td key={month.month} className="privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums">
+                    {closingText(monthlyClosings?.[month.month])}
+                  </td>
+                ))}
+                <td className="privacy-sensitive px-4 py-2 text-right font-mono text-xs tabular-nums">
+                  {closingText(monthlyClosings?.[months[months.length - 1]?.month])}
                 </td>
               </tr>
 

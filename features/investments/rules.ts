@@ -26,7 +26,7 @@ export const INVESTMENT_HISTORY_LABELS: Record<string, string> = {
 }
 
 export function compareInvestmentHistory(a: InvestmentHistoryEntry, b: InvestmentHistoryEntry) {
-  return b.date.localeCompare(a.date)
+  return (b.date ?? "").localeCompare(a.date ?? "")
     || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")
     || (b.created_at ?? "").localeCompare(a.created_at ?? "")
     || b.id.localeCompare(a.id)
@@ -40,7 +40,7 @@ export function filterInvestmentHistory(entries: InvestmentHistoryEntry[], filte
   return entries.filter((entry) => {
     if (filters.type && entry.type !== filters.type) return false
     if (filters.assetId && entry.asset_id !== filters.assetId && entry.counter_asset_id !== filters.assetId) return false
-    if (filters.from && entry.date < filters.from || filters.to && entry.date > filters.to) return false
+    if ((filters.from || filters.to) && (!entry.date || (filters.from && entry.date < filters.from) || (filters.to && entry.date > filters.to))) return false
     const text = normalize([INVESTMENT_HISTORY_LABELS[entry.type] ?? entry.type, entry.asset_name, entry.counter_asset_name, entry.category_name, entry.description, entry.fee_terms?.coverage === "free" ? "sin cargo gratis bonificada" : entry.fee_terms?.coverage === "subsidized" ? "bonificada subsidiada" : ""].filter(Boolean).join(" "))
     return terms.every((term) => text.includes(term))
   }).sort(compareInvestmentHistory)
@@ -368,30 +368,32 @@ export interface DualInvestmentValuationInput {
 /**
  * sell_high caps the locked asset at its strike. buy_low quotes the counterasset:
  * scale principal by min(1, counterSpot / strike), never by the strike itself.
- * Missing source price falls back to cost; missing counterprice leaves principal
- * at its own spot.
+ * Missing source or buy_low counter prices yield an unavailable valuation.
  */
 export function resolveDualInvestmentLockedValue(
   di: DualInvestmentValuationInput,
   prices: DualInvestmentPrices,
-): { value_ars: number; value_usd: number } {
+): { value_ars: number; value_usd: number; price_unavailable: false } | { value_ars: null; value_usd: null; price_unavailable: true } {
   const sourcePrice = positive(prices.sourceUnitPriceUsd)
   if (sourcePrice == null) {
-    return { value_ars: di.principalCostBasisArs, value_usd: di.principalCostBasisUsd }
+    return { value_ars: null, value_usd: null, price_unavailable: true }
+  }
+
+  const counterPrice = positive(prices.counterUnitPriceUsd)
+  if (di.direction === "buy_low" && counterPrice == null) {
+    return { value_ars: null, value_usd: null, price_unavailable: true }
   }
 
   const principalValueUsd = sourcePrice * di.principalQuantity
   const strike = positive(di.strikePrice)
-  if (strike == null) return { value_ars: 0, value_usd: principalValueUsd }
+  if (strike == null) return { value_ars: 0, value_usd: principalValueUsd, price_unavailable: false }
 
   if (di.direction === "sell_high") {
-    return { value_ars: 0, value_usd: Math.min(sourcePrice, strike) * di.principalQuantity }
+    return { value_ars: 0, value_usd: Math.min(sourcePrice, strike) * di.principalQuantity, price_unavailable: false }
   }
 
-  const counterPrice = positive(prices.counterUnitPriceUsd)
-  if (counterPrice == null) return { value_ars: 0, value_usd: principalValueUsd }
-
-  return { value_ars: 0, value_usd: principalValueUsd * Math.min(1, counterPrice / strike) }
+  if (counterPrice == null) return { value_ars: null, value_usd: null, price_unavailable: true }
+  return { value_ars: 0, value_usd: principalValueUsd * Math.min(1, counterPrice / strike), price_unavailable: false }
 }
 
 type RateRow = Pick<ExchangeRate, "rate_type" | "buy_rate" | "sell_rate"> & Partial<Pick<ExchangeRate, "source" | "created_at">>

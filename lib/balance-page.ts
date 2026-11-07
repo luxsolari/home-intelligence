@@ -4,9 +4,12 @@ import type { GlobalTotals } from "@/lib/money-utils"
 import { createClient } from "@/lib/supabase/server"
 import type { Account, Category } from "@/lib/types"
 import { deriveDashboardInvestment, type DashboardInvestmentInput } from "@/features/investments/dashboard-snapshot"
+import { parseDateOnly } from "@/lib/date-utils"
 
 type Currency = "ars" | "usd_oficial" | "usd_crypto"
 type Money = Record<Currency, number>
+type Completeness = Record<Currency, boolean>
+export type MonthlyClosing = { balance: Money; partial: Completeness; future: boolean }
 type Period = "current" | "previous" | "scheduled" | "year"
 type PeriodRow = {
   name: Period; currency: Currency; income: number; expense: number; transfer: number; balance: number
@@ -18,11 +21,16 @@ type AccountMonth = { id: string; month: string; amount: number }
 type YearRow = { year: number; currency: Currency; income: number; expenses: number; transfers: number; adjustment: number; opening_adjustment: number }
 type YearCategoryRow = { year: number; category_id: string; currency: Currency; amount: number }
 type Snapshot = {
+  reference_date: string
   periods: PeriodRow[]
-  cumulative: Array<{ currency: Currency; balance: number; carry_in: number }>
+  cumulative: Array<{ currency: Currency; balance: number; partial: boolean; carry_in: number; carry_in_partial: boolean }>
+  monthly_closings: Array<{ label: string; day: string; currency: Currency; balance: number; partial: boolean; future: boolean }>
   first_transaction_date: string | null
+  undated_income_expense: Completeness
+  undated_transfer: Completeness
   accounts: Account[]
   account_balances: Record<string, number>
+  account_balance_known: Record<string, boolean>
   account_months: AccountMonth[]
   categories: Category[]
   report_months: MonthRow[]
@@ -38,8 +46,8 @@ const totals = (): GlobalTotals => ({
   transfer_deducting_non_savings: money(), balance: money(),
 })
 
-export async function getBalancePageSnapshot(year: number, month: number, includeInvestment = false) {
-  if (!Number.isInteger(year) || year < 1 || year > 9998 || !Number.isInteger(month) || month < 1 || month > 12) {
+export async function getBalancePageSnapshot(requestedYear: number | null, requestedMonth: number | null, includeInvestment = false) {
+  if (!(requestedYear === null && requestedMonth === null) && (requestedYear === null || requestedMonth === null || !Number.isInteger(requestedYear) || requestedYear < 1 || requestedYear > 9998 || !Number.isInteger(requestedMonth) || requestedMonth < 1 || requestedMonth > 12)) {
     throw new Error("La fecha no es válida")
   }
   const scope = await getDataScope()
@@ -48,16 +56,26 @@ export async function getBalancePageSnapshot(year: number, month: number, includ
     const { data: auth, error: authError } = await supabase.auth.getUser()
     if (authError || !auth.user) throw new Error("No se pudo identificar tu sesión")
   }
-  const { data, error } = await supabase.rpc("balance_page_snapshot", { p_year: year, p_month: month, p_mine: scope === "mine", p_include_investments: includeInvestment })
+  const { data, error } = await supabase.rpc("balance_page_snapshot", { p_year: requestedYear, p_month: requestedMonth, p_mine: scope === "mine", p_include_investments: includeInvestment })
   if (error) throw error
   if (!data || !Array.isArray(data.periods) || !Array.isArray(data.cumulative) || !Array.isArray(data.accounts)
-    || !data.account_balances || !Array.isArray(data.account_months) || !Array.isArray(data.categories)
+    || !data.account_balances || !data.account_balance_known || !data.undated_income_expense || !data.undated_transfer || !Array.isArray(data.monthly_closings) || !Array.isArray(data.account_months) || !Array.isArray(data.categories)
     || !Array.isArray(data.report_months) || !Array.isArray(data.report_categories)
     || !Array.isArray(data.report_years) || !Array.isArray(data.report_year_categories)) {
     throw new Error("No se pudieron calcular los saldos")
   }
   const snapshot = data as Snapshot
-  if (includeInvestment && (!snapshot.investment || !Array.isArray(snapshot.investment.assets)
+  const referenceParts = typeof snapshot.reference_date === "string" ? parseDateOnly(snapshot.reference_date) : null
+  if (!referenceParts || referenceParts.year < 1 || referenceParts.year > 9998) throw new Error("No se pudo verificar la fecha del hogar")
+  const year = requestedYear ?? referenceParts.year
+  if (includeInvestment && snapshot.investment?.future_event_review === true) {
+    throw new Error("Inversiones no disponibles: una cartera requiere revisión manual por operaciones futuras")
+  }
+  if (includeInvestment && snapshot.investment?.future_event_review !== false) {
+    throw new Error("No se pudo verificar si las carteras requieren revisión manual")
+  }
+  if (includeInvestment && (!snapshot.investment || typeof snapshot.investment.cash_ars_partial !== "boolean"
+    || typeof snapshot.investment.cash_usd_partial !== "boolean" || !Array.isArray(snapshot.investment.assets)
     || !Array.isArray(snapshot.investment.duals) || !Array.isArray(snapshot.investment.crypto_coins)
     || !Array.isArray(snapshot.investment.crypto_symbols) || !Array.isArray(snapshot.investment.market_quotes)
     || !Array.isArray(snapshot.investment.exchange_rates))) {
@@ -68,11 +86,16 @@ export async function getBalancePageSnapshot(year: number, month: number, includ
   const isNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value)
   const periodPairs = new Set(snapshot.periods.map((row) => `${row.name}:${row.currency}`))
   const cumulativeCurrencies = new Set(snapshot.cumulative.map((row) => row.currency))
-  if (snapshot.periods.length !== 12 || periodPairs.size !== 12 || snapshot.cumulative.length !== 3 || cumulativeCurrencies.size !== 3
+  const expectedMonths = new Set(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`))
+  const closingPairs = new Set(snapshot.monthly_closings.map((row) => `${row.label}:${row.currency}`))
+  if ([...currencyKeys].some((currency) => typeof snapshot.undated_income_expense[currency] !== "boolean" || typeof snapshot.undated_transfer[currency] !== "boolean")
+    || snapshot.monthly_closings.length !== 36 || closingPairs.size !== 36
+    || snapshot.monthly_closings.some((row) => !expectedMonths.has(row.label) || !currencyKeys.has(row.currency) || !isNumber(row.balance) || typeof row.partial !== "boolean" || typeof row.future !== "boolean")
+    || snapshot.periods.length !== 12 || periodPairs.size !== 12 || snapshot.cumulative.length !== 3 || cumulativeCurrencies.size !== 3
     || snapshot.periods.some((row) => !periodKeys.has(row.name) || !currencyKeys.has(row.currency)
       || [row.income, row.expense, row.transfer, row.balance, row.non_savings_income, row.non_savings_expense, row.non_savings_balance].some((value) => !isNumber(value)))
-    || snapshot.cumulative.some((row) => !currencyKeys.has(row.currency) || !isNumber(row.balance) || !isNumber(row.carry_in))
-    || snapshot.accounts.some((account) => !Object.hasOwn(snapshot.account_balances, account.id) || !isNumber(snapshot.account_balances[account.id]))) {
+    || snapshot.cumulative.some((row) => !currencyKeys.has(row.currency) || !isNumber(row.balance) || !isNumber(row.carry_in) || typeof row.partial !== "boolean" || typeof row.carry_in_partial !== "boolean")
+    || snapshot.accounts.some((account) => !Object.hasOwn(snapshot.account_balances, account.id) || !isNumber(snapshot.account_balances[account.id]) || typeof snapshot.account_balance_known[account.id] !== "boolean")) {
     throw new Error("No se pudieron calcular los saldos")
   }
   const periods: Record<Period, GlobalTotals> = { current: totals(), previous: totals(), scheduled: totals(), year: totals() }
@@ -87,9 +110,19 @@ export async function getBalancePageSnapshot(year: number, month: number, includ
   }
   const balance = money()
   const carryIn = money()
+  const balancePartial: Completeness = { ars: false, usd_oficial: false, usd_crypto: false }
+  const carryInPartial: Completeness = { ars: false, usd_oficial: false, usd_crypto: false }
   for (const row of snapshot.cumulative) {
     balance[row.currency] = Number(row.balance)
     carryIn[row.currency] = Number(row.carry_in)
+    balancePartial[row.currency] = row.partial
+    carryInPartial[row.currency] = row.carry_in_partial
+  }
+  const monthlyClosings: Record<string, MonthlyClosing> = {}
+  for (const row of snapshot.monthly_closings) {
+    monthlyClosings[row.label] ??= { balance: money(), partial: { ars: false, usd_oficial: false, usd_crypto: false }, future: row.future }
+    monthlyClosings[row.label].balance[row.currency] = row.balance
+    monthlyClosings[row.label].partial[row.currency] = row.partial
   }
   const months: MonthlyBalance[] = Array.from({ length: 12 }, (_, index) => ({
     month: `${year}-${String(index + 1).padStart(2, "0")}`,
@@ -138,8 +171,15 @@ export async function getBalancePageSnapshot(year: number, month: number, includ
     if (target) target[row.currency] = Number(row.amount)
   }
   return {
-    periods, balance, carryIn, firstTransactionDate: snapshot.first_transaction_date,
-    accounts: snapshot.accounts, accountBalances: snapshot.account_balances,
+    referenceDate: snapshot.reference_date,
+    periods, balance, balancePartial, carryIn, carryInPartial, monthlyClosings, firstTransactionDate: snapshot.first_transaction_date,
+    undatedIncomeExpense: snapshot.undated_income_expense,
+    undatedReportActivity: {
+      ars: snapshot.undated_income_expense.ars || snapshot.undated_transfer.ars,
+      usd_oficial: snapshot.undated_income_expense.usd_oficial || snapshot.undated_transfer.usd_oficial,
+      usd_crypto: snapshot.undated_income_expense.usd_crypto || snapshot.undated_transfer.usd_crypto,
+    },
+    accounts: snapshot.accounts, accountBalances: snapshot.account_balances, accountBalanceKnown: snapshot.account_balance_known,
     categories: snapshot.categories, months, monthlyNets, years,
     investment: includeInvestment && snapshot.investment ? deriveDashboardInvestment(snapshot.investment) : null,
   }

@@ -495,6 +495,7 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 export async function deleteTransaction(id: string): Promise<{
   success: boolean
   pending?: boolean
+  unknown?: boolean
   error?: string
 }> {
   const currentProfile = await getCurrentProfile()
@@ -536,17 +537,22 @@ export async function deleteTransaction(id: string): Promise<{
 
     if (mode === "request") {
       const result = await requestDeletion("transaction", id)
-      if (!result.success) return result
+      if (!result.success) {
+        const definite = ["No autenticado", "Los espectadores no pueden solicitar eliminaciones", "El registro no existe", "No tenés permiso para solicitar esta eliminación", "Ya existe una solicitud pendiente para este registro"]
+        return definite.includes(result.error ?? "") ? result : { ...result, unknown: true }
+      }
       return { success: true, pending: true }
     }
     // mode === "allow" → cae al delete directo con el cliente de usuario
   }
 
-  // Admin, or member with 'allow' on their own record. Both pass RLS directly:
-  // transactions_delete_own_or_admin is is_admin() OR the own-record branch
-  // gated on can_modify_own('transaction').
-  const { error } = await supabase.from("transactions").delete().eq("id", id)
-  if (error) return { success: false, error: error.message }
+  // Keep the user client: RLS can silently filter a cross-owner or stale target.
+  // RETURNING confirms that the delete actually affected a visible row.
+  const { data: deleted, error } = await supabase.from("transactions").delete().eq("id", id).select("id")
+  if (error) return { success: false, unknown: true, error: error.message }
+  if (!deleted?.length) {
+    return { success: false, error: "No se pudo eliminar la transacción. Es posible que no exista o que no tengas permiso para eliminarla." }
+  }
 
   revalidatePath("/")
   revalidatePath("/transacciones")
@@ -558,7 +564,10 @@ export async function deleteMultipleTransactions(ids: string[]): Promise<{
   pendingCount: number
   errorCount: number
   errors: string[]
+  outcomes: { id: string; status: "success" | "pending" | "error" | "unknown" | "unattempted" }[]
 }> {
+  const targets = [...new Set(ids)]
+  const outcomes: { id: string; status: "success" | "pending" | "error" | "unknown" | "unattempted" }[] = []
   let successCount = 0
   let pendingCount = 0
   let errorCount = 0
@@ -570,39 +579,43 @@ export async function deleteMultipleTransactions(ids: string[]): Promise<{
     return {
       successCount: 0,
       pendingCount: 0,
-      errorCount: ids.length,
+      errorCount: targets.length,
       errors: ["No tienes permisos para eliminar transacciones"],
+      outcomes: targets.map((id) => ({ id, status: "error" as const })),
     }
   }
 
   // Iterate over transactions sequentially to respect individual permissions
-  for (const id of ids) {
+  for (const [index, id] of targets.entries()) {
     try {
       const res = await deleteTransaction(id)
-      if (res.success && !res.pending) {
+      if (res.unknown) {
+        outcomes.push({ id, status: "unknown" }, ...targets.slice(index + 1).map((id) => ({ id, status: "unattempted" as const })))
+        break
+      } else if (res.success && !res.pending) {
         successCount++
+        outcomes.push({ id, status: "success" })
       } else if (res.success && res.pending) {
         pendingCount++
+        outcomes.push({ id, status: "pending" })
       } else {
         errorCount++
+        outcomes.push({ id, status: "error" })
         if (res.error && !errors.includes(res.error)) {
           errors.push(res.error)
         }
       }
-    } catch (err: unknown) {
-      errorCount++
-      const message = err instanceof Error ? err.message : "Error desconocido"
-      if (!errors.includes(message)) {
-        errors.push(message)
-      }
+    } catch {
+      outcomes.push({ id, status: "unknown" }, ...targets.slice(index + 1).map((id) => ({ id, status: "unattempted" as const })))
+      break
     }
   }
 
   // Only revalidate if we actually deleted or queued something
-  if (successCount > 0 || pendingCount > 0) {
+  if (successCount > 0 || pendingCount > 0 || outcomes.some((outcome) => outcome.status === "unknown")) {
     revalidatePath("/")
     revalidatePath("/transacciones")
   }
 
-  return { successCount, pendingCount, errorCount, errors }
+  return { successCount, pendingCount, errorCount, errors, outcomes }
 }
