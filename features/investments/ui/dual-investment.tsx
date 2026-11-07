@@ -196,9 +196,9 @@ function DualInvestmentSummary({
         <span>Liquidación: {formatDateOnlyCompactAR(di.settlement_date)}</span>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2 text-sm">
-        <span className="privacy-sensitive font-mono font-semibold">{fmtUsd(valueUsd)}</span>
-        <span className="privacy-sensitive font-mono text-xs text-muted-foreground">{fmtArs(valueArs)}</span>
-        {hasCost && (
+        <span className="privacy-sensitive font-mono font-semibold">{di.price_unavailable ? "Sin cotización" : fmtUsd(valueUsd)}</span>
+        {!di.price_unavailable && <span className="privacy-sensitive font-mono text-xs text-muted-foreground">{fmtArs(valueArs)}</span>}
+        {!di.price_unavailable && hasCost && (
           <span className={`privacy-sensitive font-mono text-xs ${pnlColor(u.abs)}`}>
             P&L no realizada (estimado): {fmtSignedUsd(u.abs)} ({u.pct >= 0 ? "+" : ""}{u.pct.toFixed(1)}%)
           </span>

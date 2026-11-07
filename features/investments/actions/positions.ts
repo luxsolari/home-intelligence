@@ -107,6 +107,7 @@ export async function createAsset(
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
     if (d.costBasisKnown === false && (d.funding !== "external" || d.costAmount !== 0)) return { success: false, error: "El costo desconocido se usa solo para tenencias que ya tenías, sin inventar un importe de compra" }
+    if (d.openedAt > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { success: false, error: "La fecha de una operación realizada no puede ser futura" }
 
     // Real estate and physical assets belong to the Patrimonio portfolio.
     if (d.accountId === PATRIMONIO_ACCOUNT_ID) {
@@ -553,7 +554,7 @@ export async function revalueAsset(params: {
     const profile = await getCurrentProfile()
     if (!profile || profile.role === "viewer") return { success: false, error: "Sin permisos" }
     if (params.purchaseCost && !z.object({ ars: z.number().finite().nonnegative(), usd: z.number().finite().nonnegative(), expectedPositionVersion: z.number().int().nonnegative() }).safeParse(params.purchaseCost).success) return { success: false, error: "Ingresá el costo de adquisición completo" }
-    const attempt = await prepareInvestmentRequest(requestId ?? { id: crypto.randomUUID(), actorId: profile.id }, "revalueAsset", params)
+    const attempt = await prepareInvestmentRequest(requestId, "revalueAsset", params)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const parts: string[] = []
     if (params.currentUnitPriceUsd != null) parts.push(`Precio US$${params.currentUnitPriceUsd}`)
@@ -686,6 +687,7 @@ export async function createDualInvestment(
     const attempt = await prepareInvestmentRequest(requestId, "createDualInvestment", input)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
+    if (d.subscribedAt > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { success: false, error: "La fecha de una operación realizada no puede ser futura" }
 
     const supabase = await createClient()
     const { data: assetRaw } = await supabase.from("assets").select("*").eq("id", d.sourceAssetId).maybeSingle()
@@ -782,6 +784,7 @@ export async function settleDualInvestment(
     const attempt = await prepareInvestmentRequest(requestId, "settleDualInvestment", input)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
     const d = parsed.data
+    if (d.settledAt > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { success: false, error: "La fecha de una operación realizada no puede ser futura" }
 
     if (!d.settledAssetId && !d.newAsset) {
       return { success: false, error: "Indicá en qué activo se acreditó la liquidación" }

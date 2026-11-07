@@ -65,16 +65,24 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const formData = new FormData(e.currentTarget)
+    const amountDrafts = ["reference_ars", "reference_usd_oficial", "reference_usd_crypto"]
+      .map((name) => String(formData.get(name) ?? ""))
+    if (amountDrafts.some((draft) => draft !== "" && !Number.isFinite(Number(draft)))) {
+      toast({ title: "Monto inválido", description: "Ingresá un monto válido para el saldo de referencia.", variant: "destructive" })
+      return
+    }
     setIsSubmitting(true)
 
-    const formData = new FormData(e.currentTarget)
     const data = {
       name:                 formData.get("name") as string,
       type:                 selectedType as Account["type"],
       currency:             selectedCurrency,
       initial_balance:      selectedCurrency === "ARS"
         ? openingAmounts.ars
-        : openingAmounts.usdOficial || openingAmounts.usdCrypto,
+        : formData.get("reference_usd_oficial") !== ""
+          ? openingAmounts.usdOficial
+          : openingAmounts.usdCrypto,
       initial_balance_date: formData.get("initial_balance_date") as string,
       impacts_balance:      impactsBalance,
       color:                formData.get("color") as string || "#6B7280",
@@ -204,6 +212,8 @@ export function AccountForm({ account, currentBalance, trigger, exchangeRates = 
               key={`${account?.id ?? "new"}-${selectedCurrency}`}
               exchangeRates={exchangeRates}
               initialValues={openingAmounts}
+              names={{ ars: "reference_ars", usdOficial: "reference_usd_oficial", usdCrypto: "reference_usd_crypto" }}
+              allowNegative
               onValuesChange={setOpeningAmounts}
             />
             <div className="space-y-2">

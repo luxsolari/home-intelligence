@@ -112,7 +112,7 @@ export function ActivosClient({
   )
   // Supply available cash per portfolio to movement dialogs.
   const investmentCashByAccount = useMemo(
-    () => Object.fromEntries(overview.accounts.map((s) => [s.account.id, { ars: s.cash_ars, usd: s.cash_usd }])),
+    () => Object.fromEntries(overview.accounts.filter((s) => s.cash_ars_partial === false && s.cash_usd_partial === false).map((s) => [s.account.id, { ars: s.cash_ars, usd: s.cash_usd }])),
     [overview.accounts],
   )
   const dualByAccountId = useMemo(() => {
@@ -136,6 +136,9 @@ export function ActivosClient({
   )
   const unrealized = pnl(overview.total.value_ars, overview.total.value_usd, overview.total.cost_ars, overview.total.cost_usd, rate)
   const hasDeployed = overview.total.cost_ars + overview.total.cost_usd > 0
+  const cashPartial = overview.accounts.some((s) => s.cash_ars_partial || s.cash_usd_partial)
+  const unpricedDuals = overview.dual_investments.filter((di) => di.price_unavailable).length
+  const allDualsUnpriced = unpricedDuals > 0 && unpricedDuals === overview.dual_investments.length
 
   return (
     <div className="space-y-6">
@@ -163,10 +166,11 @@ export function ActivosClient({
       <h2 className="tri-section-heading">01 — Posición de inversión</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">{overview.total.unpriced_asset_count ? "Total parcial de inversiones" : "Total inversiones"}</p>
+          <p className="text-sm text-muted-foreground">{overview.total.unpriced_asset_count || cashPartial ? "Total parcial de inversiones" : "Total inversiones"}</p>
           <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(totalValueUsd)}</p>
           <p className="privacy-sensitive text-[11px] text-muted-foreground">{fmtArs(totalValueArs)}</p>
           {Boolean(overview.total.unpriced_asset_count) && <p className="text-xs text-muted-foreground">Hay posiciones sin cotización que no están incluidas.</p>}
+          {cashPartial && <p className="text-xs text-muted-foreground">Hay transferencias sin fecha; el efectivo y el total son parciales.</p>}
         </Card>
         <Card className="p-4">
           <p className="text-sm text-muted-foreground">P&L no realizada</p>
@@ -184,10 +188,10 @@ export function ActivosClient({
           <p className="font-mono text-2xl font-bold">{overview.asset_count}</p>
           <p className="text-[11px] text-muted-foreground">{overview.account_count} carteras</p>
         </Card>
-        {(overview.total.locked_ars !== 0 || overview.total.locked_usd !== 0) && (
+        {(overview.dual_investments.length > 0 || overview.total.locked_ars !== 0 || overview.total.locked_usd !== 0) && (
           <Card className="p-4">
-            <p className="text-sm text-muted-foreground">Bloqueado en inversiones duales</p>
-            <p className="privacy-sensitive font-mono text-2xl font-bold">{fmtUsd(toUsd(overview.total.locked_ars, overview.total.locked_usd, rate))}</p>
+            <p className="text-sm text-muted-foreground">{unpricedDuals && !allDualsUnpriced ? "Bloqueado parcial en inversiones duales" : "Bloqueado en inversiones duales"}</p>
+            <p className="privacy-sensitive font-mono text-2xl font-bold">{allDualsUnpriced ? "Sin cotización" : fmtUsd(toUsd(overview.total.locked_ars, overview.total.locked_usd, rate))}</p>
             <p className="text-[11px] text-muted-foreground">{overview.dual_investments.length} {overview.dual_investments.length === 1 ? "contrato activo" : "contratos activos"}</p>
           </Card>
         )}
@@ -202,7 +206,7 @@ export function ActivosClient({
           <h2 className="tri-section-heading mb-4">03 — Carteras</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {overview.accounts.map((s) => (
-              <AccountCard key={s.account.id} summary={s} rate={rate} />
+              <AccountCard key={s.account.id} summary={s} rate={rate} dualInvestments={dualByAccountId.get(s.account.id) ?? []} />
             ))}
           </div>
         </div>
@@ -272,8 +276,11 @@ export function ActivosClient({
 }
 
 // Overview card
-export function AccountCard({ summary, rate }: { summary: InvestmentAccountSummary; rate: number }) {
+export function AccountCard({ summary, rate, dualInvestments = [] }: { summary: InvestmentAccountSummary; rate: number; dualInvestments?: DualInvestmentView[] }) {
   const { account } = summary
+  const cashPartial = summary.cash_ars_partial || summary.cash_usd_partial
+  const unpricedDuals = dualInvestments.filter((di) => di.price_unavailable).length
+  const allDualsUnpriced = unpricedDuals > 0 && unpricedDuals === dualInvestments.length
   const cashUsd = toUsd(summary.cash_ars, summary.cash_usd, rate)
   const deployedUsd = toUsd(summary.cost_ars, summary.cost_usd, rate)
   const totalUsd = toUsd(summary.cash_ars + summary.value_ars, summary.cash_usd + summary.value_usd, rate)
@@ -303,15 +310,15 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
           <div className="mt-2"><OwnerBadge creator={account.creator} /></div>
         )}
 
-        <p className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">{summary.unpriced_asset_count ? "Total parcial en USD" : "Total valorizado en USD"}</p>
+        <p className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">{summary.unpriced_asset_count || cashPartial ? "Total parcial en USD" : "Total valorizado en USD"}</p>
         <p className="privacy-sensitive font-mono text-xl font-bold">{fmtUsd(totalUsd)}</p>
 
         <div className="mt-3 space-y-1 text-xs">
-          <div className="flex justify-between"><span className="text-muted-foreground">Efectivo USD</span><span className="privacy-sensitive font-mono">{fmtUsd(summary.cash_usd)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Efectivo ARS</span><span className="privacy-sensitive font-mono">{fmtArs(summary.cash_ars)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">{summary.cash_usd_partial ? "Efectivo USD parcial" : "Efectivo USD"}</span><span className="privacy-sensitive font-mono">{fmtUsd(summary.cash_usd)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">{summary.cash_ars_partial ? "Efectivo ARS parcial" : "Efectivo ARS"}</span><span className="privacy-sensitive font-mono">{fmtArs(summary.cash_ars)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Costo de adquisición</span><span className="privacy-sensitive font-mono">{summary.unknown_cost_count ? "Incompleto" : fmtUsd(deployedUsd)}</span></div>
-          {(summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
-            <div className="flex justify-between"><span className="text-muted-foreground">Bloqueado en inv. duales</span><span className="privacy-sensitive font-mono">{fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</span></div>
+          {(dualInvestments.length > 0 || summary.locked_ars !== 0 || summary.locked_usd !== 0) && (
+            <div className="flex justify-between"><span className="text-muted-foreground">{unpricedDuals && !allDualsUnpriced ? "Bloqueado parcial en inv. duales" : "Bloqueado en inv. duales"}</span><span className="privacy-sensitive font-mono">{allDualsUnpriced ? "Sin cotización" : fmtUsd(toUsd(summary.locked_ars, summary.locked_usd, rate))}</span></div>
           )}
           {summary.unknown_cost_count || summary.unpriced_asset_count ? <p className="text-muted-foreground">Ganancia o pérdida no disponible: faltan costos o cotizaciones.</p> : hasDeployed && (
             <div className="flex justify-between">
@@ -323,11 +330,11 @@ export function AccountCard({ summary, rate }: { summary: InvestmentAccountSumma
           )}
         </div>
 
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        {!summary.unpriced_asset_count && !cashPartial && <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-primary" style={{ width: `${cashPct}%` }} />
-        </div>
+        </div>}
         <div className="mt-1.5 flex justify-between text-[10px] text-muted-foreground">
-          <span>{cashPct}% efectivo</span>
+          <span>{summary.unpriced_asset_count || cashPartial ? "Porcentaje de efectivo no disponible" : `${cashPct}% efectivo`}</span>
           <span>{summary.asset_count} {summary.asset_count === 1 ? "activo" : "activos"}</span>
         </div>
       </Card>

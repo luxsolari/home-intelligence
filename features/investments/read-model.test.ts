@@ -12,11 +12,28 @@ vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: mocks.profile 
 
 let rows: { coin_id: string; symbol: string; price_usd: number; created_at?: string }[]
 const asset: QuoteAsset = { type: "crypto", name: "USDT en spot", ticker: "USDT", coin_id: "tether", current_unit_price_ars: null, current_unit_price_usd: null }
+function portfolioSnapshot(data: Record<string, unknown[]>, cashArs = 0) {
+  return { data: {
+    accounts: data.accounts ?? [], assets: data.assets ?? [], duals: data.dual_investments ?? [],
+    crypto_coins: data.crypto_prices ?? [], crypto_symbols: data.crypto_prices ?? [], market_quotes: data.market_prices ?? [],
+    exchange_rates: data.exchange_rates ?? [],
+    totals: (data.accounts as { id: string }[] ?? []).map((account) => ({ account_id: account.id, cash_ars: cashArs, cash_usd: 0, cash_ars_partial: false, cash_usd_partial: false, future_event_review: false, realized_proceeds_ars: 0, realized_proceeds_usd: 0, realized_cost_ars: 0, realized_cost_usd: 0, unknown_realized_count: 0 })),
+  }, error: null }
+}
+const valuationToken = { revision: "1", date: "2026-11-07" }
+function snapshotRpc(read: () => ReturnType<typeof portfolioSnapshot>, write: (args: { p_token: unknown; p_rows: unknown } | undefined) => Promise<{ error: null }>) {
+  return async (name: string, args?: { p_token: unknown; p_rows: unknown }) => {
+    if (name === "investment_valuation_token") return { data: valuationToken, error: null }
+    if (name === "investment_read_snapshot") return read()
+    if (name === "write_investment_valuation_snapshots") return write(args)
+    throw new Error(`Unexpected RPC: ${name}`)
+  }
+}
 beforeEach(() => {
   rows = []
   mocks.profile.mockReset()
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ tether: { usd: 1.01 } }))))
-  mocks.client.mockImplementation(async () => ({ from: (table: string) => {
+  mocks.client.mockImplementation(async () => ({ rpc: async (_name: string, args: { p_coin_id: string | null; p_ticker: string | null }) => ({ data: { crypto: rows.find((row) => args.p_coin_id ? row.coin_id === args.p_coin_id : row.symbol.trim().toUpperCase() === args.p_ticker?.trim().toUpperCase()) ?? null, market: null }, error: null }), from: (table: string) => {
     const filters: ((row: (typeof rows)[number]) => boolean)[] = []
     const result = () => ({ data: table === "crypto_prices" ? rows.filter((row) => filters.every((filter) => filter(row))) : [], error: null })
     const query = {
@@ -45,7 +62,7 @@ describe("missing investment crypto quotes", () => {
       ],
       transactions: [{ account_id: "bank", destination_account_id: "wallet", amount_ars: 100, amount_usd_oficial: 0 }],
     }
-    mocks.client.mockResolvedValue({ from: (table: string) => {
+    mocks.client.mockResolvedValue({ rpc: async () => portfolioSnapshot(data, 150), from: (table: string) => {
       const query = { select: () => query, order: () => query, eq: () => query, in: () => query, or: () => query,
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: data[table] ?? [], error: null }).then(resolve) }
       return query
@@ -53,7 +70,7 @@ describe("missing investment crypto quotes", () => {
     const legacy = await deriveInvestmentData()
     if ("error" in legacy) throw new Error(legacy.error)
     const summary = legacy.summaries.get("wallet")!
-    const snapshot = deriveDashboardInvestment({ cash_ars: 150, cash_usd: 0, assets: [asset], duals: [dual], crypto_coins: prices, crypto_symbols: [], market_quotes: [], exchange_rates: rates } as unknown as DashboardInvestmentInput)
+    const snapshot = deriveDashboardInvestment({ future_event_review: false, cash_ars: 150, cash_usd: 0, assets: [asset], duals: [dual], crypto_coins: prices, crypto_symbols: [], market_quotes: [], exchange_rates: rates } as unknown as DashboardInvestmentInput)
     expect(snapshot.total).toEqual({ cash_ars: summary.cash_ars, cash_usd: summary.cash_usd, value_ars: summary.value_ars, value_usd: summary.value_usd, unpriced_asset_count: summary.unpriced_asset_count })
     expect(snapshot.rates.crypto).toBe(legacy.rates.crypto)
   })
@@ -64,7 +81,7 @@ describe("missing investment crypto quotes", () => {
       exchange_rates: [{ rate_type: "usd_oficial", sell_rate: 1000 }, { rate_type: "usd_crypto", sell_rate: 1200 }],
     }
     const snapshots = vi.fn().mockResolvedValue({ error: null })
-    const client = { from: (table: string) => {
+    const client = { rpc: snapshotRpc(() => portfolioSnapshot(data), snapshots), from: (table: string) => {
       const query = { select: () => query, order: () => query, eq: () => query, in: () => query, or: () => query,
         upsert: snapshots,
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: data[table] ?? [], error: null }).then(resolve) }
@@ -84,11 +101,50 @@ describe("missing investment crypto quotes", () => {
     mocks.admin.mockReturnValue(client)
     mocks.profile.mockResolvedValue({ id: "administrator", role: "admin" })
     expect(await snapshotInvestmentValuations()).toEqual({ success: true })
-    expect(snapshots).toHaveBeenLastCalledWith([expect.objectContaining({ value_usd: 16, cost_basis_known: false, valuation_complete: true })], { onConflict: "account_id,recorded_at" })
+    expect(snapshots).toHaveBeenLastCalledWith({ p_token: valuationToken, p_rows: [expect.objectContaining({ value_usd: 16, cost_basis_known: false, valuation_complete: true })] })
     data.crypto_prices = []
     expect(await snapshotInvestmentValuations()).toEqual({ success: true })
-    expect(snapshots).toHaveBeenLastCalledWith([expect.objectContaining({ value_usd: 0, cost_basis_known: false, valuation_complete: false })], { onConflict: "account_id,recorded_at" })
+    expect(snapshots).toHaveBeenLastCalledWith({ p_token: valuationToken, p_rows: [expect.objectContaining({ value_usd: 0, cost_basis_known: false, valuation_complete: false })] })
     expect(fetch).not.toHaveBeenCalled()
+  })
+  it("marks a valuation snapshot incomplete when a dual lacks a spot quote", async () => {
+    const data: Record<string, unknown[]> = {
+      accounts: [{ id: "wallet", type: "investment" }],
+      assets: [{ id: "coin", account_id: "wallet", type: "crypto", name: "Coin", ticker: "C", coin_id: "coin", quantity: 0, status: "closed", cost_basis_usd: 0, cost_basis_ars: 0 }],
+      dual_investments: [{ id: "dual", account_id: "wallet", source_asset_id: "coin", status: "pending", direction: "sell_high", principal_quantity: 2, strike_price: 10, principal_cost_basis_ars: 0, principal_cost_basis_usd: 5 }],
+      exchange_rates: [{ rate_type: "usd_oficial", sell_rate: 1000 }, { rate_type: "usd_crypto", sell_rate: 1200 }],
+    }
+    const upsert = vi.fn().mockResolvedValue({ error: null })
+    mocks.profile.mockResolvedValue({ id: "administrator", role: "admin" })
+    mocks.admin.mockReturnValue({ rpc: snapshotRpc(() => portfolioSnapshot(data), upsert) })
+    expect(await snapshotInvestmentValuations()).toEqual({ success: true })
+    expect(upsert).toHaveBeenCalledWith({ p_token: valuationToken, p_rows: [expect.objectContaining({ valuation_complete: false })] })
+  })
+  it("persists a partial-cash valuation as incomplete", async () => {
+    const data: Record<string, unknown[]> = {
+      accounts: [{ id: "wallet", type: "investment" }],
+      exchange_rates: [{ rate_type: "usd_oficial", sell_rate: 1000 }, { rate_type: "usd_crypto", sell_rate: 1200 }],
+    }
+    const upsert = vi.fn().mockResolvedValue({ error: null })
+    mocks.profile.mockResolvedValue({ id: "administrator", role: "admin" })
+    mocks.admin.mockReturnValue({ rpc: snapshotRpc(() => {
+      const result = portfolioSnapshot(data, 100)
+      Object.assign(result.data.totals[0], { cash_ars_partial: true, cash_usd_partial: false })
+      return result
+    }, upsert) })
+    expect(await snapshotInvestmentValuations()).toEqual({ success: true })
+    expect(upsert).toHaveBeenCalledWith({ p_token: valuationToken, p_rows: [expect.objectContaining({ valuation_complete: false })] })
+  })
+  it("does not write valuation snapshots after a portfolio read failure", async () => {
+    const snapshots = vi.fn()
+    mocks.profile.mockResolvedValue({ id: "administrator", role: "admin" })
+    const rpc = vi.fn(async (name: string) => name === "investment_valuation_token"
+      ? { data: valuationToken, error: null }
+      : { data: null, error: { message: "read failed" } })
+    mocks.admin.mockReturnValue({ rpc, from: () => ({ upsert: snapshots }) })
+    expect(await snapshotInvestmentValuations()).toEqual({ success: false, error: "read failed" })
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["investment_valuation_token", "investment_read_snapshot"])
+    expect(snapshots).not.toHaveBeenCalled()
   })
   it("looks up a missing saved quote and uses its actual USD value", async () => {
     expect(await getAssetUnitPriceDirect(asset)).toMatchObject({ currency: "USD", price: 1.01 })

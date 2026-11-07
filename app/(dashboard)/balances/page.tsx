@@ -13,6 +13,12 @@ import { Card } from "@/components/ui/display"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import Link from "next/link"
 
+function UndatedReportNotice({ flags }: { flags: { ars: boolean; usd_oficial: boolean; usd_crypto: boolean } }) {
+  const currencies = [flags.ars && "ARS", flags.usd_oficial && "USD Oficial", flags.usd_crypto && "USD Crypto"].filter(Boolean)
+  if (currencies.length === 0) return null
+  return <p role="status" className="text-sm text-muted-foreground">Los importes por período pueden ser parciales en {currencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un mes o año. Se muestran los movimientos con fecha.</p>
+}
+
 interface PageProps {
   searchParams: Promise<{ tab?: string; year?: string }>
 }
@@ -47,6 +53,7 @@ export default async function BalancesPage({ searchParams }: PageProps) {
             </Card>
           ) : (
             <>
+              <UndatedReportNotice flags={result.data.undatedReportActivity} />
               <h2 className="tri-section-heading">01 — Comparativa anual</h2>
               <div className="grid gap-4 md:grid-cols-3">
                 {result.data.years
@@ -162,16 +169,18 @@ export default async function BalancesPage({ searchParams }: PageProps) {
           </Card>
         ) : (
           <>
+            <UndatedReportNotice flags={result.data.undatedReportActivity} />
             <h2 className="tri-section-heading">01 — Evolución mensual</h2>
             <MonthlyBalanceTable
               months={result.data.months}
               categories={result.data.categories}
               year={selectedYear}
-              carryInBalance={result.data.carryIn}
+              monthlyClosings={result.data.monthlyClosings}
             />
             {result.data.accounts.length > 0 && (
               <section className="space-y-5" aria-labelledby="balance-cuentas">
                 <h2 id="balance-cuentas" className="tri-section-heading">02 — Cuentas</h2>
+                {result.data.accounts.some((account) => result.data.accountBalanceKnown[account.id] !== true) && <p role="status" className="text-sm text-muted-foreground">El desglose por cuenta puede estar incompleto: el saldo es desconocido para {result.data.accounts.filter((account) => result.data.accountBalanceKnown[account.id] !== true).map((account) => `${account.name} (${account.currency})`).join(", ")}. Revisá la fecha inicial y los movimientos sin fecha.</p>}
                 <AccountMonthlyBreakdown
                   year={selectedYear}
                   accounts={result.data.accounts}

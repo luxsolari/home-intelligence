@@ -9,7 +9,8 @@ import { formatDateTimeInTZ, normalizeDateOnly, parseFlexibleDateTime } from "@/
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import type { Transaction } from "@/lib/types"
 
-type TransactionWithCategory = Transaction & {
+type TransactionWithCategory = Omit<Transaction, "transaction_date"> & {
+  transaction_date: string | null
   category: { id: string; name: string; type: string; color: string; icon: string } | null
   account?: { id: string; name: string; type: string; color: string; currency: string } | null
   destination_account?: { id: string; name: string; type: string; color: string; currency: string } | null
@@ -32,7 +33,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
   if (!transaction) return null
 
   const normalizedTransactionDate = normalizeDateOnly(transaction.transaction_date)
-  const transactionDateTime = transaction.transaction_occurred_at || normalizedTransactionDate
+  const transactionDateTime = normalizedTransactionDate ? transaction.transaction_occurred_at || normalizedTransactionDate : ""
   // `new Date("YYYY-MM-DD")` silently uses UTC midnight. The helper anchors
   // date-only values at local noon while preserving ISO instants.
   const transactionLocalDate = parseFlexibleDateTime(transactionDateTime)
@@ -123,11 +124,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Fecha de Transacción</p>
-              <p className="privacy-sensitive font-mono text-sm">{formatDateTimeInTZ(transactionDateTime, timezone, { timeFormat })}</p>
+              <p className="privacy-sensitive font-mono text-sm">{transactionDateTime ? formatDateTimeInTZ(transactionDateTime, timezone, { timeFormat }) : "Sin fecha"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Mes/Año Registrado</p>
-              <p className="privacy-sensitive text-sm">{transaction.month}/{transaction.year}</p>
+              <p className="privacy-sensitive text-sm">{transaction.month && transaction.year ? `${transaction.month}/${transaction.year}` : "Sin datos"}</p>
             </div>
           </div>
 

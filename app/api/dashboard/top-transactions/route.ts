@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { getTopTransactionsByAmount } from "@/features/transactions/queries"
-import { getHouseholdTimezone } from "@/features/settings/actions"
-import { getDatePartsInTZ } from "@/lib/date-utils"
+import { parseDateOnly } from "@/lib/date-utils"
 
 export const dynamic = "force-dynamic"
 
@@ -10,17 +9,21 @@ type TopTxScope = "all" | "month"
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const scope = searchParams.get("scope") === "all" ? "all" : "month"
-
-    // Use the household month and year. See TD-003.
-    const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
-    const currentYear = today.year
-    const currentMonth = today.month
+    const rawScope = searchParams.get("scope")
+    if (rawScope !== "all" && rawScope !== "month") {
+      return NextResponse.json({ success: false, error: "Ámbito inválido" }, { status: 400 })
+    }
+    const scope = rawScope
+    const referenceDate = searchParams.get("referenceDate")
+    const today = referenceDate ? parseDateOnly(referenceDate) : null
+    if ((scope === "month" && !today) || (referenceDate !== null && !today)) {
+      return NextResponse.json({ success: false, error: "Fecha de referencia inválida" }, { status: 400 })
+    }
 
     const topTransactions = await getTopTransactionsByAmount({
       limit: 5,
-      month: scope === "month" ? currentMonth : undefined,
-      year: scope === "month" ? currentYear : undefined,
+      month: scope === "month" ? today?.month : undefined,
+      year: scope === "month" ? today?.year : undefined,
     })
 
     const transactions = topTransactions.map((t) => ({

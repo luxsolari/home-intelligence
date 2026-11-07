@@ -284,7 +284,7 @@ describe("calculateDayEndBalances", () => {
 
   it("keeps currencies separate without conversion", () => {
     const result = calculateDayEndBalances([ars, usd], movements, ["2026-03-04"])
-    expect(result["2026-03-04"]).toEqual({ ars: 1300, usd: 30 })
+    expect(result["2026-03-04"]).toEqual({ ars: 1300, usd: 30, partial_ars: false, partial_usd: false })
   })
 
   it("does not depend on input order for dates or transactions", () => {
@@ -317,6 +317,19 @@ describe("calculateDayEndBalances", () => {
     const result = calculateDayEndBalances([ars, target], payment, ["2026-03-05"])
     // It leaves one account and enters another; the combined total is unchanged.
     expect(result["2026-03-05"].ars).toBe(1000)
+  })
+
+  it("returns partial native-currency subtotals before an account reference", () => {
+    const late = account({ id: "late", currency: "USD", initial_balance: 50, initial_balance_date: "2026-03-04" })
+    const result = calculateDayEndBalances([ars, late], movements, ["2026-03-03", "2026-03-04"])
+    expect(result["2026-03-03"]).toEqual({ ars: 800, usd: 0, partial_ars: false, partial_usd: true })
+    expect(result["2026-03-04"]).toEqual({ ars: 1300, usd: 50, partial_ars: false, partial_usd: false })
+  })
+
+  it("marks an account with an undated actual movement unknown", () => {
+    const undated = [{ transaction_type: "income" as const, transaction_date: null, account_id: "ars-1", destination_account_id: null, amount_ars: 100, amount_usd_oficial: 0 }]
+    expect(calculateDayEndBalances([ars], undated, ["2026-03-04"])["2026-03-04"])
+      .toEqual({ ars: 0, usd: 0, partial_ars: true, partial_usd: false })
   })
 
   it("returns an empty object without accounts or dates", () => {

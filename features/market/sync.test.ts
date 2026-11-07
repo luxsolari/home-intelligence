@@ -74,7 +74,19 @@ class Query implements PromiseLike<QueryResult> {
 }
 
 function client(kind: ClientKind) {
-  return { from: (table: string) => new Query(kind, table), rpc: mocks.rpc }
+  return { from: (table: string) => new Query(kind, table), rpc: (name: string, args: { p_mine?: boolean; p_token?: unknown; p_rows?: unknown } = {}) => {
+    if (name === "investment_valuation_token") return Promise.resolve({ data: { revision: "1", date: "2026-11-07" }, error: null })
+    if (name === "write_investment_valuation_snapshots") {
+      expect(args.p_token).toEqual({ revision: "1", date: "2026-11-07" })
+      writes.push({ client: kind, table: "investment_valuation_snapshots", operation: name, payload: args.p_rows })
+      return Promise.resolve({ data: null, error: null })
+    }
+    if (name !== "investment_read_snapshot") return mocks.rpc(name, args)
+    reads.push({ client: kind, table: name })
+    const accounts = tables.accounts.filter((account) => !args.p_mine || account.created_by === "admin")
+    const totals = accounts.map((account) => ({ account_id: account.id, cash_ars: 0, cash_usd: 0, cash_ars_partial: false, cash_usd_partial: false, future_event_review: false, realized_proceeds_ars: 0, realized_proceeds_usd: 0, realized_cost_ars: 0, realized_cost_usd: 0, unknown_realized_count: 0 }))
+    return Promise.resolve({ data: { accounts, totals, assets: [], duals: [], crypto_coins: [], crypto_symbols: [], market_quotes: [], exchange_rates: tables.exchange_rates }, error: null })
+  } }
 }
 
 function request(body: unknown = { force: true }) {

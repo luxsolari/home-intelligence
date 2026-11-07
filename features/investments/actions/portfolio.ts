@@ -49,6 +49,7 @@ export async function createInvestmentAccount(input: z.infer<typeof carteraSchem
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
     const attempt = await prepareInvestmentRequest(requestId, "createInvestmentAccount", input)
     if (attempt.replay) { revalidateInvestmentPaths(); return attempt.replay }
+    if ((parsed.data.amountArs !== 0 || parsed.data.amountUsd !== 0) && parsed.data.date > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { success: false, error: "La fecha de una operación realizada no puede ser futura" }
     const { data, error } = await executeInvestmentRequest(await createClient(), attempt.request, "create_cartera", parsed.data)
     if (error) return getInvestmentWriteError(error)
     revalidateInvestmentPaths()
@@ -401,17 +402,19 @@ export async function setInvestmentOpeningCash(params: {
     const parsed = openingCashSchema.safeParse(params)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
     const d = parsed.data
+    if (d.date && d.date > getDateOnlyInTZ(new Date(), await getHouseholdTimezone())) return { success: false, error: "La fecha de una operación realizada no puede ser futura" }
 
     const permission = await canMutateInvestmentAccount(d.accountId, profile)
     if (!permission.allowed) return { success: false, error: permission.error }
 
     const supabase = await createClient()
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from("investment_movements")
       .select("id")
       .eq("account_id", d.accountId)
       .eq("type", "opening")
       .maybeSingle()
+    if (existingError) return { success: false, error: existingError.message }
 
     const payload = {
       account_id: d.accountId,
@@ -658,7 +661,14 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
       .eq("account_id", accountId)
       .order("movement_date", { ascending: false })
     if (movementsError) return { success: false, error: movementsError.message }
-    const openingMovement = movements?.find((movement) => movement.type === "opening")
+    // Opening cash is edit form data, not a value derived from capped history.
+    const { data: openingMovement, error: openingError } = await supabase
+      .from("investment_movements")
+      .select("amount_ars, amount_usd")
+      .eq("account_id", accountId)
+      .eq("type", "opening")
+      .maybeSingle()
+    if (openingError) return { success: false, error: openingError.message }
 
     const assetNameById = new Map<string, string>()
     for (const a of [...Array.from(derived.assetsByAccount.values()).flat(), ...Array.from(derived.closedByAccount.values()).flat()]) {
@@ -766,26 +776,11 @@ export async function getAccountValuationHistory(
     const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
     const since = addDaysToDateOnly(today, -days) ?? today
 
-    const { data, error } = await supabase
-      .from("investment_valuation_snapshots")
-      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd, cost_basis_known, valuation_complete")
-      .eq("account_id", accountId)
-      .gte("recorded_at", since)
-      .order("recorded_at", { ascending: true })
-
+    const { data, error } = await supabase.rpc("investment_valuation_history", {
+      p_since: since, p_account_id: accountId, p_scope_user_id: null,
+    })
     if (error) return { success: false, data: [], error: error.message }
-    return {
-      success: true,
-      data: (data ?? []).map((r) => ({
-        recorded_at: r.recorded_at as string,
-        value_ars: Number(r.value_ars),
-        value_usd: Number(r.value_usd),
-        cost_ars: Number(r.cost_ars),
-        cost_usd: Number(r.cost_usd),
-        cost_basis_known: r.cost_basis_known,
-        valuation_complete: r.valuation_complete,
-      })),
-    }
+    return { success: true, data: (data ?? []) as ValuationSnapshotPoint[] }
   } catch (error: unknown) {
     logServerError("Error fetching account valuation history:", error)
     return { success: false, data: [], error: getErrorMessage(error, "Error al obtener historial de valuación") }
@@ -800,43 +795,14 @@ export async function getPortfolioValuationHistory(
     const supabase = await createClient()
     const scopeUserId = await getScopeUserId()
 
-    let accountsQuery = supabase.from("accounts").select("id").eq("type", "investment")
-    if (scopeUserId) accountsQuery = accountsQuery.eq("created_by", scopeUserId)
-    const { data: accountsData, error: accountsError } = await accountsQuery
-    if (accountsError) return { success: false, data: [], error: accountsError.message }
-
-    const accountIds = (accountsData ?? []).map((a) => a.id as string)
-    if (accountIds.length === 0) return { success: true, data: [] }
-
     const today = getDateOnlyInTZ(new Date(), await getHouseholdTimezone())
     const since = addDaysToDateOnly(today, -days) ?? today
 
-    const { data, error } = await supabase
-      .from("investment_valuation_snapshots")
-      .select("recorded_at, value_ars, value_usd, cost_ars, cost_usd, cost_basis_known, valuation_complete")
-      .in("account_id", accountIds)
-      .gte("recorded_at", since)
-      .order("recorded_at", { ascending: true })
-
+    const { data, error } = await supabase.rpc("investment_valuation_history", {
+      p_since: since, p_account_id: null, p_scope_user_id: scopeUserId,
+    })
     if (error) return { success: false, data: [], error: error.message }
-
-    const byDate = new Map<string, ValuationSnapshotPoint>()
-    for (const row of data ?? []) {
-      const date = row.recorded_at as string
-      const existing = byDate.get(date) ?? { recorded_at: date, value_ars: 0, value_usd: 0, cost_ars: 0, cost_usd: 0 }
-      existing.value_ars += Number(row.value_ars)
-      existing.value_usd += Number(row.value_usd)
-      existing.cost_ars += Number(row.cost_ars)
-      existing.cost_usd += Number(row.cost_usd)
-      existing.cost_basis_known = existing.cost_basis_known !== false && row.cost_basis_known !== false
-      existing.valuation_complete = existing.valuation_complete !== false && row.valuation_complete !== false
-      byDate.set(date, existing)
-    }
-
-    return {
-      success: true,
-      data: Array.from(byDate.values()).sort((a, b) => a.recorded_at.localeCompare(b.recorded_at)),
-    }
+    return { success: true, data: (data ?? []) as ValuationSnapshotPoint[] }
   } catch (error: unknown) {
     logServerError("Error fetching portfolio valuation history:", error)
     return { success: false, data: [], error: getErrorMessage(error, "Error al obtener historial de valuación") }

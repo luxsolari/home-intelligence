@@ -401,6 +401,8 @@ export interface DualInvestment {
 
 /** A pending contract enriched with its live, strike-clamped locked-value estimate (see computeDualInvestmentLockedValue). */
 export interface DualInvestmentView extends DualInvestment {
+  /** Numeric value buckets are placeholders when the live quote is unavailable. */
+  price_unavailable?: boolean
   current_value_ars: number
   current_value_usd: number
 }
@@ -497,6 +499,8 @@ export interface RealizedBuckets {
 }
 
 export interface InvestmentAccountSummary extends RealizedBuckets {
+  cash_ars_partial?: boolean
+  cash_usd_partial?: boolean
   unpriced_asset_count?: number
   unknown_cost_count?: number
   unknown_realized_count?: number
@@ -545,7 +549,7 @@ export interface InvestmentHistoryEntry {
   id: string
   kind: "transfer" | "movement"
   type: string
-  date: string // YYYY-MM-DD
+  date: string | null // YYYY-MM-DD; undated transfers remain undated
   occurred_at: string | null
   amount_ars: number
   amount_usd: number

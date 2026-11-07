@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Button, Input, Label, Textarea, LoadingOverlay } from "@/components/ui/form-basics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import {
@@ -32,6 +32,21 @@ const RATE_LABELS: Record<string, string> = {
 }
 
 type InvestmentCash = Record<string, { ars: number; usd: number }>
+
+// The list unmounts the whole form on close. Keep unresolved attempts alive
+// for this page lifetime, independently for creates and each edit target.
+const attempts = new Map<string, { pending: boolean; uncertain: boolean }>()
+const attemptListeners = new Set<() => void>()
+let attemptVersion = 0
+function updateAttempt(key: string, patch: Partial<{ pending: boolean; uncertain: boolean }>) {
+  attempts.set(key, { pending: false, uncertain: false, ...attempts.get(key), ...patch })
+  attemptVersion++
+  attemptListeners.forEach(listener => listener())
+}
+function subscribeAttempts(listener: () => void) {
+  attemptListeners.add(listener)
+  return () => { attemptListeners.delete(listener) }
+}
 
 function formatAccountMoney(amount: number, currency: Account["currency"]) {
   return new Intl.NumberFormat("es-AR", {
@@ -87,28 +102,83 @@ interface TransactionFormProps {
   onOpenChange: (open: boolean) => void
   categories: Category[]
   accounts?: Account[]
-  transaction?: Omit<Transaction, "category"> & { category: { id: string; name: string } | null }
+  transaction?: Omit<Transaction, "category" | "transaction_date"> & { transaction_date: string | null; category: { id: string; name: string } | null }
   customAction?: (id: string | null, formData: FormData) => Promise<{ success: boolean; error?: string }>
   mode?: "confirm-projection"
   exchangeRates?: ExchangeRate[]
 }
 
+function createStorageState(attemptKey: string, customAction: TransactionFormProps["customAction"]) {
+  let status: "waiting" | "ready" | "failed" = "waiting"
+  const listeners = new Set<() => void>()
+  const setStatus = (next: typeof status) => {
+    status = next
+    listeners.forEach(listener => listener())
+  }
+  return {
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    snapshot: () => status,
+    load: () => {
+      if (customAction) return
+      try {
+        if (sessionStorage.getItem(`transaction-attempt:${attemptKey}`) !== null) updateAttempt(attemptKey, { uncertain: true })
+        setStatus("ready")
+      } catch {
+        setStatus("failed")
+      }
+    },
+    fail: () => setStatus("failed"),
+  }
+}
+
 export function TransactionForm(props: TransactionFormProps) {
+  // Subscribe even when the dialog fields are not mounted.
+  useSyncExternalStore(subscribeAttempts, () => attemptVersion, () => 0)
+  const attemptKey = props.transaction?.id ? `edit:${props.transaction.id}` : "create"
+  const attempt = attempts.get(attemptKey)
+  // Keep storage readiness external to React state: a new key starts blocked
+  // until its marker has been read, including on remount and during hydration.
+  const storage = useMemo(() => createStorageState(attemptKey, props.customAction), [attemptKey, props.customAction])
+  const storageStatus = useSyncExternalStore(storage.subscribe, storage.snapshot, () => "waiting" as const)
+  useLayoutEffect(() => {
+    storage.load()
+  }, [storage])
+  const storageFailed = storageStatus === "failed"
+  const uncertainCreate = !!attempt?.uncertain && !props.transaction
+  const setUncertainCreate = (value: boolean) => updateAttempt("create", { uncertain: value })
+  const uncertainEdits = props.transaction?.id ? { [props.transaction.id]: !!attempt?.uncertain } : {}
+  const setUncertainEdits: React.Dispatch<React.SetStateAction<Record<string, boolean>>> = value => {
+    const next = typeof value === "function" ? value(uncertainEdits) : value
+    for (const [id, uncertain] of Object.entries(next)) updateAttempt(`edit:${id}`, { uncertain })
+  }
+  // DialogContent unmounts its fields on close; the in-flight lock must outlive them.
+  const submittingRef = useRef(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const session = useRef({ open: props.open, version: 0 })
+  useLayoutEffect(() => {
+    if (session.current.open !== props.open) {
+      session.current = { open: props.open, version: session.current.version + 1 }
+    }
+  }, [props.open])
+  useLayoutEffect(() => {
+    session.current.open = props.open
+    return () => { session.current.open = false }
+  }, [props.open])
   return (
     <Dialog warnOnUnsavedChanges={props.warnOnUnsavedChanges} open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="app-privacy-scope sm:max-w-xl">
         {props.transaction?.operation_id ? <>
           <DialogHeader><DialogTitle>Operación de Activos</DialogTitle><DialogDescription>Esta transferencia incluye comisiones. Revisá todos sus movimientos juntos para conservar los saldos.</DialogDescription></DialogHeader>
           <Link href="/activos" className="text-sm underline underline-offset-4">Revisar la operación completa en Activos</Link>
-        </> : <TransactionFormFields key={props.transaction?.id ?? "new"} {...props} />}
+        </> : <TransactionFormFields key={props.transaction?.id ?? "new"} {...props} attemptKey={attemptKey} storageReady={storageStatus === "ready"} storageFailed={storageFailed} setStorageFailed={storage.fail} uncertainCreate={uncertainCreate} setUncertainCreate={setUncertainCreate} uncertainEdits={uncertainEdits} setUncertainEdits={setUncertainEdits} submittingRef={submittingRef} isLoading={isLoading || (!props.customAction && !!attempt?.pending)} setIsLoading={setIsLoading} session={session} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function TransactionFormFields({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates }: TransactionFormProps) {
+function TransactionFormFields({ open, onOpenChange, categories, accounts = [], transaction, customAction, mode, exchangeRates, attemptKey, storageReady, storageFailed, setStorageFailed, uncertainCreate, setUncertainCreate, uncertainEdits, setUncertainEdits, submittingRef, isLoading, setIsLoading, session }: TransactionFormProps & { attemptKey: string; storageReady: boolean; storageFailed: boolean; setStorageFailed: (value: boolean) => void; uncertainCreate: boolean; setUncertainCreate: (value: boolean) => void; uncertainEdits: Record<string, boolean>; setUncertainEdits: React.Dispatch<React.SetStateAction<Record<string, boolean>>>; submittingRef: React.RefObject<boolean>; isLoading: boolean; setIsLoading: (value: boolean) => void; session: React.RefObject<{ open: boolean; version: number }> }) {
   const isConfirmProjection = mode === "confirm-projection"
-  const [isLoading, setIsLoading] = useState(false)
+  const [acknowledged, setAcknowledged] = useState(false)
   const [selectedType, setSelectedType] = useState<TransactionType>(transaction?.transaction_type || "expense")
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(transaction?.category_id || "")
   const [transferDirection, setTransferDirection] = useState<"entrada" | "salida" | null>(transaction?.transfer_direction || null)
@@ -118,6 +188,7 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
   const [investmentCash, setInvestmentCash] = useState<InvestmentCash | null>(null)
 
   const isEditing = !!transaction
+  const uncertainEdit = !!transaction?.id && !!uncertainEdits[transaction.id]
 
   const filteredCategories = getUserSelectableTransactionCategories(
     categories,
@@ -246,8 +317,18 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
 
   const [isBalanceDeducting, setIsBalanceDeducting] = useState(initialTransferDeducting)
 
-  async function handleSubmit(formData: FormData) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submittingRef.current || (!customAction && (!storageReady || storageFailed || attempts.get(attemptKey)?.pending))) return
+    const ordinaryCreate = !customAction && !isEditing
+    const ordinaryEdit = !customAction && !!transaction?.id
+    if (!customAction && (ordinaryCreate ? uncertainCreate : uncertainEdit) && !acknowledged) return
+    submittingRef.current = true
+    const submittedSession = session.current.version
+    const form = event.currentTarget
+    const formData = new FormData(form)
     setIsLoading(true)
+    let ordinaryDispatched = false
     try {
       if (isInternalTransfer && originCurrency && destinationCurrency) {
         if (isCrossCurrency) {
@@ -293,24 +374,59 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
         formData.append("destination_account_id", selectedDestinationAccountId)
       }
 
+      if (!customAction) {
+        try { sessionStorage.setItem(`transaction-attempt:${attemptKey}`, "1") }
+        catch { setStorageFailed(true); return }
+      }
       let result: { success: boolean; error?: string; pending?: boolean }
       if (customAction) {
         result = await customAction(transaction?.id ?? null, formData)
       } else if (isEditing && transaction?.id) {
+        setAcknowledged(false)
+        ordinaryDispatched = true
+        updateAttempt(attemptKey, { pending: true })
         result = await updateTransaction(transaction.id, formData)
       } else {
+        // The existing action does not distinguish validation errors from a
+        // lost insert response. A returned error cannot establish non-commit.
+        setAcknowledged(false)
+        ordinaryDispatched = true
+        updateAttempt(attemptKey, { pending: true })
         result = await createTransaction(formData)
       }
 
-      if (result.success && !("pending" in result && result.pending)) {
-        onOpenChange(false)
-      } else if ("pending" in result && result.pending) {
-        toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
-        onOpenChange(false)
-      } else {
-        toast({ title: "Error al guardar", description: result.error, variant: "destructive" })
+      if (result.success && !customAction) {
+        try { sessionStorage.removeItem(`transaction-attempt:${attemptKey}`) } catch { /* stale warning is safer than losing it */ }
       }
+      if (result.success && !("pending" in result && result.pending)) {
+        if (ordinaryCreate) setUncertainCreate(false)
+        if (ordinaryEdit) setUncertainEdits(previous => ({ ...previous, [transaction!.id]: false }))
+        if (session.current.open && session.current.version === submittedSession) {
+          form.reset()
+          onOpenChange(false)
+        }
+      } else if (result.success && "pending" in result && result.pending) {
+        if (ordinaryEdit) setUncertainEdits(previous => ({ ...previous, [transaction!.id]: false }))
+        toast({ title: "Solicitud enviada", description: "Tu pedido de edición fue enviado al administrador para aprobación" })
+        if (session.current.open && session.current.version === submittedSession) {
+          form.reset()
+          onOpenChange(false)
+        }
+      } else {
+        if (ordinaryCreate) setUncertainCreate(true)
+        if (ordinaryEdit) setUncertainEdits(previous => ({ ...previous, [transaction!.id]: true }))
+        toast({ title: "Error al guardar", description: ordinaryEdit ? [result.error, "No se pudo confirmar el resultado de la edición o solicitud."].filter(Boolean).join(" ") : result.error, variant: "destructive" })
+      }
+    } catch {
+      if (ordinaryDispatched) {
+        if (ordinaryCreate) setUncertainCreate(true)
+        if (ordinaryEdit) setUncertainEdits(previous => ({ ...previous, [transaction!.id]: true }))
+        setAcknowledged(false)
+      }
+      toast({ title: "Error al guardar", description: "No se pudo confirmar el resultado.", variant: "destructive" })
     } finally {
+      if (ordinaryDispatched) updateAttempt(attemptKey, { pending: false })
+      submittingRef.current = false
       setIsLoading(false)
     }
   }
@@ -319,8 +435,8 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
   const today = getDateOnlyInTZ(new Date(), timezone)
 
   const transactionDateDefault = (() => {
-    if (!transaction?.transaction_date) return today
-    return normalizeDateOnly(transaction.transaction_date) || today
+    if (!transaction) return today
+    return normalizeDateOnly(transaction.transaction_date)
   })()
 
   const transactionTimeDefault = (() => {
@@ -365,7 +481,26 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
           </div>
         )}
 
-        <form action={handleSubmit} className="min-w-0 space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
+          {!customAction && storageFailed && <div role="alert">No se puede guardar sin almacenamiento de sesión disponible. Habilitalo y recargá la página.</div>}
+          {!customAction && !isEditing && uncertainCreate && (
+            <div role="alert" className="border border-destructive p-3 text-sm space-y-2">
+              <p>La transacción podría haberse creado. Revisá la lista de transacciones antes de intentar de nuevo: repetir el envío podría duplicarla.</p>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
+                Entiendo el riesgo de duplicación y quiero volver a enviar.
+              </label>
+            </div>
+          )}
+          {!customAction && isEditing && uncertainEdit && (
+            <div role="alert" className="border border-destructive p-3 text-sm space-y-2">
+              <p>La edición o solicitud de aprobación podría haberse guardado o seguir procesándose. Revisá la transacción y las solicitudes antes de volver a enviar; repetir podría duplicar la solicitud o sobrescribir cambios.</p>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
+                Entiendo el riesgo y quiero volver a enviar.
+              </label>
+            </div>
+          )}
           {/* Transaction Type + Category */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -555,6 +690,7 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
                 required
                 className="max-w-full"
               />
+              {transaction && !transactionDateDefault && <p className="text-xs text-muted-foreground">Este movimiento no tiene fecha. Ingresala manualmente para guardar.</p>}
             </div>
 
             <div className="space-y-2">
@@ -779,7 +915,7 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
             </Button>
             <Button pending={isLoading}
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || (!customAction && (!storageReady || storageFailed || ((isEditing ? uncertainEdit : uncertainCreate) && !acknowledged)))}
             >
               {isLoading
                 ? isConfirmProjection ? "Confirmando..." : "Guardando..."
