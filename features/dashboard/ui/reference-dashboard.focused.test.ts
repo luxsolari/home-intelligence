@@ -24,7 +24,7 @@ import DashboardPage from "@/app/(dashboard)/page"
 
 describe("dashboard authoritative balances", () => {
   it("labels affected period currency subtotals and hides no known amounts", async () => {
-    Object.assign(snapshot, { referenceDate: "2026-11-07" })
+    Object.assign(snapshot, { referenceDate: "2026-11-07", periodDiagnostics: { status: "unavailable" } })
     Object.assign(snapshot.periods, { current: { ...total, partial: { ...money, ars: true, usd_oficial: false, usd_crypto: false } }, year: { ...total, partial: { ...money, ars: false, usd_oficial: true, usd_crypto: false } } })
     try {
       const html = renderToStaticMarkup(await DashboardPage())

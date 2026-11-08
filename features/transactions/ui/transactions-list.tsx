@@ -84,6 +84,8 @@ interface TransactionsTableProps {
   hasArs?: boolean
   hasUsd?: boolean
   selectionContext?: string
+  partialBadges?: Record<string, string[]>
+  periodBadges?: Record<string, string[]>
 }
 
 const DELETE_QUARANTINE_KEY = "transactions:delete-quarantine:v1"
@@ -116,7 +118,7 @@ function groupByDay(transactions: TransactionWithCategory[]) {
   return groups
 }
 
-export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false, selectionContext = "" }: TransactionsTableProps) {
+export function TransactionsTable({ transactions, categories, accounts = [], largeAmountThreshold = 100000, exchangeRates, dayBalances, hasArs = true, hasUsd = false, selectionContext = "", partialBadges = {}, periodBadges = {} }: TransactionsTableProps) {
   const router = useRouter()
   const dayGroups = useMemo(() => groupByDay(transactions), [transactions])
   const timezone = useTimezone()
@@ -407,8 +409,18 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                   <TableCell className="font-mono text-xs tabular-nums @max-2xl:col-start-1 @max-2xl:row-start-1">
                     {transaction.transaction_date ? formatDateTimeInTZ(transaction.transaction_occurred_at || transaction.transaction_date, timezone, { timeFormat, includeYear: false }) : "Sin fecha"}
                   </TableCell>
-                  <TableCell className="privacy-sensitive truncate text-sm font-medium max-w-[300px] @max-2xl:col-start-2 @max-2xl:col-span-2 @max-2xl:row-start-1 @max-2xl:min-w-0 @max-2xl:max-w-none">
+                  <TableCell className="privacy-sensitive break-words text-sm font-medium max-w-[300px] @max-2xl:col-start-2 @max-2xl:col-span-2 @max-2xl:row-start-1 @max-2xl:min-w-0 @max-2xl:max-w-none">
                     {transaction.description}
+                    {partialBadges[transaction.id]?.map((currency) => (
+                      <span key={currency} className="ml-1.5 inline-flex items-center border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-destructive">
+                        Saldo acumulado actual del dashboard parcial · {currency}
+                      </span>
+                    ))}
+                    {periodBadges[transaction.id]?.map((label) => (
+                      <span key={label} className="ml-1.5 inline-flex items-center border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-destructive">
+                        Dashboard parcial · {label}
+                      </span>
+                    ))}
                     {transaction.is_projected && (
                       <span className="ml-1.5 inline-flex items-center gap-1 border border-foreground/40 bg-muted px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-foreground">
                         ● Proy.
