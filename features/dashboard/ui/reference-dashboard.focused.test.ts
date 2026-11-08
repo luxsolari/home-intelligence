@@ -23,6 +23,16 @@ vi.mock("@/features/market/dashboard-price-series", () => ({ DOLAR_CASA_TO_RATE_
 import DashboardPage from "@/app/(dashboard)/page"
 
 describe("dashboard authoritative balances", () => {
+  it("labels affected period currency subtotals and hides no known amounts", async () => {
+    Object.assign(snapshot, { referenceDate: "2026-11-07" })
+    Object.assign(snapshot.periods, { current: { ...total, partial: { ...money, ars: true, usd_oficial: false, usd_crypto: false } }, year: { ...total, partial: { ...money, ars: false, usd_oficial: true, usd_crypto: false } } })
+    try {
+      const html = renderToStaticMarkup(await DashboardPage())
+      expect(html).toContain("Mes actual parcial: ARS")
+      expect(html).toContain("Año parcial: USD Oficial")
+      expect(html).toContain("subtotal conocido")
+    } finally { Object.assign(snapshot.periods, { current: total, year: total }) }
+  })
   it("uses the household date for reports and projections across a user-zone year boundary", async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2028-04-01T01:00:00Z"))

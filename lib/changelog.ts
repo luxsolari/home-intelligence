@@ -12,11 +12,22 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.41.1";
+export const APP_VERSION = "0.41.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.41.2",
+    date: "2026-11-08",
+    title: "Saldos y valuaciones con más contexto",
+    description: "Mejoramos las conversiones de referencia y señalamos cuándo falta información en los balances.",
+    changes: [
+      { type: "fixed", title: "Saldos de referencia", description: "Para convertir un saldo de referencia usamos la cotización registrada de esa fecha o la anterior más reciente. Si no hay una cotización necesaria, el saldo sigue figurando como parcial." },
+      { type: "fixed", title: "Transferencias de Activos", description: "Las transferencias cuyo origen en Activos está identificado muestran la etiqueta Auto-generada. Sus equivalentes son informativos y no modifican los movimientos de efectivo registrados." },
+      { type: "fixed", title: "Valuaciones faltantes", description: "Cuando falta una valuación, la transacción la muestra como no disponible y los importes afectados del resumen y los balances mensuales y anuales pueden quedar parciales." },
+    ],
+  },
   {
     version: "0.41.1",
     date: "2026-11-07",

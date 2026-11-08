@@ -3,6 +3,8 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { visibleSelection } from "@/features/transactions/selection"
+import { isGeneratedInvestmentTransfer } from "@/features/transactions/generated-transfer-provenance"
+import { transactionFxDisplay } from "@/features/transactions/transaction-fx-display"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -179,8 +181,9 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
 
 
 
-  const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
-    if (!value || value === 0) return "-"
+  const formatCurrency = (value: number | null, currency: "ARS" | "USD" = "ARS") => {
+    if (value === null) return "Sin valuación"
+    if (value === 0) return "-"
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
       currency: currency,
@@ -411,6 +414,11 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                         ● Proy.
                       </span>
                     )}
+                    {!transaction.is_account_opening_balance && isGeneratedInvestmentTransfer(transaction) && (
+                      <span className="ml-1.5 inline-flex items-center border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-destructive">
+                        Auto-generada
+                      </span>
+                    )}
                     {transaction.is_account_opening_balance && (
                       <span className="ml-1.5 inline-flex items-center gap-1">
                         <span className="inline-flex items-center border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold text-destructive">
@@ -457,13 +465,13 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                       transaction.transaction_type === "transfer" && "text-transfer",
                     )}
                   >
-                    {formatCurrency(transaction.amount_ars)}
+                    {formatCurrency(transactionFxDisplay(transaction).ars)}
                   </TableCell>
                   <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground @7xl:text-[13px]">
-                    {formatCurrency(transaction.amount_usd_oficial, "USD")}
+                    {formatCurrency(transactionFxDisplay(transaction).usd_oficial, "USD")}
                   </TableCell>
                   <TableCell className="hidden @7xl:table-cell privacy-sensitive text-right font-mono text-xs tabular-nums text-muted-foreground @7xl:text-[13px]">
-                    {formatCurrency(transaction.amount_usd_crypto, "USD")}
+                    {formatCurrency(transactionFxDisplay(transaction).usd_crypto, "USD")}
                   </TableCell>
                   <TableCell className="hidden @7xl:table-cell">
                     {transaction.account ? (

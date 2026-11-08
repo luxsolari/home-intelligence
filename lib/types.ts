@@ -199,6 +199,8 @@ export interface MarketPrice {
 export interface Transaction {
   operation_id?: string | null
   operation_component?: InvestmentOperationComponent | null
+  investment_transfer_provenance?: { transaction_id: string } | null
+  transaction_fx_projection?: { ars: number | null; usd_oficial: number | null; usd_crypto: number | null } | null
   id: string
   category_id: string | null
   category?: Category
