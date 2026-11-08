@@ -131,6 +131,10 @@ export default async function DashboardPage() {
   ) {
     return <DashboardUnavailable reviewRequired={financialSnapshotResult.reviewRequired} />
   }
+  const periodNotice = (label: string, partial: typeof currentMonthTotals.partial) => {
+    const currencies = [partial?.ars && "ARS", partial?.usd_oficial && "USD Oficial", partial?.usd_crypto && "USD Crypto"].filter(Boolean)
+    return currencies.length ? `${label} parcial: ${currencies.join(", ")}. Faltan equivalentes de moneda; se muestra el subtotal conocido y las comparaciones y proyecciones pueden ser parciales.` : null
+  }
 
   const todayParts = parseDateOnly(financialSnapshot.referenceDate)
   if (!todayParts) return <DashboardUnavailable />
@@ -445,6 +449,7 @@ export default async function DashboardPage() {
           <NetWorthCard breakdown={netWorthBreakdown} unpricedAssets={investmentOverview.total.unpriced_asset_count} liquidPartial={liquidPartial} />
           {(investmentOverview.cashPartial?.ars !== false || investmentOverview.cashPartial?.usd !== false) && <p role="status" className="text-sm text-muted-foreground">Patrimonio neto y carteras / activos parciales: efectivo de inversiones {[investmentOverview.cashPartial?.ars !== false && "ARS", investmentOverview.cashPartial?.usd !== false && "USD"].filter(Boolean).join(" y ")} tiene transferencias sin fecha o información incompleta. Se muestra el subtotal conocido.</p>}
           {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">Las cifras mensuales, comparaciones y proyecciones pueden ser parciales en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un período.</p>}
+          {[periodNotice("Mes actual", currentMonthTotals.partial), periodNotice("Mes anterior", lastMonthTotals.partial), periodNotice("Programado", scheduledMonthTotals.partial)].filter(Boolean).map((notice) => <p role="status" className="text-sm text-muted-foreground" key={notice}>{notice}</p>)}
           <KPICards
             data={kpiData}
             cumulativeBalance={cumulativeBalance}
@@ -460,6 +465,7 @@ export default async function DashboardPage() {
             <RecentTransactions transactions={formattedTransactions} />
             <TopTransactions initialTransactions={formattedTopTransactions} initialLoadError={topTransactionsResult.failed} initialScope="month" referenceDate={financialSnapshot.referenceDate} />
             {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">El balance anual puede ser parcial en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un año.</p>}
+            {periodNotice("Año", yearlyTotals.partial) && <p role="status" className="text-sm text-muted-foreground">{periodNotice("Año", yearlyTotals.partial)}</p>}
             <BalanceSummary data={balanceData} />
           </section>
 

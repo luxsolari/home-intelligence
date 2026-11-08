@@ -14,12 +14,14 @@ type Period = "current" | "previous" | "scheduled" | "year"
 type PeriodRow = {
   name: Period; currency: Currency; income: number; expense: number; transfer: number; balance: number
   non_savings_income: number; non_savings_expense: number; non_savings_balance: number
+  partial?: boolean
 }
-type MonthRow = { month: string; currency: Currency; income: number; expenses: number; transfers: number; adjustment: number }
-type CategoryRow = { month: string; category_id: string; currency: Currency; amount: number }
+type DashboardPeriodTotals = GlobalTotals & { partial: Completeness }
+type MonthRow = { partial?: boolean; month: string; currency: Currency; income: number; expenses: number; transfers: number; adjustment: number }
+type CategoryRow = { partial?: boolean; month: string; category_id: string; currency: Currency; amount: number | null }
 type AccountMonth = { id: string; month: string; amount: number }
-type YearRow = { year: number; currency: Currency; income: number; expenses: number; transfers: number; adjustment: number; opening_adjustment: number }
-type YearCategoryRow = { year: number; category_id: string; currency: Currency; amount: number }
+type YearRow = { partial?: boolean; year: number; currency: Currency; income: number; expenses: number; transfers: number; adjustment: number; opening_adjustment: number }
+type YearCategoryRow = { partial?: boolean; year: number; category_id: string; currency: Currency; amount: number | null }
 type Snapshot = {
   reference_date: string
   periods: PeriodRow[]
@@ -40,10 +42,11 @@ type Snapshot = {
   investment: DashboardInvestmentInput | null
 }
 
+const completeness = (): Completeness => ({ ars: false, usd_oficial: false, usd_crypto: false })
 const money = (): Money => ({ ars: 0, usd_oficial: 0, usd_crypto: 0 })
-const totals = (): GlobalTotals => ({
+const totals = (): DashboardPeriodTotals => ({
   income: money(), expense: money(), transfer: money(), transfer_deducting: money(),
-  transfer_deducting_non_savings: money(), balance: money(),
+  transfer_deducting_non_savings: money(), balance: money(), partial: completeness(),
 })
 
 export async function getBalancePageSnapshot(requestedYear: number | null, requestedMonth: number | null, includeInvestment = false) {
@@ -93,14 +96,16 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
     || snapshot.monthly_closings.some((row) => !expectedMonths.has(row.label) || !currencyKeys.has(row.currency) || !isNumber(row.balance) || typeof row.partial !== "boolean" || typeof row.future !== "boolean")
     || snapshot.periods.length !== 12 || periodPairs.size !== 12 || snapshot.cumulative.length !== 3 || cumulativeCurrencies.size !== 3
     || snapshot.periods.some((row) => !periodKeys.has(row.name) || !currencyKeys.has(row.currency)
+      || (row.partial !== undefined && typeof row.partial !== "boolean")
       || [row.income, row.expense, row.transfer, row.balance, row.non_savings_income, row.non_savings_expense, row.non_savings_balance].some((value) => !isNumber(value)))
     || snapshot.cumulative.some((row) => !currencyKeys.has(row.currency) || !isNumber(row.balance) || !isNumber(row.carry_in) || typeof row.partial !== "boolean" || typeof row.carry_in_partial !== "boolean")
     || snapshot.accounts.some((account) => !Object.hasOwn(snapshot.account_balances, account.id) || !isNumber(snapshot.account_balances[account.id]) || typeof snapshot.account_balance_known[account.id] !== "boolean")) {
     throw new Error("No se pudieron calcular los saldos")
   }
-  const periods: Record<Period, GlobalTotals> = { current: totals(), previous: totals(), scheduled: totals(), year: totals() }
+  const periods: Record<Period, DashboardPeriodTotals> = { current: totals(), previous: totals(), scheduled: totals(), year: totals() }
   for (const row of snapshot.periods) {
     const target = periods[row.name]
+    target.partial[row.currency] = row.partial === true
     target.income[row.currency] = Number(row.income)
     target.expense[row.currency] = Number(row.expense)
     target.transfer[row.currency] = Number(row.transfer)
@@ -126,6 +131,8 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   }
   const months: MonthlyBalance[] = Array.from({ length: 12 }, (_, index) => ({
     month: `${year}-${String(index + 1).padStart(2, "0")}`,
+    partial: completeness(),
+    categoryPartial: Object.fromEntries(snapshot.categories.map((category) => [category.id, completeness()])),
     categoryTotals: Object.fromEntries(snapshot.categories.map((category) => [category.id, money()])),
     totals: { expenses: money(), income: money(), transfers: money(), deductingTransfers: money() },
   }))
@@ -133,6 +140,7 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   for (const row of snapshot.report_months) {
     const target = monthMap.get(row.month)
     if (!target) continue
+    target.partial![row.currency] = row.partial === true
     target.totals.income[row.currency] = Number(row.income)
     target.totals.expenses[row.currency] = Number(row.expenses)
     target.totals.transfers[row.currency] = Number(row.transfers)
@@ -141,6 +149,8 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   for (const row of snapshot.report_categories) {
     const target = monthMap.get(row.month)?.categoryTotals[row.category_id]
     if (target) target[row.currency] = Number(row.amount)
+    const flags = monthMap.get(row.month)?.categoryPartial?.[row.category_id]
+    if (flags) flags[row.currency] = row.partial === true
   }
   const monthlyNets: Record<string, Record<string, number>> = {}
   for (const row of snapshot.account_months) {
@@ -149,6 +159,8 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   }
   const years: AnnualBalance[] = [year - 2, year - 1, year].map((value) => ({
     year: value,
+    partial: completeness(),
+    categoryPartial: Object.fromEntries(snapshot.categories.map((category) => [category.id, completeness()])),
     categoryTotals: Object.fromEntries(snapshot.categories.map((category) => [category.id, money()])),
     totals: { expenses: money(), income: money(), transfers: money(), deductingTransfers: money(), balance: money() },
     balanceUsedPercent: 0,
@@ -157,6 +169,7 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   for (const row of snapshot.report_years) {
     const target = yearMap.get(Number(row.year))
     if (!target) continue
+    target.partial![row.currency] = row.partial === true
     target.totals.income[row.currency] = Number(row.income)
     target.totals.expenses[row.currency] = Number(row.expenses)
     target.totals.transfers[row.currency] = Number(row.transfers)
@@ -169,6 +182,8 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
   for (const row of snapshot.report_year_categories) {
     const target = yearMap.get(Number(row.year))?.categoryTotals[row.category_id]
     if (target) target[row.currency] = Number(row.amount)
+    const flags = yearMap.get(Number(row.year))?.categoryPartial?.[row.category_id]
+    if (flags) flags[row.currency] = row.partial === true
   }
   return {
     referenceDate: snapshot.reference_date,

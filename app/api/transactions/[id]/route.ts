@@ -19,6 +19,8 @@ export async function GET(_: Request, { params }: RouteParams) {
       .from("transactions")
       .select(`
         *,
+        investment_transfer_provenance(transaction_id),
+        transaction_fx_projection(ars, usd_oficial, usd_crypto),
         category:categories(*),
         account:accounts!transactions_account_id_fkey(id, name, type, color, currency, is_active, impacts_balance),
         destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency, is_active, impacts_balance),

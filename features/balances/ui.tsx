@@ -166,7 +166,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
                       <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
-                        {value !== 0 ? formatCurrency(value, currency) : "-"}
+                        {yearData.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
                   })}
@@ -179,7 +179,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     key={yearData.year}
                       className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-expense"
                   >
-                    {formatCurrency(yearData.totals.expenses[currency], currency)}
+                    {yearData.partial?.[currency] && "Parcial: "}{formatCurrency(yearData.totals.expenses[currency], currency)}
                   </td>
                 ))}
               </tr>
@@ -200,7 +200,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
                       <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
-                        {value !== 0 ? formatCurrency(value, currency) : "-"}
+                        {yearData.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
                   })}
@@ -213,7 +213,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     key={yearData.year}
                     className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-foreground"
                   >
-                    {formatCurrency(yearData.totals.income[currency], currency)}
+                    {yearData.partial?.[currency] && "Parcial: "}{formatCurrency(yearData.totals.income[currency], currency)}
                   </td>
                 ))}
               </tr>
@@ -234,7 +234,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     const value = yearData.categoryTotals[category.id]?.[currency] || 0
                     return (
                       <td key={yearData.year} className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums">
-                        {value !== 0 ? formatCurrency(value, currency) : "-"}
+                        {yearData.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                       </td>
                     )
                   })}
@@ -249,7 +249,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     key={yearData.year}
                     className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-foreground"
                   >
-                    {formatCurrency(yearData.totals.transfers[currency], currency)}
+                    {yearData.partial?.[currency] && "Parcial: "}{formatCurrency(yearData.totals.transfers[currency], currency)}
                   </td>
                 ))}
               </tr>
@@ -262,7 +262,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                     key={yearData.year}
                     className="privacy-sensitive px-6 py-3 text-right font-mono tabular-nums text-muted-foreground"
                   >
-                    {formatCurrency(yearData.totals.deductingTransfers[currency], currency)}
+                    {yearData.partial?.[currency] && "Parcial: "}{formatCurrency(yearData.totals.deductingTransfers[currency], currency)}
                   </td>
                 ))}
               </tr>
@@ -286,7 +286,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                         isPositive ? "text-foreground" : "text-destructive",
                       )}
                     >
-                      {formatCurrency(balanceValue, currency)}
+                      {yearData.partial?.[currency] && "Parcial: "}{formatCurrency(balanceValue, currency)}
                     </td>
                   )
                 })}
@@ -305,7 +305,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                         percent > 100 ? "text-destructive" : "text-muted-foreground",
                       )}
                     >
-                      {percent.toFixed(2)}%
+                      {yearData.partial?.ars ? "No disponible" : `${percent.toFixed(2)}%`}
                     </td>
                   )
                 })}
@@ -324,7 +324,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                         percent < 0 ? "text-destructive" : "text-foreground",
                       )}
                     >
-                      {percent.toFixed(2)}%
+                      {yearData.partial?.ars ? "No disponible" : `${percent.toFixed(2)}%`}
                     </td>
                   )
                 })}
@@ -442,7 +442,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
 
                   return (
                     <td key={month.month} className={`privacy-sensitive px-4 py-3 text-right tabular-nums ${colorClass}`}>
-                      {formatCurrency(balance, currency)}
+                      {month.partial?.[currency] && "Parcial: "}{formatCurrency(balance, currency)}
                     </td>
                   )
                 })}
@@ -462,7 +462,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                     
                     return (
                       <span className={colorClass}>
-                        {formatCurrency(totalBalance, currency)}
+                        {months.some((month) => month.partial?.[currency]) && "Parcial: "}{formatCurrency(totalBalance, currency)}
                       </span>
                     )
                   })()}
@@ -502,12 +502,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
                         <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
-                          {value !== 0 ? formatCurrency(value, currency) : "-"}
+                          {month.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
                     <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
-                      {formatCurrency(yearTotal, currency)}
+                      {months.some((month) => month.categoryPartial?.[category.id]?.[currency]) && "Parcial: "}{formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
                 )
@@ -518,12 +518,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                   const total = month.totals.expenses[currency]
                   return (
                     <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-expense tabular-nums">
-                      {formatCurrency(total, currency)}
+                      {month.partial?.[currency] && "Parcial: "}{formatCurrency(total, currency)}
                     </td>
                   )
                 })}
                 <td className="privacy-sensitive px-4 py-2 text-right text-expense tabular-nums">
-                  {formatCurrency(
+                  {months.some((month) => month.partial?.[currency]) && "Parcial: "}{formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.expenses[currency], 0),
                     currency,
                   )}
@@ -548,12 +548,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
                         <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
-                          {value !== 0 ? formatCurrency(value, currency) : "-"}
+                          {month.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
                     <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
-                      {formatCurrency(yearTotal, currency)}
+                      {months.some((month) => month.categoryPartial?.[category.id]?.[currency]) && "Parcial: "}{formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
                 )
@@ -564,12 +564,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                   const total = month.totals.income[currency]
                   return (
                     <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-income tabular-nums">
-                      {formatCurrency(total, currency)}
+                      {month.partial?.[currency] && "Parcial: "}{formatCurrency(total, currency)}
                     </td>
                   )
                 })}
                 <td className="privacy-sensitive px-4 py-2 text-right text-income tabular-nums">
-                  {formatCurrency(
+                  {months.some((month) => month.partial?.[currency]) && "Parcial: "}{formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.income[currency], 0),
                     currency,
                   )}
@@ -594,12 +594,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                       const value = month.categoryTotals[category.id]?.[currency] || 0
                       return (
                         <td key={month.month} className="privacy-sensitive px-4 py-2 text-right tabular-nums">
-                          {value !== 0 ? formatCurrency(value, currency) : "-"}
+                          {month.categoryPartial?.[category.id]?.[currency] ? `Parcial: ${formatCurrency(value, currency)}` : value !== 0 ? formatCurrency(value, currency) : "-"}
                         </td>
                       )
                     })}
                     <td className="privacy-sensitive bg-muted/30 px-4 py-2 text-right font-semibold tabular-nums">
-                      {formatCurrency(yearTotal, currency)}
+                      {months.some((month) => month.categoryPartial?.[category.id]?.[currency]) && "Parcial: "}{formatCurrency(yearTotal, currency)}
                     </td>
                   </tr>
                 )
@@ -610,12 +610,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                   const total = month.totals.transfers[currency]
                   return (
                     <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
-                      {formatCurrency(total, currency)}
+                      {month.partial?.[currency] && "Parcial: "}{formatCurrency(total, currency)}
                     </td>
                   )
                 })}
                 <td className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
-                  {formatCurrency(
+                  {months.some((month) => month.partial?.[currency]) && "Parcial: "}{formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.transfers[currency], 0),
                     currency,
                   )}
@@ -627,12 +627,12 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                   const total = month.totals.deductingTransfers[currency]
                   return (
                     <td key={month.month} className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
-                      {formatCurrency(total, currency)}
+                      {month.partial?.[currency] && "Parcial: "}{formatCurrency(total, currency)}
                     </td>
                   )
                 })}
                 <td className="privacy-sensitive px-4 py-2 text-right text-transfer tabular-nums">
-                  {formatCurrency(
+                  {months.some((month) => month.partial?.[currency]) && "Parcial: "}{formatCurrency(
                     months.reduce((sum, month) => sum + month.totals.deductingTransfers[currency], 0),
                     currency,
                   )}

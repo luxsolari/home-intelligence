@@ -6,7 +6,15 @@ import unittest
 from unittest.mock import patch
 import test_investment_reconciliation as base
 
-MIGRATIONS = sorted((base.ROOT / 'supabase/migrations').glob('20261107*.sql'))
+# This rehearsal covers the original six-migration cutover, not later releases.
+MIGRATIONS = [base.ROOT / 'supabase/migrations' / name for name in (
+    '20261107010000_investment_read_snapshot.sql',
+    '20261107020000_balance_reference_dates.sql',
+    '20261107030000_investment_valuation_history.sql',
+    '20261107040000_investment_future_events.sql',
+    '20261107050000_investment_legacy_review.sql',
+    '20261107060000_investment_snapshot_stale_guard.sql',
+)]
 
 class ReleaseCutover(unittest.TestCase):
     def test_staged_cutover_and_recovery(self):
