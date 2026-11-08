@@ -12,11 +12,22 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.41.2";
+export const APP_VERSION = "0.42.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.42.0",
+    date: "2026-11-08",
+    title: "Entendé por qué un saldo es parcial",
+    description: "Ahora podés consultar los motivos de los saldos y períodos parciales y encontrar dónde revisarlos.",
+    changes: [
+      { type: "new", title: "Motivos para revisar", description: "En el resumen, abrí Ver motivos para consultar la información incompleta del saldo o período y la moneda elegidos: ARS, USD oficial o USD cripto. Cuando están disponibles, los enlaces te llevan a la cuenta o al movimiento exacto." },
+      { type: "improved", title: "Movimientos señalados", description: "Las transacciones indican si están relacionadas con un saldo o período parcial, para ayudarte a revisar la información que falta." },
+      { type: "improved", title: "Privacidad y contexto", description: "En Mis datos, los motivos respetan tu alcance: no muestran la identidad ni la descripción de movimientos registrados por otra persona. El detalle se consulta por separado y puede haber cambiado; actualizá el resumen para comparar." },
+    ],
+  },
   {
     version: "0.41.2",
     date: "2026-11-08",

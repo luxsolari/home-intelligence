@@ -1,5 +1,7 @@
 "use client"
 
+import { PartialDiagnosticsDialog } from "@/features/dashboard/ui/partial-diagnostics-dialog"
+import type { Diagnostics } from "@/features/dashboard/partial-diagnostics"
 import { useTransition } from "react"
 import { CircleHelp, Clock, Landmark, Loader2, RefreshCw, TrendingDown, Wifi } from "lucide-react"
 import { Button } from "@/components/ui/form-basics"
@@ -98,6 +100,9 @@ interface BalanceData {
   firstTransactionDate: string | null
   partial?: { ars: boolean; usd_oficial: boolean; usd_crypto: boolean }
   previousClosingPartial?: boolean
+  diagnostics?: Diagnostics
+  diagnosticsDate?: string
+  previousDate?: string | null
 }
 
 interface SaldoActualCardProps {
@@ -161,6 +166,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
               {cumulativeBalance?.partial?.ars && "Parcial · "}{cumulativeBalance ? formatCurrency(cumulativeBalance.balance.ars) : "—"}
             </p>
 
+            {cumulativeBalance?.partial?.ars && <PartialDiagnosticsDialog diagnostics={cumulativeBalance.diagnostics ?? { status: "unavailable" }} currency="ars" label="current" date={cumulativeBalance.diagnosticsDate ?? null} title="Saldo actual" />}
             <div className="space-y-3">
               {/* Keep supporting figures large enough to read. */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 pt-3">
@@ -169,12 +175,14 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                   <p className="privacy-sensitive truncate font-mono text-sm font-semibold tabular-nums">
                     {cumulativeBalance?.partial?.usd_oficial && "Parcial · "}{cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_oficial) : "—"}
                   </p>
+                  {cumulativeBalance?.partial?.usd_oficial && <PartialDiagnosticsDialog diagnostics={cumulativeBalance.diagnostics ?? { status: "unavailable" }} currency="usd_oficial" label="current" date={cumulativeBalance.diagnosticsDate ?? null} title="Saldo actual" />}
                 </div>
                 <div className="min-w-0">
                   <p className="tri-label">USD Crypto</p>
                   <p className="privacy-sensitive truncate font-mono text-sm font-semibold tabular-nums">
                     {cumulativeBalance?.partial?.usd_crypto && "Parcial · "}{cumulativeBalance ? formatUSD(cumulativeBalance.balance.usd_crypto) : "—"}
                   </p>
+                  {cumulativeBalance?.partial?.usd_crypto && <PartialDiagnosticsDialog diagnostics={cumulativeBalance.diagnostics ?? { status: "unavailable" }} currency="usd_crypto" label="current" date={cumulativeBalance.diagnosticsDate ?? null} title="Saldo actual" />}
                 </div>
 
                 {/* Previous-month closing balance appears only here; the
@@ -185,6 +193,7 @@ export function SaldoActualCard({ cumulativeBalance, prevMonthLabel, prevMonthCl
                     <p className="privacy-sensitive truncate font-mono text-base font-bold tabular-nums">
                       {cumulativeBalance?.previousClosingPartial && "Parcial · "}{formatCurrency(prevMonthClosingARS)}
                     </p>
+                    {cumulativeBalance?.previousClosingPartial && <PartialDiagnosticsDialog diagnostics={cumulativeBalance.diagnostics ?? { status: "unavailable" }} currency="ars" label="previous" date={cumulativeBalance.previousDate ?? null} title={`Cierre ${prevMonthLabel}`} />}
                   </div>
                 )}
               </div>

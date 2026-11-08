@@ -18,6 +18,9 @@ import {
 import { getExchangeRateHistory, getCryptoPriceHistory } from "@/features/market/actions"
 import { getUpcomingMilestones } from "@/features/dashboard/attention"
 import { getBalancePageSnapshot } from "@/lib/balance-page"
+import { previousClosingDate } from "@/features/dashboard/partial-diagnostics"
+import { PeriodDiagnosticsDialog } from "@/features/dashboard/ui/period-diagnostics-dialog"
+import type { PeriodLabel } from "@/features/dashboard/period-diagnostics"
 import { getSetting } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
@@ -131,9 +134,9 @@ export default async function DashboardPage() {
   ) {
     return <DashboardUnavailable reviewRequired={financialSnapshotResult.reviewRequired} />
   }
-  const periodNotice = (label: string, partial: typeof currentMonthTotals.partial) => {
+  const periodNotice = (label: string, period: PeriodLabel, partial: typeof currentMonthTotals.partial) => {
     const currencies = [partial?.ars && "ARS", partial?.usd_oficial && "USD Oficial", partial?.usd_crypto && "USD Crypto"].filter(Boolean)
-    return currencies.length ? `${label} parcial: ${currencies.join(", ")}. Faltan equivalentes de moneda; se muestra el subtotal conocido y las comparaciones y proyecciones pueden ser parciales.` : null
+    return currencies.length ? <div role="status" className="text-sm text-muted-foreground" key={period}>{label} parcial: {currencies.join(", ")}. Faltan equivalentes de moneda; se muestra el subtotal conocido y las comparaciones y proyecciones pueden ser parciales. {(["ars", "usd_oficial", "usd_crypto"] as const).filter(currency => partial[currency]).map(currency => <span className="ml-2" key={currency}><PeriodDiagnosticsDialog title={label} label={period} currency={currency} year={currentYear} month={currentMonth} diagnostics={financialSnapshot.periodDiagnostics} /></span>)}</div> : null
   }
 
   const todayParts = parseDateOnly(financialSnapshot.referenceDate)
@@ -288,6 +291,9 @@ export default async function DashboardPage() {
     balance: financialSnapshot.balance,
     partial: financialSnapshot.balancePartial,
     previousClosingPartial: previousClosing?.partial.ars,
+    diagnostics: financialSnapshot.diagnostics,
+    diagnosticsDate: financialSnapshot.referenceDate,
+    previousDate: previousClosingDate(currentYear, currentMonth),
     firstTransactionDate: financialSnapshot.firstTransactionDate,
   }
   const investmentTotal = investmentOverview.total
@@ -449,7 +455,7 @@ export default async function DashboardPage() {
           <NetWorthCard breakdown={netWorthBreakdown} unpricedAssets={investmentOverview.total.unpriced_asset_count} liquidPartial={liquidPartial} />
           {(investmentOverview.cashPartial?.ars !== false || investmentOverview.cashPartial?.usd !== false) && <p role="status" className="text-sm text-muted-foreground">Patrimonio neto y carteras / activos parciales: efectivo de inversiones {[investmentOverview.cashPartial?.ars !== false && "ARS", investmentOverview.cashPartial?.usd !== false && "USD"].filter(Boolean).join(" y ")} tiene transferencias sin fecha o información incompleta. Se muestra el subtotal conocido.</p>}
           {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">Las cifras mensuales, comparaciones y proyecciones pueden ser parciales en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un período.</p>}
-          {[periodNotice("Mes actual", currentMonthTotals.partial), periodNotice("Mes anterior", lastMonthTotals.partial), periodNotice("Programado", scheduledMonthTotals.partial)].filter(Boolean).map((notice) => <p role="status" className="text-sm text-muted-foreground" key={notice}>{notice}</p>)}
+          {[periodNotice("Mes actual", "current", currentMonthTotals.partial), periodNotice("Mes anterior", "previous", lastMonthTotals.partial), periodNotice("Programado", "scheduled", scheduledMonthTotals.partial)]}
           <KPICards
             data={kpiData}
             cumulativeBalance={cumulativeBalance}
@@ -465,7 +471,7 @@ export default async function DashboardPage() {
             <RecentTransactions transactions={formattedTransactions} />
             <TopTransactions initialTransactions={formattedTopTransactions} initialLoadError={topTransactionsResult.failed} initialScope="month" referenceDate={financialSnapshot.referenceDate} />
             {undatedCurrencies.length > 0 && <p role="status" className="text-sm text-muted-foreground">El balance anual puede ser parcial en {undatedCurrencies.join(", ")}: hay movimientos sin fecha que no se pueden asignar a un año.</p>}
-            {periodNotice("Año", yearlyTotals.partial) && <p role="status" className="text-sm text-muted-foreground">{periodNotice("Año", yearlyTotals.partial)}</p>}
+            {periodNotice("Año", "year", yearlyTotals.partial)}
             <BalanceSummary data={balanceData} />
           </section>
 

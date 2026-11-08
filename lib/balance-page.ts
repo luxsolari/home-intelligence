@@ -2,9 +2,11 @@ import { getDataScope } from "@/features/settings/actions"
 import type { AnnualBalance, MonthlyBalance } from "@/features/balances/types"
 import type { GlobalTotals } from "@/lib/money-utils"
 import { createClient } from "@/lib/supabase/server"
+import { parsePeriodDiagnostics, type PeriodDiagnostics } from "@/features/dashboard/period-diagnostics"
 import type { Account, Category } from "@/lib/types"
 import { deriveDashboardInvestment, type DashboardInvestmentInput } from "@/features/investments/dashboard-snapshot"
 import { parseDateOnly } from "@/lib/date-utils"
+import { parseDiagnostics, shouldFetchDiagnostics, type Diagnostics } from "@/features/dashboard/partial-diagnostics"
 
 type Currency = "ars" | "usd_oficial" | "usd_crypto"
 type Money = Record<Currency, number>
@@ -185,7 +187,30 @@ export async function getBalancePageSnapshot(requestedYear: number | null, reque
     const flags = yearMap.get(Number(row.year))?.categoryPartial?.[row.category_id]
     if (flags) flags[row.currency] = row.partial === true
   }
+  // The diagnostics RPC is a separate snapshot; never present it as proof of
+  // the earlier totals. Keep the very same cookie-derived scope and client.
+  let diagnostics: Diagnostics = { status: "unavailable" }
+  const previousClosingPartial = referenceParts.month === 1 ? carryInPartial.ars
+    : monthlyClosings[`${referenceParts.year}-${String(referenceParts.month - 1).padStart(2, "0")}`]?.partial.ars === true
+  if (shouldFetchDiagnostics(includeInvestment && requestedYear === null && requestedMonth === null,
+    Object.values(balancePartial), previousClosingPartial)) {
+    try {
+      const result = await supabase.rpc("partial_balance_diagnostics", { p_year: referenceParts.year, p_month: referenceParts.month, p_mine: scope === "mine" })
+      if (!result.error) diagnostics = parseDiagnostics(result.data)
+    } catch {
+      // A restricted or unavailable diagnostic must not hide the dashboard.
+    }
+  }
+  let periodDiagnostics: PeriodDiagnostics = { status: "unavailable" }
+  if (includeInvestment && requestedYear === null && requestedMonth === null && Object.values(periods).some(period => Object.values(period.partial).some(Boolean))) {
+    try {
+      const result = await supabase.rpc("partial_period_diagnostics", { p_year: referenceParts.year, p_month: referenceParts.month, p_mine: scope === "mine" })
+      if (!result.error) periodDiagnostics = parsePeriodDiagnostics(result.data)
+    } catch { /* Detail is optional; retain the original partial flags. */ }
+  }
   return {
+    periodDiagnostics,
+    diagnostics,
     referenceDate: snapshot.reference_date,
     periods, balance, balancePartial, carryIn, carryInPartial, monthlyClosings, firstTransactionDate: snapshot.first_transaction_date,
     undatedIncomeExpense: snapshot.undated_income_expense,

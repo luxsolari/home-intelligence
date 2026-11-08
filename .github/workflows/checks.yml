@@ -40,6 +40,8 @@ jobs:
           python3 scripts/test_undated_cursor_focused.py
           python3 scripts/test_dashboard_investment_partial_focused.py
           python3 scripts/test_dashboard_reference_opening_focused.py
+          python3 scripts/test_partial_balance_diagnostics_unique.py
+          python3 -m scripts.test_partial_period_diagnostics_unique
   investment-reconciliation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -87,6 +89,7 @@ jobs:
       - run: node scripts/check-deployment-policy.mjs
       - run: python3 -m unittest discover -s scripts -p test_review_security_events.py
       - run: python3 scripts/test_checks_workflow.py
+      - run: python3 scripts/test_partial_diagnostics_ci_unique.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm typecheck
       - run: pnpm test
