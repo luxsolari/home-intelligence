@@ -43,6 +43,8 @@ export async function getTransactions(params?: {
       .from("transactions")
       .select(`
         *,
+        investment_transfer_provenance(transaction_id),
+        transaction_fx_projection(ars, usd_oficial, usd_crypto),
         category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
         account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
         destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),

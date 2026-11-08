@@ -53,6 +53,27 @@ AS $$
   ]
 $$;
 
+-- Include metadata already installed at provisioning time. Build the concrete
+-- list once so older installations can still be retrofitted by later migrations.
+-- Metadata must follow its parent for FK-safe restore and reverse delete.
+DO $metadata$
+DECLARE
+  definition text;
+BEGIN
+  SELECT pg_get_functiondef('demo.managed_tables()'::regprocedure) INTO definition;
+  IF to_regclass('public.account_reference_fx') IS NOT NULL THEN
+    definition := replace(definition, '''accounts'',', '''accounts'', ''account_reference_fx'',');
+  END IF;
+  IF to_regclass('public.investment_transfer_provenance') IS NOT NULL THEN
+    definition := replace(definition, '''transactions'',', '''transactions'', ''investment_transfer_provenance'',');
+  END IF;
+  IF to_regclass('public.generated_transfer_fx') IS NOT NULL THEN
+    definition := replace(definition, '''investment_transfer_provenance'',', '''investment_transfer_provenance'', ''generated_transfer_fx'',');
+  END IF;
+  EXECUTE definition;
+END;
+$metadata$;
+
 CREATE OR REPLACE FUNCTION demo.capture_baseline()
 RETURNS void
 LANGUAGE plpgsql

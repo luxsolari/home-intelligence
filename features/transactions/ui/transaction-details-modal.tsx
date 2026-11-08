@@ -8,6 +8,7 @@ import { cn, getTransactionTypeBadgeStyle, getUserBadgeStyle, ACCOUNT_TYPE_BADGE
 import { formatDateTimeInTZ, normalizeDateOnly, parseFlexibleDateTime } from "@/lib/date-utils"
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
 import type { Transaction } from "@/lib/types"
+import { transactionFxDisplay } from "@/features/transactions/transaction-fx-display"
 
 type TransactionWithCategory = Omit<Transaction, "transaction_date"> & {
   transaction_date: string | null
@@ -43,8 +44,10 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
     !Number.isNaN(createdAtDate.getTime()) &&
     createdAtDate.getTime() < transactionLocalDate.getTime() - 24 * 60 * 60 * 1000
 
-  const formatCurrency = (value: number, currency: "ARS" | "USD" = "ARS") => {
-    if (!value || value === 0) return "-"
+  const displayAmounts = transactionFxDisplay(transaction)
+  const formatCurrency = (value: number | null, currency: "ARS" | "USD" = "ARS") => {
+    if (value === null) return "Sin valuación"
+    if (value === 0) return "-"
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
       currency: currency,
@@ -134,9 +137,12 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
 
           {/* Amounts */}
           <div className="border-t pt-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Montos</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Montos de referencia</p>
+            {(transaction.is_account_opening_balance || transaction.investment_transfer_provenance) && (
+              <p className="text-xs text-muted-foreground mb-3">Equivalentes informativos; no modifican los movimientos de efectivo registrados.</p>
+            )}
             <div className="space-y-2">
-              {transaction.amount_ars !== 0 && (
+              {displayAmounts.ars !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">Pesos Argentinos (ARS)</span>
                   <span
@@ -146,11 +152,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                       transaction.transaction_type === "expense" && "text-expense",
                     )}
                   >
-                    {formatCurrency(transaction.amount_ars, "ARS")}
+                    {formatCurrency(displayAmounts.ars, "ARS")}
                   </span>
                 </div>
               )}
-              {transaction.amount_usd_oficial !== 0 && (
+              {displayAmounts.usd_oficial !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">USD Oficial</span>
                   <span
@@ -160,11 +166,11 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                       transaction.transaction_type === "expense" && "text-expense",
                     )}
                   >
-                    {formatCurrency(transaction.amount_usd_oficial, "USD")}
+                    {formatCurrency(displayAmounts.usd_oficial, "USD")}
                   </span>
                 </div>
               )}
-              {transaction.amount_usd_crypto !== 0 && (
+              {displayAmounts.usd_crypto !== 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-sm">USD Crypto</span>
                   <span
@@ -174,7 +180,7 @@ export function TransactionDetailsModal({ transaction, open, onOpenChange, large
                       transaction.transaction_type === "expense" && "text-expense",
                     )}
                   >
-                    {formatCurrency(transaction.amount_usd_crypto, "USD")}
+                    {formatCurrency(displayAmounts.usd_crypto, "USD")}
                   </span>
                 </div>
               )}

@@ -45,6 +45,18 @@ describe("page balance aggregation", () => {
     expect(result.years[2].balanceUsedPercent).toBe(45)
   })
 
+  it("maps optional period completeness by currency without changing totals", async () => {
+    const data = response()
+    const periods = data.periods.map((row) => ({ ...row, partial: row.name === "current" && row.currency === "usd_oficial" }))
+    mocks.rpc.mockResolvedValue({ data: { ...data, periods }, error: null })
+    const result = await getBalancePageSnapshot(2026, 9)
+    expect(result.periods.current.partial).toEqual({ ars: false, usd_oficial: true, usd_crypto: false })
+    expect(result.periods.previous.partial.usd_oficial).toBe(false)
+    expect(result.periods.current.balance.usd_oficial).toBe(60)
+    mocks.rpc.mockResolvedValue({ data, error: null })
+    expect((await getBalancePageSnapshot(2026, 9)).periods.current.partial.usd_oficial).toBe(false)
+  })
+
   it("uses the database reference date for an unspecified dashboard period", async () => {
     mocks.rpc.mockResolvedValue({ data: { ...response(), reference_date: "2026-09-30" }, error: null })
     const result = await getBalancePageSnapshot(null, null)
