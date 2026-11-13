@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.42.0";
+export const APP_VERSION = "0.42.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.42.1",
+    date: "2026-11-13",
+    title: "Balances más legibles al desplazarte",
+    changes: [
+      { type: "fixed", title: "Primera columna de Balances", description: "Cuando te desplazás hacia los costados, los importes ya no se superponen con los títulos ni con las etiquetas de los totales." },
+    ],
+  },
   {
     version: "0.42.0",
     date: "2026-11-08",

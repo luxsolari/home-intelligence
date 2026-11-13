@@ -135,7 +135,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="sticky left-0 z-10 bg-muted/50 px-6 py-4 text-left font-display text-base font-semibold">
+                <th className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-6 py-4 text-left font-display text-base font-semibold">
                   Balance Anual
                 </th>
                 {sortedYears.map((yearData) => (
@@ -173,7 +173,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 </tr>
               ))}
               <tr className="border-b-2 border-border bg-muted/40 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/40 px-6 py-3">TOTAL GASTOS</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-6 py-3">TOTAL GASTOS</td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
@@ -207,7 +207,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 </tr>
               ))}
               <tr className="border-b-2 border-border bg-muted/40 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/40 px-6 py-3">TOTAL INGRESOS</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-6 py-3">TOTAL INGRESOS</td>
                 {sortedYears.map((yearData) => (
                   <td
                     key={yearData.year}
@@ -241,7 +241,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 </tr>
               ))}
               <tr className="border-b-2 border-border bg-muted/30 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/30 px-6 py-3">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_30%,var(--card))] px-6 py-3">
                   TOTAL TRANSFERENCIAS
                 </td>
                 {sortedYears.map((yearData) => (
@@ -254,7 +254,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 ))}
               </tr>
               <tr className="border-b border-border bg-muted/15">
-                <td className="sticky left-0 z-10 bg-muted/15 px-6 py-3 font-medium">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_15%,var(--card))] px-6 py-3 font-medium">
                   AJUSTES DE SALDO Y PERÍMETRO
                 </td>
                 {sortedYears.map((yearData) => (
@@ -272,7 +272,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
                 <td colSpan={sortedYears.length + 1} className="h-4" />
               </tr>
               <tr className="border-y-2 border-border bg-muted/50 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/50 px-6 py-4 font-display text-base">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-6 py-4 font-display text-base">
                   BALANCE ANUAL
                 </td>
                 {sortedYears.map((yearData) => {
@@ -294,7 +294,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
 
               {/* Balance Used Percentage */}
               <tr className="border-b border-border bg-muted/30">
-                <td className="sticky left-0 z-10 bg-muted/30 px-6 py-3 font-medium">% Balance Utilizado</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_30%,var(--card))] px-6 py-3 font-medium">% Balance Utilizado</td>
                 {sortedYears.map((yearData) => {
                   const percent = yearData.balanceUsedPercent
                   return (
@@ -313,7 +313,7 @@ export function AnnualBalanceTable({ years, categories }: AnnualBalanceTableProp
 
               {/* Balance Remaining Percentage */}
               <tr className="border-b border-border bg-muted/30">
-                <td className="sticky left-0 z-10 bg-muted/30 px-6 py-3 font-medium">% Balance Restante</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_30%,var(--card))] px-6 py-3 font-medium">% Balance Restante</td>
                 {sortedYears.map((yearData) => {
                   const percent = 100 - yearData.balanceUsedPercent
                   return (
@@ -409,7 +409,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="sticky left-0 z-10 bg-muted/50 px-4 py-3 text-left font-display font-semibold">
+                <th className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-4 py-3 text-left font-display font-semibold">
                   Año {year}
                 </th>
                 {months.map((month) => {
@@ -427,7 +427,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
             <tbody>
               {/* Monthly balance row */}
               <tr className="border-b-4 border-border bg-muted/50 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/50 px-4 py-3 font-display uppercase">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-4 py-3 font-display uppercase">
                   Balance del Mes
                 </td>
                 {months.map((month) => {
@@ -471,7 +471,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
 
               {/* SALDO ARRASTRADO */}
               <tr className="border-b border-border/40 bg-muted/20 text-sm">
-                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2 font-display text-xs uppercase tracking-wide text-muted-foreground">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_20%,var(--card))] px-4 py-2 font-display text-xs uppercase tracking-wide text-muted-foreground">
                   Saldo arrastrado
                 </td>
                 {months.map((month) => (
@@ -513,7 +513,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                 )
               })}
               <tr className="border-b-2 border-border bg-muted/40 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/40 px-4 py-2">TOTAL GASTOS</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-4 py-2">TOTAL GASTOS</td>
                 {months.map((month) => {
                   const total = month.totals.expenses[currency]
                   return (
@@ -559,7 +559,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                 )
               })}
               <tr className="border-b-2 border-border bg-muted/40 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/40 px-4 py-2">TOTAL INGRESOS</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-4 py-2">TOTAL INGRESOS</td>
                 {months.map((month) => {
                   const total = month.totals.income[currency]
                   return (
@@ -605,7 +605,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                 )
               })}
               <tr className="border-b-2 border-border bg-muted/40 font-bold">
-                <td className="sticky left-0 z-10 bg-muted/40 px-4 py-2">TOTAL TRANSFERENCIAS</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-4 py-2">TOTAL TRANSFERENCIAS</td>
                 {months.map((month) => {
                   const total = month.totals.transfers[currency]
                   return (
@@ -622,7 +622,7 @@ export function MonthlyBalanceTable({ months, categories, year, monthlyClosings 
                 </td>
               </tr>
               <tr className="border-b border-border bg-muted/20 font-medium">
-                <td className="sticky left-0 z-10 bg-muted/20 px-4 py-2">AJUSTES DE SALDO Y PERÍMETRO</td>
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_20%,var(--card))] px-4 py-2">AJUSTES DE SALDO Y PERÍMETRO</td>
                 {months.map((month) => {
                   const total = month.totals.deductingTransfers[currency]
                   return (
@@ -736,7 +736,7 @@ export function AccountMonthlyBreakdown({ year, accounts, monthlyNets }: Account
           {activeAccounts.length > 1 && (
             <tfoot>
               <tr className="border-t bg-muted/20 font-medium">
-                <td className="sticky left-0 z-10 bg-muted/20 px-3 py-2 text-muted-foreground backdrop-blur-sm text-xs">
+                <td className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_20%,var(--card))] px-3 py-2 text-muted-foreground text-xs">
                   Total ARS
                 </td>
                 {months.map((monthKey) => {
