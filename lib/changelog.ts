@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.42.1";
+export const APP_VERSION = "0.42.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.42.2",
+    date: "2026-11-13",
+    title: "Descripciones de transacciones más legibles",
+    changes: [
+      { type: "fixed", title: "Descripciones y etiquetas", description: "Si falta espacio, el texto y las etiquetas como Auto-generada pasan al renglón siguiente dentro de la descripción, sin tapar la categoría." },
+    ],
+  },
   {
     version: "0.42.1",
     date: "2026-11-13",
