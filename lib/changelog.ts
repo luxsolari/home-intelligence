@@ -12,15 +12,23 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.42.3";
+export const APP_VERSION = "0.42.4";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "0.42.4",
+    date: "2026-11-13",
+    title: "Bautismo de Parches",
+    changes: [
+      { type: "fixed", title: "Nombres de los parches", description: "Las últimas tres correcciones de diseño ya tienen nombre propio: Columna Firme, Entre Renglones y A la Medida." },
+    ],
+  },
+  {
     version: "0.42.3",
     date: "2026-11-13",
-    title: "Cotizaciones y suscripciones en espacios chicos",
+    title: "A la Medida",
     changes: [
       { type: "fixed", title: "Dólar en Vivo", description: "Las cotizaciones se ajustan al ancho de la tarjeta. Si hay espacio, también se muestran las variaciones y el gráfico." },
       { type: "fixed", title: "Tarjetas de suscripciones", description: "Las etiquetas largas pasan al renglón siguiente dentro de la tarjeta." },
@@ -29,7 +37,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.42.2",
     date: "2026-11-13",
-    title: "Descripciones de transacciones más legibles",
+    title: "Entre Renglones",
     changes: [
       { type: "fixed", title: "Descripciones y etiquetas", description: "Si falta espacio, el texto y las etiquetas como Auto-generada pasan al renglón siguiente dentro de la descripción, sin tapar la categoría." },
     ],
@@ -37,7 +45,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.42.1",
     date: "2026-11-13",
-    title: "Balances más legibles al desplazarte",
+    title: "Columna Firme",
     changes: [
       { type: "fixed", title: "Primera columna de Balances", description: "Cuando te desplazás hacia los costados, los importes ya no se superponen con los títulos ni con las etiquetas de los totales." },
     ],
