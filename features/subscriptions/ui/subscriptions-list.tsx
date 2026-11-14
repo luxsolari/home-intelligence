@@ -173,7 +173,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
               <div className="flex items-start justify-between">
                 <div className="flex-1 min-w-0">
                   <h4 className="privacy-sensitive font-semibold truncate">{subscription.service_name}</h4>
-                  <div className="mt-1 flex flex-wrap gap-1">
+                  <div className="mt-1 flex flex-wrap gap-1 [&>[data-slot=badge]]:max-w-full [&>[data-slot=badge]]:wrap-anywhere">
                     <Badge className={cn("text-[10px]", getSubscriptionStatusStyle(subscription.status))}>
                       {STATUS_LABELS[subscription.status] ?? subscription.status}
                     </Badge>
@@ -190,7 +190,7 @@ export function SubscriptionsList({ subscriptions, categories, isAdmin = false, 
                     {subscription.creator && (
                       <Badge
                         variant="outline"
-                        className="privacy-sensitive h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
+                        className="privacy-sensitive min-h-5 text-[10px] font-medium bg-[var(--user-badge-bg-light)] border-[var(--user-badge-border-light)] text-[var(--user-badge-text-light)] dark:bg-[var(--user-badge-bg-dark)] dark:border-[var(--user-badge-border-dark)] dark:text-[var(--user-badge-text-dark)]"
                         style={getUserBadgeStyle(subscription.creator.avatar_color) as CSSProperties}
                       >
                         {subscription.creator.full_name}

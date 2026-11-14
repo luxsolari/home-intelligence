@@ -14,7 +14,7 @@ class ReferenceDates(unittest.TestCase):
         cls.db = fixture.InvestmentReconciliationTests
         cls.addClassCleanup(cls.db.doClassCleanups)
         cls.db.setUpClass()
-        cls.db.sql("UPDATE public.settings SET value='UTC' WHERE key='user_timezone';")
+        cls.db.sql("ALTER DATABASE postgres SET timezone TO 'UTC'; UPDATE public.settings SET value='UTC' WHERE key='user_timezone';")
         cls.today = cls.db.sql("SELECT current_date;").stdout.strip()
         cls.db.sql(f"""
           INSERT INTO public.accounts(id,name,type,currency,initial_balance,initial_balance_date,impacts_balance,created_by) VALUES

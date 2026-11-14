@@ -10,7 +10,7 @@ class ReferenceOpening(unittest.TestCase):
         cls.db = fixture.InvestmentReconciliationTests
         cls.addClassCleanup(cls.db.doClassCleanups)
         cls.db.setUpClass()
-        cls.db.sql("UPDATE public.settings SET value='UTC' WHERE key='user_timezone';")
+        cls.db.sql("ALTER DATABASE postgres SET timezone TO 'UTC'; UPDATE public.settings SET value='UTC' WHERE key='user_timezone';")
 
     def test_opening_is_not_a_monthly_or_annual_report_adjustment(self):
         result = self.db.sql(f"""

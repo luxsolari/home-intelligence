@@ -81,6 +81,8 @@ class InvestmentReconciliationTests(unittest.TestCase):
         migrations = sorted((ROOT / "supabase/migrations").glob("*.sql"))
         for migration in migrations:
             cls.sql(migration.read_text(encoding="utf-8"))
+        # Keep implicit dates in the disposable database aligned with its household.
+        cls.sql("ALTER DATABASE postgres SET timezone TO 'America/Argentina/Buenos_Aires';")
         print(f"Replayed {len(migrations)} application migrations in an isolated PostgreSQL 17 container.", flush=True)
         for actor, role in [(ACTOR, "member"), (MEMBER, "member"), (VIEWER, "viewer")]:
             metadata = json_sql({"hi_provisioned": True, "initial_role": role})
