@@ -20,14 +20,14 @@ class InvestmentReadSnapshotTests(unittest.TestCase):
           INSERT INTO public.accounts(id,name,type,currency,created_by) VALUES
             ('{cls.account}','Actor','investment','ARS','{fixture.ACTOR}'),
             ('{cls.other}','Member','investment','ARS','{fixture.MEMBER}');
-          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,created_by)
-          VALUES ('{cls.asset}','{cls.account}','crypto','Coin','SYM','read-coin',2,9,'{fixture.ACTOR}');
-          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,principal_cost_basis_usd,status,created_by)
-          SELECT '{cls.account}','{cls.asset}','sell_high',1,8,5,'2028-01-01',4,'settled','{fixture.ACTOR}' FROM generate_series(1,1001);
-          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,principal_cost_basis_usd,created_by)
-          VALUES ('{cls.account}','{cls.asset}','sell_high',1,8,5,'2028-01-01',4,'{fixture.ACTOR}');
-          INSERT INTO public.assets(account_id,type,name,status,cost_basis_ars,cost_basis_usd,created_by)
-          SELECT '{cls.account}','hard_asset','closed-'||n,'closed',0,0,'{fixture.ACTOR}' FROM generate_series(1,1001) n;
+          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,opened_at,created_by)
+          VALUES ('{cls.asset}','{cls.account}','crypto','Coin','SYM','read-coin',2,9,public.investment_event_today(),'{fixture.ACTOR}');
+          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,principal_cost_basis_usd,status,created_by)
+          SELECT '{cls.account}','{cls.asset}','sell_high',1,8,5,public.investment_event_today(),'2028-01-01',4,'settled','{fixture.ACTOR}' FROM generate_series(1,1001);
+          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,principal_cost_basis_usd,created_by)
+          VALUES ('{cls.account}','{cls.asset}','sell_high',1,8,5,public.investment_event_today(),'2028-01-01',4,'{fixture.ACTOR}');
+          INSERT INTO public.assets(account_id,type,name,status,cost_basis_ars,cost_basis_usd,opened_at,created_by)
+          SELECT '{cls.account}','hard_asset','closed-'||n,'closed',0,0,public.investment_event_today(),'{fixture.ACTOR}' FROM generate_series(1,1001) n;
           INSERT INTO public.investment_movements(account_id,type,amount_ars,created_by)
           VALUES ('{cls.other}','opening',2000,'{fixture.MEMBER}');
           INSERT INTO public.transactions(category_id,transaction_type,transaction_date,month,year,account_id,destination_account_id,amount_ars,created_by)

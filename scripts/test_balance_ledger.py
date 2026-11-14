@@ -310,14 +310,14 @@ process.stdout.write(JSON.stringify(result));"""
         self.db.sql(f"""
           INSERT INTO public.accounts(id,name,type,currency,initial_balance_date,created_by)
           VALUES ('{investment}','Investment test','investment','ARS','2026-01-01','{fixture.ACTOR}');
-          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,created_by)
-          VALUES ('{asset}','{investment}','crypto','Coin','SYM','coin-test',2,9,'{fixture.ACTOR}');
+          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,opened_at,created_by)
+          VALUES ('{asset}','{investment}','crypto','Coin','SYM','coin-test',2,9,public.investment_event_today(),'{fixture.ACTOR}');
           INSERT INTO public.investment_movements(account_id,type,amount_ars,amount_usd,created_by)
           VALUES ('{investment}','opening',50,0,'{fixture.ACTOR}');
           INSERT INTO public.investment_movements(account_id,type,asset_id,amount_ars,amount_usd,created_by)
           VALUES ('{investment}','expense','{asset}',-90,0,'{fixture.ACTOR}');
-          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,principal_cost_basis_usd,created_by)
-          VALUES ('{investment}','{asset}','sell_high',2,8,5,'2028-01-01',9,'{fixture.ACTOR}');
+          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,principal_cost_basis_usd,created_by)
+          VALUES ('{investment}','{asset}','sell_high',2,8,5,public.investment_event_today(),'2028-01-01',9,'{fixture.ACTOR}');
           INSERT INTO public.crypto_prices(coin_id,symbol,name,price_usd,price_ars,created_at)
           VALUES ('coin-test','SYM','Coin',10,10000,'2026-01-01'),('other-coin','SYM','Other',999,999000,'2026-01-02');
           INSERT INTO public.crypto_prices(coin_id,symbol,name,price_usd,price_ars,created_at)

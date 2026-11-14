@@ -120,8 +120,8 @@ class InvestmentReconciliationTests(unittest.TestCase):
         for account, asset, quantity, coin in [(ACCOUNT, SOURCE, 100, "bitcoin"), (DESTINATION, TARGET, 50, "ethereum")]:
             self.sql(f"""
               INSERT INTO public.accounts(id,name,type,currency,created_by) VALUES ('{account}','Test cartera','investment','USD','{ACTOR}');
-              INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,created_by,updated_by)
-              VALUES ('{asset}','{account}','crypto','{coin}','{coin.upper()}','{coin}',{quantity},{quantity * 10},'{ACTOR}','{ACTOR}');
+              INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,opened_at,created_by,updated_by)
+              VALUES ('{asset}','{account}','crypto','{coin}','{coin.upper()}','{coin}',{quantity},{quantity * 10},public.investment_event_today(),'{ACTOR}','{ACTOR}');
               INSERT INTO public.investment_movements(account_id,type,asset_id,amount_usd,quantity_delta,created_by)
               VALUES ('{account}','opening',null,2000,null,'{ACTOR}'),('{account}','buy','{asset}',-{quantity * 10},{quantity},'{ACTOR}');
             """)
