@@ -20,8 +20,8 @@ class LegacyFutureRead(unittest.TestCase):
         cases = [
           ("opening", "assets", "guard_investment_future_asset", f"INSERT INTO public.assets(account_id,type,name,opened_at,created_by) VALUES ('{base.ACCOUNT}','hard_asset','Future','2099-01-01','{base.ACTOR}')", True),
           ("subscription", "dual_investments", "guard_investment_future_dual", f"INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,created_by) VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,'2099-01-01','2099-02-01','{base.ACTOR}')", True),
-          ("settlement", "dual_investments", "guard_investment_future_dual", f"INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,status,settled_at,created_by) VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,public.investment_event_today(),'2099-01-01','settled','2099-01-01','{base.ACTOR}')", True),
-          ("maturity", "dual_investments", "guard_investment_future_dual", f"INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,created_by) VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,public.investment_event_today(),'2099-01-01','{base.ACTOR}')", False),
+          ("settlement", "dual_investments", "guard_investment_future_dual", f"INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,status,settled_at,created_by) VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,'2099-01-01','settled','2099-01-01','{base.ACTOR}')", True),
+          ("maturity", "dual_investments", "guard_investment_future_dual", f"INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,created_by) VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,'2099-01-01','{base.ACTOR}')", False),
           ("transfer", "transactions", None, f"INSERT INTO public.transactions(category_id,transaction_type,transaction_date,month,year,account_id,destination_account_id,amount_usd_oficial,created_by) VALUES ('00000000-0000-0000-0000-000000000010','transfer','2099-01-01',1,2099,'{base.ACCOUNT}','{base.DESTINATION}',1,'{base.ACTOR}')", False),
         ]
         for name, table, trigger, statement, expected in cases:
@@ -49,8 +49,8 @@ class LegacyFutureRead(unittest.TestCase):
         result = self.sql(f"""
           BEGIN;
           ALTER TABLE public.dual_investments DISABLE TRIGGER guard_investment_future_dual;
-          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,subscribed_at,settlement_date,status,settled_at,settled_asset_id,created_by)
-          VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,public.investment_event_today(),'2099-01-01','settled','2099-01-01','{base.TARGET}','{base.ACTOR}');
+          INSERT INTO public.dual_investments(account_id,source_asset_id,direction,principal_quantity,strike_price,apy,settlement_date,status,settled_at,settled_asset_id,created_by)
+          VALUES ('{base.ACCOUNT}','{base.SOURCE}','sell_high',1,10,1,'2099-01-01','settled','2099-01-01','{base.TARGET}','{base.ACTOR}');
           SET CONSTRAINTS ALL IMMEDIATE;
           ALTER TABLE public.dual_investments ENABLE TRIGGER guard_investment_future_dual;
           {base.identity()}

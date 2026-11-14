@@ -81,6 +81,8 @@ class InvestmentReconciliationTests(unittest.TestCase):
         migrations = sorted((ROOT / "supabase/migrations").glob("*.sql"))
         for migration in migrations:
             cls.sql(migration.read_text(encoding="utf-8"))
+        # Keep implicit dates in the disposable database aligned with its household.
+        cls.sql("ALTER DATABASE postgres SET timezone TO 'America/Argentina/Buenos_Aires';")
         print(f"Replayed {len(migrations)} application migrations in an isolated PostgreSQL 17 container.", flush=True)
         for actor, role in [(ACTOR, "member"), (MEMBER, "member"), (VIEWER, "viewer")]:
             metadata = json_sql({"hi_provisioned": True, "initial_role": role})
@@ -120,8 +122,8 @@ class InvestmentReconciliationTests(unittest.TestCase):
         for account, asset, quantity, coin in [(ACCOUNT, SOURCE, 100, "bitcoin"), (DESTINATION, TARGET, 50, "ethereum")]:
             self.sql(f"""
               INSERT INTO public.accounts(id,name,type,currency,created_by) VALUES ('{account}','Test cartera','investment','USD','{ACTOR}');
-              INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,opened_at,created_by,updated_by)
-              VALUES ('{asset}','{account}','crypto','{coin}','{coin.upper()}','{coin}',{quantity},{quantity * 10},public.investment_event_today(),'{ACTOR}','{ACTOR}');
+              INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,created_by,updated_by)
+              VALUES ('{asset}','{account}','crypto','{coin}','{coin.upper()}','{coin}',{quantity},{quantity * 10},'{ACTOR}','{ACTOR}');
               INSERT INTO public.investment_movements(account_id,type,asset_id,amount_usd,quantity_delta,created_by)
               VALUES ('{account}','opening',null,2000,null,'{ACTOR}'),('{account}','buy','{asset}',-{quantity * 10},{quantity},'{ACTOR}');
             """)

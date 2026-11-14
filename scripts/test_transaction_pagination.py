@@ -53,8 +53,8 @@ class TransactionPaginationTests(unittest.TestCase):
           VALUES ('20000000-0000-4000-8000-000000000010','Cursor account','bank','ARS','2026-01-01','{fixture.ACTOR}');
           INSERT INTO public.accounts(id,name,type,currency,initial_balance_date,created_by)
           VALUES ('20000000-0000-4000-8000-000000000020','Investment account','investment','ARS','2026-01-01','{fixture.ACTOR}');
-          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,opened_at,created_by)
-          VALUES ('30000000-0000-4000-8000-000000000020','20000000-0000-4000-8000-000000000020','crypto','Coin','SYM','coin-test',2,9,public.investment_event_today(),'{fixture.ACTOR}');
+          INSERT INTO public.assets(id,account_id,type,name,ticker,coin_id,quantity,cost_basis_usd,created_by)
+          VALUES ('30000000-0000-4000-8000-000000000020','20000000-0000-4000-8000-000000000020','crypto','Coin','SYM','coin-test',2,9,'{fixture.ACTOR}');
           INSERT INTO public.investment_movements(account_id,type,amount_ars,created_by)
           VALUES ('20000000-0000-4000-8000-000000000020','opening',25,'{fixture.ACTOR}');
           INSERT INTO public.crypto_prices(coin_id,symbol,name,price_usd,price_ars)
