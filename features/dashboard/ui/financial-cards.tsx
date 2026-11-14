@@ -572,20 +572,20 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
           )}
         </div>
 
-        <CardContent className="p-0">
+        <CardContent className="@container p-0">
           <div className="space-y-3">
             {/* Header row */}
-            <div className="grid grid-cols-4 gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid-cols-[84px_1fr_1fr_72px_72px_152px_72px]">
+            <div className="grid grid-cols-4 gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground @min-[42rem]:grid-cols-[84px_1fr_1fr_72px_72px_152px_72px]">
               <span>Tipo</span>
               <span className="text-right">Compra</span>
               <span className="text-right">Venta</span>
-              <span className="hidden md:flex md:justify-end">
+              <span className="hidden @min-[42rem]:flex @min-[42rem]:justify-end">
                 <span className="w-[72px] text-center">24h</span>
               </span>
-              <span className="hidden md:flex md:justify-end">
+              <span className="hidden @min-[42rem]:flex @min-[42rem]:justify-end">
                 <span className="w-[72px] text-center">7d</span>
               </span>
-              <span className="hidden md:block">
+              <span className="hidden @min-[42rem]:block">
                 <div className="flex justify-end gap-2">
                   <span className="w-[72px] text-center">30d</span>
                   <span className="w-[72px]" aria-hidden="true" />
@@ -596,7 +596,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
 
             {/* Rates */}
             {rates.map((rate) => (
-              <div key={rate.type} className="grid grid-cols-4 items-center gap-2 text-sm md:grid-cols-[84px_1fr_1fr_72px_72px_152px_72px]">
+              <div key={rate.type} className="grid grid-cols-4 items-center gap-2 text-sm @min-[42rem]:grid-cols-[84px_1fr_1fr_72px_72px_152px_72px]">
                 <div className="flex items-center gap-2">
                   <Badge className={cn("text-xs font-normal", getCategoryBadgeStyle())}>
                     {rate.label}
@@ -605,7 +605,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
                 <span className="privacy-sensitive text-right font-mono text-income">${formatRate(rate.buy)}</span>
                 <span className="privacy-sensitive text-right font-mono text-expense">${formatRate(rate.sell)}</span>
 
-                <div className="hidden md:flex md:justify-end">
+                <div className="hidden @min-[42rem]:flex @min-[42rem]:justify-end">
                   {sparklineByType[rate.type] && sparklineByType[rate.type].length > 0 ? (
                     (() => {
                       const dayChange = format24h(sparklineByType[rate.type])
@@ -621,7 +621,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
                   )}
                 </div>
 
-                <div className="hidden md:flex md:justify-end">
+                <div className="hidden @min-[42rem]:flex @min-[42rem]:justify-end">
                   {sparklineByType[rate.type] && sparklineByType[rate.type].length > 0 ? (
                     (() => {
                       const range7d = formatRange(sparklineByType[rate.type].slice(-7))
@@ -639,7 +639,7 @@ export function ExchangeRatesPanel({ rates, lastUpdated, sparklineByType = {}, o
                   )}
                 </div>
 
-                <div className="hidden md:flex md:justify-end">
+                <div className="hidden @min-[42rem]:flex @min-[42rem]:justify-end">
                   {sparklineByType[rate.type] && sparklineByType[rate.type].length > 0 ? (
                     <div className="flex items-center justify-end gap-2">
                       {(() => {

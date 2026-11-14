@@ -40,6 +40,7 @@ class DashboardInvestmentPartial(unittest.TestCase):
         sink = '21000000-0000-4000-8000-000000000095'
         result = self.db.sql(f"""
           BEGIN;
+          SET LOCAL TIME ZONE 'UTC';
           UPDATE public.settings SET value='UTC' WHERE key='user_timezone';
           INSERT INTO public.accounts(id,name,type,currency,created_by) VALUES
             ('{wallet}','Actor','investment','ARS','{fixture.ACTOR}'),
