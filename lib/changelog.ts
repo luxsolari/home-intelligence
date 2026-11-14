@@ -12,11 +12,20 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.42.2";
+export const APP_VERSION = "0.42.3";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.42.3",
+    date: "2026-11-13",
+    title: "Cotizaciones y suscripciones en espacios chicos",
+    changes: [
+      { type: "fixed", title: "Dólar en Vivo", description: "Las cotizaciones se ajustan al ancho de la tarjeta. Si hay espacio, también se muestran las variaciones y el gráfico." },
+      { type: "fixed", title: "Tarjetas de suscripciones", description: "Las etiquetas largas pasan al renglón siguiente dentro de la tarjeta." },
+    ],
+  },
   {
     version: "0.42.2",
     date: "2026-11-13",
