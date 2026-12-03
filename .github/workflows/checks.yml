@@ -65,6 +65,7 @@ jobs:
           python3 scripts/test_household_timezone_consistency.py
           python3 scripts/test_transaction_delete_rls_focused.py
           python3 scripts/test_release_cutover_focused.py
+          python3 scripts/test_household_audit.py
           python3 scripts/test_investment_valuation_history_focused.py
           python3 scripts/test_investment_valuation_history_postgrest_focused.py
   verify:
