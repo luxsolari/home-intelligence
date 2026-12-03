@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.43.0";
+export const APP_VERSION = "0.43.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.43.1",
+    date: "2026-12-02",
+    title: "Parche a Tiempo",
+    changes: [
+      { type: "fixed", title: "Actualización de seguridad", description: "Actualizamos componentes internos para corregir problemas de seguridad." },
+    ],
+  },
   {
     version: "0.43.0",
     date: "2026-12-02",
