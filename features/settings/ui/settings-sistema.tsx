@@ -644,7 +644,7 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                       <strong>{stats.accounts} cuentas</strong>,{" "}
                       <strong>{stats.transactions} transacciones</strong>,{" "}
                       <strong>{stats.exchange_rates} cotizaciones</strong> y{" "}
-                      <strong>{stats.subscriptions} suscripciones</strong>. Las categorías y configuraciones se mantienen.
+                      <strong>{stats.subscriptions} suscripciones</strong>. Las categorías, la configuración y el historial de auditoría se mantienen.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-2">

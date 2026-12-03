@@ -9,11 +9,12 @@ import {
   finalizeInviteRedemption,
   generateInviteCode,
   hashInviteCode,
+  markInviteRedemptionUnconfirmed,
   releaseInviteClaim,
 } from "@/features/people/credentials"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getGlobalSetting, upsertGlobalSetting } from "@/features/settings/actions"
-import { HOUSEHOLD_NAME_KEY, MIN_PASSWORD_LENGTH, SETUP_COMPLETED_KEY, TIMEZONE_KEY } from "@/lib/constants"
+import { HOUSEHOLD_NAME_KEY, isDemoMode, MIN_PASSWORD_LENGTH, SETUP_COMPLETED_KEY, TIMEZONE_KEY } from "@/lib/constants"
 import { getDateOnlyInTZ, isValidTimeZone } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -87,12 +88,18 @@ export async function signup(formData: FormData) {
     // Clients cannot write app_metadata, so this marker and role are
     // trustworthy; handle_new_user rejects users that lack it.
     app_metadata: { hi_provisioned: true, initial_role: claim.role },
+  }).catch(async () => {
+    await markInviteRedemptionUnconfirmed(claim.inviteId)
+    redirect("/auth/sign-up?error=registro")
   })
 
   if (error || !data.user) {
-    // The account never got created, so the invite should not stay spent.
-    await releaseInviteClaim(claim.inviteId)
-    logServerError("Signup error:", error?.message ?? "no user returned")
+    if (error && [400, 401, 403, 404, 409, 422].includes(error.status ?? 0)) {
+      await releaseInviteClaim(claim.inviteId)
+    } else {
+      await markInviteRedemptionUnconfirmed(claim.inviteId)
+    }
+    logServerError("Signup did not confirm user creation:", error?.status ?? "unknown")
     redirect("/auth/sign-up?error=registro")
   }
 
@@ -423,6 +430,16 @@ export async function regenerateInvite(
     }
 
     const supabase = await createClient()
+    if (!isDemoMode()) {
+      const code = generateInviteCode()
+      const { error } = await supabase.rpc("regenerate_audited_invite", {
+        p_invite_id: id,
+        p_code_hash: hashInviteCode(code),
+      })
+      if (error) return { success: false, error: error.message }
+      revalidatePath("/admin/usuarios")
+      return { success: true, code }
+    }
     const { data: original, error: readError } = await supabase
       .from("invites")
       .select("id, email, role, created_at, expires_at, redeemed_at, revoked_at")

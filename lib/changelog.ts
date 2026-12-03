@@ -12,11 +12,60 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.42.4";
+export const APP_VERSION = "0.46.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.46.1",
+    date: "2026-12-03",
+    title: "Historial en Orden",
+    changes: [
+      { type: "improved", title: "Disponibilidad del historial", description: "La auditoría conserva los cambios durante 24 meses y te avisa si el registro estuvo pausado." },
+    ],
+  },
+  {
+    version: "0.46.0",
+    date: "2026-12-03",
+    title: "Rastro de cambios",
+    changes: [
+      { type: "new", title: "Auditoría del hogar", description: "Una vez activada, podés consultar quién hizo un cambio, cuándo lo hizo y qué registros se modificaron desde Administración → Auditoría." },
+    ],
+  },
+  {
+    version: "0.45.0",
+    date: "2026-12-03",
+    title: "Administración con respaldo",
+    changes: [
+      { type: "improved", title: "Invitaciones y limpieza", description: "Al regenerar una invitación del hogar, el código anterior se revoca junto con el guardado del nuevo. Si la limpieza de datos no termina, vas a ver en qué etapa quedó." },
+      { type: "improved", title: "Operaciones sin confirmar", description: "Si el servicio de acceso no confirma un bloqueo de inicio de sesión o un restablecimiento de contraseña, vas a ver el estado de la operación." },
+    ],
+  },
+  {
+    version: "0.44.0",
+    date: "2026-12-03",
+    title: "Cambios con contexto",
+    changes: [
+      { type: "improved", title: "Resolución de solicitudes", description: "En el hogar, la aprobación y el cambio se guardan juntos. Si el registro cambió desde que se hizo el pedido, hay que rechazarlo y cargar uno nuevo." },
+    ],
+  },
+  {
+    version: "0.43.1",
+    date: "2026-12-03",
+    title: "Parche a Tiempo",
+    changes: [
+      { type: "fixed", title: "Actualización de seguridad", description: "Actualizamos componentes internos para corregir problemas de seguridad." },
+    ],
+  },
+  {
+    version: "0.43.0",
+    date: "2026-12-03",
+    title: "Base de Auditoría",
+    changes: [
+      { type: "new", title: "Preparación de Auditoría", description: "Preparamos el registro de cambios del hogar. La auditoría todavía no está activa ni aparece en Administración." },
+    ],
+  },
   {
     version: "0.42.4",
     date: "2026-11-13",
