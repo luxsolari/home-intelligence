@@ -40,6 +40,8 @@ export interface AuditEffect {
 interface AuditCoverage {
   activated_at: string
   visible_since: string
+  capture_active: boolean
+  last_pause_at: string | null
 }
 
 export const getAuditAvailability = cache(async () => {

@@ -77,20 +77,26 @@ export default async function AuditoriaPage({
         <p className="text-sm text-muted-foreground">
           Consultá los cambios guardados en el hogar. Hay registros disponibles desde {visibleStartLabel}.
         </p>
+        {coverage.last_pause_at && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {coverage.capture_active ? "El registro tuvo una interrupción. Última pausa: " : "El registro está pausado desde "}
+            {formatDateTimeInTZ(coverage.last_pause_at, timezone)}.
+          </p>
+        )}
       </div>
 
       <form action={AUDIT_PATH} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-1 text-sm">
-          <span>Desde</span>
-          <Input type="date" name="desde" min={visibleSince} defaultValue={from} />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>Hasta</span>
-          <Input type="date" name="hasta" min={visibleSince} defaultValue={until} />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>Usuario</span>
-          <select name="usuario" className={SELECT_CLASS} defaultValue={actor}>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-from">Desde</label>
+          <Input id="audit-from" type="date" name="desde" min={visibleSince} defaultValue={from} />
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-until">Hasta</label>
+          <Input id="audit-until" type="date" name="hasta" min={visibleSince} defaultValue={until} />
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-actor">Usuario</label>
+          <select id="audit-actor" name="usuario" className={SELECT_CLASS} defaultValue={actor}>
             <option value="">Todos</option>
             <option value="sin-atribucion">Sin atribución</option>
             {(profiles ?? []).map((profile) => (
@@ -102,25 +108,25 @@ export default async function AuditoriaPage({
               <option value={actor}>{actor}</option>
             )}
           </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>Recurso</span>
-          <select name="recurso" className={SELECT_CLASS} defaultValue={resource}>
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-resource">Recurso</label>
+          <select id="audit-resource" name="recurso" className={SELECT_CLASS} defaultValue={resource}>
             <option value="">Todos</option>
             {Object.entries(AUDIT_RESOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>Acción</span>
-          <select name="accion" className={SELECT_CLASS} defaultValue={action}>
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-action">Acción</label>
+          <select id="audit-action" name="accion" className={SELECT_CLASS} defaultValue={action}>
             <option value="">Todas</option>
             {AUDIT_ACTIONS.map((key) => <option key={key} value={key}>{auditActionLabel(key)}</option>)}
           </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span>ID exacto del registro</span>
-          <Input name="registro" maxLength={36} defaultValue={record} />
-        </label>
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor="audit-record">ID exacto del registro</label>
+          <Input id="audit-record" name="registro" maxLength={36} defaultValue={record} />
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Filtrar</Button>
           <Button asChild variant="ghost"><Link href={AUDIT_PATH}>Limpiar</Link></Button>

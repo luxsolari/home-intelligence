@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.46.0";
+export const APP_VERSION = "0.46.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.46.1",
+    date: "2026-12-02",
+    title: "Historial en Orden",
+    changes: [
+      { type: "improved", title: "Disponibilidad del historial", description: "La auditoría conserva los cambios durante 24 meses y te avisa si el registro estuvo pausado." },
+    ],
+  },
   {
     version: "0.46.0",
     date: "2026-12-02",
