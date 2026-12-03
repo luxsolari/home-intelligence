@@ -77,6 +77,12 @@ export default async function AuditoriaPage({
         <p className="text-sm text-muted-foreground">
           Consultá los cambios guardados en el hogar. Hay registros disponibles desde {visibleStartLabel}.
         </p>
+        {coverage.last_pause_at && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {coverage.capture_active ? "El registro tuvo una interrupción. Última pausa: " : "El registro está pausado desde "}
+            {formatDateTimeInTZ(coverage.last_pause_at, timezone)}.
+          </p>
+        )}
       </div>
 
       <form action={AUDIT_PATH} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">

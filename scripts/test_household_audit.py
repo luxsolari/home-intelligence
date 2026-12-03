@@ -32,6 +32,7 @@ class HouseholdAuditTests(unittest.TestCase):
     def setUp(self):
         self.sql(f"""
           UPDATE {AUDIT}.household_audit_config SET activated_at = NULL;
+          DELETE FROM {AUDIT}.household_audit_windows;
           DELETE FROM public.subscriptions WHERE id = '{SUBSCRIPTION}';
           DELETE FROM public.pending_edits WHERE id = '{REQUEST}';
           DELETE FROM public.pending_deletions WHERE id = '{REQUEST}';
@@ -878,6 +879,61 @@ class HouseholdAuditTests(unittest.TestCase):
         self.assertEqual(self.events(f"'{first['occurred_at']}', '{first['id']}', 1"), [second])
         self.assertEqual(self.sql(f"SELECT {AUDIT}.purge_expired_household_audit();").stdout.strip(), "1")
         self.assertEqual(self.sql(f"SELECT count(*) FROM {AUDIT}.household_audit_effects;").stdout.strip(), "2")
+
+    def test_operator_cutover_captures_and_discloses_pause_windows(self):
+        activate = f"SELECT {AUDIT}.activate_household_audit();"
+        pause = f"SELECT {AUDIT}.pause_household_audit();"
+        self.assertIn("42501", self.sql(activate, actor=base.ACTOR, check=False).stderr)
+        self.assertIn("42501", self.sql(pause, actor=base.ACTOR, check=False).stderr)
+        start = self.sql(activate).stdout.strip()
+        self.assertEqual(self.sql(activate).stdout.strip(), start)
+        self.create_subscription()
+        self.assertEqual(len(self.events()), 1)
+
+        stopped = self.sql(pause).stdout.strip()
+        self.assertEqual(self.sql(pause).stdout.strip(), stopped)
+        self.sql(f"UPDATE public.subscriptions SET cost_ars = 120 WHERE id = '{SUBSCRIPTION}';", actor=base.ACTOR)
+        coverage = json.loads(self.sql("SELECT public.get_household_audit_coverage();", actor=base.ACTOR).stdout)
+        self.assertFalse(coverage["capture_active"])
+        self.assertIsNotNone(coverage["last_pause_at"])
+        self.assertEqual(len(self.events()), 1)
+
+        self.assertNotEqual(self.sql(activate).stdout.strip(), start)
+        self.sql(f"UPDATE public.subscriptions SET cost_ars = 200 WHERE id = '{SUBSCRIPTION}';", actor=base.ACTOR)
+        self.assertEqual([event["action"] for event in self.events()], ["subscription.update", "subscription.insert"])
+        resumed = json.loads(self.sql("SELECT public.get_household_audit_coverage();", actor=base.ACTOR).stdout)
+        self.assertTrue(resumed["capture_active"])
+        self.assertEqual(resumed["activated_at"], coverage["activated_at"])
+        self.assertEqual(resumed["last_pause_at"], coverage["last_pause_at"])
+        self.assertEqual(self.sql(f"""
+          SELECT count(*) FROM {AUDIT}.household_audit_windows WHERE ended_at IS NULL;
+        """).stdout.strip(), "1")
+
+    def test_owner_retention_schedule_and_coordination_expiry(self):
+        self.sql("CREATE EXTENSION IF NOT EXISTS pg_cron;")
+        schedule = f"SELECT {AUDIT}.schedule_household_audit_retention();"
+        self.assertIn("42501", self.sql(schedule, actor=base.ACTOR, check=False).stderr)
+        job = self.sql(schedule).stdout.strip()
+        self.assertEqual(self.sql(schedule).stdout.strip(), job)
+        self.assertEqual(self.sql(f"""
+          SELECT schedule, active FROM cron.job WHERE jobid = {int(job)};
+        """).stdout.strip(), "55 5 * * *|t")
+        try:
+            self.activate()
+            self.create_subscription()
+            self.sql(f"""
+              UPDATE {AUDIT}.household_audit_events SET occurred_at = {AUDIT}.household_audit_cutoff() - interval '1 day';
+              INSERT INTO {AUDIT}.household_clear_runs (actor_id, started_at)
+              VALUES ('{base.ACTOR}', {AUDIT}.household_audit_cutoff() - interval '1 day');
+            """)
+            self.assertEqual(self.events(), [])
+            self.assertEqual(self.sql(f"SELECT {AUDIT}.run_household_audit_retention();").stdout.strip(), "1")
+            self.assertEqual(self.sql(f"""
+              SELECT count(*) FROM {AUDIT}.household_clear_runs
+              WHERE started_at < {AUDIT}.household_audit_cutoff();
+            """).stdout.strip(), "0")
+        finally:
+            self.sql(f"SELECT cron.unschedule({int(job)});")
 
 
 if __name__ == "__main__":
