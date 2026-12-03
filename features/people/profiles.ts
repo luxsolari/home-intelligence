@@ -108,10 +108,11 @@ export async function updateUserRole(
   }
 
   const adminClient = createAdminClient()
-  const { error } = await adminClient
-    .from("profiles")
-    .update({ role, updated_at: new Date().toISOString() })
-    .eq("id", userId)
+  const { error } = await adminClient.rpc("set_audited_profile_role", {
+    p_actor: currentProfile.id,
+    p_target: userId,
+    p_role: role,
+  })
 
   if (error) {
     return { success: false, error: error.message }
@@ -122,8 +123,37 @@ export async function updateUserRole(
   return { success: true }
 }
 
-/** Disable data access and anonymize the profile; retain its ID for attribution.
- * Keep auth.users so the profile foreign key and creator links survive. */
+async function recordAdminAuthOutcome(
+  adminClient: ReturnType<typeof createAdminClient>,
+  actorId: string,
+  operationId: string | null,
+  run: () => Promise<{ error: { status?: number } | null }>,
+): Promise<boolean> {
+  let outcome: "confirmed" | "rejected" | "unknown" = "unknown"
+  try {
+    const { error } = await run()
+    if (!error) outcome = "confirmed"
+    else if ([400, 401, 403, 404, 422].includes(error.status ?? 0)) outcome = "rejected"
+  } catch {
+    // A lost provider response does not establish whether the mutation ran.
+  }
+
+  if (operationId) {
+    try {
+      const { error } = await adminClient.rpc("finish_audited_auth_change", {
+        p_actor: actorId,
+        p_operation: operationId,
+        p_outcome: outcome,
+      })
+      if (error) logServerError("Could not finalize audited Auth operation:", error.code)
+    } catch {
+      logServerError("Could not finalize audited Auth operation:", "request_failed")
+    }
+  }
+  return outcome === "confirmed"
+}
+
+/** Disable application access before attempting the external Auth ban. */
 export async function deactivateUser(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
     const currentProfile = await getCurrentProfile()
@@ -137,46 +167,25 @@ export async function deactivateUser(userId: string): Promise<{ success: boolean
 
     const adminClient = createAdminClient()
 
-    // RLS checks this state even while an already-issued JWT remains valid.
-    const { data: deactivated, error: profileError } = await adminClient
-      .from("profiles")
-      .update({
-        deleted_at: new Date().toISOString(),
-        deleted_by: currentProfile.id,
-        full_name: `Miembro ${userId.slice(0, 4)}`,
-        avatar_url: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", userId)
-      .eq("is_system", false)
-      .select("id")
-      .maybeSingle()
-
-    if (profileError || !deactivated) {
-      logServerError("Error marking profile as deleted:", profileError ?? "Profile not found")
-      return {
-        success: false,
-        error: "No se pudo desactivar el perfil. Reintentá.",
-      }
-    }
+    const { data: operationId, error: profileError } = await adminClient.rpc("begin_audited_auth_change", {
+      p_actor: currentProfile.id,
+      p_target: userId,
+      p_kind: "ban",
+    })
+    if (profileError) return { success: false, error: profileError.message }
 
     // GoTrue has no permanent ban duration. A failed ban must not restore access.
-    let banError: unknown
-    try {
-      const result = await adminClient.auth.admin.updateUserById(userId, {
+    const banned = await recordAdminAuthOutcome(adminClient, currentProfile.id, operationId, () =>
+      adminClient.auth.admin.updateUserById(userId, {
         ban_duration: "876000h",
-      })
-      banError = result.error
-    } catch (err) {
-      banError = err
-    }
+      }),
+    )
     revalidatePath("/configuracion")
     revalidatePath("/admin/usuarios")
-    if (banError) {
-      logServerError("Error banning deactivated user:", banError)
+    if (!banned) {
       return {
         success: false,
-        error: "El perfil quedó desactivado, pero no se pudo bloquear el inicio de sesión. Reintentá.",
+        error: "El perfil quedó desactivado, pero no pudimos confirmar el bloqueo del inicio de sesión.",
       }
     }
     return { success: true }
@@ -301,24 +310,19 @@ export async function resetUserPassword(
     }
 
     const adminClient = createAdminClient()
-    const { data: targetProfile, error: targetError } = await adminClient
-      .from("profiles")
-      .select("is_system")
-      .eq("id", userId)
-      .maybeSingle()
-    if (targetError || !targetProfile) {
-      return { success: false, error: "Perfil no encontrado" }
-    }
-    if (targetProfile.is_system) {
-      return { success: false, error: "Ese perfil es del sistema" }
-    }
+    const { data: operationId, error: targetError } = await adminClient.rpc("begin_audited_auth_change", {
+      p_actor: currentProfile.id,
+      p_target: userId,
+      p_kind: "password_reset",
+    })
+    if (targetError) return { success: false, error: targetError.message }
 
     const password = generateTemporaryPassword()
-    const { error } = await adminClient.auth.admin.updateUserById(userId, { password })
-
-    if (error) {
-      logServerError("Error resetting user password:", error.message)
-      return { success: false, error: "No se pudo restablecer la contraseña" }
+    const reset = await recordAdminAuthOutcome(adminClient, currentProfile.id, operationId, () =>
+      adminClient.auth.admin.updateUserById(userId, { password }),
+    )
+    if (!reset) {
+      return { success: false, error: "No pudimos confirmar el restablecimiento de la contraseña" }
     }
 
     revalidatePath("/admin/usuarios")

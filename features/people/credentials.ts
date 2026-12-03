@@ -124,12 +124,21 @@ export async function finalizeInviteRedemption(inviteId: string, userId: string)
   try {
     const admin = createAdminClient()
     const { error } = await admin.from("invites").update({ redeemed_by: userId }).eq("id", inviteId)
-    if (error) logServerError("Error finalizing invite redemption:", error.message)
-  } catch (err) {
-    logServerError("Exception finalizing invite redemption:", err)
+    if (error) await markInviteRedemptionUnconfirmed(inviteId)
+  } catch {
+    await markInviteRedemptionUnconfirmed(inviteId)
   }
 }
 
+export async function markInviteRedemptionUnconfirmed(inviteId: string): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const { error } = await admin.rpc("mark_invite_redemption_unconfirmed", { p_invite_id: inviteId })
+    if (error) logServerError("Could not record unconfirmed invite redemption:", error.code)
+  } catch {
+    logServerError("Could not record unconfirmed invite redemption:", "request_failed")
+  }
+}
 
 export async function releaseInviteClaim(inviteId: string): Promise<void> {
   try {

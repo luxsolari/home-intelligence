@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { getCurrentProfile, getCurrentUser } from "@/features/people/profiles"
 import { APP_VERSION } from "@/lib/changelog"
-import { TIMEZONE_KEY } from "@/lib/constants"
+import { isDemoMode, TIMEZONE_KEY } from "@/lib/constants"
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient, createServerClient } from "@/lib/supabase/server"
@@ -261,6 +261,22 @@ export async function clearAllData(): Promise<{ success: boolean; error?: string
     return { success: false, error: "Solo los administradores pueden limpiar todos los datos" }
   }
   const supabase = await createClient()
+
+  if (!isDemoMode()) {
+    const { data: runId, error: startError } = await supabase.rpc("begin_household_clear")
+    if (startError || !runId) return { success: false, error: "No pudimos iniciar la limpieza de datos" }
+
+    const stages = ["cuentas", "transacciones", "cotizaciones", "suscripciones"]
+    for (const [index, label] of stages.entries()) {
+      const { error } = await supabase.rpc("clear_household_stage", { p_run: runId, p_stage: index + 1 })
+      if (error) {
+        revalidatePath("/")
+        return { success: false, error: `La limpieza quedó incompleta. No pudimos confirmar la etapa de ${label}.` }
+      }
+    }
+    revalidatePath("/")
+    return { success: true }
+  }
 
   // Accounts go first so their trigger can remove protected opening rows.
   const tables = ["accounts", "transactions", "exchange_rates", "subscriptions"]
