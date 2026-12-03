@@ -12,11 +12,20 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.44.0";
+export const APP_VERSION = "0.45.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.45.0",
+    date: "2026-12-02",
+    title: "Administración con respaldo",
+    changes: [
+      { type: "improved", title: "Invitaciones y limpieza", description: "Al regenerar una invitación del hogar, el código anterior se revoca junto con el guardado del nuevo. Si la limpieza de datos no termina, vas a ver en qué etapa quedó." },
+      { type: "improved", title: "Operaciones sin confirmar", description: "Si el servicio de acceso no confirma un bloqueo de inicio de sesión o un restablecimiento de contraseña, vas a ver el estado de la operación." },
+    ],
+  },
   {
     version: "0.44.0",
     date: "2026-12-02",

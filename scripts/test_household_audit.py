@@ -262,13 +262,13 @@ class HouseholdAuditTests(unittest.TestCase):
         """).stdout.strip(), "200.00")
 
     def test_ledger_actions_preserve_currency_buckets_and_redact_private_text(self):
-        self.activate()
         self.sql(f"""
           INSERT INTO public.member_permissions (user_id, resource_type, edit_mode)
           VALUES ('{base.MEMBER}', 'transaction', 'allow')
           ON CONFLICT (user_id, resource_type) WHERE user_id IS NOT NULL
           DO UPDATE SET edit_mode = 'allow';
         """)
+        self.activate()
         self.sql(f"""
           INSERT INTO public.accounts (
             id, name, type, currency, initial_balance, initial_balance_date, notes, created_by
@@ -588,7 +588,7 @@ class HouseholdAuditTests(unittest.TestCase):
             """, actor=actor, check=check)
 
         edit(base.VIEWER, {"cost_ars": 120, "description": "another private note"})
-        edited, original = self.events()
+        edited, original = [event for event in self.events() if event["resource"] == "subscription"]
         self.assertEqual(edited["action"], "subscription.update")
         self.assertEqual(edited["actor_id"], base.MEMBER)
         self.assertEqual(original["action"], "subscription.insert")
@@ -621,7 +621,7 @@ class HouseholdAuditTests(unittest.TestCase):
             self.sql(f"UPDATE public.subscriptions SET created_by = '{owner}' WHERE id = '{SUBSCRIPTION}';")
             self.assertIn("42501", edit(owner, {"cost_ars": 100}, check=False).stderr)
 
-        self.assertEqual(len(self.events()), 3)
+        self.assertEqual(sum(event["resource"] == "subscription" for event in self.events()), 3)
         self.assertEqual(self.sql(f"""
           SELECT cost_ars FROM public.subscriptions WHERE id = '{SUBSCRIPTION}';
         """).stdout.strip(), "110.00")
@@ -644,6 +644,149 @@ class HouseholdAuditTests(unittest.TestCase):
             self.assertEqual([event["action"] for event in self.events()], ["subscription.insert"])
         finally:
             self.sql(f"ALTER TABLE {AUDIT}.household_audit_events DROP CONSTRAINT reject_test_update;")
+
+    def test_admin_audit_captures_roles_grants_and_invites_without_secrets(self):
+        self.activate()
+        role_change = f"SELECT public.set_audited_profile_role('{base.ACTOR}', '{base.VIEWER}', 'member');"
+        self.assertIn("42501", self.sql(role_change, actor=base.ACTOR, check=False).stderr)
+        self.sql(base.identity(base.MEMBER, role="service_role") + role_change)
+        try:
+            self.sql(f"""
+              INSERT INTO public.member_permissions (user_id, resource_type, edit_mode)
+              VALUES ('{base.VIEWER}', 'subscription', 'block');
+              INSERT INTO public.settings (key, value)
+              VALUES ('test_private_key', 'private-setting-value');
+              INSERT INTO public.invites (code_hash, email, role, expires_at, created_by)
+              VALUES ('test-private-code-hash', 'private@example.invalid', 'viewer',
+                statement_timestamp() + interval '1 day', '{base.ACTOR}');
+            """, actor=base.ACTOR)
+            events = {event["action"]: event for event in self.events()}
+            self.assertEqual(set(events), {"profile.role.change", "permission.insert", "setting.insert", "invite.insert"})
+            self.assertTrue(all(event["actor_id"] == base.ACTOR for event in events.values()))
+            details = self.sql(f"""
+              SELECT jsonb_agg(f) FROM {AUDIT}.household_audit_effects f;
+            """).stdout
+            self.assertNotIn("private", details)
+            effects = {effect["resource"]: effect for effect in json.loads(details)}
+            self.assertEqual(effects["profile"]["before_values"], {"role": "viewer"})
+            self.assertEqual(effects["profile"]["after_values"], {"role": "member"})
+            self.assertEqual(effects["permission"]["after_values"]["edit_mode"], "block")
+            self.assertEqual(effects["invite"]["after_values"]["role"], "viewer")
+            self.assertEqual(effects["setting"]["after_values"], {})
+        finally:
+            self.sql(f"""
+              UPDATE {AUDIT}.household_audit_config SET activated_at = NULL;
+              UPDATE public.profiles SET role = 'viewer' WHERE id = '{base.VIEWER}';
+              DELETE FROM public.member_permissions WHERE user_id = '{base.VIEWER}' AND resource_type = 'subscription';
+              DELETE FROM public.settings WHERE key = 'test_private_key';
+              DELETE FROM public.invites WHERE code_hash = 'test-private-code-hash';
+            """)
+
+    def test_admin_auth_outcomes_are_durable_and_protect_against_duplicate_calls(self):
+        self.activate()
+        begin = f"SELECT public.begin_audited_auth_change('{base.ACTOR}', '{base.VIEWER}', 'ban');"
+        service = base.identity(base.ACTOR, role="service_role")
+        self.assertIn("42501", self.sql(begin, actor=base.ACTOR, check=False).stderr)
+        operation_id = self.sql(service + begin).stdout.strip()
+        try:
+            self.assertTrue(operation_id)
+            self.assertEqual(self.sql(f"""
+              SELECT deleted_at IS NOT NULL FROM public.profiles WHERE id = '{base.VIEWER}';
+            """).stdout.strip(), "t")
+            self.assertIn("40001", self.sql(service + begin, check=False).stderr)
+
+            result = f"SELECT public.finish_audited_auth_change('{base.ACTOR}', '{operation_id}', 'unknown');"
+            self.sql(service + result)
+            self.sql(service + result)
+            self.assertIn("40001", self.sql(service + begin, check=False).stderr)
+            self.assertEqual([event["action"] for event in self.events()], [
+                "profile.ban.unknown", "profile.ban.requested", "profile.deactivate",
+            ])
+            self.assertEqual(self.sql(f"""
+              SELECT count(*) FROM {AUDIT}.household_audit_events WHERE request_id = '{operation_id}'
+                AND actor_id = '{base.ACTOR}' AND record_id = '{base.VIEWER}';
+            """).stdout.strip(), "3")
+            close = f"SELECT {AUDIT}.close_unconfirmed_auth_change('{operation_id}', '{base.ACTOR}');"
+            self.assertIn("42501", self.sql(close, actor=base.ACTOR, check=False).stderr)
+            self.sql(close)
+            self.assertEqual(self.events()[0]["action"], "profile.ban.closed_unconfirmed")
+            self.assertNotEqual(self.sql(service + begin).stdout.strip(), operation_id)
+        finally:
+            self.sql(f"""
+              UPDATE {AUDIT}.household_audit_config SET activated_at = NULL;
+              UPDATE public.profiles SET deleted_at = NULL, deleted_by = NULL WHERE id = '{base.VIEWER}';
+              DELETE FROM {AUDIT}.auth_admin_audit_operations WHERE target_id = '{base.VIEWER}' AND kind = 'ban';
+            """)
+
+    def test_invite_replacement_and_unconfirmed_redemption_keep_secrets_out_of_audit(self):
+        self.activate()
+        original_hash = "1" * 64
+        replacement_hash = "2" * 64
+        invite = self.sql(f"""
+          INSERT INTO public.invites (code_hash, email, role, created_by, expires_at)
+          VALUES ('{original_hash}', 'secret@example.invalid', 'member', '{base.ACTOR}',
+            statement_timestamp() + interval '7 days') RETURNING id;
+        """, actor=base.ACTOR).stdout.strip()
+        self.sql(f"SELECT public.regenerate_audited_invite('{invite}', '{replacement_hash}');", actor=base.ACTOR)
+        replacement = self.sql(f"SELECT id FROM public.invites WHERE code_hash = '{replacement_hash}';").stdout.strip()
+        try:
+            service = base.identity(base.ACTOR, role="service_role")
+            self.sql(service + f"""
+              UPDATE public.invites SET redeemed_at = statement_timestamp() WHERE id = '{replacement}';
+              SELECT public.mark_invite_redemption_unconfirmed('{replacement}');
+              SELECT public.mark_invite_redemption_unconfirmed('{replacement}');
+            """)
+            events = self.events()
+            self.assertEqual([event["action"] for event in events], [
+                "invite.redemption.unknown", "invite.claimed", "invite.regenerate", "invite.insert",
+            ])
+            self.assertIsNone(events[0]["actor_id"])
+            self.assertEqual(events[2]["actor_id"], base.ACTOR)
+            details = self.sql(f"""
+              SELECT jsonb_agg(f) FROM {AUDIT}.household_audit_effects f WHERE event_id = '{events[2]["id"]}';
+            """).stdout
+            self.assertEqual(len(json.loads(details)), 2)
+            for secret in (original_hash, replacement_hash, "secret@example.invalid"):
+                self.assertNotIn(secret, details)
+        finally:
+            self.sql(f"""
+              UPDATE {AUDIT}.household_audit_config SET activated_at = NULL;
+              DELETE FROM public.invites WHERE id IN ('{invite}', '{replacement}');
+            """)
+
+    def test_household_clear_preserves_prior_audit_and_counts_committed_stages(self):
+        self.activate()
+        self.sql(f"""
+          INSERT INTO public.accounts (id, name, type, initial_balance, initial_balance_date, created_by)
+          VALUES ('{base.ACCOUNT}', 'private ledger', 'bank', 123, '2026-11-01', '{base.ACTOR}');
+          INSERT INTO public.transactions (
+            id, transaction_type, amount_ars, transaction_date, month, year, created_by
+          ) VALUES ('{PROJECTION}', 'income', 456, '2026-11-15', 11, 2026, '{base.ACTOR}');
+        """, actor=base.ACTOR)
+        run = self.sql("SELECT public.begin_household_clear();", actor=base.ACTOR).stdout.strip()
+        clear1 = f"SELECT public.clear_household_stage('{run}', 1);"
+        clear2 = f"SELECT public.clear_household_stage('{run}', 2);"
+        self.assertIn("40001", self.sql(clear2, actor=base.ACTOR, check=False).stderr)
+        self.sql(clear1, actor=base.ACTOR)
+        self.sql(clear1, actor=base.ACTOR)
+        try:
+            self.sql(f"""
+              ALTER TABLE {AUDIT}.household_clear_runs ADD CONSTRAINT fail_test_clear_state
+              CHECK (id <> '{run}' OR completed_stages < 2);
+            """)
+            self.assertIn("fail_test_clear_state", self.sql(clear2, actor=base.ACTOR, check=False).stderr)
+        finally:
+            self.sql(f"""
+              ALTER TABLE {AUDIT}.household_clear_runs DROP CONSTRAINT IF EXISTS fail_test_clear_state;
+            """)
+        event = self.events()[0]
+        self.assertEqual(event["action"], "household.clear.account")
+        self.assertIn("account.insert", [row["action"] for row in self.events()])
+        self.assertEqual(json.loads(self.sql(f"""
+          SELECT jsonb_object_agg(resource, before_values) FROM {AUDIT}.household_audit_effects
+          WHERE event_id = '{event["id"]}';
+        """).stdout), {"account": {"deleted_count": 1}, "transaction": {"deleted_count": 1}})
+        self.assertEqual(self.sql(f"SELECT count(*) FROM public.transactions WHERE id = '{PROJECTION}';").stdout.strip(), "1")
 
     def test_current_admin_role_required_and_no_direct_access(self):
         self.activate()
