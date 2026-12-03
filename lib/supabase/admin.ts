@@ -20,3 +20,23 @@ export function createAdminClient() {
     }
   )
 }
+
+export async function applyAuthorizedMemberLedgerChange(input: {
+  actorId: string
+  resource: "account" | "transaction" | "category"
+  action: "update" | "delete"
+  recordId: string
+  expectedOwner: string | null
+  changes?: Record<string, unknown>
+  expectedUpdatedAt?: string | null
+}) {
+  return createAdminClient().rpc("apply_authorized_member_ledger_change", {
+    p_actor: input.actorId,
+    p_resource: input.resource,
+    p_action: input.action,
+    p_record_id: input.recordId,
+    p_expected_owner: input.expectedOwner,
+    p_changes: input.changes,
+    p_expected_updated_at: input.expectedUpdatedAt,
+  })
+}

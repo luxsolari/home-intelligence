@@ -1,7 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { applyAuthorizedMemberLedgerChange } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import type { TransactionType, PermissionScope } from "@/lib/types"
 import {
@@ -442,14 +442,15 @@ export async function updateTransaction(id: string, formData: FormData): Promise
   const updateData = built.data
 
   if (profile.role === "member") {
-    const { data: existing } = await supabase.from("transactions").select("created_by").eq("id", id).single()
+    const { data: existing } = await supabase.from("transactions").select("created_by, updated_at").eq("id", id).single()
+    if (!existing) return { success: false, error: "Transacción no encontrada" }
     const permissionsResult = await getMemberPermissions()
     const permissions = permissionsResult.data ?? []
 
-    const isOwn = existing?.created_by === user.id
+    const isOwn = existing.created_by === user.id
     let scope: PermissionScope = "own"
     if (!isOwn) {
-      const ownerProfile = await getProfileById(existing?.created_by ?? "")
+      const ownerProfile = existing.created_by ? await getProfileById(existing.created_by) : null
       scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
     }
 
@@ -471,9 +472,10 @@ export async function updateTransaction(id: string, formData: FormData): Promise
 
     // mode === 'allow'
     if (!isOwn) {
-      // Cross-user allow: RLS blocks user client — use admin client
-      const adminClient = createAdminClient()
-      const { error } = await adminClient.from("transactions").update(updateData).eq("id", id)
+      const { error } = await applyAuthorizedMemberLedgerChange({
+        actorId: user.id, resource: "transaction", action: "update", recordId: id,
+        expectedOwner: existing.created_by, expectedUpdatedAt: existing.updated_at, changes: updateData,
+      })
       if (error) return { success: false, error: error.message }
       revalidatePath("/")
       revalidatePath("/transacciones")

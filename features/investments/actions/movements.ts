@@ -29,7 +29,7 @@ import { combineDateOnlyAndTimeToISOString, getTimeHHmmInTZ, normalizeDateOnly }
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/utils"
 import { boundedArray, exceedsArrayBudget } from "@/lib/validation"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { applyAuthorizedMemberLedgerChange } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import type {
   Asset,
@@ -520,9 +520,13 @@ export async function correctInvestmentHistory(input: HistoryCorrectionInput): P
       return result.success ? { success: true, pending: true } : result
     }
     const isOtherMemberRecord = profile.role === "member" && transaction.created_by !== profile.id
-    const writer = isOtherMemberRecord ? createAdminClient() : supabase
-    const { data: updated, error } = await writer.from("transactions").update(updateData)
-      .eq("id", d.id).eq("updated_at", d.expectedUpdatedAt).select("id").maybeSingle()
+    const { data: updated, error } = isOtherMemberRecord
+      ? await applyAuthorizedMemberLedgerChange({
+          actorId: profile.id, resource: "transaction", action: "update", recordId: d.id,
+          expectedOwner: transaction.created_by, expectedUpdatedAt: d.expectedUpdatedAt, changes: updateData,
+        })
+      : await supabase.from("transactions").update(updateData)
+          .eq("id", d.id).eq("updated_at", d.expectedUpdatedAt).select("id").maybeSingle()
     if (error) return getInvestmentWriteError(error)
     if (!updated) return { success: false, error: "La transferencia cambió; volvé a abrirla" }
     revalidateHistoryPaths()

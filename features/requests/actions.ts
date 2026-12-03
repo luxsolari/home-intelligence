@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { findDisallowedFields } from "@/features/requests/editable-fields"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
 import { getMemberPermissions } from "@/features/settings/actions"
+import { isDemoMode } from "@/lib/constants"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient, createServerClient } from "@/lib/supabase/server"
@@ -217,6 +218,34 @@ export async function requestDeletion(
   }
 }
 
+async function resolveHouseholdRequest(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  requestId: string,
+  kind: "edit" | "delete",
+  approve: boolean,
+  resource: string,
+): Promise<{ success: boolean; error?: string }> {
+  const rpc = resource === "subscription" ? "resolve_subscription_request" : "resolve_ledger_request"
+  const { error } = await supabase.rpc(rpc, {
+    p_request_id: requestId,
+    p_kind: kind,
+    p_approve: approve,
+  })
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/admin/solicitudes")
+  revalidatePath("/solicitudes")
+  revalidatePath("/configuracion")
+  revalidatePath("/suscripciones")
+  revalidatePath("/transacciones")
+  revalidatePath("/cuentas")
+  revalidatePath("/balances")
+  revalidatePath("/activos")
+  revalidatePath("/activos/[id]", "page")
+  revalidatePath("/")
+  return { success: true }
+}
+
 export async function resolveDeletion(
   requestId: string,
   approve: boolean,
@@ -229,15 +258,19 @@ export async function resolveDeletion(
       return { success: false, error: "Solo los administradores pueden resolver solicitudes" }
     }
 
-    // Fetch the request details
     const { data: request, error: fetchError } = await supabase
       .from("pending_deletions")
       .select("*")
       .eq("id", requestId)
-      .eq("status", "pending")
       .single()
 
     if (fetchError || !request) {
+      return { success: false, error: "Solicitud no encontrada o ya resuelta" }
+    }
+    if (!isDemoMode()) {
+      return await resolveHouseholdRequest(supabase, requestId, "delete", approve, request.resource_type)
+    }
+    if (request.status !== "pending") {
       return { success: false, error: "Solicitud no encontrada o ya resuelta" }
     }
 
@@ -557,10 +590,16 @@ export async function resolveEdit(
       .from("pending_edits")
       .select("*")
       .eq("id", requestId)
-      .eq("status", "pending")
       .single()
 
     if (fetchError || !request) {
+      return { success: false, error: "Solicitud no encontrada o ya resuelta" }
+    }
+    if (!isDemoMode() && (["subscription", "transaction", "account"].includes(request.resource_type)
+      || (!approve && request.resource_type === "investment_movement"))) {
+      return await resolveHouseholdRequest(supabase, requestId, "edit", approve, request.resource_type)
+    }
+    if (request.status !== "pending") {
       return { success: false, error: "Solicitud no encontrada o ya resuelta" }
     }
 
