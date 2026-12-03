@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { applyAuthorizedMemberLedgerChange } from "@/lib/supabase/admin"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { requestDeletion } from "@/features/requests/actions"
 import type { Category, TransactionType, EditMode } from "@/lib/types"
@@ -243,9 +243,10 @@ export async function deleteCategory(
     return { success: true, requested: true }
   }
 
-  // effectiveMode === "allow" → bypass RLS with admin client
-  const adminClient = createAdminClient()
-  const { error } = await adminClient.from("categories").delete().eq("id", id)
+  const { error } = await applyAuthorizedMemberLedgerChange({
+    actorId: profile.id, resource: "category", action: "delete", recordId: id,
+    expectedOwner: profile.id,
+  })
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/configuracion")

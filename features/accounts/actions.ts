@@ -5,7 +5,7 @@ import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { getAccountBalanceSnapshot } from "@/lib/account-balance-snapshot"
 import { transactionCursorFilter } from "@/lib/transaction-cursor"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { applyAuthorizedMemberLedgerChange } from "@/lib/supabase/admin"
 import { getDataScope, getMemberPermissions } from "@/features/settings/actions"
 import { requestDeletion, requestEdit } from "@/features/requests/actions"
 import { getCurrentProfile, getProfileById } from "@/features/people/profiles"
@@ -219,7 +219,7 @@ export async function updateAccount(
       updated_at: new Date().toISOString(),
     }
 
-    let mutationClient = supabase
+    let crossOwner = false
     if (currentProfile.role === "member") {
       const permissionsResult = await getMemberPermissions()
       const scope = await getPermissionScope(currentProfile.id, original.created_by)
@@ -238,16 +238,15 @@ export async function updateAccount(
         if (!request.success) return request
         return { success: true, pending: true }
       }
-      // Own writes use RLS; authorized cross-user writes use the admin client.
-      if (scope !== "own") mutationClient = createAdminClient()
+      crossOwner = scope !== "own"
     }
 
-    const { data, error } = await mutationClient
-      .from("accounts")
-      .update(updateData)
-      .eq("id", id)
-      .select()
-      .single()
+    const { data, error } = crossOwner
+      ? await applyAuthorizedMemberLedgerChange({
+          actorId: currentProfile.id, resource: "account", action: "update", recordId: id,
+          expectedOwner: original.created_by, expectedUpdatedAt: original.updated_at, changes: updateData,
+        })
+      : await supabase.from("accounts").update(updateData).eq("id", id).select().single()
 
     if (error) return { success: false, error: error.message }
 
@@ -279,7 +278,7 @@ export async function deleteAccount(id: string): Promise<{
       .single()
     if (accountError || !account) return { success: false, error: "Cuenta no encontrada" }
 
-    let mutationClient = supabase
+    let crossOwner = false
     if (currentProfile.role === "member") {
       const permissionsResult = await getMemberPermissions()
       const scope = await getPermissionScope(currentProfile.id, account.created_by)
@@ -298,11 +297,15 @@ export async function deleteAccount(id: string): Promise<{
         if (!result.success) return result
         return { success: true, pending: true }
       }
-      // Own writes use RLS; authorized cross-user writes use the admin client.
-      if (scope !== "own") mutationClient = createAdminClient()
+      crossOwner = scope !== "own"
     }
 
-    const { error } = await mutationClient.from("accounts").delete().eq("id", id)
+    const { error } = crossOwner
+      ? await applyAuthorizedMemberLedgerChange({
+          actorId: currentProfile.id, resource: "account", action: "delete", recordId: id,
+          expectedOwner: account.created_by,
+        })
+      : await supabase.from("accounts").delete().eq("id", id)
     if (error) return { success: false, error: error.message }
 
     revalidateAccountPaths()

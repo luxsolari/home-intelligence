@@ -1,8 +1,8 @@
 "use server"
 
 import { createServerClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
+import { isDemoMode } from "@/lib/constants"
 import type { Subscription, SubscriptionCategory, SubscriptionStatus, PermissionScope } from "@/lib/types"
 import { logServerError } from "@/lib/utils"
 import { combineDateOnlyAndTimeToISOString, normalizeDateOnly, advancePeriod } from "@/lib/date-utils"
@@ -153,14 +153,15 @@ export async function updateSubscription(
     const updateData = buildSubscriptionUpdateData(formData, renewalDateOnly, trialDateOnly, renewalAt, trialEndAt)
 
     if (profile.role === "member") {
-      const { data: existing } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
+      const { data: existing, error: readError } = await supabase.from("subscriptions").select("created_by").eq("id", id).single()
+      if (readError || !existing) return { success: false, error: "No se encontró la suscripción" }
       const permissionsResult = await getMemberPermissions()
       const permissions = permissionsResult.data ?? []
 
-      const isOwn = existing?.created_by === user.id
+      const isOwn = existing.created_by === user.id
       let scope: PermissionScope = "own"
       if (!isOwn) {
-        const ownerProfile = await getProfileById(existing?.created_by ?? "")
+        const ownerProfile = existing.created_by ? await getProfileById(existing.created_by) : null
         scope = ownerProfile?.role === "admin" ? "others_admin" : "others_member"
       }
 
@@ -182,9 +183,12 @@ export async function updateSubscription(
 
       // mode === 'allow'
       if (!isOwn) {
-        // Cross-user allow: RLS blocks user client — use admin client
-        const adminClient = createAdminClient()
-        const { error } = await adminClient.from("subscriptions").update(updateData).eq("id", id)
+        if (isDemoMode()) return { success: false, error: "Esta edición no está disponible en la demo" }
+        const { error } = await supabase.rpc("edit_other_member_subscription", {
+          p_subscription_id: id,
+          p_expected_owner: existing.created_by,
+          p_changes: updateData,
+        })
         if (error) return { success: false, error: error.message }
         revalidatePath("/suscripciones")
         revalidatePath("/")

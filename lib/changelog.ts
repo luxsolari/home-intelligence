@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.43.1";
+export const APP_VERSION = "0.44.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.44.0",
+    date: "2026-12-02",
+    title: "Cambios con contexto",
+    changes: [
+      { type: "improved", title: "Resolución de solicitudes", description: "En el hogar, la aprobación y el cambio se guardan juntos. Si el registro cambió desde que se hizo el pedido, hay que rechazarlo y cargar uno nuevo." },
+    ],
+  },
   {
     version: "0.43.1",
     date: "2026-12-02",
