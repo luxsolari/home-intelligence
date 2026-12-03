@@ -20,9 +20,9 @@ def b64(value):
     return base64.urlsafe_b64encode(value).decode().rstrip("=")
 
 
-def token():
+def token(actor=fixture.ACTOR):
     head = b64(b'{"alg":"HS256","typ":"JWT"}')
-    body = b64(json.dumps({"role": "authenticated", "sub": fixture.ACTOR, "exp": int(time.time()) + 600}).encode())
+    body = b64(json.dumps({"role": "authenticated", "sub": actor, "exp": int(time.time()) + 600}).encode())
     sig = b64(hmac.new(SECRET.encode(), f"{head}.{body}".encode(), hashlib.sha256).digest())
     return f"{head}.{body}.{sig}"
 
@@ -69,7 +69,7 @@ class TransactionPaginationTests(unittest.TestCase):
             "docker", "run", "--detach", "--pull=never", "--name", cls.container,
             "--label", f"codex.cursor-test={cls.tag}", "--network", cls.network,
             "-e", f"PGRST_DB_URI=postgres://postgres:disposable-test-only@{cls.db.container}:5432/postgres",
-            "-e", "PGRST_DB_SCHEMAS=public", "-e", "PGRST_DB_ANON_ROLE=authenticated",
+            "-e", "PGRST_DB_SCHEMAS=public", "-e", "PGRST_DB_ANON_ROLE=anon",
             "-e", f"PGRST_JWT_SECRET={SECRET}", IMAGE,
         ], check=True, capture_output=True)
         cls.url = f"http://{cls.container}:3000/transactions"
@@ -136,6 +136,51 @@ process.stdout.write(context.exports.transactionCursorFilter(context.exports.enc
         result = subprocess.run(["docker", "exec", self.db.container, "curl", "--silent", "--show-error", "--fail-with-body", "--max-time", "3", "-H", "Authorization: Bearer " + token(), url], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)['days']['2026-09-09']['ars'], -121)
+
+    def test_household_audit_rpc_shapes_and_current_role_over_postgrest(self):
+        previous_role = self.db.sql(f"SELECT role FROM public.profiles WHERE id = '{fixture.ACTOR}';").stdout.strip()
+        self.db.sql(f"""
+          UPDATE public.profiles SET role = 'admin' WHERE id = '{fixture.ACTOR}';
+          UPDATE home_intelligence_private.household_audit_config SET activated_at = statement_timestamp();
+          INSERT INTO public.subscriptions (service_name, cost_ars, created_by)
+          VALUES ('redacted label', 301.15, '{fixture.MEMBER}');
+        """)
+
+        def request(endpoint, actor, params=None):
+            query = urllib.parse.urlencode(params or {})
+            url = f"http://{self.container}:3000/rpc/{endpoint}?{query}"
+            result = subprocess.run([
+                "docker", "exec", self.db.container, "curl", "--silent", "--show-error", "--max-time", "5",
+                "-H", "Authorization: Bearer " + token(actor), "-w", "\n%{http_code}", url,
+            ], capture_output=True, text=True, check=True)
+            body, status = result.stdout.rsplit("\n", 1)
+            return int(status), json.loads(body)
+
+        try:
+            status, coverage = request("get_household_audit_coverage", fixture.ACTOR)
+            self.assertEqual(status, 200)
+            self.assertIn("visible_since", coverage)
+            status, events = request("search_household_audit_events", fixture.ACTOR, {"p_resource": "subscription"})
+            self.assertEqual(status, 200)
+            [event] = events
+            self.assertEqual(event["action"], "subscription.insert")
+            status, detail = request("get_household_audit_event", fixture.ACTOR, {"p_event": event["id"]})
+            self.assertEqual(status, 200)
+            self.assertEqual(detail["effects"][0]["after_values"]["cost_ars"], "301.15")
+            self.assertNotIn("redacted label", json.dumps(detail))
+            for actor in (fixture.MEMBER, fixture.VIEWER):
+                status, payload = request("get_household_audit_event", actor, {"p_event": event["id"]})
+                self.assertEqual((status, payload["code"]), (403, "42501"))
+            self.db.sql(f"UPDATE public.profiles SET role = 'member' WHERE id = '{fixture.ACTOR}';")
+            status, payload = request("search_household_audit_events", fixture.ACTOR)
+            self.assertEqual((status, payload["code"]), (403, "42501"))
+        finally:
+            self.db.sql(f"""
+              UPDATE home_intelligence_private.household_audit_config SET activated_at = NULL;
+              UPDATE public.profiles SET role = '{previous_role}' WHERE id = '{fixture.ACTOR}';
+              DELETE FROM public.subscriptions WHERE service_name = 'redacted label';
+              DELETE FROM home_intelligence_private.household_audit_events;
+            """)
 
     def test_pages_do_not_duplicate_or_omit_rows_with_ties_and_null_times(self):
         self.db.sql(f"""
