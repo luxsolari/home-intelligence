@@ -19,7 +19,7 @@ export const APP_NAME = "Home Intelligence";
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: "0.46.1",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Historial en Orden",
     changes: [
       { type: "improved", title: "Disponibilidad del historial", description: "La auditoría conserva los cambios durante 24 meses y te avisa si el registro estuvo pausado." },
@@ -27,7 +27,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   },
   {
     version: "0.46.0",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Rastro de cambios",
     changes: [
       { type: "new", title: "Auditoría del hogar", description: "Una vez activada, podés consultar quién hizo un cambio, cuándo lo hizo y qué registros se modificaron desde Administración → Auditoría." },
@@ -35,7 +35,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   },
   {
     version: "0.45.0",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Administración con respaldo",
     changes: [
       { type: "improved", title: "Invitaciones y limpieza", description: "Al regenerar una invitación del hogar, el código anterior se revoca junto con el guardado del nuevo. Si la limpieza de datos no termina, vas a ver en qué etapa quedó." },
@@ -44,7 +44,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   },
   {
     version: "0.44.0",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Cambios con contexto",
     changes: [
       { type: "improved", title: "Resolución de solicitudes", description: "En el hogar, la aprobación y el cambio se guardan juntos. Si el registro cambió desde que se hizo el pedido, hay que rechazarlo y cargar uno nuevo." },
@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   },
   {
     version: "0.43.1",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Parche a Tiempo",
     changes: [
       { type: "fixed", title: "Actualización de seguridad", description: "Actualizamos componentes internos para corregir problemas de seguridad." },
@@ -60,7 +60,7 @@ export const CHANGELOG: ChangelogVersion[] = [
   },
   {
     version: "0.43.0",
-    date: "2026-12-02",
+    date: "2026-12-03",
     title: "Base de Auditoría",
     changes: [
       { type: "new", title: "Preparación de Auditoría", description: "Preparamos el registro de cambios del hogar. La auditoría todavía no está activa ni aparece en Administración." },
