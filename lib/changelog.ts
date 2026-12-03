@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.45.0";
+export const APP_VERSION = "0.46.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.46.0",
+    date: "2026-12-02",
+    title: "Rastro de cambios",
+    changes: [
+      { type: "new", title: "Auditoría del hogar", description: "Una vez activada, podés consultar quién hizo un cambio, cuándo lo hizo y qué registros se modificaron desde Administración → Auditoría." },
+    ],
+  },
   {
     version: "0.45.0",
     date: "2026-12-02",

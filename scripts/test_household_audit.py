@@ -360,6 +360,43 @@ class HouseholdAuditTests(unittest.TestCase):
         """).stdout.strip(), base.MEMBER)
         self.assertEqual(sum(row["action"] == "account.edit.approved" for row in self.events()), 1)
 
+    def test_timeline_filters_related_records_and_pages_effects(self):
+        self.assertEqual(self.sql("SELECT public.get_household_audit_coverage();", actor=base.ACTOR).stdout.strip(), "")
+        self.activate()
+        self.sql(f"""
+          INSERT INTO public.accounts (id, name, type, initial_balance, initial_balance_date, created_by)
+          VALUES ('{base.ACCOUNT}', 'test ledger account', 'bank', 20, '2026-11-01', '{base.ACTOR}');
+        """, actor=base.ACTOR)
+        opening = self.sql(f"""
+          SELECT id FROM public.transactions WHERE account_id = '{base.ACCOUNT}' AND is_account_opening_balance;
+        """).stdout.strip()
+        coverage = json.loads(self.sql("SELECT public.get_household_audit_coverage();", actor=base.ACTOR).stdout)
+        self.assertEqual(coverage["activated_at"], coverage["visible_since"])
+
+        search = f"""
+          SELECT public.search_household_audit_events(
+            p_from => statement_timestamp() - interval '1 minute',
+            p_until => statement_timestamp() + interval '1 minute',
+            p_actor => '{base.ACTOR}', p_resource => 'transaction', p_record => '{opening}'
+          );
+        """
+        event = json.loads(self.sql(search, actor=base.ACTOR).stdout)
+        self.assertEqual(event["action"], "account.insert")
+        self.assertEqual(event["record_id"], base.ACCOUNT)
+        page1 = json.loads(self.sql(f"""
+          SELECT public.get_household_audit_event('{event["id"]}', 0, 1);
+        """, actor=base.ACTOR).stdout)
+        page2 = json.loads(self.sql(f"""
+          SELECT public.get_household_audit_event('{event["id"]}', 1, 1);
+        """, actor=base.ACTOR).stdout)
+        self.assertEqual([page1["effects"][0]["resource"], page2["effects"][0]["resource"]], ["account", "transaction"])
+        for forbidden in (
+            search,
+            f"SELECT public.get_household_audit_event('{event['id']}');",
+            "SELECT public.get_household_audit_coverage();",
+        ):
+            self.assertIn("42501", self.sql(forbidden, actor=base.MEMBER, check=False).stderr)
+
     def test_stale_ledger_request_does_not_change_the_transaction(self):
         self.activate()
         self.sql(f"""

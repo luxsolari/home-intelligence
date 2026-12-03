@@ -20,6 +20,7 @@ import {
   Info,
   LayoutDashboard,
   LineChart,
+  ListChecks,
   Lock,
   LogOut,
   Menu,
@@ -727,6 +728,7 @@ const ADMIN_TABS = [
   { key: "solicitudes", label: "Solicitudes", href: "/admin/solicitudes", icon: Clock },
   { key: "usuarios",    label: "Usuarios",    href: "/admin/usuarios",    icon: Users },
   { key: "permisos",    label: "Permisos",    href: "/admin/permisos",    icon: Lock },
+  { key: "auditoria",   label: "Auditoría",   href: "/admin/auditoria",   icon: ListChecks },
   { key: "sistema",     label: "Sistema",     href: "/admin/sistema",     icon: Settings2 },
 ] as const
 
@@ -739,16 +741,17 @@ function getActiveHref(pathname: string): string | null {
   return matches.reduce((longest, href) => (href.length > longest.length ? href : longest))
 }
 
-export function AdminNav() {
+export function AdminNav({ showAudit = false }: { showAudit?: boolean }) {
   const pathname = usePathname()
   const activeHref = getActiveHref(pathname)
+  const tabs = ADMIN_TABS.filter((tab) => tab.key !== "auditoria" || showAudit)
 
   return (
     <>
       {/* Desktop: vertical sticky nav */}
       <nav className="hidden w-48 shrink-0 md:block">
         <div className="sticky top-6 border-l border-border">
-          {ADMIN_TABS.map((tab) => {
+          {tabs.map((tab) => {
             const Icon = tab.icon
             const isActive = activeHref === tab.href
             return (
@@ -773,7 +776,7 @@ export function AdminNav() {
       {/* Mobile: horizontal scrollable tabs */}
       <div className="-mx-6 overflow-x-auto border-b px-6 md:hidden">
         <div className="flex gap-1">
-          {ADMIN_TABS.map((tab) => {
+          {tabs.map((tab) => {
             const Icon = tab.icon
             const isActive = activeHref === tab.href
             return (
