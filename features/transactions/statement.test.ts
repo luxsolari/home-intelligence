@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { PDFDocument } from "pdf-lib"
+import { PDFDocument, PDFPage } from "pdf-lib"
+import { vi } from "vitest"
 import { previousStatementDate, resolveStatementPeriod } from "./statement-period"
 import { buildStatement, statementCsv, statementPdf, type StatementRow } from "./statement"
 
@@ -38,8 +39,110 @@ describe("statement formats", () => {
   }]
   it("keeps three currency amounts distinct and neutralizes CSV formula text", () => {
     const csv = statementCsv(buildStatement(account, period, rows, 300, 49.5))
+    expect(csv.split("\n")[0]).toContain("variacion_nativa_ars;saldo_nativo_ars")
     expect(csv).toContain("\"'=1+1\"")
     expect(csv).toContain('"250.5";"0";"1.2";"-250.5";"49.5"')
+  })
+  it("uses display labels rather than stored movement codes in CSV and PDF", async () => {
+    const movements = [
+      { ...rows[0], category: null, transaction_type: "income" },
+      { ...rows[0], category: null, transaction_type: "expense" },
+      { ...rows[0], category: null, transaction_type: "transfer" },
+    ]
+    const statement = buildStatement(account, period, movements, 300, 49.5)
+    const csv = statementCsv(statement)
+    expect(csv).toContain(';"Saldo inicial";')
+    expect(csv).toContain(';"Saldo final";')
+    for (const label of ["Ingreso", "Gasto", "Transferencia"]) expect(csv).toContain(`;"${label}";`)
+    expect(csv).not.toMatch(/;"(?:income|expense|transfer|saldo_inicial|saldo_final)";/)
+    const draw = vi.spyOn(PDFPage.prototype, "drawText")
+    try {
+      await statementPdf(statement)
+      for (const label of ["Ingreso", "Gasto", "Transferencia"]) {
+        expect(draw.mock.calls.some(([text]) => text === label)).toBe(true)
+      }
+      expect(draw.mock.calls.some(([text]) => /^(income|expense|transfer)$/.test(text))).toBe(false)
+    } finally {
+      draw.mockRestore()
+    }
+  })
+  it("uses the app badge palette and colors signed variation by account effect, not type", async () => {
+    const movements = [
+      { ...rows[0], id: "income", transaction_type: "income", amount_ars: 20 },
+      { ...rows[0], id: "expense", transaction_type: "expense", amount_ars: 10 },
+      { ...rows[0], id: "transfer", transaction_type: "transfer", amount_ars: 5 },
+      { ...rows[0], id: "received-payment", account_id: "other", destination_account_id: account.id,
+        transaction_type: "expense", amount_ars: 3 },
+    ]
+    const draw = vi.spyOn(PDFPage.prototype, "drawText")
+    const rectangles = vi.spyOn(PDFPage.prototype, "drawRectangle")
+    try {
+      await statementPdf(buildStatement(account, period, movements, 100, 108))
+      const badgeFills = rectangles.mock.calls.filter(([options]) => options?.height === 15)
+      const red = (color: { type: string } | undefined) => color?.type === "RGB" && "red" in color ? color.red : undefined
+      expect(badgeFills.map(([options]) => red(options?.color))).toEqual([0, 211 / 255, 74 / 255, 211 / 255])
+      const variation = draw.mock.calls.filter(([text]) => ["+20,00", "-10,00", "-5,00", "+3,00"].includes(text))
+      expect(variation.map(([, options]) => red(options?.color))).toEqual([0, 211 / 255, 211 / 255, 0])
+      expect(draw.mock.calls.filter(([text]) => text === "Gasto")).toHaveLength(2)
+    } finally {
+      draw.mockRestore()
+      rectangles.mockRestore()
+    }
+  })
+  it("labels native PDF columns separately and aligns amounts to their own edges", async () => {
+    const draw = vi.spyOn(PDFPage.prototype, "drawText")
+    const rectangles = vi.spyOn(PDFPage.prototype, "drawRectangle")
+    const images = vi.spyOn(PDFPage.prototype, "drawImage")
+    const fonts = vi.spyOn(PDFDocument.prototype, "embedFont")
+    try {
+      await statementPdf(buildStatement(account, period, rows, 300, 49.5))
+      const position = (text: string, rowOnly = false) => {
+        const call = draw.mock.calls.find(([value, options]) => value === text && (!rowOnly || (options?.y ?? 0) < 600))
+        const x = call?.[1]?.x
+        if (x === undefined) throw new Error(`Missing PDF text: ${text}`)
+        return x
+      }
+      expect(position("Variación (ARS)")).toBeLessThan(position("Saldo (ARS)"))
+      expect(position("-250,50", true)).toBeLessThan(position("49,50", true))
+      expect(position("SALDO INICIAL · ARS")).toBeLessThan(position("SALDO FINAL · ARS"))
+      expect(draw.mock.calls.some(([text]) => text === "02 - MOVIMIENTOS")).toBe(true)
+      expect(draw.mock.calls.some(([text]) => text === "1 / 1")).toBe(true)
+      expect(images.mock.calls.some(([, options]) => options?.width === 169.55)).toBe(true)
+      expect(fonts.mock.calls).toHaveLength(4)
+      expect(fonts.mock.calls.every(([source]) => source instanceof Uint8Array && source.length > 50_000)).toBe(true)
+      expect(rectangles.mock.calls.filter(([options]) => options?.height === 58)).toHaveLength(0)
+    } finally {
+      draw.mockRestore()
+      rectangles.mockRestore()
+      images.mockRestore()
+      fonts.mockRestore()
+    }
+  })
+  it("keeps uncertain balances unavailable in both formats", async () => {
+    const statement = buildStatement(account, period, rows, 300, 70)
+    expect(statementCsv(statement)).toContain('"No disponible"')
+    const draw = vi.spyOn(PDFPage.prototype, "drawText")
+    try {
+      await statementPdf(statement)
+      expect(draw.mock.calls.filter(([text]) => text === "No disponible")).toHaveLength(3)
+      expect(draw.mock.calls.some(([text]) => text.startsWith("Saldo no disponible:"))).toBe(true)
+    } finally {
+      draw.mockRestore()
+    }
+  })
+  it("keeps accented text and warns only when a PDF glyph must be substituted", async () => {
+    const draw = vi.spyOn(PDFPage.prototype, "drawText")
+    try {
+      await statementPdf(buildStatement(account, period, rows, 300, 49.5))
+      expect(draw.mock.calls.some(([text]) => text.includes("Almacén"))).toBe(true)
+      expect(draw.mock.calls.some(([text]) => text.startsWith("Algunos caracteres"))).toBe(false)
+      draw.mockClear()
+      await statementPdf(buildStatement(account, period, [{ ...rows[0], description: "Compra 🛒" }], 300, 49.5))
+      expect(draw.mock.calls.some(([text]) => text === "Compra ?")).toBe(true)
+      expect(draw.mock.calls.some(([text]) => text.startsWith("Algunos caracteres"))).toBe(true)
+    } finally {
+      draw.mockRestore()
+    }
   })
   it("generates parseable PDF pages, including an empty statement", async () => {
     for (const data of [[], rows, Array.from({ length: 100 }, () => rows[0])]) {
@@ -57,6 +160,7 @@ describe("statement formats", () => {
     expect(statement.rows.map((row) => [row.direction, row.delta, row.balance]))
       .toEqual([["entrada", 20, 30], ["entrada", 5, 35], ["salida", -3, 32]])
     const csv = statementCsv(buildStatement(usd, period, [{ ...transfer, account: { name: "Otra cuenta" } }], 10, 30))
+    expect(csv.split("\n")[0]).toContain("variacion_nativa_usd;saldo_nativo_usd")
     expect(csv).toContain('"Otra cuenta"')
   })
   it("labels a negative recorded amount by its actual account balance direction", () => {
