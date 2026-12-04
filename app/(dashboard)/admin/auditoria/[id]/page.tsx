@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { ArrowRight } from "lucide-react"
 import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import {
@@ -7,6 +8,8 @@ import {
 } from "@/features/audit/presentation"
 import { AUDIT_PAGE_SIZE, AUDIT_PATH, AUDIT_UUID, getAuditAvailability, getAuditDetail, getAuditReferenceNames, getAuditTimezone } from "@/features/audit/queries"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
+
+const OPERATION_LABELS = { insert: "Creación", update: "Edición", delete: "Eliminación" } as const
 
 export default async function AuditDetailPage({
   params,
@@ -38,17 +41,20 @@ export default async function AuditDetailPage({
       <Button asChild variant="outline">
         <Link href={AUDIT_PATH}>Volver a Auditoría</Link>
       </Button>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <h2 className="text-xl font-semibold">{auditActionLabel(event.action)}</h2>
-        <time className="text-sm text-muted-foreground" dateTime={event.occurred_at}>
-          {formatDateTimeInTZ(event.occurred_at, timezone)}
-        </time>
-        {outcomeLabel && <div><Badge variant="outline">{outcomeLabel}</Badge></div>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{AUDIT_RESOURCES[event.resource] ?? "Registro"}</Badge>
+          {outcomeLabel && <Badge variant="outline">{outcomeLabel}</Badge>}
+          <time className="text-sm tabular-nums text-muted-foreground" dateTime={event.occurred_at}>
+            {formatDateTimeInTZ(event.occurred_at, timezone)}
+          </time>
+        </div>
       </div>
 
-      <dl className="grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-2">
+      <dl className="grid gap-4 border bg-card p-4 text-sm sm:grid-cols-2">
         <div className="min-w-0">
-          <dt className="font-medium">Usuario</dt>
+          <dt className="tri-label">Usuario</dt>
           <dd className="break-words">{auditActorLabel(event)}</dd>
           {event.actor_id && (
             <dd className="break-all font-mono text-xs text-muted-foreground">
@@ -57,27 +63,27 @@ export default async function AuditDetailPage({
           )}
         </div>
         <div className="min-w-0">
-          <dt className="font-medium">{AUDIT_RESOURCES[event.resource] ?? "Registro"}</dt>
+          <dt className="tri-label">{AUDIT_RESOURCES[event.resource] ?? "Registro"}</dt>
           <dd className="break-all font-mono text-xs text-muted-foreground">
             <Link className="underline" href={`${AUDIT_PATH}?registro=${event.record_id}`}>{event.record_id}</Link>
           </dd>
         </div>
         {event.requester_id && (
           <div className="min-w-0">
-            <dt className="font-medium">Solicitante</dt>
+            <dt className="tri-label">Solicitante</dt>
             <dd className="break-words">{event.requester_name ?? event.requester_id}</dd>
           </div>
         )}
         {event.request_id && (
           <div className="min-w-0">
-            <dt className="font-medium">Referencia de la solicitud</dt>
+            <dt className="tri-label">Referencia de la solicitud</dt>
             <dd className="break-all font-mono text-xs text-muted-foreground">{event.request_id}</dd>
           </div>
         )}
       </dl>
 
       <div className="space-y-3">
-        <h3 className="font-semibold">Cambios guardados</h3>
+        <h3 className="tri-section-heading">Cambios guardados</h3>
         {effects.length === 0 && <p className="text-sm text-muted-foreground">Esta entrada no tiene cambios de registros para mostrar.</p>}
         {effects.slice(0, AUDIT_PAGE_SIZE).map((effect) => {
           const fields = [...new Set([
@@ -86,31 +92,43 @@ export default async function AuditDetailPage({
             ...effect.changed_fields,
           ])]
           return (
-            <article key={effect.ordinal} className="space-y-3 rounded-lg border p-3 sm:p-4">
-              <div className="space-y-1">
-                <h4 className="text-sm font-medium">{AUDIT_RESOURCES[effect.resource] ?? "Registro"}</h4>
-                <Link className="break-all font-mono text-xs text-muted-foreground underline" href={`${AUDIT_PATH}?registro=${effect.record_id}`}>
-                  {effect.record_id}
-                </Link>
-                {effect.resource === "account" && effect.operation !== "delete" && (
-                  <Link className="ml-2 text-xs underline" href={`/cuentas/${effect.record_id}`}>Consultar cuenta</Link>
-                )}
+            <article key={effect.ordinal} className="space-y-4 border bg-card p-3 sm:p-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="tri-subheading">{AUDIT_RESOURCES[effect.resource] ?? "Registro"}</h4>
+                  <Badge variant="outline">{OPERATION_LABELS[effect.operation]}</Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link className="break-all font-mono text-xs text-muted-foreground underline" href={`${AUDIT_PATH}?registro=${effect.record_id}`}>
+                    {effect.record_id}
+                  </Link>
+                  {effect.resource === "account" && effect.operation !== "delete" && (
+                    <Link className="text-xs underline" href={`/cuentas/${effect.record_id}`}>Consultar cuenta</Link>
+                  )}
+                </div>
               </div>
               {fields.length > 0 && (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-64 table-fixed text-left text-sm">
-                    <thead className="text-muted-foreground">
-                      <tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Después</th></tr>
+                  <table className="w-full min-w-[36rem] table-fixed text-left text-sm">
+                    <colgroup><col className="w-1/4" /><col /><col className="w-8" /><col /></colgroup>
+                    <thead className="border-b-2 border-border font-mono text-xs uppercase tracking-wider">
+                      <tr>
+                        <th scope="col" className="py-2 pr-2">Campo</th>
+                        <th scope="col" className="py-2 pr-2">Antes</th>
+                        <th scope="col" className="sr-only">Dirección</th>
+                        <th scope="col" className="py-2">Después</th>
+                      </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody className="divide-y divide-border">
                       {fields.map((field) => (
                         <tr key={field}>
                           <th scope="row" className="break-words py-2 pr-2 font-medium">{auditFieldLabel(field)}</th>
                           {effect.before_values?.[field] === undefined && effect.after_values?.[field] === undefined ? (
-                            <td colSpan={2} className="py-2 text-muted-foreground">Modificado</td>
+                            <td colSpan={3} className="py-2 text-muted-foreground">Modificado</td>
                           ) : (
                             <>
                               <td className="break-words py-2 pr-2">{auditReferenceLabel(effect.resource, field, effect.before_values?.[field], timezone, referenceNames)}</td>
+                              <td className="py-2 text-muted-foreground"><ArrowRight aria-hidden="true" className="size-4" /></td>
                               <td className="break-words py-2">{auditReferenceLabel(effect.resource, field, effect.after_values?.[field], timezone, referenceNames)}</td>
                             </>
                           )}
