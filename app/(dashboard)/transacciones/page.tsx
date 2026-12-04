@@ -15,6 +15,7 @@ import Link from "next/link"
 import type { TransactionType } from "@/lib/types"
 import { createClient } from "@/lib/supabase/server"
 import { loadPartialBadges, loadPeriodBadges } from "@/features/transactions/partial-badges"
+import { StatementDownload } from "@/features/transactions/ui/statement-download"
 
 interface PageProps {
   searchParams: Promise<{
@@ -76,6 +77,9 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   }
   const nextPageUrl = `/transacciones?${nextParams.toString()}`
   const accounts = accountsResult.data ?? []
+  const statementProfile = await getCurrentProfile()
+  const statementAccounts = statementProfile?.role === "admin" ? accounts
+    : statementProfile?.role === "member" ? accounts.filter((account) => account.created_by === statementProfile.id) : []
   const exchangeRates = exchangeRatesResult.data ?? []
 
   // Focus is an independent, RLS-protected lookup, not an expansion of the
@@ -129,6 +133,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
       <Header title="Transacciones" subtitle="Gestión de gastos, ingresos y transferencias" />
 
       <div className="w-full space-y-8 p-4 sm:p-6 lg:p-8">
+        {statementAccounts.length > 0 && <StatementDownload accounts={statementAccounts} />}
         {focusRequested && <section aria-labelledby="movimiento-solicitado" className="space-y-3">
           <h2 id="movimiento-solicitado" className="tri-section-heading">Movimiento solicitado</h2>
           {focused ? <>

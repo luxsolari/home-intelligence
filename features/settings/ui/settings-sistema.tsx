@@ -30,15 +30,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Badge, Card } from "@/components/ui/display"
-import { clearAllData, upsertGlobalSetting, upsertSetting } from "@/features/settings/actions"
+import { clearDataCategory, getClearCategoryImpact, type ClearCategory, upsertGlobalSetting, upsertSetting } from "@/features/settings/actions"
 import { SettingsProjections, SettingsRates } from "@/features/settings/ui/settings-finance"
 import {
   COMMON_TIMEZONES, HOUSEHOLD_NAME_KEY, TIMEZONE_KEY,
   LARGE_AMOUNT_WINDOWS, LARGE_AMOUNT_MULTIPLIERS, LARGE_AMOUNT_MIN_COUNT,
-  type LargeAmountWindow, type LargeAmountMultiplier, type WindowAvg,
+  isDemoMode, type LargeAmountWindow, type LargeAmountMultiplier, type WindowAvg,
 } from "@/lib/constants"
 import { DEFAULT_TIMEZONE } from "@/lib/date-utils"
 import { toast } from "@/lib/toast"
@@ -494,6 +493,9 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
   const [clearing, setClearing] = useState(false)
   const [confirmText, setConfirmText] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [selectedCategory, setSelectedCategory] = useState<ClearCategory | null>(null)
+  const [impact, setImpact] = useState<{ count: number; linkedTransactions?: number } | null>(null)
+  const [previewing, setPreviewing] = useState(false)
 
   const handleExport = async (type: string) => {
     setExporting(type)
@@ -522,17 +524,33 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
   }
 
   const handleClear = async () => {
-    if (confirmText !== "CONFIRMAR") return
+    if (confirmText !== "CONFIRMAR" || !selectedCategory || !impact) return
     setClearing(true)
-    const result = await clearAllData()
+    const result = await clearDataCategory(selectedCategory)
     if (!result.success) {
       toast({ title: "Error al limpiar datos", variant: "destructive", description: result.error })
     } else {
       setDialogOpen(false)
       setConfirmText("")
+      setSelectedCategory(null)
+      setImpact(null)
       router.refresh()
     }
     setClearing(false)
+  }
+
+  const openClear = async (category: ClearCategory) => {
+    if (previewing) return
+    setPreviewing(true)
+    const result = await getClearCategoryImpact(category)
+    setPreviewing(false)
+    if (!result.success || result.count === undefined) {
+      toast({ title: "No se pudo consultar el impacto", description: result.error, variant: "destructive" })
+      return
+    }
+    setSelectedCategory(category)
+    setImpact({ count: result.count, linkedTransactions: result.linkedTransactions })
+    setDialogOpen(true)
   }
 
   const nullCatCount    = stats.null_category_transactions ?? 0
@@ -618,33 +636,32 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
       {isAdmin && (
         <div>
           <h3 className="tri-section-heading mb-3 text-destructive">Zona peligrosa</h3>
-          <div className="border border-destructive/30 bg-destructive/5 px-4 py-3">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">Limpiar todos los datos</p>
-                <p className="text-xs text-muted-foreground">
-                  Elimina cuentas, transacciones, cotizaciones y suscripciones. Las categorías y configuraciones se mantienen.
-                </p>
+          <p className="mb-3 text-xs text-muted-foreground">Elegí una categoría. La eliminación es permanente; el historial de auditoría y la configuración se conservan.</p>
+          <div className="space-y-2">
+            {([
+              { key: "transactions", label: "Transacciones", detail: "Se conservan los saldos iniciales de las cuentas." },
+              { key: "accounts", label: "Cuentas", detail: "También se borran sus movimientos y datos de inversión vinculados." },
+              { key: "exchange_rates", label: "Cotizaciones", detail: "Se borran las cotizaciones registradas." },
+              { key: "subscriptions", label: "Suscripciones", detail: "Se borran las suscripciones registradas." },
+            ] as const).filter(({ key }) => key !== "accounts" || !isDemoMode()).map(({ key, label, detail }) => (
+              <div key={key} className="flex items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3">
+                <div><p className="text-sm font-medium">{label} ({stats[key] ?? 0})</p><p className="text-xs text-muted-foreground">{detail}</p></div>
+                <Button variant="destructive" size="sm" className="shrink-0" disabled={previewing} onClick={() => openClear(key)}>
+                  <Trash2 className="mr-2 h-4 w-4" />Eliminar
+                </Button>
               </div>
-              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="destructive" size="sm" className="shrink-0">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Limpiar datos
-                  </Button>
-                </DialogTrigger>
+            ))}
+              <Dialog open={dialogOpen} onOpenChange={(open) => { if (!clearing) { setDialogOpen(open); if (!open) { setConfirmText(""); setSelectedCategory(null); setImpact(null) } } }}>
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                       <XCircle className="h-5 w-5 text-destructive" />
-                      Limpiar todos los datos
+                      Eliminar {selectedCategory === "accounts" ? "cuentas" : selectedCategory === "transactions" ? "transacciones" : selectedCategory === "exchange_rates" ? "cotizaciones" : "suscripciones"}
                     </DialogTitle>
                     <DialogDescription>
-                      Esta acción eliminará permanentemente{" "}
-                      <strong>{stats.accounts} cuentas</strong>,{" "}
-                      <strong>{stats.transactions} transacciones</strong>,{" "}
-                      <strong>{stats.exchange_rates} cotizaciones</strong> y{" "}
-                      <strong>{stats.subscriptions} suscripciones</strong>. Las categorías, la configuración y el historial de auditoría se mantienen.
+                      Esta acción borrará permanentemente aproximadamente {impact?.count ?? 0} registros de la categoría elegida.
+                      {selectedCategory === "accounts" && ` También se borrarán aproximadamente ${impact?.linkedTransactions ?? 0} movimientos vinculados, los saldos iniciales y los datos de inversión dependientes.`}
+                      {" "}El historial de auditoría permanece.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-2">
@@ -658,22 +675,21 @@ export function SettingsData({ stats, isAdmin = false }: SettingsDataProps) {
                   <DialogFooter>
                     <Button
                       variant="outline"
-                      onClick={() => { setDialogOpen(false); setConfirmText("") }}
+                      onClick={() => { setDialogOpen(false); setConfirmText(""); setSelectedCategory(null); setImpact(null) }}
                     >
                       Cancelar
                     </Button>
                     <Button pending={clearing}
                       variant="destructive"
                       onClick={handleClear}
-                      disabled={confirmText !== "CONFIRMAR" || clearing}
+                      disabled={confirmText !== "CONFIRMAR" || clearing || !impact}
                     >
                       {clearing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Eliminar todo
+                      Eliminar categoría
                     </Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-            </div>
           </div>
         </div>
       )}

@@ -37,7 +37,7 @@ class HouseholdAuditTests(unittest.TestCase):
           DELETE FROM public.pending_edits WHERE id = '{REQUEST}';
           DELETE FROM public.pending_deletions WHERE id = '{REQUEST}';
           DELETE FROM public.transactions WHERE id = '{PROJECTION}';
-          DELETE FROM public.accounts WHERE id = '{base.ACCOUNT}';
+          DELETE FROM public.accounts WHERE id IN ('{base.ACCOUNT}', '{base.DESTINATION}');
           DELETE FROM public.categories WHERE id = '{CATEGORY}';
           DELETE FROM public.subscription_categories WHERE id = '{SUBSCRIPTION_CATEGORY}';
           DELETE FROM public.exchange_rates WHERE id IN ('{MANUAL_RATE}', '{AUTOMATED_RATE}');
@@ -825,6 +825,136 @@ class HouseholdAuditTests(unittest.TestCase):
           WHERE event_id = '{event["id"]}';
         """).stdout), {"account": {"deleted_count": 1}, "transaction": {"deleted_count": 1}})
         self.assertEqual(self.sql(f"SELECT count(*) FROM public.transactions WHERE id = '{PROJECTION}';").stdout.strip(), "1")
+
+    def test_selective_clear_is_admin_only_atomic_and_preserves_opening_rows(self):
+        self.sql("""
+          BEGIN;
+          SELECT set_config('home_intelligence.operation_edits',
+            coalesce((SELECT jsonb_agg(DISTINCT operation_id::text)::text
+              FROM public.transactions WHERE operation_id IS NOT NULL), '[]'), true);
+          DELETE FROM public.investment_movements;
+          DELETE FROM public.transactions WHERE NOT is_account_opening_balance;
+          DELETE FROM public.accounts;
+          COMMIT;
+        """)
+        self.activate()
+        self.sql(f"""
+          INSERT INTO public.accounts (id, name, type, initial_balance, initial_balance_date, created_by)
+          VALUES ('{base.ACCOUNT}', 'private ledger', 'bank', 123, '2026-11-01', '{base.ACTOR}');
+          INSERT INTO public.transactions (
+            id, transaction_type, amount_ars, transaction_date, month, year, created_by
+          ) VALUES ('{PROJECTION}', 'income', 456, '2026-11-15', 11, 2026, '{base.ACTOR}');
+          INSERT INTO public.exchange_rates (id, rate_type, buy_rate, sell_rate, source, recorded_at)
+          VALUES ('{MANUAL_RATE}', 'usd_oficial', 1100, 1101, 'manual', '2026-11-19');
+          INSERT INTO public.subscriptions (id, service_name, cost_ars, created_by)
+          VALUES ('{SUBSCRIPTION}', 'private label', 50, '{base.ACTOR}');
+        """)
+        clear = lambda category, actor=base.ACTOR, check=True: self.sql(
+            f"SELECT public.clear_household_category('{category}');", actor=actor, check=check
+        )
+        for actor in (base.MEMBER, base.VIEWER):
+            self.assertIn("42501", clear("transactions", actor, False).stderr)
+        self.assertIn("22023", clear("profiles", check=False).stderr)
+        self.assertEqual(self.sql("SELECT count(*) FROM public.transactions;").stdout.strip(), "2")
+
+        try:
+            self.sql(f"""
+              CREATE FUNCTION public.fail_selective_clear() RETURNS trigger LANGUAGE plpgsql AS $$
+              BEGIN RAISE EXCEPTION 'synthetic failure'; END $$;
+              CREATE TRIGGER fail_selective_clear BEFORE DELETE ON public.transactions
+                FOR EACH ROW WHEN (OLD.id = '{PROJECTION}')
+                EXECUTE FUNCTION public.fail_selective_clear();
+            """)
+            self.assertIn("synthetic failure", clear("transactions", check=False).stderr)
+            self.assertEqual(self.sql("SELECT count(*) FROM public.transactions;").stdout.strip(), "2")
+        finally:
+            self.sql("""
+              DROP TRIGGER IF EXISTS fail_selective_clear ON public.transactions;
+              DROP FUNCTION IF EXISTS public.fail_selective_clear();
+            """)
+
+        clear("transactions")
+        self.assertEqual(self.sql(f"""
+          SELECT count(*), count(*) FILTER (WHERE is_account_opening_balance)
+          FROM public.transactions;
+        """).stdout.strip(), "1|1")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.accounts;").stdout.strip(), "1")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.exchange_rates;").stdout.strip(), "1")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.subscriptions;").stdout.strip(), "1")
+        self.assertEqual(json.loads(self.sql(f"""
+          SELECT jsonb_object_agg(f.resource, f.before_values)
+          FROM {AUDIT}.household_audit_effects f
+          JOIN {AUDIT}.household_audit_events e ON e.id = f.event_id
+          WHERE e.action = 'household.clear.transaction';
+        """).stdout), {"transaction": {"deleted_count": 1}})
+
+        self.sql(f"""
+          INSERT INTO public.transactions (
+            id, transaction_type, amount_ars, transaction_date, month, year, created_by, account_id
+          ) VALUES ('{PROJECTION}', 'expense', 10, '2026-11-15', 11, 2026, '{base.ACTOR}', '{base.ACCOUNT}');
+        """)
+        clear("accounts")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.transactions;").stdout.strip(), "0")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.accounts;").stdout.strip(), "0")
+        self.assertEqual(json.loads(self.sql(f"""
+          SELECT jsonb_object_agg(f.resource, f.before_values)
+          FROM {AUDIT}.household_audit_effects f
+          JOIN {AUDIT}.household_audit_events e ON e.id = f.event_id
+          WHERE e.action = 'household.clear.account';
+        """).stdout), {"account": {"deleted_count": 1}, "transaction": {"deleted_count": 2}})
+        clear("exchange_rates")
+        clear("subscriptions")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.exchange_rates;").stdout.strip(), "0")
+        self.assertEqual(self.sql("SELECT count(*) FROM public.subscriptions;").stdout.strip(), "0")
+        actions = [event["action"] for event in self.events()]
+        self.assertNotIn("subscription.delete", actions)
+        self.assertEqual([action for action in actions if action.startswith("household.clear.")], [
+            "household.clear.subscription", "household.clear.exchange_rate",
+            "household.clear.account", "household.clear.transaction",
+        ])
+
+    def test_account_statement_snapshot_uses_one_authorized_ledger_view(self):
+        self.sql(f"""
+          INSERT INTO public.accounts (id, name, type, currency, initial_balance, initial_balance_date, created_by)
+          VALUES
+            ('{base.ACCOUNT}', 'Member ARS', 'bank', 'ARS', 100, '2026-01-01', '{base.MEMBER}'),
+            ('{base.DESTINATION}', 'Admin USD', 'bank', 'USD', 50, '2026-01-01', '{base.ACTOR}');
+          INSERT INTO public.categories (id, name, type, is_internal_transfer)
+          VALUES ('{CATEGORY}', 'Internal card payment', 'expense', true);
+          INSERT INTO public.transactions (id, transaction_type, description, amount_ars, amount_usd_oficial,
+            transaction_date, month, year, account_id, destination_account_id, category_id, created_by)
+          VALUES
+            ('40000000-0000-4000-8000-000000000001', 'expense', 'expense', 10, 1,
+              '2026-11-02', 11, 2026, '{base.ACCOUNT}', NULL, NULL, '{base.ACTOR}'),
+            ('40000000-0000-4000-8000-000000000002', 'transfer', 'transfer', 20, 2,
+              '2026-11-03', 11, 2026, '{base.ACCOUNT}', '{base.DESTINATION}',
+              '00000000-0000-0000-0000-000000000003', '{base.ACTOR}'),
+            ('40000000-0000-4000-8000-000000000003', 'expense', 'payment', 5, 3,
+              '2026-11-04', 11, 2026, '{base.ACCOUNT}', '{base.DESTINATION}', '{CATEGORY}', '{base.ACTOR}');
+        """)
+
+        def statement(account, actor, check=True):
+            return self.sql(
+                f"SELECT public.account_statement_snapshot('{account}', '2026-11-01', '2026-11-30');",
+                actor=actor, check=check,
+            )
+
+        member = json.loads(statement(base.ACCOUNT, base.MEMBER).stdout)
+        self.assertEqual([row["description"] for row in member["rows"]], ["expense", "transfer", "payment"])
+        self.assertEqual(member["days"]["2026-10-31"]["ars"], 100)
+        self.assertEqual(member["days"]["2026-11-30"]["ars"], 65)
+        self.assertIn("P0002", statement(base.DESTINATION, base.MEMBER, False).stderr)
+        self.assertIn("42501", statement(base.ACCOUNT, base.VIEWER, False).stderr)
+        for role in ("anon", "service_role"):
+            denied = self.sql(
+                f"SET ROLE {role}; SELECT public.account_statement_snapshot("
+                f"'{base.ACCOUNT}', '2026-11-01', '2026-11-30');",
+                check=False,
+            )
+            self.assertIn("42501", denied.stderr)
+        admin = json.loads(statement(base.DESTINATION, base.ACTOR).stdout)
+        self.assertEqual([row["description"] for row in admin["rows"]], ["transfer", "payment"])
+        self.assertEqual(admin["days"]["2026-11-30"]["usd"], 55)
 
     def test_current_admin_role_required_and_no_direct_access(self):
         self.activate()
