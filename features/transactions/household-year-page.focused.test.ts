@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 const mocks = vi.hoisted(() => ({ transactions: vi.fn(), timezone: vi.fn() }))
 vi.mock("@/features/transactions/queries", () => ({ getTransactions: mocks.transactions, getLargeAmountThreshold: async () => 100 }))
 vi.mock("@/features/transactions/categories", () => ({ getCategories: async () => [] }))
-vi.mock("@/features/people/profiles", () => ({ getAllProfiles: async () => [] }))
+vi.mock("@/features/people/profiles", () => ({ getAllProfiles: async () => [], getCurrentProfile: async () => ({ role: "viewer" }) }))
 vi.mock("@/features/accounts/actions", () => ({ getAccounts: async () => ({ data: [] }), getDayEndBalances: async () => ({ success: true, balances: {}, hasArs: false, hasUsd: false }) }))
 vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () => ({ data: [] }) }))
 vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => "all", getHouseholdTimezone: mocks.timezone }))

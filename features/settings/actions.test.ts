@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Profile } from "@/features/people/profiles"
-import { getSetting, upsertMultipleGlobalSettings } from "./actions"
+import { clearDataCategory, getClearCategoryImpact, getSetting, upsertMultipleGlobalSettings } from "./actions"
 
-const { upsertMock, fromMock, getCurrentProfileMock, getCurrentUserMock } = vi.hoisted(() => ({
+const { upsertMock, fromMock, rpcMock, getCurrentProfileMock, getCurrentUserMock } = vi.hoisted(() => ({
   upsertMock: vi.fn(),
   fromMock: vi.fn(),
+  rpcMock: vi.fn(),
   getCurrentProfileMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
 }))
@@ -12,6 +13,7 @@ const { upsertMock, fromMock, getCurrentProfileMock, getCurrentUserMock } = vi.h
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     from: fromMock,
+    rpc: rpcMock,
   })),
 }))
 
@@ -41,6 +43,55 @@ const MEMBER_PROFILE: Profile = {
   id: "member-1",
   role: "member",
 }
+
+describe("selective clear authorization", () => {
+  beforeEach(() => { fromMock.mockClear(); rpcMock.mockReset(); getCurrentProfileMock.mockReset() })
+  it("rejects non-admin and invalid categories before database access", async () => {
+    getCurrentProfileMock.mockResolvedValue(MEMBER_PROFILE)
+    expect((await clearDataCategory("transactions")).success).toBe(false)
+    expect(fromMock).not.toHaveBeenCalled()
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    expect((await clearDataCategory("profiles" as "transactions")).success).toBe(false)
+    expect(fromMock).not.toHaveBeenCalled()
+  })
+  it("calls the audited category RPC once and reports its result", async () => {
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    rpcMock.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: "denied" } })
+    expect(await clearDataCategory("subscriptions")).toEqual({ success: true })
+    expect(rpcMock).toHaveBeenCalledWith("clear_household_category", { p_category: "subscriptions" })
+    expect((await clearDataCategory("accounts")).success).toBe(false)
+    expect(rpcMock).toHaveBeenCalledTimes(2)
+  })
+  it("refuses a non-atomic account clear in the shared demo", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true")
+    try {
+      getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+      expect((await getClearCategoryImpact("accounts")).success).toBe(false)
+      expect((await clearDataCategory("accounts")).success).toBe(false)
+      expect(fromMock).not.toHaveBeenCalled()
+      expect(rpcMock).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+  it("previews the selected category and linked account movements without modifying data", async () => {
+    getCurrentProfileMock.mockResolvedValue(ADMIN_PROFILE)
+    const query = {
+      select: vi.fn(),
+      gte: vi.fn(),
+      eq: vi.fn(),
+      or: vi.fn(),
+      then: (resolve: (result: unknown) => unknown) => Promise.resolve({ count: 3, error: null }).then(resolve),
+    }
+    query.select.mockReturnValue(query); query.gte.mockReturnValue(query)
+    query.eq.mockReturnValue(query); query.or.mockReturnValue(query)
+    fromMock.mockReturnValue(query)
+    expect(await getClearCategoryImpact("accounts")).toEqual({ success: true, count: 3, linkedTransactions: 3 })
+    expect(fromMock.mock.calls.map(([table]) => table)).toEqual(["accounts", "transactions"])
+    expect(query.or).toHaveBeenCalledWith("account_id.not.is.null,destination_account_id.not.is.null")
+    expect(rpcMock).not.toHaveBeenCalled()
+  })
+})
 
 describe("settings actions", () => {
   beforeEach(() => {
