@@ -168,6 +168,54 @@ process.stdout.write(context.exports.transactionCursorFilter(context.exports.enc
             self.assertEqual(status, 200)
             self.assertEqual(detail["effects"][0]["after_values"]["cost_ars"], "301.15")
             self.assertNotIn("redacted label", json.dumps(detail))
+            subscription_id = detail["effects"][0]["record_id"]
+            def read_subscription_name():
+                url = f"http://{self.container}:3000/subscriptions?" + urllib.parse.urlencode({
+                    "select": "id,service_name", "id": f"in.({subscription_id})",
+                })
+                response = subprocess.run([
+                    "docker", "exec", self.db.container, "curl", "--silent", "--show-error",
+                    "--fail-with-body", "--max-time", "5", "-H", "Authorization: Bearer " + token(),
+                    url,
+                ], capture_output=True, text=True, check=True)
+                return json.loads(response.stdout)
+            self.assertEqual(read_subscription_name(), [{"id": subscription_id, "service_name": "redacted label"}])
+            self.db.sql(f"DELETE FROM public.subscriptions WHERE id = '{subscription_id}';")
+            self.assertEqual(read_subscription_name(), [])
+            status, detail = request("get_household_audit_event", fixture.ACTOR, {"p_event": event["id"]})
+            self.assertEqual(status, 200)
+            self.assertEqual(detail["effects"][0]["record_id"], subscription_id)
+            category_id = "40000000-0000-4000-8000-000000000010"
+            self.db.sql(f"""
+              INSERT INTO public.categories(id, name, type) VALUES ('{category_id}', 'Old category', 'expense');
+              INSERT INTO public.transactions(transaction_type, transaction_date, month, year,
+                account_id, category_id, amount_ars, created_by)
+              VALUES ('expense', '2026-09-09', 9, 2026,
+                '20000000-0000-4000-8000-000000000010', '{category_id}', 1, '{fixture.ACTOR}');
+              UPDATE public.accounts SET name = 'Current account'
+              WHERE id = '20000000-0000-4000-8000-000000000010';
+              UPDATE public.categories SET name = 'Current category' WHERE id = '{category_id}';
+            """)
+            status, transactions = request("search_household_audit_events", fixture.ACTOR, {"p_resource": "transaction"})
+            self.assertEqual(status, 200)
+            transaction_event = next(e for e in transactions if e["action"] == "transaction.insert")
+            status, transaction_detail = request("get_household_audit_event", fixture.ACTOR, {"p_event": transaction_event["id"]})
+            self.assertEqual(status, 200)
+            values = transaction_detail["effects"][0]["after_values"]
+            self.assertEqual(values["account_id"], "20000000-0000-4000-8000-000000000010")
+            self.assertEqual(values["category_id"], category_id)
+            for table, name_column, identifier, current_name in (
+                ("accounts", "name", values["account_id"], "Current account"),
+                ("categories", "name", values["category_id"], "Current category"),
+            ):
+                url = f"http://{self.container}:3000/{table}?" + urllib.parse.urlencode({
+                    "select": f"id,{name_column}", "id": f"in.({identifier})",
+                })
+                response = subprocess.run([
+                    "docker", "exec", self.db.container, "curl", "--silent", "--show-error",
+                    "--fail-with-body", "--max-time", "5", "-H", "Authorization: Bearer " + token(), url,
+                ], capture_output=True, text=True, check=True)
+                self.assertEqual(json.loads(response.stdout), [{"id": identifier, name_column: current_name}])
             for actor in (fixture.MEMBER, fixture.VIEWER):
                 status, payload = request("get_household_audit_event", actor, {"p_event": event["id"]})
                 self.assertEqual((status, payload["code"]), (403, "42501"))
@@ -177,6 +225,10 @@ process.stdout.write(context.exports.transactionCursorFilter(context.exports.enc
         finally:
             self.db.sql(f"""
               UPDATE home_intelligence_private.household_audit_config SET activated_at = NULL;
+              DELETE FROM public.transactions WHERE category_id = '40000000-0000-4000-8000-000000000010';
+              DELETE FROM public.categories WHERE id = '40000000-0000-4000-8000-000000000010';
+              UPDATE public.accounts SET name = 'Cursor account'
+              WHERE id = '20000000-0000-4000-8000-000000000010';
               UPDATE public.profiles SET role = '{previous_role}' WHERE id = '{fixture.ACTOR}';
               DELETE FROM public.subscriptions WHERE service_name = 'redacted label';
               DELETE FROM home_intelligence_private.household_audit_events;

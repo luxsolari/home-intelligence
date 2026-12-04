@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.46.1";
+export const APP_VERSION = "0.46.2";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.46.2",
+    date: "2026-12-04",
+    title: "Referencias Claras",
+    changes: [
+      { type: "improved", title: "Detalle de auditoría", description: "Los identificadores de cuentas, categorías, posiciones, suscripciones y usuarios muestran el nombre actual al lado cuando está disponible. El identificador permanece visible aunque el registro ya no exista." },
+    ],
+  },
   {
     version: "0.46.1",
     date: "2026-12-03",
