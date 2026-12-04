@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.47.0";
+export const APP_VERSION = "0.47.1";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.47.1",
+    date: "2026-12-04",
+    title: "Cambios a la Vista",
+    changes: [
+      { type: "improved", title: "Auditoría más clara", description: "La lista de cambios distingue mejor la acción, el recurso, la persona y la fecha. En el detalle, las etiquetas y las flechas ayudan a comparar el antes y el después." },
+    ],
+  },
   {
     version: "0.47.0",
     date: "2026-12-04",
