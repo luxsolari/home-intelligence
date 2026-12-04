@@ -255,37 +255,53 @@ export async function deleteMultipleSettings(keys: string[]): Promise<{ success:
   return { success: true }
 }
 
-export async function clearAllData(): Promise<{ success: boolean; error?: string }> {
+export type ClearCategory = "accounts" | "transactions" | "exchange_rates" | "subscriptions"
+
+export async function getClearCategoryImpact(category: ClearCategory): Promise<{
+  success: boolean; count?: number; linkedTransactions?: number; error?: string
+}> {
   const profile = await getCurrentProfile()
-  if (!profile || profile.role !== "admin") {
-    return { success: false, error: "Solo los administradores pueden limpiar todos los datos" }
+  if (!profile || profile.role !== "admin") return { success: false, error: "Solo los administradores pueden consultar esta limpieza" }
+  if (!["accounts", "transactions", "exchange_rates", "subscriptions"].includes(category)) {
+    return { success: false, error: "Categoría no válida" }
+  }
+  if (isDemoMode() && category === "accounts") {
+    return { success: false, error: "La limpieza de cuentas no está disponible en la demo" }
   }
   const supabase = await createClient()
+  let countQuery = supabase.from(category).select("id", { count: "exact", head: true }).gte("created_at", "1900-01-01")
+  if (category === "transactions") countQuery = countQuery.eq("is_account_opening_balance", false)
+  const { count, error } = await countQuery
+  if (error || count === null) return { success: false, error: "No se pudo calcular el impacto. No se borraron datos." }
+  if (category !== "accounts") return { success: true, count }
+  const linked = await supabase.from("transactions").select("id", { count: "exact", head: true })
+    .eq("is_account_opening_balance", false)
+    .or("account_id.not.is.null,destination_account_id.not.is.null")
+  if (linked.error || linked.count === null) return { success: false, error: "No se pudo calcular el impacto. No se borraron datos." }
+  return { success: true, count, linkedTransactions: linked.count }
+}
 
+export async function clearDataCategory(category: ClearCategory): Promise<{ success: boolean; error?: string }> {
+  const profile = await getCurrentProfile()
+  if (!profile || profile.role !== "admin") return { success: false, error: "Solo los administradores pueden limpiar datos" }
+  if (!["accounts", "transactions", "exchange_rates", "subscriptions"].includes(category)) {
+    return { success: false, error: "Categoría no válida" }
+  }
+  if (isDemoMode() && category === "accounts") {
+    return { success: false, error: "La limpieza de cuentas no está disponible en la demo" }
+  }
+  const supabase = await createClient()
   if (!isDemoMode()) {
-    const { data: runId, error: startError } = await supabase.rpc("begin_household_clear")
-    if (startError || !runId) return { success: false, error: "No pudimos iniciar la limpieza de datos" }
-
-    const stages = ["cuentas", "transacciones", "cotizaciones", "suscripciones"]
-    for (const [index, label] of stages.entries()) {
-      const { error } = await supabase.rpc("clear_household_stage", { p_run: runId, p_stage: index + 1 })
-      if (error) {
-        revalidatePath("/")
-        return { success: false, error: `La limpieza quedó incompleta. No pudimos confirmar la etapa de ${label}.` }
-      }
-    }
-    revalidatePath("/")
-    return { success: true }
+    const { error } = await supabase.rpc("clear_household_category", { p_category: category })
+    if (error) return { success: false, error: "No se pudo limpiar la categoría. No se borraron datos de esta operación." }
+  } else {
+    let query = supabase.from(category).delete().gte("created_at", "1900-01-01")
+    if (category === "transactions") query = query.eq("is_account_opening_balance", false)
+    const { error } = await query
+    if (error) return { success: false, error: "No se pudo limpiar la categoría" }
   }
-
-  // Accounts go first so their trigger can remove protected opening rows.
-  const tables = ["accounts", "transactions", "exchange_rates", "subscriptions"]
-  for (const table of tables) {
-    const { error } = await supabase.from(table).delete().gte("created_at", "1900-01-01")
-    if (error) return { success: false, error: `Error limpiando ${table}: ${error.message}` }
-  }
-
   revalidatePath("/")
+  revalidatePath("/admin/sistema")
   return { success: true }
 }
 
