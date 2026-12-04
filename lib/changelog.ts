@@ -12,11 +12,20 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.46.2";
+export const APP_VERSION = "0.47.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.47.0",
+    date: "2026-12-04",
+    title: "Cuentas en Claro",
+    changes: [
+      { type: "new", title: "Estados por cuenta", description: "Podés descargar los movimientos de cada cuenta en CSV o PDF para un período elegido o el mes, trimestre o año anterior. Los saldos que no se pueden verificar figuran como no disponibles." },
+      { type: "improved", title: "Limpieza de datos", description: "Desde Administración podés elegir qué datos borrar y consultar el impacto antes de confirmar. Si borrás solo transacciones, se conservan los saldos iniciales de las cuentas." },
+    ],
+  },
   {
     version: "0.46.2",
     date: "2026-12-04",
