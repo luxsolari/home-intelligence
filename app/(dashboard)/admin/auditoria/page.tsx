@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/display"
 import { Button, Input } from "@/components/ui/form-basics"
 import {
@@ -85,7 +86,8 @@ export default async function AuditoriaPage({
         )}
       </div>
 
-      <form action={AUDIT_PATH} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <form action={AUDIT_PATH} className="grid items-end gap-3 border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
+        <h3 className="tri-subheading sm:col-span-2 xl:col-span-3">01 — Buscar cambios</h3>
         <div className="space-y-1 text-sm">
           <label htmlFor="audit-from">Desde</label>
           <Input id="audit-from" type="date" name="desde" min={visibleSince} defaultValue={from} />
@@ -133,6 +135,7 @@ export default async function AuditoriaPage({
         </div>
       </form>
 
+      <h3 className="tri-section-heading">02 — Resultados</h3>
       {invalid ? (
         <p role="alert" className="text-sm text-destructive">Revisá las fechas, los filtros y el ID del registro.</p>
       ) : !events ? (
@@ -140,22 +143,31 @@ export default async function AuditoriaPage({
       ) : events.length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay cambios para mostrar con estos filtros.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-border border bg-card">
           {events.slice(0, AUDIT_PAGE_SIZE).map((event) => (
             <li key={event.id}>
               <Link
                 href={`${AUDIT_PATH}/${event.id}`}
-                className="grid gap-1 p-3 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-3"
+                className="grid gap-3 p-4 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto] sm:items-center"
               >
-                <span className="min-w-0 space-y-1">
+                <span className="min-w-0 space-y-2">
                   <span className="block font-medium">{auditActionLabel(event.action)}</span>
-                  <span className="block text-xs text-muted-foreground">{AUDIT_RESOURCES[event.resource] ?? "Registro"}</span>
-                  {auditOutcomeLabel(event) && <Badge variant="outline">{auditOutcomeLabel(event)}</Badge>}
+                  <span className="flex flex-wrap gap-2">
+                    <Badge variant="outline">{AUDIT_RESOURCES[event.resource] ?? "Registro"}</Badge>
+                    {auditOutcomeLabel(event) && <Badge variant="outline">{auditOutcomeLabel(event)}</Badge>}
+                  </span>
                 </span>
-                <span className="break-words text-sm">{auditActorLabel(event)}</span>
-                <time dateTime={event.occurred_at} className="text-sm text-muted-foreground">
-                  {formatDateTimeInTZ(event.occurred_at, timezone)}
-                </time>
+                <span className="min-w-0">
+                  <span className="tri-label block">Usuario</span>
+                  <span className="break-words text-sm">{auditActorLabel(event)}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="tri-label block">Fecha</span>
+                  <time dateTime={event.occurred_at} className="text-sm tabular-nums text-muted-foreground">
+                    {formatDateTimeInTZ(event.occurred_at, timezone)}
+                  </time>
+                </span>
+                <ChevronRight aria-hidden="true" className="hidden size-4 text-muted-foreground sm:block" />
               </Link>
             </li>
           ))}
