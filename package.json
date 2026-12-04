@@ -13,7 +13,7 @@
     "lint": "eslint . && pnpm lint:dates",
     "lint:dates": "node scripts/validate-date-contract.mjs",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "test:db:investments": "python scripts/test_investment_reconciliation.py",
     "test:e2e:investments": "playwright test scripts/investment-ui.spec.ts --workers=1",
     "test:watch": "vitest",
