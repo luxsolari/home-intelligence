@@ -3,9 +3,9 @@ import { notFound } from "next/navigation"
 import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import {
-  AUDIT_RESOURCES, auditActionLabel, auditActorLabel, auditFieldLabel, auditOutcomeLabel, auditValueLabel,
+  AUDIT_RESOURCES, auditActionLabel, auditActorLabel, auditFieldLabel, auditOutcomeLabel, auditReferenceLabel,
 } from "@/features/audit/presentation"
-import { AUDIT_PAGE_SIZE, AUDIT_PATH, AUDIT_UUID, getAuditAvailability, getAuditDetail, getAuditTimezone } from "@/features/audit/queries"
+import { AUDIT_PAGE_SIZE, AUDIT_PATH, AUDIT_UUID, getAuditAvailability, getAuditDetail, getAuditReferenceNames, getAuditTimezone } from "@/features/audit/queries"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 
 export default async function AuditDetailPage({
@@ -29,6 +29,7 @@ export default async function AuditDetailPage({
   if (!detail) notFound()
 
   const { event, effects } = detail
+  const referenceNames = await getAuditReferenceNames(availability.client, effects.slice(0, AUDIT_PAGE_SIZE))
   const last = effects.length > AUDIT_PAGE_SIZE ? effects[AUDIT_PAGE_SIZE - 1] : null
   const outcomeLabel = auditOutcomeLabel(event)
 
@@ -109,8 +110,8 @@ export default async function AuditDetailPage({
                             <td colSpan={2} className="py-2 text-muted-foreground">Modificado</td>
                           ) : (
                             <>
-                              <td className="break-words py-2 pr-2">{auditValueLabel(field, effect.before_values?.[field], timezone)}</td>
-                              <td className="break-words py-2">{auditValueLabel(field, effect.after_values?.[field], timezone)}</td>
+                              <td className="break-words py-2 pr-2">{auditReferenceLabel(effect.resource, field, effect.before_values?.[field], timezone, referenceNames)}</td>
+                              <td className="break-words py-2">{auditReferenceLabel(effect.resource, field, effect.after_values?.[field], timezone, referenceNames)}</td>
                             </>
                           )}
                         </tr>
