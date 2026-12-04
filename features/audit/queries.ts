@@ -7,6 +7,7 @@ import { isDemoMode } from "@/lib/constants"
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { createClient } from "@/lib/supabase/server"
 import { logServerError } from "@/lib/utils"
+import { auditReferenceIds, type AuditReferenceNames } from "./presentation"
 
 export const AUDIT_PATH = "/admin/auditoria"
 export const AUDIT_PAGE_SIZE = 50
@@ -98,4 +99,32 @@ export async function getAuditDetail(client: Awaited<ReturnType<typeof createCli
   })
   if (error) logServerError("Error fetching audit detail:", error)
   return { detail: data as { event: AuditEvent; effects: AuditEffect[] } | null, failed: Boolean(error) }
+}
+
+export async function getAuditReferenceNames(
+  client: Awaited<ReturnType<typeof createClient>>,
+  effects: AuditEffect[],
+): Promise<AuditReferenceNames> {
+  const ids = auditReferenceIds(effects)
+  const [accounts, categories, assets, profiles, subscriptions, subscriptionCategories] = await Promise.all([
+    ids.accounts.size ? client.from("accounts").select("id, name").in("id", [...ids.accounts]) : null,
+    ids.categories.size ? client.from("categories").select("id, name").in("id", [...ids.categories]) : null,
+    ids.assets.size ? client.from("assets").select("id, name").in("id", [...ids.assets]) : null,
+    ids.profiles.size ? client.from("profiles").select("id, full_name").in("id", [...ids.profiles]).is("deleted_at", null).eq("is_system", false) : null,
+    ids.subscriptions.size ? client.from("subscriptions").select("id, service_name").in("id", [...ids.subscriptions]) : null,
+    ids.subscription_categories.size ? client.from("subscription_categories").select("id, name").in("id", [...ids.subscription_categories]) : null,
+  ])
+  const names: AuditReferenceNames = {}
+  for (const [kind, result] of [
+    ["accounts", accounts], ["categories", categories], ["assets", assets],
+    ["profiles", profiles], ["subscriptions", subscriptions], ["subscription_categories", subscriptionCategories],
+  ] as const) {
+    if (result?.error) logServerError(`Error fetching audit ${kind} labels:`, result.error)
+    if (result?.data) {
+      names[kind] = Object.fromEntries(result.data.map((row) => [
+        row.id, "full_name" in row ? row.full_name : "service_name" in row ? row.service_name : row.name,
+      ]).filter((entry): entry is [string, string] => typeof entry[1] === "string" && Boolean(entry[1])))
+    }
+  }
+  return names
 }

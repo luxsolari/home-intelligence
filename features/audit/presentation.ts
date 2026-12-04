@@ -1,5 +1,49 @@
 import { formatDateOnlyCompactAR, formatDateTimeInTZ, parseDateOnly } from "@/lib/date-utils"
-import type { AuditEvent } from "./queries"
+import type { AuditEffect, AuditEvent } from "./queries"
+
+export type AuditReferenceKind = "accounts" | "categories" | "assets" | "profiles" | "subscriptions" | "subscription_categories"
+export type AuditReferenceNames = Partial<Record<AuditReferenceKind, Record<string, string>>>
+
+export function auditReferenceKind(resource: string, field: string): AuditReferenceKind | null {
+  if (field === "id") {
+    return ({
+      account: "accounts", category: "categories", asset: "assets",
+      profile: "profiles", subscription: "subscriptions", subscription_category: "subscription_categories",
+    } as Record<string, AuditReferenceKind>)[resource] ?? null
+  }
+  if (field === "account_id" || field === "destination_account_id") return "accounts"
+  if (field === "category_id") return "categories"
+  if (["asset_id", "counter_asset_id", "source_asset_id", "settled_asset_id"].includes(field)) return "assets"
+  if (["created_by", "updated_by", "user_id", "requester_id", "resolver_id"].includes(field)) return "profiles"
+  return null
+}
+
+export function auditReferenceIds(effects: AuditEffect[]) {
+  const ids: Record<AuditReferenceKind, Set<string>> = {
+    accounts: new Set(), categories: new Set(), assets: new Set(),
+    profiles: new Set(), subscriptions: new Set(), subscription_categories: new Set(),
+  }
+  for (const effect of effects) {
+    for (const values of [effect.before_values, effect.after_values]) {
+      for (const [field, value] of Object.entries(values ?? {})) {
+        const kind = auditReferenceKind(effect.resource, field)
+        if (kind && typeof value === "string" && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value)) {
+          ids[kind].add(value)
+        }
+      }
+    }
+  }
+  return ids
+}
+
+export function auditReferenceLabel(
+  resource: string, field: string, value: string | number | boolean | null | undefined,
+  timezone: string, names: AuditReferenceNames,
+) {
+  const kind = auditReferenceKind(resource, field)
+  const name = kind && typeof value === "string" ? names[kind]?.[value] : null
+  return name ? `${name} · ${value}` : auditValueLabel(field, value, timezone)
+}
 
 export const AUDIT_RESOURCES: Record<string, string> = {
   account: "Cuentas",
