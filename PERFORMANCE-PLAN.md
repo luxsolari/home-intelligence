@@ -122,7 +122,20 @@ Capture from hosted later after linking or supplying credentials.
 
 ## Phase 1 - Low-risk quick wins
 
-Status: not started
+Status: complete except provider-sparkline Suspense/sync move, carried to Phase 3.
+
+Post-Phase-1 verification (2026-12-23):
+
+- `pnpm test`: 107 files / 883 tests passed; `pnpm typecheck`, `pnpm lint`
+  (existing navigation warning), `pnpm build` and `pnpm perf:bundle` passed.
+- First-load JS (gzip): `/activos/[id]` 431 KB -> 327 KB, `/activos` 411 -> 308 KB,
+  `/suscripciones` 377 -> 277 KB, `/perfil` 329 -> 236 KB.
+- Dashboard PostgREST requests: 34 -> 11. `dashboard_market_history` RPC 4.4 ms.
+  Warm `/` TTFB p50 299 ms; remaining DB time is dominated by the transaction
+  list (~239 ms) and `balance_page_snapshot` (~201 ms), both Phase 2 targets.
+- Runtime remeasure remaining routes: `/balances` 132 ms p50, `/transacciones`
+  429 ms p50, `/activos` 47 ms, `/activos/[id]` 53 ms, `/suscripciones` 17 ms,
+  `/perfil` 13 ms, `/api/notifications` 25 ms.
 
 - [x] Remove `Zilla_Slab` from `app/layout.tsx` and drop the unused
       `--font-serif` token unless a design use is confirmed.
