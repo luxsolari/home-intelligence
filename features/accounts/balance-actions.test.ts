@@ -63,12 +63,14 @@ describe("account movement scope", () => {
 
   it("returns all visible movements for an owned account without filtering the movement author", async () => {
     const filters: Array<[string, unknown]> = []
+    const ranges: Array<[number, number]> = []
     const accountQuery = { select: () => accountQuery, eq: () => accountQuery, maybeSingle: async () => ({ data: { id: accountId }, error: null }) }
     const transactionQuery = { select: () => transactionQuery, eq: (key: string, value: unknown) => { filters.push([key, value]); return transactionQuery },
-      or: () => transactionQuery, order: () => transactionQuery, limit: () => transactionQuery,
-      then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [{ id: "other-authored" }], error: null }).then(resolve) }
+      or: () => transactionQuery, order: () => transactionQuery, range: (from: number, to: number) => { ranges.push([from, to]); return transactionQuery },
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [{ id: "other-authored" }], count: 1, error: null }).then(resolve) }
     mocks.client.mockResolvedValue({ from: (table: string) => table === "accounts" ? accountQuery : transactionQuery })
-    expect(await getAccountTransactions(accountId)).toMatchObject({ success: true, transactions: [{ id: "other-authored" }] })
+    expect(await getAccountTransactions(accountId)).toMatchObject({ success: true, transactions: [{ id: "other-authored" }], totalCount: 1, page: 1, pageSize: 25 })
+    expect(ranges).toEqual([[0, 24]])
     expect(filters).not.toContainEqual(["created_by", "user"])
   })
 

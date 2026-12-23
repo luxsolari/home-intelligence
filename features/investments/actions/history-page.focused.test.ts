@@ -46,6 +46,12 @@ describe("investment account history page", () => {
     })
   })
 
+  it("honors an allowed page size preference", async () => {
+    const { rpc } = setup()
+    await getInvestmentAccountHistoryPage(accountId, { pageSize: 50 })
+    expect(rpc).toHaveBeenCalledWith("investment_account_history_page", expect.objectContaining({ p_page_size: 50 }))
+  })
+
   it("enforces mine scope and rejects an account outside it", async () => {
     const { rpc, accountFilters } = setup(null)
     mocks.scope.mockResolvedValue("user")

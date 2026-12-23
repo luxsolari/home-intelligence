@@ -10,6 +10,7 @@ import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/date-utils"
 import { logServerError } from "@/lib/utils"
 import { createClient, createServerClient } from "@/lib/supabase/server"
 import type { DataScope, EditMode, MemberPermission, Setting } from "@/lib/types"
+import { normalizePageSize, parsePageSize, type PageSize } from "@/lib/pagination"
 
 const loadSettingsState = cache(async () => {
   const supabase = await createClient()
@@ -68,7 +69,7 @@ export async function upsertSetting(key: string, value: string): Promise<{ succe
     return { success: false, error: "Usá la configuración de cotizaciones para modificar el seguimiento" }
   }
 
-  const invalid = invalidTimezoneError([{ key, value }])
+  const invalid = invalidSettingError([{ key, value }])
   if (invalid) return { success: false, error: invalid }
 
   const row = {
@@ -96,7 +97,7 @@ export async function upsertMultipleSettings(
 
   if (!user) return { success: false, error: "Usuario no autenticado" }
 
-  const invalid = invalidTimezoneError(entries)
+  const invalid = invalidSettingError(entries)
   if (invalid) return { success: false, error: invalid }
 
   if (entries.some((entry) => entry.key === "tracked_cryptos" || entry.key === "custom_cryptos")) {
@@ -144,13 +145,26 @@ export async function getHouseholdTimezone(): Promise<string> {
 }
 
 /** Validate generic setting writes as well as first-run input. */
-function invalidTimezoneError(entries: { key: string; value: string }[]): string | null {
+function invalidSettingError(entries: { key: string; value: string }[]): string | null {
   for (const entry of entries) {
     if (entry.key === TIMEZONE_KEY && !isValidTimeZone(entry.value)) {
       return `"${entry.value}" no es una zona horaria válida`
     }
+    if (entry.key === "page_size" && parsePageSize(entry.value) === null) {
+      return "La cantidad por página no es válida"
+    }
   }
   return null
+}
+
+export async function getPageSize(): Promise<PageSize> {
+  return normalizePageSize(await getSetting("page_size"))
+}
+
+export async function setPageSize(value: number): Promise<{ success: boolean; error?: string }> {
+  const parsed = parsePageSize(value)
+  if (!parsed) return { success: false, error: "La cantidad por página no es válida" }
+  return upsertSetting("page_size", String(parsed))
 }
 
 export async function upsertGlobalSetting(key: string, value: string): Promise<{ success: boolean; error?: string }> {
@@ -159,7 +173,7 @@ export async function upsertGlobalSetting(key: string, value: string): Promise<{
   if (!profile) return { success: false, error: "No autenticado" }
   if (profile.role !== "admin") return { success: false, error: "Sin permisos" }
 
-  const invalid = invalidTimezoneError([{ key, value }])
+  const invalid = invalidSettingError([{ key, value }])
   if (invalid) return { success: false, error: invalid }
 
   const { error } = await supabase
@@ -180,7 +194,7 @@ export async function upsertMultipleGlobalSettings(
   if (!profile) return { success: false, error: "No autenticado" }
   if (profile.role !== "admin") return { success: false, error: "Sin permisos" }
 
-  const invalid = invalidTimezoneError(entries)
+  const invalid = invalidSettingError(entries)
   if (invalid) return { success: false, error: invalid }
 
   const supabase = await createClient()

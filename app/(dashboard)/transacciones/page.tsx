@@ -2,15 +2,15 @@ import { Suspense } from "react"
 import { Header } from "@/components/layout/navigation"
 import { TransactionsTable, TransactionsFilters } from "@/features/transactions/ui/transactions-list"
 import { TransactionFormButton } from "@/features/transactions/ui/transaction-form-button"
-import { getTransactions, getLargeAmountThreshold } from "@/features/transactions/queries"
+import { getTransactionsPage, getLargeAmountThreshold } from "@/features/transactions/queries"
 import { getCategories } from "@/features/transactions/categories"
 import { getAllProfiles, getCurrentProfile } from "@/features/people/profiles"
 import { getAccounts, getDayEndBalances } from "@/features/accounts/actions"
 import { getLatestExchangeRates } from "@/features/market/actions"
-import { getDataScope, getHouseholdTimezone } from "@/features/settings/actions"
+import { getDataScope, getHouseholdTimezone, getPageSize } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 import { normalizeSearchParam } from "@/features/transactions/search"
-import { encodeTransactionCursor } from "@/lib/transaction-cursor"
+import { Pagination } from "@/components/ui/pagination"
 import Link from "next/link"
 import type { TransactionType } from "@/lib/types"
 import { createClient } from "@/lib/supabase/server"
@@ -31,6 +31,7 @@ interface PageProps {
     showProjected?: string
     q?: string
     after?: string
+    page?: string
     focus?: string
     [key: string]: string | string[] | undefined
   }>
@@ -38,7 +39,8 @@ interface PageProps {
 
 export default async function TransaccionesPage({ searchParams }: PageProps) {
   const params = await searchParams
-  const householdYear = getDatePartsInTZ(new Date(), await getHouseholdTimezone()).year
+  const [householdTimezone, pageSize] = await Promise.all([getHouseholdTimezone(), getPageSize()])
+  const householdYear = getDatePartsInTZ(new Date(), householdTimezone).year
   const year = params.year ? Number.parseInt(params.year) : householdYear
   const month = params.month ? Number.parseInt(params.month) : undefined
   const type = params.type as TransactionType | undefined
@@ -50,11 +52,12 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const dateTo = params.dateTo
   const showProjected = params.showProjected === "true"
   const search = normalizeSearchParam(params.q)
+  const requestedPage = params.page && /^\d+$/.test(params.page) ? Number.parseInt(params.page, 10) : 1
 
   const [transactionResult, categories, profiles, accountsResult, largeAmountThreshold, exchangeRatesResult, dataScope] = await Promise.all([
-    getTransactions({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected, includeUndated: true, search, after: params.after, limit: 51, throwOnError: true })
-      .then((rows) => ({ success: true as const, rows }))
-      .catch((error: unknown) => ({ success: false as const, rows: [], invalidCursor: error instanceof Error && error.message === "El cursor de movimientos no es válido" })),
+    getTransactionsPage({ year, month, type, categoryId, createdBy, updatedBy, accountId, dateFrom, dateTo, includeProjected: showProjected, includeUndated: true, search, page: requestedPage, pageSize, throwOnError: true })
+      .then((result) => ({ success: true as const, transactions: result.transactions, totalCount: result.totalCount, page: result.page, pageSize: result.pageSize }))
+      .catch((error: unknown) => ({ success: false as const, transactions: [], totalCount: 0, page: 1, pageSize, error: error instanceof Error ? error.message : null })),
     getCategories(),
     getAllProfiles(),
     getAccounts(),
@@ -62,20 +65,18 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
     getLatestExchangeRates(),
     getDataScope(),
   ])
-  const transactions = transactionResult.rows.slice(0, 50)
-  const hasNextPage = transactionResult.rows.length > 50
-  const nextParams = new URLSearchParams()
+  const transactions = transactionResult.transactions
+  const totalCount = transactionResult.totalCount
+  const currentPage = transactionResult.page
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const baseParams = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (key === "after") continue
-    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) nextParams.append(key, item)
+    if (key === "page" || key === "after") continue
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) baseParams.append(key, item)
   }
-  const firstPageUrl = `/transacciones${nextParams.size ? `?${nextParams}` : ""}`
-  if (hasNextPage) {
-    // Keep a default period stable if the household crosses New Year between pages.
-    if (!params.year) nextParams.set("year", String(year))
-    nextParams.set("after", encodeTransactionCursor(transactions[transactions.length - 1]))
-  }
-  const nextPageUrl = `/transacciones?${nextParams.toString()}`
+  // Keep a default period stable if the household crosses New Year between pages.
+  if (!params.year) baseParams.set("year", String(year))
+  const baseHref = `/transacciones${baseParams.size ? `?${baseParams}` : ""}`
   const accounts = accountsResult.data ?? []
   const statementProfile = await getCurrentProfile()
   const statementAccounts = statementProfile?.role === "admin" ? accounts
@@ -127,6 +128,17 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
   const visiblePeriodBadges = periodBadges.success
     ? Object.fromEntries(transactions.flatMap(({ id }) => periodBadges.badges[id] ? [[id, periodBadges.badges[id]]] : []))
     : {}
+  const paginationControls = transactionResult.success ? (
+    <Pagination
+      page={currentPage}
+      totalPages={totalPages}
+      totalCount={totalCount}
+      pageSize={pageSize}
+      itemLabels={{ singular: "movimiento", plural: "movimientos" }}
+      label="Páginas de movimientos"
+      baseHref={baseHref}
+    />
+  ) : null
 
   return (
     <div className="flex flex-col">
@@ -166,7 +178,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
             <p className="text-sm text-muted-foreground">La lista muestra los movimientos que registraste. Los saldos incluyen todos los movimientos de tus cuentas.</p>
           )}
           {!transactionResult.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">
-            {transactionResult.invalidCursor ? <>El cursor de movimientos no es válido. <Link className="underline" href={firstPageUrl}>Volver al inicio conservando los filtros</Link></> : "No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo."}
+            No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo. {params.page && params.page !== "1" && <Link className="underline" href={baseHref}>Volver al inicio conservando los filtros</Link>}
           </p>}
           {!dayBalances.success && (
             <p role="alert" className="border border-destructive p-4 text-sm text-destructive">
@@ -175,6 +187,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
           )}
           {!partialBadges.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">No se pudieron cargar las causas del saldo acumulado actual parcial del dashboard. Las etiquetas pueden faltar; actualizá la página para intentar de nuevo.</p>}
           {!periodBadges.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">No se pudieron cargar las causas de períodos parciales del dashboard. Las etiquetas pueden faltar; actualizá la página para intentar de nuevo.</p>}
+          {paginationControls}
           {transactionResult.success && <TransactionsTable
             selectionContext={JSON.stringify([dataScope, params])}
             transactions={transactions}
@@ -188,12 +201,7 @@ export default async function TransaccionesPage({ searchParams }: PageProps) {
             hasArs={dayBalances.hasArs}
             hasUsd={dayBalances.hasUsd}
           />}
-          {transactionResult.success && (params.after || hasNextPage) && (
-            <nav aria-label="Páginas de movimientos" className="flex gap-3 text-sm">
-              {params.after && <Link className="border border-border px-4 py-2" href={firstPageUrl}>Volver al inicio</Link>}
-              {hasNextPage && <Link className="border border-border px-4 py-2" href={nextPageUrl}>Movimientos anteriores</Link>}
-            </nav>
-          )}
+          {paginationControls}
         </section>
       </div>
     </div>

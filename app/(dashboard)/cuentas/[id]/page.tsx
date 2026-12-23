@@ -5,31 +5,32 @@ import { Card, Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import { ArrowLeft } from "lucide-react"
 import { getAccounts, getAccountBalance, getAccountTransactions } from "@/features/accounts/actions"
-import { getSetting } from "@/features/settings/actions"
+import { getPageSize, getSetting } from "@/features/settings/actions"
+import { Pagination } from "@/components/ui/pagination"
 import { cn, ACCOUNT_TYPE_BADGE_CLASS } from "@/lib/utils"
 import { DEFAULT_TIMEZONE, formatDateTimeInTZ } from "@/lib/date-utils"
 import { getAccountTypeLabel } from "@/lib/constants"
-import { encodeTransactionCursor } from "@/lib/transaction-cursor"
 
 interface PageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ after?: string; [key: string]: string | string[] | undefined }>
+  searchParams: Promise<{ page?: string; after?: string; [key: string]: string | string[] | undefined }>
 }
 
 export default async function CuentaDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params
   const query = await searchParams
-  const { after } = query
-  const nextParams = new URLSearchParams()
+  const requestedPage = query.page && /^\d+$/.test(query.page) ? Number.parseInt(query.page, 10) : 1
+  const baseParams = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (key === "after") continue
-    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) nextParams.append(key, item)
+    if (key === "page" || key === "after") continue
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) baseParams.append(key, item)
   }
-  const firstPageUrl = `/cuentas/${id}${nextParams.size ? `?${nextParams}` : ""}`
+  const baseHref = `/cuentas/${id}${baseParams.size ? `?${baseParams}` : ""}`
 
-  const [accountsResult, userTimezoneSetting] = await Promise.all([
+  const [accountsResult, userTimezoneSetting, pageSize] = await Promise.all([
     getAccounts(),
     getSetting("user_timezone"),
+    getPageSize(),
   ])
 
   const timezone = userTimezoneSetting || DEFAULT_TIMEZONE
@@ -41,17 +42,26 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
 
   const [balanceResult, txResult] = await Promise.all([
     getAccountBalance(id),
-    getAccountTransactions(id, after),
+    getAccountTransactions(id, { page: requestedPage, pageSize }),
   ])
   const currencySymbol = account.currency === "USD" ? "US$" : "$"
   const balance = balanceResult.balance
 
-  const allTransactions = txResult.transactions.slice(0, 50)
-  const hasNext = txResult.transactions.length > 50
-  const last = allTransactions[allTransactions.length - 1]
-  const nextCursor = hasNext ? encodeTransactionCursor({ id: last.id as string, transaction_date: last.transaction_date as string | null, transaction_occurred_at: last.transaction_occurred_at as string | null }) : null
-  if (nextCursor) nextParams.set("after", nextCursor)
-  const nextPageUrl = `/cuentas/${id}?${nextParams}`
+  const allTransactions = txResult.transactions
+  const totalCount = txResult.totalCount
+  const currentPage = txResult.page
+  const totalPages = Math.max(1, Math.ceil(totalCount / txResult.pageSize))
+  const paginationControls = txResult.success ? (
+    <Pagination
+      page={currentPage}
+      totalPages={totalPages}
+      totalCount={totalCount}
+      pageSize={txResult.pageSize}
+      itemLabels={{ singular: "movimiento", plural: "movimientos" }}
+      label="Páginas de movimientos"
+      baseHref={baseHref}
+    />
+  ) : null
 
   return (
     <div className="flex flex-col">
@@ -112,15 +122,16 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
         </div>
 
         <h2 className="tri-section-heading">02 — Movimientos</h2>
+        {paginationControls}
         <Card>
           <div className="p-4 border-b">
             <h2 className="font-medium text-sm">
-              {isCreditCard ? "Cargos y pagos" : "Movimientos"} ({allTransactions.length} en esta página)
+              {isCreditCard ? "Cargos y pagos" : "Movimientos"} ({totalCount} en total)
             </h2>
           </div>
           {!txResult.success ? (
             <div role="alert" className="p-8 text-center text-destructive text-sm">
-              {txResult.error === "El cursor de movimientos no es válido" ? <>El cursor de movimientos no es válido. <Link className="underline" href={firstPageUrl}>Volver al inicio conservando los filtros</Link></> : "No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo."}
+              No se pudieron cargar los movimientos. Actualizá la página para intentar de nuevo. {query.page && query.page !== "1" && <Link className="underline" href={baseHref}>Volver al inicio conservando los filtros</Link>}
             </div>
           ) : allTransactions.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground text-sm">
@@ -164,10 +175,7 @@ export default async function CuentaDetailPage({ params, searchParams }: PagePro
             </div>
           )}
         </Card>
-        {txResult.success && (after || nextCursor) && <nav aria-label="Páginas de movimientos" className="flex gap-3 text-sm">
-          {after && <Link className="border border-border px-4 py-2" href={firstPageUrl}>Volver al inicio</Link>}
-          {nextCursor && <Link className="border border-border px-4 py-2" href={nextPageUrl}>Movimientos anteriores</Link>}
-        </nav>}
+        {paginationControls}
       </div>
     </div>
   )

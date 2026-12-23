@@ -38,6 +38,7 @@ import { toast } from "@/lib/toast"
 import { getInvestmentOperationHistory, deleteInvestmentAccount, setInvestmentAccountActive } from "@/features/investments/actions/portfolio"
 import { getInvestmentAccountHistoryPage } from "@/features/investments/actions/history"
 import { Pagination } from "@/components/ui/pagination"
+import { DEFAULT_PAGE_SIZE, normalizePageSize, type PageSize } from "@/lib/pagination"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList, AssetDetailModal, AssetForm } from "./asset-ui"
 import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
@@ -113,15 +114,17 @@ export function CarteraDetailClient({
   const [historyQueryInput, setHistoryQueryInput] = useState("")
   const [debouncedHistoryQuery, setDebouncedHistoryQuery] = useState("")
   const [historyPageNumber, setHistoryPageNumber] = useState(1)
+  const initialPageSize = normalizePageSize(initialHistory.data?.pageSize ?? DEFAULT_PAGE_SIZE)
+  const [historyPageSize, setHistoryPageSize] = useState<PageSize>(initialPageSize)
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedHistoryQuery(historyQueryInput.trim()), 300)
     return () => clearTimeout(timer)
   }, [historyQueryInput])
-  const historyKey = ["investment-history", currentUserId, detail.summary.account.id, historyPageNumber, debouncedHistoryQuery, historyFilters.type, historyFilters.assetId, historyFilters.from, historyFilters.to] as const
-  const isDefaultHistory = historyPageNumber === 1 && !debouncedHistoryQuery && !historyFilters.type && !historyFilters.assetId && !historyFilters.from && !historyFilters.to
+  const historyKey = ["investment-history", currentUserId, detail.summary.account.id, historyPageNumber, historyPageSize, debouncedHistoryQuery, historyFilters.type, historyFilters.assetId, historyFilters.from, historyFilters.to] as const
+  const isDefaultHistory = historyPageNumber === 1 && historyPageSize === initialPageSize && !debouncedHistoryQuery && !historyFilters.type && !historyFilters.assetId && !historyFilters.from && !historyFilters.to
   const { data: historyResult, error: historyRequestError, isLoading: historyLoading, mutate: reloadHistory } = useSWR(
     historyKey,
-    ([, , accountId, page, query, type, assetId, from, to]) => getInvestmentAccountHistoryPage(accountId, { page, query, type, assetId, from, to }),
+    ([, , accountId, page, pageSize, query, type, assetId, from, to]) => getInvestmentAccountHistoryPage(accountId, { page, pageSize, query, type, assetId, from, to }),
     { fallbackData: isDefaultHistory && initialHistory.success ? initialHistory : undefined, revalidateOnFocus: false, keepPreviousData: true, revalidateOnMount: !initialHistory.success },
   )
   const historyData = historyResult?.success ? historyResult.data : undefined
@@ -135,7 +138,20 @@ export function CarteraDetailClient({
   const historyRows = historyData?.items ?? []
   const historyAssets = historyData?.assets ?? []
   const historyPage = historyData?.page ?? historyPageNumber
-  const historyTotalPages = historyData ? Math.max(1, Math.ceil(historyData.totalCount / historyData.pageSize)) : 1
+  const historyTotalPages = historyData ? Math.max(1, Math.ceil(historyData.totalCount / historyPageSize)) : 1
+  const historyPagination = historyData || !historyLoading ? (
+    <Pagination
+      page={historyPage}
+      totalPages={historyTotalPages}
+      totalCount={historyData?.totalCount ?? 0}
+      pageSize={historyPageSize}
+      itemLabels={{ singular: "movimiento", plural: "movimientos" }}
+      label="Páginas del historial"
+      loading={historyLoading}
+      onPageChange={setHistoryPageNumber}
+      onPageSizeChange={(size) => { setHistoryPageSize(size); setHistoryPageNumber(1) }}
+    />
+  ) : null
   function updateHistoryFilters(patch: Partial<typeof historyFilters>) {
     setHistoryFilters((current) => ({ ...current, ...patch }))
     setHistoryPageNumber(1)
@@ -425,6 +441,7 @@ export function CarteraDetailClient({
           {(historyQueryInput.trim() || Object.values(historyFilters).some(Boolean)) && <Button variant="ghost" size="sm" onClick={() => { setHistoryQueryInput(""); setDebouncedHistoryQuery(""); updateHistoryFilters({ query: "", type: "", assetId: "", from: "", to: "" }) }}>Limpiar filtros</Button>}
         </div>
         {historyError && <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 text-sm text-destructive"><span>No se pudieron cargar los movimientos. {historyError}</span><Button type="button" variant="outline" size="sm" onClick={() => void reloadHistory()}>Reintentar</Button></div>}
+        {historyPagination}
         {historyRows.length === 0 ? (
           historyLoading
             ? <p role="status" className="text-sm text-muted-foreground">Cargando movimientos…</p>
@@ -470,14 +487,7 @@ export function CarteraDetailClient({
             })}
           </div>
         )}
-        <Pagination
-          page={historyPage}
-          totalPages={historyTotalPages}
-          label="Páginas del historial"
-          disabled={historyLoading}
-          onPrevious={() => setHistoryPageNumber(Math.max(1, historyPage - 1))}
-          onNext={() => setHistoryPageNumber(historyPage + 1)}
-        />
+        {historyPagination}
       </div>
 
       <Dialog open={historyEntry != null} onOpenChange={(open) => { if (!open) setHistoryEntry(null) }}>
