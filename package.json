@@ -17,6 +17,7 @@
     "test:db:investments": "python scripts/test_investment_reconciliation.py",
     "test:e2e:investments": "playwright test scripts/investment-ui.spec.ts --workers=1",
     "test:watch": "vitest",
+    "perf:bundle": "node scripts/report-bundle-stats.mjs",
     "start": "next start"
   },
   "dependencies": {
