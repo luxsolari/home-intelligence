@@ -34,6 +34,7 @@ INVESTMENT = (
     'test_release_cutover_focused.py',
     'test_investment_valuation_history_focused.py',
     'test_investment_valuation_history_postgrest_focused.py',
+    'test_investment_history_page_focused.py',
 )
 
 

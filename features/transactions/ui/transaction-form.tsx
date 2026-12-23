@@ -19,7 +19,7 @@ import { toast } from "@/lib/toast"
 import { normalizeDateOnly, getDateOnlyInTZ, getTimeHHmmInTZ, parseDateOnlyToLocalDate } from "@/lib/date-utils"
 import { useTimezone } from "@/components/providers/preferences"
 import { AmountInput, MultiCurrencyAmounts } from "@/components/financial/money-inputs"
-import { CalendarClock, Plus } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 import type { Account, Category, ExchangeRate, Transaction, TransactionType } from "@/lib/types"
 import { deriveTransferDestinationAmount, matchesTransferCounterparty } from "@/lib/money-utils"
 import { getUserSelectableTransactionCategories } from "@/features/investments/rules"
@@ -923,27 +923,6 @@ function TransactionFormFields({ open, onOpenChange, categories, accounts = [], 
             </Button>
           </DialogFooter>
         </form>
-    </>
-  )
-}
-
-// Convenience trigger for creating a transaction
-interface TransactionFormButtonProps {
-  categories: Category[]
-  accounts?: Account[]
-  exchangeRates?: ExchangeRate[]
-}
-
-export function TransactionFormButton({ categories, accounts = [], exchangeRates }: TransactionFormButtonProps) {
-  const [open, setOpen] = useState(false)
-
-  return (
-    <>
-      <Button onClick={() => setOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
-        Nueva Transacción
-      </Button>
-      <TransactionForm open={open} onOpenChange={setOpen} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
     </>
   )
 }

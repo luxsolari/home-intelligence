@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }))
 vi.mock("./operation-request", () => ({ useInvestmentRequest: () => vi.fn() }))
 vi.mock("@/features/accounts/actions", () => ({ updateAccount: vi.fn() }))
 vi.mock("@/features/investments/actions/portfolio", () => ({ setInvestmentOpeningCash: vi.fn(), getInvestmentOperationHistory: vi.fn(), deleteInvestmentAccount: vi.fn(), setInvestmentAccountActive: vi.fn() }))
+vi.mock("@/features/investments/actions/history", () => ({ getInvestmentAccountHistoryPage: vi.fn() }))
 vi.mock("@/features/investments/actions/positions", () => ({ deleteDualInvestment: vi.fn(), updateDualInvestment: vi.fn() }))
 vi.mock("./asset-ui", () => ({ AssetDetailModal: () => null, AssetsList: () => null, AssetForm: () => null }))
 const operationMenu = vi.hoisted(() => vi.fn((props: unknown) => { void props; return null }))
@@ -22,14 +23,15 @@ const account = { id: "a", name: "Cartera", type: "investment", is_active: true,
 const dual = { id: "1", account_id: "a", direction: "sell_high", strike_price: 25, apy: 5, subscribed_at: "2026-01-01", settlement_date: "2099-01-01", principal_cost_basis_ars: 0, principal_cost_basis_usd: 100, current_value_ars: 0, current_value_usd: 0, source_asset: { name: "Bitcoin", ticker: "BTC", coin_id: "bitcoin" }, price_unavailable: true }
 const summary = { account, cash_ars: 0, cash_usd: 50, cost_ars: 0, cost_usd: 100, value_ars: 0, value_usd: 0, locked_ars: 0, locked_usd: 0, locked_cost_ars: 0, locked_cost_usd: 100, asset_count: 1, unpriced_asset_count: 1, realized_proceeds_ars: 0, realized_proceeds_usd: 0, realized_cost_ars: 0, realized_cost_usd: 0 }
 const rates = { crypto: 1000, mep: 1000, oficial: 1000 }
-const common = { accounts: [account], currentUserId: null, isAdmin: false, isViewer: true, canDeleteOwnedAssetsDirectly: false, valuationHistory: [], expenseCategories: [], incomeCategories: [] }
+const emptyHistory = { success: true, data: { items: [], totalCount: 0, allCount: 0, page: 1, pageSize: 25, assets: [] } }
+const common = { accounts: [account], currentUserId: null, isAdmin: false, isViewer: true, canDeleteOwnedAssetsDirectly: false, valuationHistory: [], expenseCategories: [], incomeCategories: [], initialHistory: emptyHistory }
 
 function overview(duals = [dual], sum = summary) {
   const props = { ...common, overview: { accounts: [sum], assets: [], dual_investments: duals, total: sum, asset_count: duals.length, account_count: 1, rates } } as unknown as ComponentProps<typeof ActivosClient>
   return renderToStaticMarkup(createElement(ActivosClient, props))
 }
 function detail(duals = [dual], sum = summary) {
-  const props = { ...common, canDeleteCarteraDirectly: false, transferCategories: [], detail: { summary: sum, cash_by_account: {}, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: duals, dual_investments_closed: [], history: [], rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
+  const props = { ...common, canDeleteCarteraDirectly: false, transferCategories: [], detail: { summary: sum, cash_by_account: {}, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: duals, dual_investments_closed: [], rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
   return renderToStaticMarkup(createElement(CarteraDetailClient, props))
 }
 
@@ -39,7 +41,7 @@ describe("cash completeness", () => {
       { id: "t1", kind: "transfer", type: "deposit", date: null, occurred_at: null, amount_ars: 5, amount_usd: 0, description: "Undated transfer", asset_name: null, category_name: null },
       { id: "t2", kind: "transfer", type: "deposit", date: "2026-01-01", occurred_at: null, amount_ars: 1, amount_usd: 0, description: null, asset_name: null, category_name: null },
     ]
-    const props = { ...common, canDeleteCarteraDirectly: false, transferCategories: [], detail: { summary, cash_by_account: {}, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: [], dual_investments_closed: [], history, rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
+    const props = { ...common, canDeleteCarteraDirectly: false, transferCategories: [], initialHistory: { success: true, data: { ...emptyHistory.data, items: history, totalCount: history.length, allCount: history.length } }, detail: { summary, cash_by_account: {}, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: [], dual_investments_closed: [], rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
     const html = renderToStaticMarkup(createElement(CarteraDetailClient, props))
     expect(html).toContain("Sin fecha")
   })
@@ -54,7 +56,7 @@ describe("cash completeness", () => {
   it("does not pass unverified balances from detail to operation forms", () => {
     operationMenu.mockClear()
     const sum = { ...summary, cash_ars_partial: true, cash_usd_partial: false }
-    const props = { ...common, isViewer: false, canDeleteCarteraDirectly: false, transferCategories: [], detail: { summary: sum, cash_by_account: { a: { ars: 5, usd: 0 }, other: { ars: 100, usd: 0 } }, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: [], dual_investments_closed: [], history: [], rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
+    const props = { ...common, isViewer: false, canDeleteCarteraDirectly: false, transferCategories: [], detail: { summary: sum, cash_by_account: { a: { ars: 5, usd: 0 }, other: { ars: 100, usd: 0 } }, opening_cash: { ars: 0, usd: 0 }, assets: [], closed_assets: [], dual_investments: [], dual_investments_closed: [], rates } } as unknown as ComponentProps<typeof CarteraDetailClient>
     renderToStaticMarkup(createElement(CarteraDetailClient, props))
     expect(operationMenu).toHaveBeenCalled()
     expect((operationMenu.mock.calls[0][0] as { investmentCashByAccount: unknown }).investmentCashByAccount).toEqual({})

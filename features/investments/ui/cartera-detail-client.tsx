@@ -1,7 +1,7 @@
 "use client"
 
 import useSWR from "swr"
-import { Suspense, lazy, useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Archive,
@@ -36,12 +36,14 @@ import {
 import { CryptoTrackingDialog } from "@/features/market/ui/crypto-tracking"
 import { toast } from "@/lib/toast"
 import { getInvestmentOperationHistory, deleteInvestmentAccount, setInvestmentAccountActive } from "@/features/investments/actions/portfolio"
+import { getInvestmentAccountHistoryPage } from "@/features/investments/actions/history"
+import { Pagination } from "@/components/ui/pagination"
 import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { AssetsList, AssetDetailModal, AssetForm } from "./asset-ui"
 import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
 import { CarteraForm, ValuationChart } from "./overview"
 import { InvestmentOperationsMenu } from "./cash-operations"
-import { isAssetLinkedCardMovement, filterInvestmentHistory, INVESTMENT_HISTORY_LABELS as HISTORY_LABELS, getActiveInvestmentOperationAccounts, type HistoryCorrectionAction } from "@/features/investments/rules"
+import { isAssetLinkedCardMovement, INVESTMENT_HISTORY_LABELS as HISTORY_LABELS, getActiveInvestmentOperationAccounts, type HistoryCorrectionAction } from "@/features/investments/rules"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
 import type {
@@ -50,6 +52,7 @@ import type {
   Category,
   InvestmentAccountDetail,
   InvestmentHistoryEntry,
+  InvestmentHistoryPage,
   ValuationSnapshotPoint,
 } from "@/lib/types"
 
@@ -71,6 +74,7 @@ interface Props {
   expenseCategories: Category[]
   incomeCategories: Category[]
   transferCategories: Category[]
+  initialHistory: { success: boolean; data?: InvestmentHistoryPage; error?: string }
 }
 
 export function CarteraDetailClient({
@@ -85,6 +89,7 @@ export function CarteraDetailClient({
   expenseCategories,
   incomeCategories,
   transferCategories,
+  initialHistory,
 }: Props) {
   const router = useRouter()
   const [toolbarAction, setToolbarAction] = useState<"edit" | "delete" | null>(null)
@@ -105,16 +110,41 @@ export function CarteraDetailClient({
   const [historyCorrection, setHistoryCorrection] = useState<{ entry: InvestmentHistoryEntry; action: HistoryCorrectionAction } | null>(null)
   const [historyEntry, setHistoryEntry] = useState<InvestmentHistoryEntry | null>(null)
   const [historyFilters, setHistoryFilters] = useState({ query: "", type: "", assetId: "", from: "", to: "" })
-  const filteredHistory = useMemo(() => filterInvestmentHistory(detail.history, historyFilters), [detail.history, historyFilters])
-  const historyAssets = useMemo(() => Array.from(new Map(detail.history.flatMap((entry) => [
-    entry.asset_id ? [entry.asset_id, entry.asset_name ?? "Activo eliminado"] as const : null,
-    entry.counter_asset_id ? [entry.counter_asset_id, entry.counter_asset_name ?? "Activo eliminado"] as const : null,
-  ].filter((item) => item != null))).entries()), [detail.history])
+  const [historyQueryInput, setHistoryQueryInput] = useState("")
+  const [debouncedHistoryQuery, setDebouncedHistoryQuery] = useState("")
+  const [historyPageNumber, setHistoryPageNumber] = useState(1)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedHistoryQuery(historyQueryInput.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [historyQueryInput])
+  const historyKey = ["investment-history", currentUserId, detail.summary.account.id, historyPageNumber, debouncedHistoryQuery, historyFilters.type, historyFilters.assetId, historyFilters.from, historyFilters.to] as const
+  const isDefaultHistory = historyPageNumber === 1 && !debouncedHistoryQuery && !historyFilters.type && !historyFilters.assetId && !historyFilters.from && !historyFilters.to
+  const { data: historyResult, error: historyRequestError, isLoading: historyLoading, mutate: reloadHistory } = useSWR(
+    historyKey,
+    ([, , accountId, page, query, type, assetId, from, to]) => getInvestmentAccountHistoryPage(accountId, { page, query, type, assetId, from, to }),
+    { fallbackData: isDefaultHistory && initialHistory.success ? initialHistory : undefined, revalidateOnFocus: false, keepPreviousData: true, revalidateOnMount: !initialHistory.success },
+  )
+  const historyData = historyResult?.success ? historyResult.data : undefined
+  const historyError = historyRequestError || (historyResult && !historyResult.success ? historyResult.error : null)
+  const initialHistoryRef = useRef(initialHistory)
+  useEffect(() => {
+    if (initialHistoryRef.current === initialHistory) return
+    initialHistoryRef.current = initialHistory
+    void reloadHistory()
+  }, [initialHistory, reloadHistory])
+  const historyRows = historyData?.items ?? []
+  const historyAssets = historyData?.assets ?? []
+  const historyPage = historyData?.page ?? historyPageNumber
+  const historyTotalPages = historyData ? Math.max(1, Math.ceil(historyData.totalCount / historyData.pageSize)) : 1
+  function updateHistoryFilters(patch: Partial<typeof historyFilters>) {
+    setHistoryFilters((current) => ({ ...current, ...patch }))
+    setHistoryPageNumber(1)
+  }
   const { data: operationHistory, error: operationHistoryError, isLoading: operationHistoryLoading, mutate: reloadOperationHistory } = useSWR(
     historyEntry?.operation_id ? ["investment-operation", currentUserId, Object.keys(detail.cash_by_account).sort().join(","), historyEntry.operation_id, detail.summary.account.id] as const : null,
     ([, , , operationId, accountId]) => getInvestmentOperationHistory(operationId, accountId), { revalidateOnFocus: false },
   )
-  const operationEntries = operationHistory?.success ? operationHistory.data ?? [] : detail.history.filter((entry) => entry.operation_id && entry.operation_id === historyEntry?.operation_id)
+  const operationEntries = operationHistory?.success ? operationHistory.data ?? [] : historyRows.filter((entry) => entry.operation_id && entry.operation_id === historyEntry?.operation_id)
   const operationCash = operationEntries.filter((entry) => entry.account_id === detail.summary.account.id && !isAssetLinkedCardMovement(entry.type, entry.asset_id ?? null))
     .reduce((total, entry) => ({ ars: total.ars + entry.amount_ars, usd: total.usd + entry.amount_usd }), { ars: 0, usd: 0 })
   const operationUnits = (assetId: string) => operationEntries.reduce((total, entry) => total
@@ -383,19 +413,25 @@ export function CarteraDetailClient({
       <div>
         <h3 className="tri-section-heading mb-3">{sectionIndex.historial} — Historial</h3>
         <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1"><Label htmlFor="history-search">Buscar movimientos</Label><Input id="history-search" type="search" placeholder="Operación, activo, categoría o notas" value={historyFilters.query} onChange={(e) => setHistoryFilters({ ...historyFilters, query: e.target.value })} /></div>
-          <div className="space-y-1"><Label htmlFor="history-type">Tipo de operación</Label><Select value={historyFilters.type || "all"} onValueChange={(value) => setHistoryFilters({ ...historyFilters, type: value === "all" ? "" : value })}><SelectTrigger id="history-type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los tipos</SelectItem>{Object.entries(HISTORY_LABELS).map(([type, label]) => <SelectItem key={type} value={type}>{label}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1"><Label htmlFor="history-asset">Activo</Label><Select value={historyFilters.assetId || "all"} onValueChange={(value) => setHistoryFilters({ ...historyFilters, assetId: value === "all" ? "" : value })}><SelectTrigger id="history-asset"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los activos</SelectItem>{historyAssets.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1"><Label htmlFor="history-from">Desde</Label><Input id="history-from" type="date" value={historyFilters.from} onChange={(e) => setHistoryFilters({ ...historyFilters, from: e.target.value })} /></div>
-          <div className="space-y-1"><Label htmlFor="history-to">Hasta</Label><Input id="history-to" type="date" value={historyFilters.to} onChange={(e) => setHistoryFilters({ ...historyFilters, to: e.target.value })} /></div>
+          <div className="space-y-1"><Label htmlFor="history-search">Buscar movimientos</Label><Input id="history-search" type="search" placeholder="Operación, activo, categoría o notas" value={historyQueryInput} onChange={(e) => { setHistoryQueryInput(e.target.value); setHistoryPageNumber(1) }} /></div>
+          <div className="space-y-1"><Label htmlFor="history-type">Tipo de operación</Label><Select value={historyFilters.type || "all"} onValueChange={(value) => updateHistoryFilters({ type: value === "all" ? "" : value })}><SelectTrigger id="history-type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los tipos</SelectItem>{Object.entries(HISTORY_LABELS).map(([type, label]) => <SelectItem key={type} value={type}>{label}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1"><Label htmlFor="history-asset">Activo</Label><Select value={historyFilters.assetId || "all"} onValueChange={(value) => updateHistoryFilters({ assetId: value === "all" ? "" : value })}><SelectTrigger id="history-asset"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los activos</SelectItem>{historyAssets.map((asset) => <SelectItem key={asset.id} value={asset.id}>{asset.name}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1"><Label htmlFor="history-from">Desde</Label><Input id="history-from" type="date" value={historyFilters.from} onChange={(e) => updateHistoryFilters({ from: e.target.value })} /></div>
+          <div className="space-y-1"><Label htmlFor="history-to">Hasta</Label><Input id="history-to" type="date" value={historyFilters.to} onChange={(e) => updateHistoryFilters({ to: e.target.value })} /></div>
         </div>
         {historyFilters.from && historyFilters.to && historyFilters.from > historyFilters.to && <p className="mb-2 text-xs text-destructive">La fecha de inicio debe ser anterior o igual a la fecha de fin.</p>}
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground" aria-live="polite"><span>{filteredHistory.length} de {detail.history.length} movimientos</span>{Object.values(historyFilters).some(Boolean) && <Button variant="ghost" size="sm" onClick={() => setHistoryFilters({ query: "", type: "", assetId: "", from: "", to: "" })}>Limpiar filtros</Button>}</div>
-        {filteredHistory.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{detail.history.length ? "No hay movimientos para estos filtros." : "Sin movimientos."}</p>
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground" aria-live="polite">
+          <span>{historyData ? `${historyData.totalCount} de ${historyData.allCount} movimientos` : historyLoading ? "Cargando movimientos…" : "Sin movimientos."}</span>
+          {(historyQueryInput.trim() || Object.values(historyFilters).some(Boolean)) && <Button variant="ghost" size="sm" onClick={() => { setHistoryQueryInput(""); setDebouncedHistoryQuery(""); updateHistoryFilters({ query: "", type: "", assetId: "", from: "", to: "" }) }}>Limpiar filtros</Button>}
+        </div>
+        {historyError && <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 text-sm text-destructive"><span>No se pudieron cargar los movimientos. {historyError}</span><Button type="button" variant="outline" size="sm" onClick={() => void reloadHistory()}>Reintentar</Button></div>}
+        {historyRows.length === 0 ? (
+          historyLoading
+            ? <p role="status" className="text-sm text-muted-foreground">Cargando movimientos…</p>
+            : historyData && <p className="text-sm text-muted-foreground">{historyData.allCount ? "No hay movimientos para estos filtros." : "Sin movimientos."}</p>
         ) : (
-          <div className="divide-y border">
-            {filteredHistory.map((h) => {
+          <div className={cn("divide-y border transition-opacity", historyLoading && "opacity-60")} aria-busy={historyLoading}>
+            {historyRows.map((h) => {
               const historyLabel = h.operation_component === "cashback" ? "Cashback acreditado" : h.type === "fee" && h.fee_terms?.coverage === "free" ? "Comisión sin cargo" : h.type === "fee" && h.fee_terms?.coverage === "subsidized" ? "Comisión bonificada" : HISTORY_LABELS[h.type] ?? h.type
               const amount = h.type === "fee" && h.asset_id && h.quantity_delta != null ? `${Math.abs(h.quantity_delta).toLocaleString("es-AR", { maximumFractionDigits: 8 })} unidades` : [h.amount_ars !== 0 ? fmtArs(h.amount_ars) : "", h.amount_usd !== 0 ? fmtUsd(h.amount_usd) : ""].filter(Boolean).join(" · ") || fmtUsd(0)
               const positive = h.type !== "fee" && (h.amount_usd || h.amount_ars) >= 0
@@ -434,6 +470,14 @@ export function CarteraDetailClient({
             })}
           </div>
         )}
+        <Pagination
+          page={historyPage}
+          totalPages={historyTotalPages}
+          label="Páginas del historial"
+          disabled={historyLoading}
+          onPrevious={() => setHistoryPageNumber(Math.max(1, historyPage - 1))}
+          onNext={() => setHistoryPageNumber(historyPage + 1)}
+        />
       </div>
 
       <Dialog open={historyEntry != null} onOpenChange={(open) => { if (!open) setHistoryEntry(null) }}>
@@ -483,7 +527,7 @@ export function CarteraDetailClient({
             label={HISTORY_LABELS[historyCorrection.entry.type] ?? "Movimiento"}
             action={historyCorrection.action}
             open
-            onOpenChange={(open) => { if (!open) { setHistoryCorrection(null); router.refresh() } }}
+            onOpenChange={(open) => { if (!open) { setHistoryCorrection(null); void reloadHistory(); router.refresh() } }}
             categories={[...expenseCategories, ...incomeCategories]}
             transferCategories={transferCategories}
             accounts={accounts}

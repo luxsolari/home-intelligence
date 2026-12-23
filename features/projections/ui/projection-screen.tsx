@@ -1,9 +1,8 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { Suspense, lazy, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeft, ChevronRight, Plus, Trash2, CheckCircle } from "lucide-react"
-import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { Badge } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import {
@@ -20,6 +19,10 @@ import { formatDateOnlyCompactAR } from "@/lib/date-utils"
 import { toast } from "@/lib/toast"
 import type { Transaction, Category, Account, ExchangeRate } from "@/lib/types"
 import { cn, getTransactionTypeBadgeStyle } from "@/lib/utils"
+
+const loadTransactionForm = () =>
+  import("@/features/transactions/ui/transaction-form").then((mod) => ({ default: mod.TransactionForm }))
+const TransactionForm = lazy(loadTransactionForm)
 
 // Month selection and creation
 const MONTH_NAMES = [
@@ -42,6 +45,7 @@ export function ProjectedMonthSelector({ month, year, unconfirmedCount }: Projec
     const params = new URLSearchParams(searchParams.toString())
     params.set("month", String(newMonth))
     params.set("year", String(newYear))
+    params.delete("page")
     startTransition(() => router.push(`/proyecciones?${params.toString()}`))
   }
 
@@ -101,19 +105,27 @@ export function ProjectedTransactionFormButton({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button
+        onClick={() => { void loadTransactionForm(); setOpen(true) }}
+        onPointerEnter={() => void loadTransactionForm()}
+        onFocus={() => void loadTransactionForm()}
+      >
         <Plus className="mr-1.5 h-4 w-4" />
         Nueva proyección
       </Button>
 
-      <TransactionForm
-        open={open}
-        onOpenChange={setOpen}
-        categories={categories}
-        accounts={accounts}
-        exchangeRates={exchangeRates}
-        customAction={handleCreate}
-      />
+      {open && (
+        <Suspense fallback={null}>
+          <TransactionForm
+            open
+            onOpenChange={setOpen}
+            categories={categories}
+            accounts={accounts}
+            exchangeRates={exchangeRates}
+            customAction={handleCreate}
+          />
+        </Suspense>
+      )}
     </>
   )
 }
@@ -144,7 +156,20 @@ function formatAmount(amount: number): string {
 
 export function ProjectedTransactionsTable({ transactions, categories, accounts = [], exchangeRates }: ProjectedTransactionsTableProps) {
   const [deletingTransaction, setDeletingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
+  const [confirmingTransaction, setConfirmingTransaction] = useState<ProjectedTransactionWithRelations | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
+
+  async function handleConfirm(_id: string | null, formData: FormData) {
+    if (!confirmingTransaction) return { success: false, error: "ID de proyección inválido" }
+    const result = await confirmProjectedTransaction(confirmingTransaction.id, formData)
+    if (result.success) {
+      toast({ title: "Transacción confirmada", description: "La proyección se convirtió en una transacción real." })
+      setConfirmingTransaction(null)
+    } else {
+      toast({ title: "Error al confirmar", description: result.error, variant: "destructive" })
+    }
+    return result
+  }
 
   async function handleDelete() {
     if (!deletingTransaction) return
@@ -251,7 +276,17 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {/* Confirmar */}
-                      <ConfirmTransactionModal transaction={transaction} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-foreground/40 bg-muted text-foreground hover:bg-muted/80"
+                        onPointerEnter={() => void loadTransactionForm()}
+                        onFocus={() => void loadTransactionForm()}
+                        onClick={() => { void loadTransactionForm(); setConfirmingTransaction(transaction) }}
+                      >
+                        <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
+                        Confirmar
+                      </Button>
 
                       {/* Eliminar */}
                       <Button
@@ -296,53 +331,22 @@ export function ProjectedTransactionsTable({ transactions, categories, accounts 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
-  )
-}
 
-interface ConfirmTransactionModalProps {
-  transaction: Transaction & { category: { id: string; name: string } | null }
-  categories: Category[]
-  accounts?: Account[]
-  exchangeRates?: ExchangeRate[]
-}
-
-function ConfirmTransactionModal({ transaction, categories, accounts = [], exchangeRates }: ConfirmTransactionModalProps) {
-  const [open, setOpen] = useState(false)
-
-  async function handleConfirm(id: string | null, formData: FormData) {
-    if (!id) return { success: false, error: "ID de proyección inválido" }
-    const result = await confirmProjectedTransaction(id, formData)
-    if (result.success) {
-      toast({ title: "Transacción confirmada", description: "La proyección se convirtió en una transacción real." })
-    } else {
-      toast({ title: "Error al confirmar", description: result.error, variant: "destructive" })
-    }
-    return result
-  }
-
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        className="border-foreground/40 bg-muted text-foreground hover:bg-muted/80"
-        onClick={() => setOpen(true)}
-      >
-        <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
-        Confirmar
-      </Button>
-
-      <TransactionForm
-        open={open}
-        onOpenChange={setOpen}
-        categories={categories}
-        accounts={accounts}
-        exchangeRates={exchangeRates}
-        transaction={transaction}
-        customAction={handleConfirm}
-        mode="confirm-projection"
-      />
+      {confirmingTransaction && (
+        <Suspense fallback={null}>
+          <TransactionForm
+            key={confirmingTransaction.id}
+            open
+            onOpenChange={(open) => { if (!open) setConfirmingTransaction(null) }}
+            categories={categories}
+            accounts={accounts}
+            exchangeRates={exchangeRates}
+            transaction={confirmingTransaction}
+            customAction={handleConfirm}
+            mode="confirm-projection"
+          />
+        </Suspense>
+      )}
     </>
   )
 }

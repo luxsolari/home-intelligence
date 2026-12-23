@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 const state = vi.hoisted(() => ({ calls: [] as string[], rows: [] as Record<string, string | null>[], scope: "mine", profile: { id: "user-1" } as {id: string} | null }))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
 vi.mock("@/features/transactions/ui/transactions-list", () => ({ TransactionsTable: ({transactions}: {transactions: {description: string}[]}) => React.createElement("div", null, transactions.map(t => React.createElement("span", {key:t.description}, t.description))), TransactionsFilters: () => null }))
-vi.mock("@/features/transactions/ui/transaction-form", () => ({ TransactionFormButton: () => null }))
+vi.mock("@/features/transactions/ui/transaction-form-button", () => ({ TransactionFormButton: () => null }))
 vi.mock("@/features/transactions/queries", () => ({ getTransactions: async () => [], getLargeAmountThreshold: async () => 1 }))
 vi.mock("@/features/transactions/categories", () => ({ getCategories: async () => [] }))
 vi.mock("@/features/people/profiles", () => ({ getAllProfiles: async () => [], getCurrentProfile: async () => state.profile }))

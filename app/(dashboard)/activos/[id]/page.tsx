@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import { AlertCircle, ArrowLeft } from "lucide-react"
 import { getInvestmentAccountDetail, getAccountValuationHistory } from "@/features/investments/actions/portfolio"
+import { getInvestmentAccountHistoryPage } from "@/features/investments/actions/history"
 import { getAccounts } from "@/features/accounts/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getMemberPermissions } from "@/features/settings/actions"
@@ -15,13 +16,14 @@ import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detailResult, accountsResult, profile, valuationHistoryResult, activeCategories, permissionsResult] = await Promise.all([
+  const [detailResult, accountsResult, profile, valuationHistoryResult, activeCategories, permissionsResult, historyResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
     getCurrentProfile(),
     getAccountValuationHistory(id),
     getCategories(),
     getMemberPermissions(),
+    getInvestmentAccountHistoryPage(id),
   ])
   const expenseCategories = activeCategories.filter((category) => category.type === "expense")
   const incomeCategories = activeCategories.filter((category) => category.type === "income")
@@ -78,6 +80,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
           transferCategories={transferCategories}
+          initialHistory={historyResult}
         />
       </div>
     </div></InvestmentRequestProvider>
