@@ -21,7 +21,7 @@ import { getBalancePageSnapshot } from "@/lib/balance-page"
 import { previousClosingDate } from "@/features/dashboard/partial-diagnostics"
 import { PeriodDiagnosticsDialog } from "@/features/dashboard/ui/period-diagnostics-dialog"
 import type { PeriodLabel } from "@/features/dashboard/period-diagnostics"
-import { getSetting } from "@/features/settings/actions"
+import { getSettingsMap } from "@/features/settings/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { calculateLiquidNetWorthFromAccounts, calculateNetWorthUsd } from "@/lib/money-utils"
 import {
@@ -84,8 +84,15 @@ function DashboardUnavailable({ reviewRequired = false }: { reviewRequired?: boo
 }
 
 export default async function DashboardPage() {
-  const [userTimezoneSetting, profile] = await Promise.all([getSetting("user_timezone"), getCurrentProfile()])
-  const userTimezone = userTimezoneSetting || DEFAULT_TIMEZONE
+  const [settingsMap, profile] = await Promise.all([getSettingsMap(), getCurrentProfile()])
+  const userTimezone = settingsMap.user_timezone || DEFAULT_TIMEZONE
+  const projectionModelSetting = settingsMap.projection_model
+  const projectionSensitivitySetting = settingsMap.projection_sensitivity
+  const projectionIncludeTransfersSetting = settingsMap.projection_include_transfers
+  const projectionIncludeScheduledExpensesSetting = settingsMap.projection_include_scheduled_expenses
+  const refreshIntervalSetting = settingsMap.rates_refresh_interval
+  const trackedCryptosSetting = settingsMap.tracked_cryptos
+  const customCryptosSetting = settingsMap.custom_cryptos
   const now = new Date()
 
   const [
@@ -93,13 +100,6 @@ export default async function DashboardPage() {
     financialSnapshotResult,
     exchangeHistoryResult,
     cryptoHistoryResult,
-    projectionModelSetting,
-    projectionSensitivitySetting,
-    projectionIncludeTransfersSetting,
-    projectionIncludeScheduledExpensesSetting,
-    refreshIntervalSetting,
-    trackedCryptosSetting,
-    customCryptosSetting,
     upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
@@ -109,14 +109,6 @@ export default async function DashboardPage() {
     ),
     getExchangeRateHistory(5000),
     getCryptoPriceHistory(5000),
-    // Personal preference overrides the admin's household default.
-    getSetting("projection_model"),
-    getSetting("projection_sensitivity"),
-    getSetting("projection_include_transfers"),
-    getSetting("projection_include_scheduled_expenses"),
-    getSetting("rates_refresh_interval"),
-    getSetting("tracked_cryptos"),
-    getSetting("custom_cryptos"),
     getUpcomingMilestones({ limit: 6 }),
   ])
 

@@ -102,15 +102,18 @@ describe("settings actions", () => {
     getCurrentUserMock.mockReset()
   })
 
-  it("reads a personal setting through the request-cached user", async () => {
+  it("reads personal and global settings through the request-cached user in one pass", async () => {
     getCurrentUserMock.mockResolvedValue({ id: "admin-1" })
-    const maybeSingle = vi.fn().mockResolvedValue({ data: { value: "normal" }, error: null })
-    fromMock.mockReturnValue({
-      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }),
-    })
+    fromMock.mockImplementation((table: string) => ({
+      select: () =>
+        table === "user_settings"
+          ? { eq: () => Promise.resolve({ data: [{ key: "projection_sensitivity", value: "normal" }], error: null }) }
+          : Promise.resolve({ data: [{ key: "projection_sensitivity", value: "last_month" }], error: null }),
+    }))
 
     expect(await getSetting("projection_sensitivity")).toBe("normal")
     expect(getCurrentUserMock).toHaveBeenCalledOnce()
+    expect(fromMock).toHaveBeenCalledWith("settings")
     expect(fromMock).toHaveBeenCalledWith("user_settings")
   })
 

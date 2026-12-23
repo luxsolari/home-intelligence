@@ -129,10 +129,12 @@ Status: not started
 - [x] Resize/recompress both backdrop WebPs or restore responsive image
       optimization for them. (1920x1080 WebP q60: 100,298 / 106,716 bytes,
       down from 425,682 / 415,904; removed non-critical `priority`.)
-- [ ] Make settings reads request-cached and batched:
+- [x] Make settings reads request-cached and batched:
   - `react.cache` around `getAllSettings`/`getSettingsMap`/`getHouseholdTimezone`;
   - load global settings and user overrides in parallel or one RPC;
   - replace dashboard `getSetting` calls with one settings map.
+  (`loadSettingsState` now loads globals + user overrides in parallel once
+  per request; dashboard reads one map instead of 8 keys.)
 - [ ] Replace unbounded latest/history reads with SQL `DISTINCT ON` or
       bounded snapshot RPCs; return sampled sparkline points instead of
       5,000-row histories.
