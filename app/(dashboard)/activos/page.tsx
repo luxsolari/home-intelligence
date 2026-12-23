@@ -13,15 +13,16 @@ import { AssetForm } from "@/features/investments/ui/asset-ui"
 import type { Account } from "@/lib/types"
 
 export default async function ActivosPage() {
-  const [overviewResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, permissionsResult] = await Promise.all([
+  const [overviewResult, accountsResult, profile, valuationHistoryResult, activeCategories, permissionsResult] = await Promise.all([
     getInvestmentOverview(),
     getAccounts(),
     getCurrentProfile(),
     getPortfolioValuationHistory(),
-    getCategories("expense"),
-    getCategories("income"),
+    getCategories(),
     getMemberPermissions(),
   ])
+  const expenseCategories = activeCategories.filter((category) => category.type === "expense")
+  const incomeCategories = activeCategories.filter((category) => category.type === "income")
 
   const isAdmin = profile?.role === "admin"
   const isViewer = profile?.role === "viewer"

@@ -9,22 +9,23 @@ import { getAccounts } from "@/features/accounts/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getMemberPermissions } from "@/features/settings/actions"
 import { resolveEditMode } from "@/lib/permission-utils"
-import { getAllCategories, getCategories } from "@/features/transactions/categories"
+import { getCategories } from "@/features/transactions/categories"
 import { CarteraDetailClient } from "@/features/investments/ui/cartera-detail-client"
 import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detailResult, accountsResult, profile, valuationHistoryResult, expenseCategories, incomeCategories, transferCategories, permissionsResult] = await Promise.all([
+  const [detailResult, accountsResult, profile, valuationHistoryResult, activeCategories, permissionsResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
     getCurrentProfile(),
     getAccountValuationHistory(id),
-    getCategories("expense"),
-    getCategories("income"),
-    getAllCategories(),
+    getCategories(),
     getMemberPermissions(),
   ])
+  const expenseCategories = activeCategories.filter((category) => category.type === "expense")
+  const incomeCategories = activeCategories.filter((category) => category.type === "income")
+  const transferCategories = activeCategories.filter((category) => category.type === "transfer")
 
   if (!detailResult.success || !detailResult.data) {
     return (
@@ -76,7 +77,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           valuationHistory={valuationHistoryResult.success ? valuationHistoryResult.data : []}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
-          transferCategories={transferCategories.filter((category) => category.type === "transfer")}
+          transferCategories={transferCategories}
         />
       </div>
     </div></InvestmentRequestProvider>

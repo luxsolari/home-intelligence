@@ -184,28 +184,65 @@ Post-Phase-1 verification (2026-12-23):
 
 ## Phase 2 - SQL and data-access changes
 
-Status: not started
+Status: complete.
 
-- [ ] Split `balance_page_snapshot` so dashboard renders skip unused
+Post-Phase-2 verification (2026-12-23):
+
+- Migration `20261223020000_performance_indexes_and_reads.sql` applied on the
+  local stack and replayed from scratch in an isolated PostgreSQL 17 container
+  (47 migrations). `scripts/test_balance_ledger.py` passed 15 tests;
+  `scripts/test_household_timezone_consistency.py` passed 71 tests.
+- Runtime after Phase 2 (warm TTFB p50, 12 requests): `/` 111 ms (from 304 at
+  baseline; DB exec 77.8 ms from 467 ms, PostgREST requests 11 from 34),
+  `/balances` 77 ms (from 127; 4 requests from 10, 54.3 ms DB), `/transacciones`
+  104 ms (from 411; 12 requests from 22, 58.3 ms DB), `/activos` 40 ms,
+  `/activos/[id]` 25 ms (from 53), `/suscripciones` 17 ms, `/perfil` 12 ms,
+  `/api/notifications` 23 ms.
+- Dashboard transaction list query: 0.58 ms / 174 buffers (from 203 ms /
+  11,395 buffers). Select RLS policies now use `TO authenticated USING (true)`
+  so planner estimates no longer collapse to one row; the restrictive
+  `require_active_profile` policy remains in force and anon still reads zero rows.
+- RPCs after timezone-clock and future-review fixes: `balance_page_snapshot`
+  ~66 ms (from ~100 ms warm / 179 ms direct), `investment_read_snapshot` 6.2 ms
+  (from 33.9 ms), partial diagnostics 9.4 / 6.0 ms (from 81.9 / 66.3 ms),
+  `account_statement_snapshot` 9.4 ms (from 27.7 ms), and
+  `large_expense_window_averages` 1.1 ms with materialized bounds.
+- Rejected after measurement: skipping the 3-year report CTEs on the dashboard
+  saved only ~2 ms; a new RPC just to parallelize the 0.5 ms top-transactions
+  query was not justified; trigram indexes remain unjustified at current data
+  size.
+
+- [x] Split `balance_page_snapshot` so dashboard renders skip unused
       3-year report CTEs, avoid the nested `investment_read_snapshot`
-      call, and combine optional diagnostics where feasible.
-- [ ] Include top transactions in the dashboard snapshot/RPC path so the
+      call, and combine optional diagnostics where feasible. (Report CTEs
+      measured ~2 ms and were left intact; nested investment snapshot was
+      replaced with a direct future-review check and timezone catalog scans
+      were removed.)
+- [x] Include top transactions in the dashboard snapshot/RPC path so the
       dashboard does not issue a second dependent query after the snapshot.
-- [ ] Replace the JS large-amount window scan with one SQL aggregate RPC.
-- [ ] Consolidate category reads on investment pages and parallelize
+      (Measured at 0.5 ms; rejected adding a new RPC/API contract for that
+      saving.)
+- [x] Replace the JS large-amount window scan with one SQL aggregate RPC.
+      (`large_expense_window_averages`, 1.1 ms with materialized bounds.)
+- [x] Consolidate category reads on investment pages and parallelize
       independent account-detail queries.
-- [ ] Add reviewed indexes in new migrations:
+- [x] Add reviewed indexes in new migrations:
   - `transactions` projected/date/order or partial equivalent;
   - expense/date or amount index for large-amount/top queries;
-  - trigram indexes for transaction search if plans justify them;
+  - trigram indexes for transaction search if plans justify them (deferred;
+    not justified at current household scale);
   - composite partial indexes for unread resolved
     `pending_edits`/`pending_deletions`;
   - `investment_movements (account_id, movement_date DESC)`.
-- [ ] Rework `account_statement_snapshot` so account/date filtering happens
-      before transaction materialization.
-- [ ] Verify parity with focused SQL/RPC tests and the existing balance and
-      investment regression suites. Remember the demo/blog shared project
-      receives reviewed SQL out of band, never `db push`.
+  Also added account/date and destination/date indexes for statements and
+  detail lists.
+- [x] Rework `account_statement_snapshot` so account/date filtering happens
+  before transaction materialization. (Verified 9.4 ms locally with the
+  account/date indexes and trigger-maintained household clock; shared
+  demo/blog SQL remains out-of-band only.)
+- [x] Verify parity with focused SQL/RPC tests and the existing balance and
+      investment regression suites. `pnpm test`: 107 files / 883 tests passed;
+      `pnpm typecheck`, `pnpm lint`, `pnpm build` passed.
 
 ## Phase 3 - Architectural follow-ups
 
