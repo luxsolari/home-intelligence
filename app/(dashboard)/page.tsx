@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { Header } from "@/components/layout/navigation"
 import { Card } from "@/components/ui/display"
 import { DashboardRetryButton, AutoSyncOnLoad } from "@/components/layout/app-effects"
@@ -7,9 +8,9 @@ import {
   UpcomingMilestones,
   AccountsSummaryWidget,
 } from "@/features/dashboard/ui/overview-widgets"
-import { ExchangeRatesPanel, NetWorthCard } from "@/features/dashboard/ui/financial-cards"
+import { NetWorthCard } from "@/features/dashboard/ui/financial-cards"
 import { RecentTransactions, TopTransactions } from "@/features/dashboard/ui/transaction-panels"
-import { CryptoPricesPanel } from "@/features/market/ui/price-panels"
+import { MarketSection } from "@/features/dashboard/ui/market-section"
 import { isDemoMode } from "@/lib/constants"
 import {
   getTopTransactionsByAmount,
@@ -37,30 +38,9 @@ import {
 } from "@/features/projections/rules"
 import {
   DEFAULT_TIMEZONE,
-  formatDateTimeInTZ,
   getDateOnlyInTZ,
   parseDateOnly,
 } from "@/lib/date-utils"
-import {
-  DOLAR_CASA_TO_RATE_TYPE,
-  buildExchangeSparklineByType,
-  fetchLiveCryptoFallbackByIds,
-  fetchProviderCryptoSparklines,
-  fetchProviderExchangeSparklines,
-} from "@/features/market/dashboard-price-series"
-
-const CRYPTO_COLORS: Record<string, string> = {
-  bitcoin: "#F7931A",
-  ethereum: "#627EEA",
-  solana: "#9945FF",
-  ripple: "#23292F",
-  cardano: "#0033AD",
-  polkadot: "#E6007A",
-  chainlink: "#2A5ADA",
-  "avalanche-2": "#E84142",
-  "matic-network": "#8247E5",
-  "the-open-network": "#0098EA",
-}
 
 const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -98,7 +78,6 @@ export default async function DashboardPage() {
     financialSnapshotResult,
     marketHistoryResult,
     upcomingMilestonesResult,
-    exchangeSparklineProvider,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getBalancePageSnapshot(null, null, true).then(
@@ -107,7 +86,6 @@ export default async function DashboardPage() {
     ),
     getDashboardMarketHistory(),
     getUpcomingMilestones({ limit: 6 }),
-    fetchProviderExchangeSparklines(),
   ])
 
   const financialSnapshot = financialSnapshotResult.snapshot
@@ -154,31 +132,7 @@ export default async function DashboardPage() {
     usd: unknownAccounts.some((account) => account.type !== "investment" && account.currency === "USD"),
   }
   const refreshInterval = parseInt(refreshIntervalSetting || "5")
-  const trackedCoinIds = (trackedCryptosSetting || "")
-    .split(",")
-    .map((coin) => coin.trim())
-    .filter(Boolean)
 
-  const customCryptoMetaById = (() => {
-    try {
-      const parsed = JSON.parse(customCryptosSetting || "[]") as Array<{ id: string; symbol?: string; name?: string }>
-      if (!Array.isArray(parsed)) return {} as Record<string, { symbol?: string; name?: string }>
-      return Object.fromEntries(
-        parsed
-          .filter((item) => item?.id)
-          .map((item) => [item.id, { symbol: item.symbol, name: item.name }]),
-      ) as Record<string, { symbol?: string; name?: string }>
-    } catch {
-      return {} as Record<string, { symbol?: string; name?: string }>
-    }
-  })()
-
-  const exchangeRates = investmentOverview.exchangeRates
-  const exchangeHistory = marketHistoryResult.success ? marketHistoryResult.data.exchangeRates : []
-  const latestCryptoSnapshot = {
-    prices: marketHistoryResult.success ? marketHistoryResult.data.cryptoPrices : [],
-    latestTimestamp: marketHistoryResult.success ? marketHistoryResult.data.cryptoLatestTimestamp : null,
-  }
 
   // Calculate KPI data
   const currentIncome = currentMonthTotals?.income.ars || 0
@@ -302,21 +256,6 @@ export default async function DashboardPage() {
 
   const prevMonthClosingARS = previousClosing && !previousClosing.future ? previousClosing.balance.ars : undefined
 
-  const rateLabels: Record<string, string> = {
-    usd_oficial: "Oficial",
-    usd_crypto: "Crypto",
-    usd_tarjeta: "Tarjeta",
-    usd_mep: "MEP",
-  }
-
-  const formattedRates = exchangeRates.map((rate) => ({
-    type: rate.rate_type,
-    label: rateLabels[rate.rate_type] || rate.rate_type,
-    buy: rate.buy_rate,
-    sell: rate.sell_rate,
-    spread: rate.spread,
-  }))
-
   // Format recent transactions for component
   const formattedTransactions = recentTransactions.map((t) => ({
     id: t.id,
@@ -370,73 +309,6 @@ export default async function DashboardPage() {
   const upcomingMilestones = upcomingMilestonesResult.data
   const todayDateOnly = getDateOnlyInTZ(now, userTimezone)
 
-  const latestExchangeTimestamp = exchangeRates
-    .map((rate) => rate.created_at)
-    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
-  const lastUpdated = latestExchangeTimestamp
-    ? formatDateTimeInTZ(latestExchangeTimestamp, userTimezone)
-    : "-"
-
-  const filteredLatestCryptoPrices =
-    trackedCoinIds.length > 0
-      ? latestCryptoSnapshot.prices.filter((price) => trackedCoinIds.includes(price.coin_id))
-      : latestCryptoSnapshot.prices
-
-  const missingTrackedCoinIds =
-    trackedCoinIds.length > 0
-      ? trackedCoinIds.filter((coinId) => !filteredLatestCryptoPrices.some((price) => price.coin_id === coinId))
-      : []
-
-  const [liveMissingCryptoPrices, initialCryptoSparklineProvider] = await Promise.all([
-    fetchLiveCryptoFallbackByIds(missingTrackedCoinIds),
-    fetchProviderCryptoSparklines(filteredLatestCryptoPrices),
-  ])
-  const cryptoSparklineProvider = liveMissingCryptoPrices.length > 0
-    ? { ...initialCryptoSparklineProvider, ...(await fetchProviderCryptoSparklines(liveMissingCryptoPrices)) }
-    : initialCryptoSparklineProvider
-  const mergedLatestCryptoPrices = [...filteredLatestCryptoPrices, ...liveMissingCryptoPrices].sort(
-    (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0),
-  )
-
-  const exchangeSparklineFallback = buildExchangeSparklineByType(exchangeHistory, latestExchangeTimestamp)
-  const cryptoSparklineFallback = marketHistoryResult.success ? marketHistoryResult.data.cryptoSparklines : {}
-
-  const exchangeSparklineByType = Object.fromEntries(
-    Object.keys(DOLAR_CASA_TO_RATE_TYPE).map((casa) => {
-      const rateType = DOLAR_CASA_TO_RATE_TYPE[casa]
-      const provider = exchangeSparklineProvider[rateType] || []
-      const fallback = exchangeSparklineFallback[rateType] || []
-      return [rateType, provider.length > 1 ? provider : fallback]
-    }),
-  ) as Record<string, number[]>
-
-  const latestCryptoPricesWithSparklines = mergedLatestCryptoPrices.map((price) => {
-    const customMeta = customCryptoMetaById[price.coin_id]
-    return {
-      id: price.coin_id,
-      symbol: customMeta?.symbol || price.symbol,
-      name: customMeta?.name || price.name,
-      color: CRYPTO_COLORS[price.coin_id] || "#888888",
-      price_usd: price.price_usd,
-      price_ars: price.price_ars,
-      market_cap_usd: price.market_cap_usd || 0,
-      change_24h_usd: price.change_24h_usd || 0,
-      change_24h_ars: price.change_24h_ars || 0,
-      sparkline_usd:
-        (cryptoSparklineProvider[price.coin_id]?.usd?.length || 0) > 1
-          ? cryptoSparklineProvider[price.coin_id].usd
-          : cryptoSparklineFallback[price.coin_id]?.usd || [],
-      sparkline_ars:
-        (cryptoSparklineProvider[price.coin_id]?.ars?.length || 0) > 1
-          ? cryptoSparklineProvider[price.coin_id].ars
-          : cryptoSparklineFallback[price.coin_id]?.ars || [],
-    }
-  })
-
-  const latestCryptoUpdated = latestCryptoSnapshot.latestTimestamp
-    ? formatDateTimeInTZ(latestCryptoSnapshot.latestTimestamp, userTimezone)
-    : null
-
   return (
     <div className="flex flex-col">
       <AutoSyncOnLoad enabled={!isDemoMode() && profile?.role === "admin"} />
@@ -478,16 +350,19 @@ export default async function DashboardPage() {
 
         <section aria-labelledby="resumen-cotizaciones" className="space-y-5">
           <h2 id="resumen-cotizaciones" className="tri-section-heading">04 — Cotizaciones</h2>
-          <div className="grid items-start gap-6 xl:grid-cols-2">
-            <ExchangeRatesPanel rates={formattedRates} lastUpdated={lastUpdated} sparklineByType={exchangeSparklineByType} />
-            <CryptoPricesPanel
+          <Suspense fallback={<div className="grid items-start gap-6 xl:grid-cols-2"><Card className="h-64 animate-pulse bg-muted/30" /><Card className="h-64 animate-pulse bg-muted/30" /></div>}>
+            <MarketSection
+              exchangeRates={investmentOverview.exchangeRates}
+              exchangeHistory={marketHistoryResult.success ? marketHistoryResult.data.exchangeRates : []}
+              cryptoPrices={marketHistoryResult.success ? marketHistoryResult.data.cryptoPrices : []}
+              cryptoLatestTimestamp={marketHistoryResult.success ? marketHistoryResult.data.cryptoLatestTimestamp : null}
+              cryptoSparklineFallback={marketHistoryResult.success ? marketHistoryResult.data.cryptoSparklines : {}}
+              trackedCryptosSetting={trackedCryptosSetting}
+              customCryptosSetting={customCryptosSetting}
               refreshInterval={refreshInterval}
-              mode="history"
-              initialPrices={latestCryptoPricesWithSparklines}
-              lastUpdated={latestCryptoUpdated}
-              trackedCoinIds={trackedCoinIds}
+              userTimezone={userTimezone}
             />
-          </div>
+          </Suspense>
         </section>
       </div>
     </div>

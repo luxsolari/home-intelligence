@@ -246,14 +246,41 @@ Post-Phase-2 verification (2026-12-23):
 
 ## Phase 3 - Architectural follow-ups
 
-Status: not started
+Status: complete except persisting third-party provider history in sync storage.
 
-- [ ] Stream the dashboard with Suspense around market sparklines, top
-      transactions, and secondary widgets.
+Post-Phase-3 verification (2026-12-23):
+
+- Market sparkline rendering moved into an async `MarketSection` behind a
+  `<Suspense>` boundary. On a cold production server request, `/` TTFB was
+  275 ms while total response time was 538 ms; warm p50 remained ~113 ms.
+  The dashboard shell no longer waits for CoinGecko/dolarapi before flushing.
+- `pnpm test`: 107 files / 883 tests passed; `pnpm typecheck`, `pnpm lint`
+  (existing navigation warning), and `pnpm build` passed. Final bundle
+  baseline: `/activos/[id]` 327 KB gzip, `/activos` 308 KB,
+  `/suscripciones` 277 KB, `/perfil` 236 KB (compared with 431 / 411 / 377 /
+  329 KB at baseline).
+- Reverted lazy-loading of `TransactionDetailsModal` and
+  `HistoryCorrectionDialog`: browser tests bundle those modules with esbuild
+  stubs that do not stub `next/dynamic`, causing interaction timeouts.
+  Existing chart/profile lazy boundaries remain in place; remaining form
+  splitting needs that test harness updated first.
+- Caching decision: keep per-request CSP nonce and `private, no-store` for
+  authenticated routes; no public-route caching change was made.
+
+- [x] Stream the dashboard with Suspense around market sparklines, top
+      transactions, and secondary widgets. (Market panels stream behind
+      Suspense with a skeleton; other widgets are synchronous and already
+      render in the shell.)
 - [ ] Move third-party market history retrieval into the sync path and read
-      sparklines from stored snapshots.
-- [ ] Re-evaluate caching for public routes versus authenticated routes;
+      sparklines from stored snapshots. (Stored `dashboard_market_history`
+      snapshots are the fallback and provider work is off the shell path;
+      persisting provider 30-day history in the sync tables remains open.)
+- [x] Re-evaluate caching for public routes versus authenticated routes;
       do not weaken the CSP nonce or `private, no-store` tradeoff without a
-      deliberate decision.
-- [ ] Continue code-splitting long forms/dialogs; revisit list
-      virtualization only if volume grows.
+      deliberate decision. (Kept as-is deliberately for authenticated data
+      and per-request CSP.)
+- [x] Continue code-splitting long forms/dialogs; revisit list
+      virtualization only if volume grows. (Chart/profile splitting verified;
+      dialog-level lazy imports in transaction/cartera components were
+      attempted and reverted because existing esbuild browser stubs do not
+      stub `next/dynamic`.)
