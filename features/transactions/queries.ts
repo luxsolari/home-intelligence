@@ -14,9 +14,10 @@ import {
 import { logServerError } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 import { transactionCursorFilter } from "@/lib/transaction-cursor"
+import { normalizePageSize, type PageSize } from "@/lib/pagination"
 import type { Transaction, TransactionType } from "@/lib/types"
 
-export async function getTransactions(params?: {
+type TransactionQueryParams = {
   month?: number
   year?: number
   type?: TransactionType
@@ -31,47 +32,87 @@ export async function getTransactions(params?: {
   includeUndated?: boolean // include unassigned dates alongside the selected period
   search?: string // free text across description, notes, category, account, and person
   after?: string
+  page?: number
+  pageSize?: number
   throwOnError?: boolean
-}) {
-  try {
-    const supabase = await createClient()
-    const scope = await getDataScope()
+}
 
-    const hasDateRange = params?.dateFrom || params?.dateTo
+export type TransactionListRow = Transaction & {
+  category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
+}
 
+async function queryTransactions(params: TransactionQueryParams, paged: boolean) {
+  const supabase = await createClient()
+  const scope = await getDataScope()
+
+  let scopeUserId: string | null = null
+  if (scope === "mine") {
+    const currentProfile = await getCurrentProfile()
+    if (!currentProfile) throw new Error("No se pudo identificar tu sesión")
+    scopeUserId = currentProfile.id
+  }
+
+  const hasDateRange = params.dateFrom || params.dateTo
+  const searchClauses: string[] = []
+  for (const token of tokenizeSearch(params.search)) {
+    const pattern = `%${token}%`
+    const [categoryMatches, accountMatches, profileMatches] = await Promise.all([
+      supabase.from("categories").select("id").ilike("name", pattern),
+      supabase.from("accounts").select("id").ilike("name", pattern),
+      supabase.from("profiles").select("id").ilike("full_name", pattern),
+    ])
+
+    const clauses = [`description.ilike.${pattern}`, `notes.ilike.${pattern}`, `debt_name.ilike.${pattern}`]
+    const categoryIds = (categoryMatches.data ?? []).map((row) => row.id)
+    if (categoryIds.length > 0) clauses.push(`category_id.in.(${categoryIds.join(",")})`)
+    const accountIds = (accountMatches.data ?? []).map((row) => row.id)
+    if (accountIds.length > 0) {
+      clauses.push(`account_id.in.(${accountIds.join(",")})`)
+      clauses.push(`destination_account_id.in.(${accountIds.join(",")})`)
+    }
+    const profileIds = (profileMatches.data ?? []).map((row) => row.id)
+    if (profileIds.length > 0) {
+      clauses.push(`created_by.in.(${profileIds.join(",")})`)
+      clauses.push(`updated_by.in.(${profileIds.join(",")})`)
+    }
+    searchClauses.push(clauses.join(","))
+  }
+
+  const pageSize = normalizePageSize(params.pageSize)
+  const requestedPage = Number.isSafeInteger(params.page) && (params.page ?? 0) > 0 ? Math.min(params.page!, 1_000_000) : 1
+
+  function buildQuery(pageNumber: number) {
+    const selectClause = `
+      *,
+      investment_transfer_provenance(transaction_id),
+      transaction_fx_projection(ars, usd_oficial, usd_crypto),
+      category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+      account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
+      destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
+      creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
+      updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
+    `
     let query = supabase
       .from("transactions")
-      .select(`
-        *,
-        investment_transfer_provenance(transaction_id),
-        transaction_fx_projection(ars, usd_oficial, usd_crypto),
-        category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
-        account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
-        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
-        creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
-        updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
-      `)
+      .select(selectClause, paged ? { count: "exact" } : undefined)
       .order("transaction_date", { ascending: false, nullsFirst: false })
       .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
 
-    if (params?.after) {
+    if (params.after) {
       const filter = transactionCursorFilter(params.after)
       if (!filter) throw new Error("El cursor de movimientos no es válido")
       query = query.or(filter)
     }
+    if (!params.includeProjected) query = query.eq("is_projected", false)
 
-    // Exclude projections unless explicitly requested.
-    if (!params?.includeProjected) {
-      query = query.eq("is_projected", false)
-    }
-
-    if (params?.includeUndated && (hasDateRange || params.month || params.year)) {
+    if (params.includeUndated && (hasDateRange || params.month || params.year)) {
       const datedConditions: string[] = []
       if (hasDateRange) {
         for (const [operator, date] of [["gte", params.dateFrom], ["lte", params.dateTo]] as const) {
           if (!date) continue
-          // Values inside a PostgREST logic expression must not contain operators.
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("La fecha de filtro no es válida")
           datedConditions.push(`transaction_date.${operator}.${date}`)
         }
@@ -87,88 +128,74 @@ export async function getTransactions(params?: {
       }
       query = query.or(`transaction_date.is.null,and(${datedConditions.join(",")})`)
     } else if (hasDateRange) {
-      // A date range overrides year and month filters.
-      if (params?.dateFrom) query = query.gte("transaction_date", params.dateFrom)
-      if (params?.dateTo) query = query.lte("transaction_date", params.dateTo)
+      if (params.dateFrom) query = query.gte("transaction_date", params.dateFrom)
+      if (params.dateTo) query = query.lte("transaction_date", params.dateTo)
     } else {
-      if (params?.month) query = query.eq("month", params.month)
-      if (params?.year) query = query.eq("year", params.year)
+      if (params.month) query = query.eq("month", params.month)
+      if (params.year) query = query.eq("year", params.year)
     }
 
-    if (params?.type) {
-      query = query.eq("transaction_type", params.type)
-    }
-    if (params?.categoryId) {
-      query = query.eq("category_id", params.categoryId)
-    }
-    if (params?.createdBy) {
-      query = query.eq("created_by", params.createdBy)
-    }
-    if (params?.updatedBy) {
-      query = query.eq("updated_by", params.updatedBy)
-    }
-    if (params?.accountId) {
-      query = query.or(`account_id.eq.${params.accountId},destination_account_id.eq.${params.accountId}`)
-    }
+    if (params.type) query = query.eq("transaction_type", params.type)
+    if (params.categoryId) query = query.eq("category_id", params.categoryId)
+    if (params.createdBy) query = query.eq("created_by", params.createdBy)
+    if (params.updatedBy) query = query.eq("updated_by", params.updatedBy)
+    if (params.accountId) query = query.or(`account_id.eq.${params.accountId},destination_account_id.eq.${params.accountId}`)
+    for (const clause of searchClauses) query = query.or(clause)
+    if (scopeUserId) query = query.eq("created_by", scopeUserId)
 
-    // Match every term across fields. Resolve related names to IDs first.
-    const searchTokens = tokenizeSearch(params?.search)
-    for (const token of searchTokens) {
-      const pattern = `%${token}%`
-      const [categoryMatches, accountMatches, profileMatches] = await Promise.all([
-        supabase.from("categories").select("id").ilike("name", pattern),
-        supabase.from("accounts").select("id").ilike("name", pattern),
-        supabase.from("profiles").select("id").ilike("full_name", pattern),
-      ])
-
-      const clauses = [
-        `description.ilike.${pattern}`,
-        `notes.ilike.${pattern}`,
-        `debt_name.ilike.${pattern}`,
-      ]
-      const categoryIds = (categoryMatches.data ?? []).map((row) => row.id)
-      if (categoryIds.length > 0) clauses.push(`category_id.in.(${categoryIds.join(",")})`)
-      const accountIds = (accountMatches.data ?? []).map((row) => row.id)
-      if (accountIds.length > 0) {
-        clauses.push(`account_id.in.(${accountIds.join(",")})`)
-        clauses.push(`destination_account_id.in.(${accountIds.join(",")})`)
-      }
-      const profileIds = (profileMatches.data ?? []).map((row) => row.id)
-      if (profileIds.length > 0) {
-        clauses.push(`created_by.in.(${profileIds.join(",")})`)
-        clauses.push(`updated_by.in.(${profileIds.join(",")})`)
-      }
-
-      query = query.or(clauses.join(","))
-    }
-
-    if (params?.limit) {
+    if (paged) {
+      const from = (pageNumber - 1) * pageSize
+      query = query.range(from, from + pageSize - 1)
+    } else if (params.limit) {
       query = query.limit(params.limit)
     }
+    return query
+  }
 
-    if (scope === "mine") {
-      const currentProfile = await getCurrentProfile()
-      if (!currentProfile) throw new Error("No se pudo identificar tu sesión")
-      query = query.eq("created_by", currentProfile.id)
+  const first = await buildQuery(requestedPage)
+  if (first.error) throw first.error
+  let rows = first.data
+  let currentPage = requestedPage
+  if (paged) {
+    const totalCount = first.count ?? 0
+    const lastPage = Math.max(1, Math.ceil(totalCount / pageSize))
+    const clampedPage = Math.min(requestedPage, lastPage)
+    if (clampedPage !== requestedPage && totalCount > 0) {
+      const corrected = await buildQuery(clampedPage)
+      if (corrected.error) throw corrected.error
+      rows = corrected.data
     }
+    currentPage = clampedPage
+  }
 
-    const { data, error } = await query
+  return {
+    rows: (rows ?? []) as TransactionListRow[],
+    totalCount: first.count ?? 0,
+    page: currentPage,
+    pageSize,
+  }
+}
 
-    if (error) {
-      console.error("Error fetching transactions:", error)
-      if (params?.throwOnError) throw error
-      return []
-    }
-
-    return data as (Transaction & {
-      category: { id: string; name: string; type: string; color: string; icon: string } | null
-      creator: { full_name: string; avatar_color: string } | null
-      updater: { full_name: string; avatar_color: string } | null
-    })[]
+export async function getTransactions(params?: TransactionQueryParams): Promise<TransactionListRow[]> {
+  try {
+    const result = await queryTransactions(params ?? {}, false)
+    return result.rows
   } catch (err) {
     logServerError("Exception in getTransactions:", err)
     if (params?.throwOnError) throw err
     return []
+  }
+}
+
+export async function getTransactionsPage(
+  params: Omit<TransactionQueryParams, "limit" | "after" | "page" | "pageSize"> & { page?: number; pageSize?: PageSize },
+): Promise<{ transactions: TransactionListRow[]; totalCount: number; page: number; pageSize: PageSize }> {
+  const result = await queryTransactions(params, true)
+  return {
+    transactions: result.rows,
+    totalCount: result.totalCount,
+    page: result.page,
+    pageSize: result.pageSize,
   }
 }
 

@@ -4,11 +4,15 @@ import { describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({ all: vi.fn(), one: vi.fn(), accounts: vi.fn(), transactions: vi.fn() }))
 vi.mock("@/features/accounts/actions", () => ({ getAccountsWithBalances: mocks.all, getAccountBalance: mocks.one, getAccounts: mocks.accounts, getAccountTransactions: mocks.transactions }))
 vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: async () => ({ role: "viewer" }) }))
-vi.mock("@/features/settings/actions", () => ({ getSetting: async () => "America/Argentina/Buenos_Aires" }))
+vi.mock("@/features/settings/actions", () => ({
+  getSetting: async () => "America/Argentina/Buenos_Aires",
+  getPageSize: async () => 25,
+  setPageSize: async () => ({ success: true }),
+}))
 vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () => ({ data: [] }) }))
 vi.mock("@/features/accounts/ui", () => ({ AccountForm: () => null, AccountsList: () => null }))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found") } }))
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found") }, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 import CuentasPage from "@/app/(dashboard)/cuentas/page"
 import CuentaDetailPage from "@/app/(dashboard)/cuentas/[id]/page"
 
@@ -25,7 +29,7 @@ describe("account balance presentation", () => {
   it("shows unknown rather than an error or placeholder on account detail", async () => {
     mocks.accounts.mockResolvedValue({ data: [account] })
     mocks.one.mockResolvedValue({ success: false, balance: 0, balanceKnown: false })
-    mocks.transactions.mockResolvedValue({ success: true, transactions: [] })
+    mocks.transactions.mockResolvedValue({ success: true, transactions: [], totalCount: 0, page: 1, pageSize: 25 })
     const html = renderToStaticMarkup(await CuentaDetailPage({ params: Promise.resolve({ id: "a" }), searchParams: Promise.resolve({}) }))
     expect(html).toContain("Saldo desconocido")
     expect(html).not.toContain("0,00")

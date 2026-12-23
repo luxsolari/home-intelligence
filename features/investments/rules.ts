@@ -25,8 +25,6 @@ export const INVESTMENT_HISTORY_LABELS: Record<string, string> = {
   income: "Ingreso", dual_lock: "Bloqueo inversión dual", dual_settle: "Liquidación inversión dual",
 }
 
-export const INVESTMENT_HISTORY_PAGE_SIZE = 25
-
 export function compareInvestmentHistory(a: InvestmentHistoryEntry, b: InvestmentHistoryEntry) {
   return (b.date ?? "").localeCompare(a.date ?? "")
     || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")

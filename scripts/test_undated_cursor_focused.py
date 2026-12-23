@@ -30,12 +30,14 @@ function load(file, imports) {
  return module.exports;
 }
 const cursor=load('lib/transaction-cursor.ts',{'@/lib/date-utils':{isDateOnlyString:s=>/^\d{4}-\d{2}-\d{2}$/.test(s)}});
+const pagination=load('lib/pagination.ts',{});
 const search=load('features/transactions/search.ts',{});
 const queries=load('features/transactions/queries.ts',{
  '@/features/people/profiles':{getCurrentProfile:async()=>({id:actor})},
  '@/features/settings/actions':{getDataScope:async()=>scope},
  '@/features/transactions/search':search,
  '@/lib/constants':{}, '@/lib/utils':{logServerError:console.error},
+ '@/lib/pagination':pagination,
  '@/lib/supabase/server':{createClient:async()=>client}, '@/lib/transaction-cursor':cursor
 });
 (async()=>{

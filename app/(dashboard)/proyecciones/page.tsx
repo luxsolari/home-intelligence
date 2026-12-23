@@ -4,7 +4,7 @@ import { getProjectedTransactions } from "@/features/projections/actions"
 import { getCategories } from "@/features/transactions/categories"
 import { getAccounts } from "@/features/accounts/actions"
 import { getLatestExchangeRates } from "@/features/market/actions"
-import { getHouseholdTimezone } from "@/features/settings/actions"
+import { getHouseholdTimezone, getPageSize } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 import { computeProjectedKpis } from "@/features/projections/rules"
 import { Pagination } from "@/components/ui/pagination"
@@ -86,7 +86,8 @@ interface PageProps {
 export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const params = await searchParams
   // Use the household month; UTC can reach the next month three hours early.
-  const today = getDatePartsInTZ(new Date(), await getHouseholdTimezone())
+  const [householdTimezone, pageSize] = await Promise.all([getHouseholdTimezone(), getPageSize()])
+  const today = getDatePartsInTZ(new Date(), householdTimezone)
   const isDecember = today.month === 12
 
   // Default to the next household month.
@@ -98,7 +99,7 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const requestedPage = params.page && /^\d+$/.test(params.page) ? Number.parseInt(params.page, 10) : 1
 
   const [projectedResult, categories, accountsResult, exchangeRatesResult] = await Promise.all([
-    getProjectedTransactions(month, year, requestedPage),
+    getProjectedTransactions(month, year, requestedPage, pageSize),
     getCategories(),
     getAccounts(),
     getLatestExchangeRates(),
@@ -107,11 +108,18 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
   const exchangeRates = exchangeRatesResult.data ?? []
   const totalCount = projectedResult.totalCount
   const totalPages = Math.max(1, Math.ceil(totalCount / projectedResult.pageSize))
-  const pageHref = (targetPage: number) => {
-    const query = new URLSearchParams({ month: String(month), year: String(year) })
-    if (targetPage > 1) query.set("page", String(targetPage))
-    return `/proyecciones?${query.toString()}`
-  }
+  const baseHref = `/proyecciones?${new URLSearchParams({ month: String(month), year: String(year) }).toString()}`
+  const paginationControls = projectedResult.success ? (
+    <Pagination
+      page={projectedResult.page}
+      totalPages={totalPages}
+      totalCount={totalCount}
+      pageSize={projectedResult.pageSize}
+      itemLabels={{ singular: "proyección", plural: "proyecciones" }}
+      label="Páginas de proyecciones"
+      baseHref={baseHref}
+    />
+  ) : null
 
   return (
     <div className="flex flex-col">
@@ -139,14 +147,9 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
             />
           </div>
           {!projectedResult.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">{projectedResult.error ?? "No se pudieron cargar las proyecciones. Actualizá la página para intentar de nuevo."}</p>}
+          {paginationControls}
           <ProjectedTransactionsTable transactions={projectedResult.transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
-          <Pagination
-            page={projectedResult.page}
-            totalPages={totalPages}
-            label="Páginas de proyecciones"
-            previousHref={projectedResult.page > 1 ? pageHref(projectedResult.page - 1) : undefined}
-            nextHref={projectedResult.page < totalPages ? pageHref(projectedResult.page + 1) : undefined}
-          />
+          {paginationControls}
         </section>
       </div>
     </div>

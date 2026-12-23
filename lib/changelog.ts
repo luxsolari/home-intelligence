@@ -12,11 +12,19 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.49.0";
+export const APP_VERSION = "0.50.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.50.0",
+    date: "2026-12-23",
+    title: "Páginas Claras",
+    changes: [
+      { type: "improved", title: "Controles de paginación", description: "Las listas de movimientos, cuentas, proyecciones e inversiones ahora tienen controles arriba y abajo: primera, anterior, números de página, siguiente y última. También podés elegir cuántos elementos ver por página y la preferencia queda guardada para tu usuario." },
+    ],
+  },
   {
     version: "0.49.0",
     date: "2026-12-23",

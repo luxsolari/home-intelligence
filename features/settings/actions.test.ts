@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Profile } from "@/features/people/profiles"
-import { clearDataCategory, getClearCategoryImpact, getSetting, upsertMultipleGlobalSettings } from "./actions"
+import { clearDataCategory, getClearCategoryImpact, getSetting, setPageSize, upsertMultipleGlobalSettings } from "./actions"
 
 const { upsertMock, fromMock, rpcMock, getCurrentProfileMock, getCurrentUserMock } = vi.hoisted(() => ({
   upsertMock: vi.fn(),
@@ -14,6 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     from: fromMock,
     rpc: rpcMock,
+    auth: { getUser: async () => ({ data: { user: { id: "admin-1" } } }) },
   })),
 }))
 
@@ -161,6 +162,17 @@ describe("settings actions", () => {
 
     expect(result).toEqual({ success: false, error: "No autenticado" })
     expect(fromMock).not.toHaveBeenCalled()
+  })
+
+  it("validates and persists the per-user page size preference", async () => {
+    upsertMock.mockResolvedValue({ error: null })
+    expect(await setPageSize(30)).toEqual({ success: false, error: "La cantidad por página no es válida" })
+    expect(upsertMock).not.toHaveBeenCalled()
+    expect(await setPageSize(50)).toEqual({ success: true })
+    expect(upsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: "admin-1", key: "page_size", value: "50" }),
+      { onConflict: "user_id, key" },
+    )
   })
 
   it("surfaces a database failure instead of reporting success", async () => {

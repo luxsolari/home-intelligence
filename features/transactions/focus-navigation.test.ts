@@ -6,13 +6,19 @@ const state = vi.hoisted(() => ({ calls: [] as string[], rows: [] as Record<stri
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
 vi.mock("@/features/transactions/ui/transactions-list", () => ({ TransactionsTable: ({transactions}: {transactions: {description: string}[]}) => React.createElement("div", null, transactions.map(t => React.createElement("span", {key:t.description}, t.description))), TransactionsFilters: () => null }))
 vi.mock("@/features/transactions/ui/transaction-form-button", () => ({ TransactionFormButton: () => null }))
-vi.mock("@/features/transactions/queries", () => ({ getTransactions: async () => [], getLargeAmountThreshold: async () => 1 }))
+vi.mock("@/features/transactions/queries", () => ({ getTransactionsPage: async () => ({ transactions: [], totalCount: 0, page: 1, pageSize: 25 }), getLargeAmountThreshold: async () => 1 }))
 vi.mock("@/features/transactions/categories", () => ({ getCategories: async () => [] }))
 vi.mock("@/features/people/profiles", () => ({ getAllProfiles: async () => [], getCurrentProfile: async () => state.profile }))
 vi.mock("@/features/accounts/actions", () => ({ getAccounts: async () => ({data: []}), getDayEndBalances: async () => ({success:true, balances:{}}) }))
 vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () => ({data: []}) }))
-vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => state.scope, getHouseholdTimezone: async () => "UTC" }))
+vi.mock("@/features/settings/actions", () => ({
+  getDataScope: async () => state.scope,
+  getHouseholdTimezone: async () => "UTC",
+  getPageSize: async () => 25,
+  setPageSize: async () => ({ success: true }),
+}))
 vi.mock("@/features/transactions/partial-badges", () => ({ loadPartialBadges: async () => ({success:true,badges:{}}), loadPeriodBadges: async () => ({success:true,badges:{}}) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: () => { const filters: Record<string,string> = {}; const query = { select: () => query, eq: (key: string, value: string) => { filters[key] = value; state.calls.push(`${key}:${value}`); return query }, maybeSingle: async () => ({ data: state.rows.find(r => Object.entries(filters).every(([k,v]) => r[k] === v)) ?? null, error: null }) }; return query } }) }))
 import Page from "@/app/(dashboard)/transacciones/page"
 

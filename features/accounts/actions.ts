@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { getAccountBalanceSnapshot } from "@/lib/account-balance-snapshot"
-import { transactionCursorFilter } from "@/lib/transaction-cursor"
+import { normalizePageSize, type PageSize } from "@/lib/pagination"
 import { applyAuthorizedMemberLedgerChange } from "@/lib/supabase/admin"
 import { getDataScope, getMemberPermissions } from "@/features/settings/actions"
 import { requestDeletion, requestEdit } from "@/features/requests/actions"
@@ -316,11 +316,19 @@ export async function deleteAccount(id: string): Promise<{
   }
 }
 
-export async function getAccountTransactions(accountId: string, after?: string): Promise<{
+export async function getAccountTransactions(
+  accountId: string,
+  options?: { page?: number; pageSize?: number },
+): Promise<{
   success: boolean
   transactions: Record<string, unknown>[]
+  totalCount: number
+  page: number
+  pageSize: PageSize
   error?: string
 }> {
+  const pageSize = normalizePageSize(options?.pageSize)
+  const requestedPage = Number.isSafeInteger(options?.page) && (options?.page ?? 0) > 0 ? Math.min(options!.page!, 1_000_000) : 1
   try {
     const supabase = await createClient()
     const mine = await getDataScope() === "mine"
@@ -333,27 +341,32 @@ export async function getAccountTransactions(accountId: string, after?: string):
       if (accountError) throw accountError
       if (!ownedAccount) throw new Error("Cuenta no encontrada")
     }
-    let query = supabase.from("transactions")
+    const buildQuery = (pageNumber: number) => supabase.from("transactions")
       .select(`id, description, transaction_type, transaction_date, transaction_occurred_at,
         amount_ars, amount_usd_oficial, amount_usd_crypto, account_id, destination_account_id,
-        category:categories(id, name, type, color, icon)`)
+        category:categories(id, name, type, color, icon)`, { count: "exact" })
       .eq("is_projected", false)
       .or(`account_id.eq.${accountId},and(destination_account_id.eq.${accountId},transaction_type.in.(transfer,expense))`)
       .order("transaction_date", { ascending: false, nullsFirst: false })
       .order("transaction_occurred_at", { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
-      .limit(51)
-    if (after) {
-      const filter = transactionCursorFilter(after)
-      if (!filter) throw new Error("El cursor de movimientos no es válido")
-      query = query.or(filter)
+      .range((pageNumber - 1) * pageSize, pageNumber * pageSize - 1)
+
+    const first = await buildQuery(requestedPage)
+    if (first.error) throw first.error
+    const totalCount = first.count ?? 0
+    const lastPage = Math.max(1, Math.ceil(totalCount / pageSize))
+    const currentPage = Math.min(requestedPage, lastPage)
+    let rows = first.data
+    if (currentPage !== requestedPage && totalCount > 0) {
+      const corrected = await buildQuery(currentPage)
+      if (corrected.error) throw corrected.error
+      rows = corrected.data
     }
-    const { data, error } = await query
-    if (error) throw error
-    return { success: true, transactions: (data ?? []) as Record<string, unknown>[] }
+    return { success: true, transactions: (rows ?? []) as Record<string, unknown>[], totalCount, page: currentPage, pageSize }
   } catch (error: unknown) {
     logServerError("Error fetching account transactions:", error)
-    return { success: false, transactions: [], error: getErrorMessage(error, "Error al cargar movimientos de la cuenta") }
+    return { success: false, transactions: [], totalCount: 0, page: 1, pageSize, error: getErrorMessage(error, "Error al cargar movimientos de la cuenta") }
   }
 }
 
