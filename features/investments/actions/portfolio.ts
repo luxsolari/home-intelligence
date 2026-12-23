@@ -652,94 +652,13 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     if (!summary) return { success: false, error: "Cartera no encontrada" }
 
     const supabase = await createClient()
-    const history: InvestmentHistoryEntry[] = []
-
-    // Internal movements, opening cash and transfers are independent reads.
-    const [movementsResult, openingResult, transfersResult] = await Promise.all([
-      supabase
-        .from("investment_movements")
-        .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms, cost_basis_known")
-        .eq("account_id", accountId)
-        .order("movement_date", { ascending: false }),
-      // Opening cash is edit form data, not a value derived from capped history.
-      supabase
-        .from("investment_movements")
-        .select("amount_ars, amount_usd")
-        .eq("account_id", accountId)
-        .eq("type", "opening")
-        .maybeSingle(),
-      supabase
-        .from("transactions")
-        .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, created_at, description, operation_id, operation_component")
-        .eq("transaction_type", "transfer")
-        .eq("is_projected", false)
-        .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
-        .order("transaction_date", { ascending: false }),
-    ])
-    const { data: movements, error: movementsError } = movementsResult
-    if (movementsError) return { success: false, error: movementsError.message }
-    const { data: openingMovement, error: openingError } = openingResult
+    const { data: openingMovement, error: openingError } = await supabase
+      .from("investment_movements")
+      .select("amount_ars, amount_usd")
+      .eq("account_id", accountId)
+      .eq("type", "opening")
+      .maybeSingle()
     if (openingError) return { success: false, error: openingError.message }
-    const { data: transfers } = transfersResult
-
-    const assetNameById = new Map<string, string>()
-    for (const a of [...Array.from(derived.assetsByAccount.values()).flat(), ...Array.from(derived.closedByAccount.values()).flat()]) {
-      assetNameById.set(a.id, a.name)
-    }
-
-    const categoryIds = Array.from(new Set((movements ?? []).map((m) => m.category_id as string | null).filter((id): id is string => !!id)))
-    const categoryNameById = new Map<string, string>()
-    if (categoryIds.length > 0) {
-      const { data: categoriesData } = await supabase.from("categories").select("id, name").in("id", categoryIds)
-      for (const c of categoriesData ?? []) categoryNameById.set(c.id as string, c.name as string)
-    }
-
-    for (const m of movements ?? []) {
-      history.push({
-        id: `mov-${m.id}`,
-        kind: "movement",
-        type: m.type as string,
-        date: m.movement_date as string,
-        occurred_at: (m.occurred_at as string) ?? null,
-        amount_ars: Number(m.amount_ars ?? 0),
-        amount_usd: Number(m.amount_usd ?? 0),
-        description: (m.notes as string) ?? null,
-        asset_name: m.asset_id ? assetNameById.get(m.asset_id as string) ?? null : null,
-        category_name: m.category_id ? categoryNameById.get(m.category_id as string) ?? null : null,
-        created_at: m.created_at,
-        operation_id: m.operation_id, operation_component: m.operation_component, fee_terms: m.fee_terms, cost_basis_known: m.cost_basis_known,
-        account_id: accountId, account_name: summary.account.name,
-        asset_id: m.asset_id,
-        counter_asset_id: m.counter_asset_id,
-        counter_asset_name: m.counter_asset_id ? assetNameById.get(m.counter_asset_id) ?? null : null,
-        quantity_delta: m.quantity_delta == null ? null : Number(m.quantity_delta),
-        counter_quantity_delta: m.counter_quantity_delta == null ? null : Number(m.counter_quantity_delta),
-        cost_basis_removed_ars: m.cost_basis_removed_ars == null ? null : Number(m.cost_basis_removed_ars),
-        cost_basis_removed_usd: m.cost_basis_removed_usd == null ? null : Number(m.cost_basis_removed_usd),
-      })
-    }
-
-    for (const t of transfers ?? []) {
-      const incoming = t.destination_account_id === accountId
-      const sign = incoming ? 1 : -1
-      history.push({
-        id: `tx-${t.id}`,
-        kind: "transfer",
-        created_at: t.created_at,
-        operation_id: t.operation_id, operation_component: t.operation_component,
-        account_id: accountId, account_name: summary.account.name,
-        type: incoming ? "deposit" : "withdraw",
-        date: t.transaction_date as string,
-        occurred_at: (t.transaction_occurred_at as string) ?? null,
-        amount_ars: sign * Number(t.amount_ars ?? 0),
-        amount_usd: sign * Number(t.amount_usd_oficial ?? 0),
-        description: (t.description as string) ?? null,
-        asset_name: null,
-        category_name: null,
-      })
-    }
-
-    history.sort(compareInvestmentHistory)
 
     return {
       success: true,
@@ -759,7 +678,6 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         closed_assets: derived.closedByAccount.get(accountId) ?? [],
         dual_investments: derived.dualByAccount.get(accountId) ?? [],
         dual_investments_closed: derived.dualClosedByAccount.get(accountId) ?? [],
-        history,
         rates: derived.rates,
       },
     }

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
   compareInvestmentHistory,
   investmentOperationDeletionDefaults,
-  filterInvestmentHistory,
   buildInvestmentAccountDeletionPlan,
   buildInvestmentTransferMetadata,
   computeAccountCash,
@@ -528,40 +527,26 @@ describe("investment rate resolution", () => {
 })
 
 
-describe("investment history review", () => {
+describe("investment history ordering", () => {
   const entry: InvestmentHistoryEntry = { id: "mov-a", kind: "movement", type: "expense", date: "2026-11-04", occurred_at: "2026-11-04T12:00:00Z", created_at: "2026-11-04T12:01:00Z", amount_ars: 0, amount_usd: 10, description: "Café y comisión", asset_id: "asset-a", asset_name: "USDT", category_name: "Alimentación" }
-  const all = { query: "", type: "", assetId: "", from: "", to: "" }
-  it("searches multiple accent-insensitive terms across stored fields and operation labels", () => {
-    expect(filterInvestmentHistory([entry], { ...all, query: "GASTO cafe usdt alimentacion" })).toEqual([entry])
-    expect(filterInvestmentHistory([entry], { ...all, query: "cafe venta" })).toEqual([])
-  })
-  it("combines inclusive date, type and identity filters without conflating equal asset names", () => {
-    const other = { ...entry, id: "mov-b", asset_id: "asset-b" }
-    expect(filterInvestmentHistory([entry, other], { ...all, from: entry.date!, to: entry.date!, type: "expense", assetId: "asset-a" })).toEqual([entry])
-    expect(filterInvestmentHistory([entry], { ...all, from: "2026-11-05", to: "2026-11-04" })).toEqual([])
-  })
   it("orders equal-day records by occurrence then creation then stable identity", () => {
     const createdLater = { ...entry, id: "mov-b", created_at: "2026-11-04T12:02:00Z" }
     const occurredLater = { ...entry, id: "mov-c", occurred_at: "2026-11-04T13:00:00Z" }
     const sameTime = { ...createdLater, id: "mov-z" }
     const expected = [occurredLater, sameTime, createdLater, entry]
-    expect(filterInvestmentHistory([entry, sameTime, occurredLater, createdLater], all)).toEqual(expected)
-    expect(filterInvestmentHistory([...expected].reverse(), all)).toEqual(expected)
+    expect([entry, sameTime, occurredLater, createdLater].sort(compareInvestmentHistory)).toEqual(expected)
+    expect([...expected].reverse().sort(compareInvestmentHistory)).toEqual(expected)
     expect(compareInvestmentHistory(entry, entry)).toBe(0)
   })
   it("keeps business date ahead of timestamps and tolerates legacy missing timestamps", () => {
     const old = { ...entry, id: "old", date: "2026-11-03", occurred_at: "2026-11-05T12:00:00Z" }
     const legacy = { ...entry, id: "legacy", occurred_at: null, created_at: null }
-    expect(filterInvestmentHistory([old, legacy, entry], all)).toEqual([entry, legacy, old])
+    expect([old, legacy, entry].sort(compareInvestmentHistory)).toEqual([entry, legacy, old])
   })
-  it("finds a swap when filtering by its destination asset identity", () => {
-    const swap = { ...entry, type: "swap", counter_asset_id: "asset-b", counter_asset_name: "BTC" }
-    expect(filterInvestmentHistory([swap], { ...all, assetId: "asset-b", query: "btc" })).toEqual([swap])
-  })
-  it("does not mutate the source list while filtering or sorting", () => {
+  it("does not mutate the source list while sorting", () => {
     const original = [{ ...entry, id: "mov-z" }, entry]
     const before = structuredClone(original)
-    filterInvestmentHistory(original, all)
+    ;[...original].sort(compareInvestmentHistory)
     expect(original).toEqual(before)
   })
 })

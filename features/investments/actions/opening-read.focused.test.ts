@@ -33,10 +33,11 @@ beforeEach(() => {
   mocks.profile.mockResolvedValue({ id, role: "admin" })
   mocks.permission.mockResolvedValue({ allowed: true })
 })
-it("reads opening cash independently of the truncated recent movement history", async () => {
+it("reads opening cash independently of the paged history", async () => {
   const { singleFilters } = setup({ data: { id: "opening", amount_ars: 123, amount_usd: 4 }, error: null })
   const result = await getInvestmentAccountDetail(id)
-  expect(result).toMatchObject({ success: true, data: { opening_cash: { ars: 123, usd: 4 }, history: [] } })
+  expect(result).toMatchObject({ success: true, data: { opening_cash: { ars: 123, usd: 4 } } })
+  if (result.success && result.data) expect("history" in result.data).toBe(false)
   expect(singleFilters).toEqual([{ table: "investment_movements", account_id: id, type: "opening" }])
 })
 it("preserves the opening when the unchanged form values are saved", async () => {

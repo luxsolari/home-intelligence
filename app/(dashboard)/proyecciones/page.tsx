@@ -7,6 +7,7 @@ import { getLatestExchangeRates } from "@/features/market/actions"
 import { getHouseholdTimezone } from "@/features/settings/actions"
 import { getDatePartsInTZ } from "@/lib/date-utils"
 import { computeProjectedKpis } from "@/features/projections/rules"
+import { Pagination } from "@/components/ui/pagination"
 import type { Account, Transaction } from "@/lib/types"
 import {
   ProjectedTransactionsTable,
@@ -79,7 +80,7 @@ function ProjectedKpiCards({ transactions, accounts = [] }: ProjectedKpiCardsPro
 }
 
 interface PageProps {
-  searchParams: Promise<{ month?: string; year?: string }>
+  searchParams: Promise<{ month?: string; year?: string; page?: string }>
 }
 
 export default async function ProyeccionesPage({ searchParams }: PageProps) {
@@ -94,15 +95,23 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
 
   const month = params.month ? Number.parseInt(params.month, 10) : defaultMonth
   const year = params.year ? Number.parseInt(params.year, 10) : defaultYear
+  const requestedPage = params.page && /^\d+$/.test(params.page) ? Number.parseInt(params.page, 10) : 1
 
-  const [transactions, categories, accountsResult, exchangeRatesResult] = await Promise.all([
-    getProjectedTransactions(month, year),
+  const [projectedResult, categories, accountsResult, exchangeRatesResult] = await Promise.all([
+    getProjectedTransactions(month, year, requestedPage),
     getCategories(),
     getAccounts(),
     getLatestExchangeRates(),
   ])
   const accounts = accountsResult.data ?? []
   const exchangeRates = exchangeRatesResult.data ?? []
+  const totalCount = projectedResult.totalCount
+  const totalPages = Math.max(1, Math.ceil(totalCount / projectedResult.pageSize))
+  const pageHref = (targetPage: number) => {
+    const query = new URLSearchParams({ month: String(month), year: String(year) })
+    if (targetPage > 1) query.set("page", String(targetPage))
+    return `/proyecciones?${query.toString()}`
+  }
 
   return (
     <div className="flex flex-col">
@@ -112,16 +121,16 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
         <section aria-labelledby="proyecciones-periodo" className="space-y-5">
           <h2 id="proyecciones-periodo" className="tri-section-heading">01 — Período y escenario</h2>
           <Suspense fallback={null}>
-            <ProjectedMonthSelector month={month} year={year} unconfirmedCount={transactions.length} />
+            <ProjectedMonthSelector month={month} year={year} unconfirmedCount={totalCount} />
           </Suspense>
-          <ProjectedKpiCards transactions={transactions} accounts={accounts} />
+          <ProjectedKpiCards transactions={projectedResult.summary} accounts={accounts} />
         </section>
 
         <section aria-labelledby="proyecciones-registro" className="space-y-5">
           <h2 id="proyecciones-registro" className="tri-section-heading">02 — Operaciones previstas</h2>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-              {transactions.length} proyección{transactions.length !== 1 ? "es" : ""}
+              {totalCount} proyecci{totalCount === 1 ? "ón" : "ones"}
             </p>
             <ProjectedTransactionFormButton
               categories={categories}
@@ -129,7 +138,15 @@ export default async function ProyeccionesPage({ searchParams }: PageProps) {
               exchangeRates={exchangeRates}
             />
           </div>
-          <ProjectedTransactionsTable transactions={transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+          {!projectedResult.success && <p role="alert" className="border border-destructive p-4 text-sm text-destructive">{projectedResult.error ?? "No se pudieron cargar las proyecciones. Actualizá la página para intentar de nuevo."}</p>}
+          <ProjectedTransactionsTable transactions={projectedResult.transactions} categories={categories} accounts={accounts} exchangeRates={exchangeRates} />
+          <Pagination
+            page={projectedResult.page}
+            totalPages={totalPages}
+            label="Páginas de proyecciones"
+            previousHref={projectedResult.page > 1 ? pageHref(projectedResult.page - 1) : undefined}
+            nextHref={projectedResult.page < totalPages ? pageHref(projectedResult.page + 1) : undefined}
+          />
         </section>
       </div>
     </div>

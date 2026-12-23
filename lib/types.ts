@@ -573,6 +573,15 @@ export interface InvestmentHistoryEntry {
   fee_terms?: InvestmentFeeTerms | null
 }
 
+export interface InvestmentHistoryPage {
+  items: InvestmentHistoryEntry[]
+  totalCount: number
+  allCount: number
+  page: number
+  pageSize: number
+  assets: Array<{ id: string; name: string }>
+}
+
 export interface InvestmentAccountDetail {
   summary: InvestmentAccountSummary
   cash_by_account: Record<string, { ars: number; usd: number }>
@@ -581,7 +590,6 @@ export interface InvestmentAccountDetail {
   closed_assets: AssetView[]
   dual_investments: DualInvestmentView[] // pending contracts for this account
   dual_investments_closed: DualInvestment[] // settled + cancelled, for the read-only "liquidadas" section
-  history: InvestmentHistoryEntry[]
   rates: InvestmentRates
 }
 
