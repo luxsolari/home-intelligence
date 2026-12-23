@@ -124,10 +124,11 @@ Capture from hosted later after linking or supplying credentials.
 
 Status: not started
 
-- [ ] Remove `Zilla_Slab` from `app/layout.tsx` and drop the unused
+- [x] Remove `Zilla_Slab` from `app/layout.tsx` and drop the unused
       `--font-serif` token unless a design use is confirmed.
-- [ ] Resize/recompress both backdrop WebPs or restore responsive image
-      optimization for them.
+- [x] Resize/recompress both backdrop WebPs or restore responsive image
+      optimization for them. (1920x1080 WebP q60: 100,298 / 106,716 bytes,
+      down from 425,682 / 415,904; removed non-critical `priority`.)
 - [ ] Make settings reads request-cached and batched:
   - `react.cache` around `getAllSettings`/`getSettingsMap`/`getHouseholdTimezone`;
   - load global settings and user overrides in parallel or one RPC;

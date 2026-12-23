@@ -39,7 +39,6 @@ export function SiteBackdrop() {
         src={theme === "dark" ? darkBackdrop : lightBackdrop}
         alt=""
         fill
-        priority
         sizes="100vw"
         className="object-cover object-[72%_top] opacity-40 dark:opacity-[0.38]"
       />
