@@ -237,29 +237,22 @@ export async function getTopTransactionsByAmount(params?: { limit?: number; mont
 
 export async function getLargeAmountAvgsByWindow(): Promise<Record<LargeAmountWindow, WindowAvg>> {
   const supabase = await createClient()
-
-  const results = await Promise.all(
-    LARGE_AMOUNT_WINDOWS.map(async (months) => {
-      const since = new Date()
-      since.setMonth(since.getMonth() - months)
-      const sinceStr = since.toISOString().slice(0, 10)
-
-      const { data } = await supabase
-        .from("transactions")
-        .select("amount_ars")
-        .eq("transaction_type", "expense")
-        .eq("is_projected", false)
-        .gte("transaction_date", sinceStr)
-
-      const count = data?.length ?? 0
+  const { data, error } = await supabase.rpc("large_expense_window_averages")
+  if (error) {
+    logServerError("Error fetching large amount averages:", error)
+    return Object.fromEntries(LARGE_AMOUNT_WINDOWS.map((months) => [months, { avg: LARGE_AMOUNT_FALLBACK, count: 0 }])) as Record<LargeAmountWindow, WindowAvg>
+  }
+  const rows = (data ?? []) as Array<{ window_months: number; expense_count: number; expense_sum: number }>
+  const byWindow = new Map(rows.map((row) => [row.window_months, row]))
+  return Object.fromEntries(
+    LARGE_AMOUNT_WINDOWS.map((months) => {
+      const row = byWindow.get(months)
+      const count = Number(row?.expense_count ?? 0)
       if (count < LARGE_AMOUNT_MIN_COUNT) return [months, { avg: LARGE_AMOUNT_FALLBACK, count }] as const
-
-      const sum = data!.reduce((acc, t) => acc + Math.abs(Number(t.amount_ars ?? 0)), 0)
+      const sum = Number(row?.expense_sum ?? 0)
       return [months, { avg: sum / count, count }] as const
     }),
-  )
-
-  return Object.fromEntries(results) as Record<LargeAmountWindow, WindowAvg>
+  ) as Record<LargeAmountWindow, WindowAvg>
 }
 
 export async function getLargeAmountThreshold(): Promise<number> {

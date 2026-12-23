@@ -16,7 +16,7 @@ export default async function SistemaPage() {
 
   return (
     <SettingsSistema
-      currentInterval={interval ?? "30000"}
+      currentInterval={interval ?? "60000"}
       householdName={householdName}
       householdTimezone={householdTimezone}
       settings={settings}

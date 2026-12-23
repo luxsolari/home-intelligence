@@ -654,21 +654,33 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
     const supabase = await createClient()
     const history: InvestmentHistoryEntry[] = []
 
-    // Internal movements
-    const { data: movements, error: movementsError } = await supabase
-      .from("investment_movements")
-      .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms, cost_basis_known")
-      .eq("account_id", accountId)
-      .order("movement_date", { ascending: false })
+    // Internal movements, opening cash and transfers are independent reads.
+    const [movementsResult, openingResult, transfersResult] = await Promise.all([
+      supabase
+        .from("investment_movements")
+        .select("id, type, amount_ars, amount_usd, movement_date, occurred_at, created_at, notes, asset_id, counter_asset_id, category_id, quantity_delta, counter_quantity_delta, cost_basis_removed_ars, cost_basis_removed_usd, operation_id, operation_component, fee_terms, cost_basis_known")
+        .eq("account_id", accountId)
+        .order("movement_date", { ascending: false }),
+      // Opening cash is edit form data, not a value derived from capped history.
+      supabase
+        .from("investment_movements")
+        .select("amount_ars, amount_usd")
+        .eq("account_id", accountId)
+        .eq("type", "opening")
+        .maybeSingle(),
+      supabase
+        .from("transactions")
+        .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, created_at, description, operation_id, operation_component")
+        .eq("transaction_type", "transfer")
+        .eq("is_projected", false)
+        .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
+        .order("transaction_date", { ascending: false }),
+    ])
+    const { data: movements, error: movementsError } = movementsResult
     if (movementsError) return { success: false, error: movementsError.message }
-    // Opening cash is edit form data, not a value derived from capped history.
-    const { data: openingMovement, error: openingError } = await supabase
-      .from("investment_movements")
-      .select("amount_ars, amount_usd")
-      .eq("account_id", accountId)
-      .eq("type", "opening")
-      .maybeSingle()
+    const { data: openingMovement, error: openingError } = openingResult
     if (openingError) return { success: false, error: openingError.message }
+    const { data: transfers } = transfersResult
 
     const assetNameById = new Map<string, string>()
     for (const a of [...Array.from(derived.assetsByAccount.values()).flat(), ...Array.from(derived.closedByAccount.values()).flat()]) {
@@ -706,15 +718,6 @@ export async function getInvestmentAccountDetail(accountId: string): Promise<{
         cost_basis_removed_usd: m.cost_basis_removed_usd == null ? null : Number(m.cost_basis_removed_usd),
       })
     }
-
-    // Deposits / withdrawals (transfers)
-    const { data: transfers } = await supabase
-      .from("transactions")
-      .select("id, account_id, destination_account_id, amount_ars, amount_usd_oficial, transaction_date, transaction_occurred_at, created_at, description, operation_id, operation_component")
-      .eq("transaction_type", "transfer")
-      .eq("is_projected", false)
-      .or(`account_id.eq.${accountId},destination_account_id.eq.${accountId}`)
-      .order("transaction_date", { ascending: false })
 
     for (const t of transfers ?? []) {
       const incoming = t.destination_account_id === accountId
