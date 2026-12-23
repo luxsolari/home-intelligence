@@ -46,8 +46,8 @@ import { getSeverityBadgeStyle } from "@/lib/utils"
 const INTERVAL_OPTIONS = [
   { label: "Desactivado",               value: "0" },
   { label: "15 segundos",               value: "15000" },
-  { label: "30 segundos (por defecto)", value: "30000" },
-  { label: "1 minuto",                  value: "60000" },
+  { label: "30 segundos",               value: "30000" },
+  { label: "1 minuto (por defecto)",    value: "60000" },
   { label: "2 minutos",                 value: "120000" },
   { label: "5 minutos",                 value: "300000" },
 ] as const

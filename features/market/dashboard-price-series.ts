@@ -113,10 +113,7 @@ export async function fetchProviderExchangeSparklines() {
 }
 
 export async function fetchProviderCryptoSparklines(snapshotPrices: CryptoPrice[]) {
-  // Run sequentially to avoid triggering CoinGecko rate limits on a cold cache.
-  // Next.js per-URL caching (revalidate: 120) means warm renders stay fast.
-  const entries: Array<[string, { usd: number[]; ars: number[] }]> = []
-  for (const price of snapshotPrices) {
+  const fetchOne = async (price: CryptoPrice): Promise<[string, { usd: number[]; ars: number[] }]> => {
     try {
       const res = await fetch(
         `https://api.coingecko.com/api/v3/coins/${price.coin_id}/market_chart?vs_currency=usd&days=30&interval=daily`,
@@ -125,19 +122,27 @@ export async function fetchProviderCryptoSparklines(snapshotPrices: CryptoPrice[
           headers: { Accept: "application/json" },
         },
       )
-      if (!res.ok) {
-        entries.push([price.coin_id, { usd: [], ars: [] }])
-        continue
-      }
+      if (!res.ok) return [price.coin_id, { usd: [], ars: [] }]
       const chart = (await res.json()) as CoinMarketChartResponse
       const usd = (chart.prices || []).map((point) => point[1]).slice(-30)
       const ratio = price.price_usd > 0 ? price.price_ars / price.price_usd : 0
       const ars = usd.map((value) => value * ratio)
-      entries.push([price.coin_id, { usd, ars }])
+      return [price.coin_id, { usd, ars }]
     } catch {
-      entries.push([price.coin_id, { usd: [], ars: [] }])
+      return [price.coin_id, { usd: [], ars: [] }]
     }
   }
+
+  // Bounded concurrency keeps CoinGecko rate limits in check without serializing every coin.
+  const entries: Array<[string, { usd: number[]; ars: number[] }]> = []
+  const queue = [...snapshotPrices]
+  const workers = Array.from({ length: Math.min(2, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const price = queue.shift()
+      if (price) entries.push(await fetchOne(price))
+    }
+  })
+  await Promise.all(workers)
 
   return Object.fromEntries(entries) as Record<string, { usd: number[]; ars: number[] }>
 }

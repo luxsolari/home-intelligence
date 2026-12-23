@@ -9,7 +9,7 @@ import { TimePreferencesProvider } from "@/components/providers/preferences"
 import { redirect } from "next/navigation"
 import { DEFAULT_TIMEZONE, DEFAULT_TIME_FORMAT } from "@/lib/date-utils"
 
-const DEFAULT_REFRESH_INTERVAL = 30_000
+const DEFAULT_REFRESH_INTERVAL = 60_000
 
 export default async function DashboardLayout({
   children,

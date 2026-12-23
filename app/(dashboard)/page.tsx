@@ -98,6 +98,7 @@ export default async function DashboardPage() {
     financialSnapshotResult,
     marketHistoryResult,
     upcomingMilestonesResult,
+    exchangeSparklineProvider,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
     getBalancePageSnapshot(null, null, true).then(
@@ -106,6 +107,7 @@ export default async function DashboardPage() {
     ),
     getDashboardMarketHistory(),
     getUpcomingMilestones({ limit: 6 }),
+    fetchProviderExchangeSparklines(),
   ])
 
   const financialSnapshot = financialSnapshotResult.snapshot
@@ -385,18 +387,19 @@ export default async function DashboardPage() {
       ? trackedCoinIds.filter((coinId) => !filteredLatestCryptoPrices.some((price) => price.coin_id === coinId))
       : []
 
-  const liveMissingCryptoPrices = await fetchLiveCryptoFallbackByIds(missingTrackedCoinIds)
+  const [liveMissingCryptoPrices, initialCryptoSparklineProvider] = await Promise.all([
+    fetchLiveCryptoFallbackByIds(missingTrackedCoinIds),
+    fetchProviderCryptoSparklines(filteredLatestCryptoPrices),
+  ])
+  const cryptoSparklineProvider = liveMissingCryptoPrices.length > 0
+    ? { ...initialCryptoSparklineProvider, ...(await fetchProviderCryptoSparklines(liveMissingCryptoPrices)) }
+    : initialCryptoSparklineProvider
   const mergedLatestCryptoPrices = [...filteredLatestCryptoPrices, ...liveMissingCryptoPrices].sort(
     (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0),
   )
 
   const exchangeSparklineFallback = buildExchangeSparklineByType(exchangeHistory, latestExchangeTimestamp)
   const cryptoSparklineFallback = marketHistoryResult.success ? marketHistoryResult.data.cryptoSparklines : {}
-
-  const [exchangeSparklineProvider, cryptoSparklineProvider] = await Promise.all([
-    fetchProviderExchangeSparklines(),
-    fetchProviderCryptoSparklines(mergedLatestCryptoPrices),
-  ])
 
   const exchangeSparklineByType = Object.fromEntries(
     Object.keys(DOLAR_CASA_TO_RATE_TYPE).map((casa) => {

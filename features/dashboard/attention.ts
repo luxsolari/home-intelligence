@@ -370,7 +370,25 @@ export async function getUpcomingMilestones(options?: {
       .select("id, service_name, category, cost_ars, cost_usd, renewal_at, renewal_date, status")
       .neq("status", "inactivo")
     if (scopeUserId) subsQuery = subsQuery.eq("created_by", scopeUserId)
-    const { data: subs } = await subsQuery
+
+    // 2. Movimientos ya programados (Bola de Cristal)
+    let projectedQuery = supabase
+      .from("transactions")
+      .select("id, description, amount_ars, transaction_date, transaction_type, category:categories(name)")
+      .eq("is_projected", true)
+      .gte("transaction_date", today)
+      .lte("transaction_date", horizon)
+    if (scopeUserId) projectedQuery = projectedQuery.eq("created_by", scopeUserId)
+
+    // 3. Liquidaciones de inversiones duales abiertas
+    let dualQuery = supabase
+      .from("dual_investments")
+      .select("id, direction, settlement_date, status, source_asset:assets!dual_investments_source_asset_id_fkey(name)")
+      .eq("status", "open")
+      .lte("settlement_date", horizon)
+    if (scopeUserId) dualQuery = dualQuery.eq("created_by", scopeUserId)
+
+    const [{ data: subs }, { data: projected }, { data: duals }] = await Promise.all([subsQuery, projectedQuery, dualQuery])
 
     for (const sub of subs ?? []) {
       const date = toDateOnly(sub.renewal_at ?? sub.renewal_date, timezone)
@@ -387,16 +405,6 @@ export async function getUpcomingMilestones(options?: {
       })
     }
 
-    // 2. Movimientos ya programados (Bola de Cristal)
-    let projectedQuery = supabase
-      .from("transactions")
-      .select("id, description, amount_ars, transaction_date, transaction_type, category:categories(name)")
-      .eq("is_projected", true)
-      .gte("transaction_date", today)
-      .lte("transaction_date", horizon)
-    if (scopeUserId) projectedQuery = projectedQuery.eq("created_by", scopeUserId)
-    const { data: projected } = await projectedQuery
-
     for (const tx of projected ?? []) {
       const date = toDateOnly(tx.transaction_date, timezone)
       if (!date) continue
@@ -411,15 +419,6 @@ export async function getUpcomingMilestones(options?: {
         href: "/proyecciones",
       })
     }
-
-    // 3. Liquidaciones de inversiones duales abiertas
-    let dualQuery = supabase
-      .from("dual_investments")
-      .select("id, direction, settlement_date, status, source_asset:assets!dual_investments_source_asset_id_fkey(name)")
-      .eq("status", "open")
-      .lte("settlement_date", horizon)
-    if (scopeUserId) dualQuery = dualQuery.eq("created_by", scopeUserId)
-    const { data: duals } = await dualQuery
 
     for (const dual of duals ?? []) {
       const date = toDateOnly(dual.settlement_date, timezone)

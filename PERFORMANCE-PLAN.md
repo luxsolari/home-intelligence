@@ -141,16 +141,23 @@ Status: not started
       `dashboard_market_history`; local RPC measured 6.2 ms / 1,767 buffers
       and returns 30-day exchange representatives plus sampled crypto
       points.)
-- [ ] Parallelize independent awaits on the dashboard: top transactions,
-      milestones, missing live prices, and provider sparklines.
+- [x] Parallelize independent awaits on the dashboard: top transactions,
+      milestones, missing live prices, and provider sparklines. (Milestone
+      queries, exchange-provider fetch, and crypto live/provider fallback now
+      run in parallel; top transactions remains snapshot-dependent and moves
+      into the Phase 2 snapshot work.)
 - [ ] Move provider sparkline fetching off the blocking path with Suspense,
       client SWR, or the scheduled sync/database path; use bounded
-      concurrency if kept server-side.
+      concurrency if kept server-side. (Bounded to 2 concurrent CoinGecko
+      workers and exchange fetch starts with the initial batch; Suspense /
+      sync move remains for Phase 3.)
 - [ ] Dynamic-import `ValuationChart`, `SubscriptionProjectionChart`, the
       profile avatar cropper/browser Supabase client, and heavy form dialog
       bodies.
-- [ ] Raise or scope the `AutoRefresh` default; set `refreshWhenHidden:
+- [x] Raise or scope the `AutoRefresh` default; set `refreshWhenHidden:
       false` on the SWR pollers; consider pausing while dialogs are open.
+      (Default now 60 s and settings UI default updated accordingly; refresh
+      skips while a dialog is open; both SWR pollers respect tab visibility.)
 - [ ] Defer `/api/notifications` until the popover opens (or return a
       lightweight count) and batch resource-label lookups.
 - [ ] Parallelize `getDataStats` counts and batch `upsertSettingsAdmin`
@@ -163,6 +170,8 @@ Status: not started
 - [ ] Split `balance_page_snapshot` so dashboard renders skip unused
       3-year report CTEs, avoid the nested `investment_read_snapshot`
       call, and combine optional diagnostics where feasible.
+- [ ] Include top transactions in the dashboard snapshot/RPC path so the
+      dashboard does not issue a second dependent query after the snapshot.
 - [ ] Replace the JS large-amount window scan with one SQL aggregate RPC.
 - [ ] Consolidate category reads on investment pages and parallelize
       independent account-detail queries.

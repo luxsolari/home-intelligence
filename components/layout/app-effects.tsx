@@ -62,6 +62,7 @@ export function AutoRefresh({ interval }: AutoRefreshProps) {
 
     const start = () => {
       intervalRef.current = setInterval(() => {
+        if (document.querySelector('[role="dialog"]')) return
         router.refresh()
       }, interval)
     }
