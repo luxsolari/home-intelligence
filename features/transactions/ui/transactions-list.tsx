@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { visibleSelection } from "@/features/transactions/selection"
 import { isGeneratedInvestmentTransfer } from "@/features/transactions/generated-transfer-provenance"
@@ -56,10 +56,13 @@ import type { DateRange } from "react-day-picker"
 import { useTimeFormat, useTimezone } from "@/components/providers/preferences"
 import type { Profile } from "@/features/people/profiles"
 import { deleteMultipleTransactions, deleteTransaction } from "@/features/transactions/actions"
-import { TransactionDetailsModal } from "@/features/transactions/ui/transaction-details-modal"
 import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { formatDateOnlyCompactAR, formatDateTimeInTZ } from "@/lib/date-utils"
 import type { SnapshotDayEndBalance } from "@/lib/money-utils"
+
+const loadTransactionDetailsModal = () =>
+  import("@/features/transactions/ui/transaction-details-modal").then((mod) => ({ default: mod.TransactionDetailsModal }))
+const TransactionDetailsModal = lazy(loadTransactionDetailsModal)
 import { toast } from "@/lib/toast"
 import type { Account, Category, ExchangeRate, Transaction } from "@/lib/types"
 import { ACCOUNT_TYPE_BADGE_CLASS, cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
@@ -396,7 +399,8 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                     "@max-2xl:grid @max-2xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:px-2 @max-2xl:py-2.5",
                     transaction.is_projected && "border-l-[3px] border-l-foreground/50 opacity-60",
                   )}
-                  onClick={() => setSelectedTransaction(transaction)}
+                  onPointerEnter={() => void loadTransactionDetailsModal()}
+                  onClick={() => { void loadTransactionDetailsModal(); setSelectedTransaction(transaction) }}
                 >
                   <TableCell className="px-2 text-center @max-2xl:hidden" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
@@ -595,12 +599,16 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
         />
       )}
 
-      <TransactionDetailsModal
-        transaction={selectedTransaction}
-        open={!!selectedTransaction}
-        onOpenChange={(open) => !open && setSelectedTransaction(null)}
-        largeAmountThreshold={largeAmountThreshold}
-      />
+      {selectedTransaction && (
+        <Suspense fallback={null}>
+          <TransactionDetailsModal
+            transaction={selectedTransaction}
+            open
+            onOpenChange={(open) => !open && setSelectedTransaction(null)}
+            largeAmountThreshold={largeAmountThreshold}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

@@ -1,15 +1,18 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { Suspense, lazy, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { Receipt, ArrowRight, Trophy } from "lucide-react"
 import { useTimezone, useTimeFormat } from "@/components/providers/preferences"
-import { TransactionDetailsModal } from "@/features/transactions/ui/transaction-details-modal"
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/display"
 import { Button } from "@/components/ui/form-basics"
 import { formatDateTimeInTZ } from "@/lib/date-utils"
 import type { Transaction as BaseTransaction } from "@/lib/types"
 import { cn, getCategoryBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
+
+const loadTransactionDetailsModal = () =>
+  import("@/features/transactions/ui/transaction-details-modal").then((mod) => ({ default: mod.TransactionDetailsModal }))
+const TransactionDetailsModal = lazy(loadTransactionDetailsModal)
 
 type TransactionWithCategory = BaseTransaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
@@ -70,6 +73,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   }
 
   const handleOpenTransactionDetails = async (transactionId: string) => {
+    void loadTransactionDetailsModal()
     try {
       const response = await fetch(`/api/transactions/${transactionId}`, {
         method: "GET",
@@ -109,6 +113,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
               <div
                 key={transaction.id}
                 className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/30"
+                onPointerEnter={() => void loadTransactionDetailsModal()}
                 onClick={() => handleOpenTransactionDetails(transaction.id)}
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -141,11 +146,15 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
         )}
       </CardContent>
 
-      <TransactionDetailsModal
-        transaction={selectedTransaction}
-        open={!!selectedTransaction}
-        onOpenChange={(open) => !open && setSelectedTransaction(null)}
-      />
+      {selectedTransaction && (
+        <Suspense fallback={null}>
+          <TransactionDetailsModal
+            transaction={selectedTransaction}
+            open
+            onOpenChange={(open) => !open && setSelectedTransaction(null)}
+          />
+        </Suspense>
+      )}
     </Card>
   )
 }
@@ -260,6 +269,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month", r
   }
 
   const handleOpenTransactionDetails = async (transactionId: string) => {
+    void loadTransactionDetailsModal()
     try {
       const response = await fetch(`/api/transactions/${transactionId}`, {
         method: "GET",
@@ -324,6 +334,7 @@ export function TopTransactions({ initialTransactions, initialScope = "month", r
               <div
                 key={transaction.id}
                 className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/30"
+                onPointerEnter={() => void loadTransactionDetailsModal()}
                 onClick={() => handleOpenTransactionDetails(transaction.id)}
               >
                 <div className="flex min-w-0 items-start gap-3">
@@ -359,11 +370,15 @@ export function TopTransactions({ initialTransactions, initialScope = "month", r
         )}
       </CardContent>
 
-      <TransactionDetailsModal
-        transaction={selectedTransaction}
-        open={!!selectedTransaction}
-        onOpenChange={(open) => !open && setSelectedTransaction(null)}
-      />
+      {selectedTransaction && (
+        <Suspense fallback={null}>
+          <TransactionDetailsModal
+            transaction={selectedTransaction}
+            open
+            onOpenChange={(open) => !open && setSelectedTransaction(null)}
+          />
+        </Suspense>
+      )}
     </Card>
   )
 }

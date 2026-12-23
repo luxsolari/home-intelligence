@@ -1,7 +1,7 @@
 "use client"
 
 import useSWR from "swr"
-import { useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Archive,
@@ -41,7 +41,6 @@ import { AssetsList, AssetDetailModal, AssetForm } from "./asset-ui"
 import { DualInvestmentCard, DualInvestmentClosedRow } from "./dual-investment"
 import { CarteraForm, ValuationChart } from "./overview"
 import { InvestmentOperationsMenu } from "./cash-operations"
-import { HistoryCorrectionDialog } from "./history-correction-dialog"
 import { isAssetLinkedCardMovement, filterInvestmentHistory, INVESTMENT_HISTORY_LABELS as HISTORY_LABELS, getActiveInvestmentOperationAccounts, type HistoryCorrectionAction } from "@/features/investments/rules"
 import { cn } from "@/lib/utils"
 import { RATE_LABELS, rateValue, fmtArs, fmtSignedUsd, fmtUsd, pnl, pnlColor, toUsd, type RateKey } from "./constants"
@@ -55,6 +54,10 @@ import type {
 } from "@/lib/types"
 
 const RATE_STORAGE_KEY = "investments_display_rate"
+
+const loadHistoryCorrectionDialog = () =>
+  import("./history-correction-dialog").then((mod) => ({ default: mod.HistoryCorrectionDialog }))
+const HistoryCorrectionDialog = lazy(loadHistoryCorrectionDialog)
 
 interface Props {
   detail: InvestmentAccountDetail
@@ -410,16 +413,16 @@ export function CarteraDetailClient({
                     {!isViewer && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${historyLabel}`}>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${historyLabel}`} onPointerEnter={() => void loadHistoryCorrectionDialog()}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setHistoryCorrection({ entry: h, action: "edit" })}>
+                          <DropdownMenuItem onSelect={() => { void loadHistoryCorrectionDialog(); setHistoryCorrection({ entry: h, action: "edit" }) }}>
                             <Pencil className="mr-2 h-4 w-4" /> Editar
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setHistoryCorrection({ entry: h, action: "delete" })}>
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void loadHistoryCorrectionDialog(); setHistoryCorrection({ entry: h, action: "delete" }) }}>
                             <Trash2 className="mr-2 h-4 w-4" /> Eliminar
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -473,17 +476,19 @@ export function CarteraDetailClient({
       </Dialog>
       <AssetDetailModal asset={selected} rate={rate} open={selected !== null} onOpenChange={(o) => { if (!o) setSelected(null) }} />
       {historyCorrection && (
-        <HistoryCorrectionDialog
-          key={`${historyCorrection.entry.id}-${historyCorrection.action}`}
-          entry={historyCorrection.entry}
-          label={HISTORY_LABELS[historyCorrection.entry.type] ?? "Movimiento"}
-          action={historyCorrection.action}
-          open
-          onOpenChange={(open) => { if (!open) { setHistoryCorrection(null); router.refresh() } }}
-          categories={[...expenseCategories, ...incomeCategories]}
-          transferCategories={transferCategories}
-          accounts={accounts}
-        />
+        <Suspense fallback={null}>
+          <HistoryCorrectionDialog
+            key={`${historyCorrection.entry.id}-${historyCorrection.action}`}
+            entry={historyCorrection.entry}
+            label={HISTORY_LABELS[historyCorrection.entry.type] ?? "Movimiento"}
+            action={historyCorrection.action}
+            open
+            onOpenChange={(open) => { if (!open) { setHistoryCorrection(null); router.refresh() } }}
+            categories={[...expenseCategories, ...incomeCategories]}
+            transferCategories={transferCategories}
+            accounts={accounts}
+          />
+        </Suspense>
       )}
     </div>
   )

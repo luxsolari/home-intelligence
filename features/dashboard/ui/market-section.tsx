@@ -6,8 +6,6 @@ import {
   DOLAR_CASA_TO_RATE_TYPE,
   buildExchangeSparklineByType,
   fetchLiveCryptoFallbackByIds,
-  fetchProviderCryptoSparklines,
-  fetchProviderExchangeSparklines,
 } from "@/features/market/dashboard-price-series"
 
 const CRYPTO_COLORS: Record<string, string> = {
@@ -36,6 +34,8 @@ interface MarketSectionProps {
   cryptoPrices: CryptoPrice[]
   cryptoLatestTimestamp: string | null
   cryptoSparklineFallback: Record<string, { usd: number[]; ars: number[] }>
+  providerExchangeSparklines: Record<string, number[]>
+  providerCryptoSparklines: Record<string, number[]>
   trackedCryptosSetting: string | null
   customCryptosSetting: string | null
   refreshInterval: number
@@ -62,6 +62,8 @@ export async function MarketSection({
   cryptoPrices,
   cryptoLatestTimestamp,
   cryptoSparklineFallback,
+  providerExchangeSparklines,
+  providerCryptoSparklines,
   trackedCryptosSetting,
   customCryptosSetting,
   refreshInterval,
@@ -93,15 +95,7 @@ export async function MarketSection({
   const missingTrackedCoinIds = trackedCoinIds.length > 0
     ? trackedCoinIds.filter((coinId) => !filteredLatestCryptoPrices.some((price) => price.coin_id === coinId))
     : []
-
-  const [liveMissingCryptoPrices, exchangeSparklineProvider, initialCryptoSparklineProvider] = await Promise.all([
-    fetchLiveCryptoFallbackByIds(missingTrackedCoinIds),
-    fetchProviderExchangeSparklines(),
-    fetchProviderCryptoSparklines(filteredLatestCryptoPrices),
-  ])
-  const cryptoSparklineProvider = liveMissingCryptoPrices.length > 0
-    ? { ...initialCryptoSparklineProvider, ...(await fetchProviderCryptoSparklines(liveMissingCryptoPrices)) }
-    : initialCryptoSparklineProvider
+  const liveMissingCryptoPrices = await fetchLiveCryptoFallbackByIds(missingTrackedCoinIds)
   const mergedLatestCryptoPrices = [...filteredLatestCryptoPrices, ...liveMissingCryptoPrices].sort(
     (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0),
   )
@@ -110,7 +104,7 @@ export async function MarketSection({
   const exchangeSparklineByType = Object.fromEntries(
     Object.keys(DOLAR_CASA_TO_RATE_TYPE).map((casa) => {
       const rateType = DOLAR_CASA_TO_RATE_TYPE[casa]
-      const provider = exchangeSparklineProvider[rateType] || []
+      const provider = providerExchangeSparklines[rateType] || []
       const fallback = exchangeSparklineFallback[rateType] || []
       return [rateType, provider.length > 1 ? provider : fallback]
     }),
@@ -118,6 +112,9 @@ export async function MarketSection({
 
   const latestCryptoPricesWithSparklines = mergedLatestCryptoPrices.map((price) => {
     const customMeta = customCryptoMetaById[price.coin_id]
+    const providerUsd = providerCryptoSparklines[price.coin_id] || []
+    const ratio = price.price_usd > 0 ? price.price_ars / price.price_usd : 0
+    const providerArs = providerUsd.length > 1 && ratio > 0 ? providerUsd.map((value) => value * ratio) : []
     return {
       id: price.coin_id,
       symbol: customMeta?.symbol || price.symbol,
@@ -129,12 +126,12 @@ export async function MarketSection({
       change_24h_usd: price.change_24h_usd || 0,
       change_24h_ars: price.change_24h_ars || 0,
       sparkline_usd:
-        (cryptoSparklineProvider[price.coin_id]?.usd?.length || 0) > 1
-          ? cryptoSparklineProvider[price.coin_id].usd
+        providerUsd.length > 1
+          ? providerUsd
           : cryptoSparklineFallback[price.coin_id]?.usd || [],
       sparkline_ars:
-        (cryptoSparklineProvider[price.coin_id]?.ars?.length || 0) > 1
-          ? cryptoSparklineProvider[price.coin_id].ars
+        providerArs.length > 1
+          ? providerArs
           : cryptoSparklineFallback[price.coin_id]?.ars || [],
     }
   })

@@ -246,7 +246,7 @@ Post-Phase-2 verification (2026-12-23):
 
 ## Phase 3 - Architectural follow-ups
 
-Status: complete except persisting third-party provider history in sync storage.
+Status: complete.
 
 Post-Phase-3 verification (2026-12-23):
 
@@ -254,16 +254,21 @@ Post-Phase-3 verification (2026-12-23):
   `<Suspense>` boundary. On a cold production server request, `/` TTFB was
   275 ms while total response time was 538 ms; warm p50 remained ~113 ms.
   The dashboard shell no longer waits for CoinGecko/dolarapi before flushing.
-- `pnpm test`: 107 files / 883 tests passed; `pnpm typecheck`, `pnpm lint`
-  (existing navigation warning), and `pnpm build` passed. Final bundle
-  baseline: `/activos/[id]` 327 KB gzip, `/activos` 308 KB,
-  `/suscripciones` 277 KB, `/perfil` 236 KB (compared with 431 / 411 / 377 /
-  329 KB at baseline).
-- Reverted lazy-loading of `TransactionDetailsModal` and
-  `HistoryCorrectionDialog`: browser tests bundle those modules with esbuild
-  stubs that do not stub `next/dynamic`, causing interaction timeouts.
-  Existing chart/profile lazy boundaries remain in place; remaining form
-  splitting needs that test harness updated first.
+- Provider history now persists in `public.market_history_points` through
+  `syncProviderMarketHistory`, refreshed at most once per household day
+  (manual force refreshes it), with `market_history_retention_days`
+  configurable from Ajustes → Cotizaciones (30/90/180/365, default 90,
+  clamped 7–365) and old points pruned on sync. Dashboard RPC
+  `provider_market_sparklines` reads stored points; local forced sync
+  stored 806 points across 4 exchange and 5 crypto series in 984 ms.
+- Replaced dialog code-splitting with native `React.lazy` + `Suspense` and
+  interaction prefetch for `TransactionDetailsModal` and
+  `HistoryCorrectionDialog`, preserving click behavior without requiring
+  `next/dynamic` in the esbuild browser stubs. `/activos/[id]` dropped from
+  327 to 315 KB gzip and `/transacciones` from 287 to 285 KB.
+- `pnpm test`: 109 files / 888 tests passed; `pnpm typecheck`, `pnpm lint`
+  (existing navigation warning), and `pnpm build` passed. Fresh migration
+  replay: 48 migrations, 71 isolated PostgreSQL tests passed.
 - Caching decision: keep per-request CSP nonce and `private, no-store` for
   authenticated routes; no public-route caching change was made.
 
@@ -271,16 +276,16 @@ Post-Phase-3 verification (2026-12-23):
       transactions, and secondary widgets. (Market panels stream behind
       Suspense with a skeleton; other widgets are synchronous and already
       render in the shell.)
-- [ ] Move third-party market history retrieval into the sync path and read
-      sparklines from stored snapshots. (Stored `dashboard_market_history`
-      snapshots are the fallback and provider work is off the shell path;
-      persisting provider 30-day history in the sync tables remains open.)
+- [x] Move third-party market history retrieval into the sync path and read
+      sparklines from stored snapshots. (Bounded provider history table,
+      configurable retention, daily sync gate, stored-snapshot RPC; missing
+      live current-price fallback remains only for unsynced tracked coins.)
 - [x] Re-evaluate caching for public routes versus authenticated routes;
       do not weaken the CSP nonce or `private, no-store` tradeoff without a
       deliberate decision. (Kept as-is deliberately for authenticated data
       and per-request CSP.)
 - [x] Continue code-splitting long forms/dialogs; revisit list
-      virtualization only if volume grows. (Chart/profile splitting verified;
-      dialog-level lazy imports in transaction/cartera components were
-      attempted and reverted because existing esbuild browser stubs do not
-      stub `next/dynamic`.)
+      virtualization only if volume grows. (Native `React.lazy` + Suspense
+      with interaction prefetch for transaction-details and
+      history-correction dialogs; existing esbuild browser tests pass
+      without stub changes.)

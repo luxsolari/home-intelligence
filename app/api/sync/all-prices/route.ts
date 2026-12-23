@@ -6,11 +6,15 @@ import {
   syncMarketPricesFromAPI,
   syncFciPricesFromAPI,
 } from "@/features/market/sync"
+import { syncProviderMarketHistory } from "@/features/market/history"
+import { MARKET_HISTORY_RETENTION_KEY, normalizeMarketHistoryRetentionDays } from "@/features/market/retention"
 import { snapshotInvestmentValuations } from "@/features/investments/snapshots"
 import { getCurrentProfile } from "@/features/people/profiles"
+import { getHouseholdTimezone } from "@/features/settings/actions"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { logSecurityEvent } from "@/lib/security-events"
 import { isDemoMode } from "@/lib/constants"
+import { getDateOnlyInTZ } from "@/lib/date-utils"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -112,7 +116,18 @@ export async function POST(request: Request) {
     const force = body.force === true
     const now = new Date()
 
-    const refreshIntervalMinutes = parseRefreshIntervalMinutes(await getSettingAdmin("rates_refresh_interval"))
+    const [refreshIntervalRaw, retentionRaw, lastHistoryRaw, timezone] = await Promise.all([
+      getSettingAdmin("rates_refresh_interval"),
+      getSettingAdmin(MARKET_HISTORY_RETENTION_KEY),
+      getSettingAdmin("last_market_history_sync"),
+      getHouseholdTimezone(),
+    ])
+    const refreshIntervalMinutes = parseRefreshIntervalMinutes(refreshIntervalRaw)
+    const retentionDays = normalizeMarketHistoryRetentionDays(retentionRaw)
+    const lastHistoryDate = parseIsoDate(lastHistoryRaw)
+    const historySyncedToday = lastHistoryDate !== null
+      && getDateOnlyInTZ(lastHistoryDate, timezone) === getDateOnlyInTZ(now, timezone)
+    const shouldSyncHistory = force || !historySyncedToday
     const [exchangeCheck, cryptoCheck, marketCheck, fciCheck] = await Promise.all([
       shouldSyncByInterval("last_exchange_rates_sync", refreshIntervalMinutes),
       shouldSyncByInterval("last_crypto_prices_sync", refreshIntervalMinutes),
@@ -191,7 +206,8 @@ export async function POST(request: Request) {
         prices: [],
       }
 
-      const [ratesResult, cryptoResult, marketResult, fciResult] = await Promise.all([
+      const skippedHistoryResult = { success: true, skipped: true, points: 0 }
+      const [ratesResult, cryptoResult, marketResult, fciResult, historyResult] = await Promise.all([
         shouldSyncRates
           ? syncExchangeRatesFromAPI({ syncRunId })
           : Promise.resolve(skippedRatesResult),
@@ -204,6 +220,9 @@ export async function POST(request: Request) {
         shouldSyncFci
           ? syncFciPricesFromAPI({ syncRunId })
           : Promise.resolve(skippedFciResult),
+        shouldSyncHistory
+          ? syncProviderMarketHistory({ retentionDays, coinIds: trackedCryptos })
+          : Promise.resolve(skippedHistoryResult),
       ])
 
       const attemptedRatesSync = shouldSyncRates
@@ -240,6 +259,9 @@ export async function POST(request: Request) {
       if (attemptedFciSync && fciResult.success) {
         settingsToUpsert.push({ key: "last_fci_prices_sync", value: now.toISOString() })
       }
+      if (shouldSyncHistory && historyResult.success && !historyResult.skipped) {
+        settingsToUpsert.push({ key: "last_market_history_sync", value: now.toISOString() })
+      }
       await upsertSettingsAdmin(settingsToUpsert)
 
       // Refresh today's per-account valuation snapshot (cheap — no external calls, just reads
@@ -268,6 +290,7 @@ export async function POST(request: Request) {
         fciError: fciResult.success ? undefined : fciResult.error,
         valuationSnapshot: snapshotResult.success ? "ok" : "failed",
         valuationSnapshotError: snapshotResult.success ? undefined : snapshotResult.error,
+        marketHistory: historyResult,
         attempted: {
           exchangeRates: attemptedRatesSync,
           cryptoPrices: attemptedCryptoSync,

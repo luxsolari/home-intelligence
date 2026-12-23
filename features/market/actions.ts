@@ -254,24 +254,50 @@ export async function getDashboardMarketHistory(): Promise<{
     cryptoPrices: CryptoPrice[]
     cryptoSparklines: Record<string, { usd: number[]; ars: number[] }>
     cryptoLatestTimestamp: string | null
+    providerExchangeSparklines: Record<string, number[]>
+    providerCryptoSparklines: Record<string, number[]>
   }
   error?: string
 }> {
-  const empty = { exchangeRates: [] as ExchangeRate[], cryptoPrices: [] as CryptoPrice[], cryptoSparklines: {} as Record<string, { usd: number[]; ars: number[] }>, cryptoLatestTimestamp: null as string | null }
+  const empty = {
+    exchangeRates: [] as ExchangeRate[],
+    cryptoPrices: [] as CryptoPrice[],
+    cryptoSparklines: {} as Record<string, { usd: number[]; ars: number[] }>,
+    cryptoLatestTimestamp: null as string | null,
+    providerExchangeSparklines: {} as Record<string, number[]>,
+    providerCryptoSparklines: {} as Record<string, number[]>,
+  }
+  const parseSeriesMap = (value: unknown): Record<string, number[]> => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).flatMap(([key, raw]) => {
+        if (!Array.isArray(raw)) return []
+        const values = raw.map(Number).filter((n) => Number.isFinite(n))
+        return [[key, values]]
+      }),
+    )
+  }
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase.rpc("dashboard_market_history")
-    if (error) {
-      logServerError("Error fetching dashboard market history:", error)
-      return { success: false, data: empty, error: error.message }
+    const [historyResult, providerResult] = await Promise.all([
+      supabase.rpc("dashboard_market_history"),
+      supabase.rpc("provider_market_sparklines"),
+    ])
+    if (historyResult.error) {
+      logServerError("Error fetching dashboard market history:", historyResult.error)
+      return { success: false, data: empty, error: historyResult.error.message }
     }
-    const payload = data as {
+    if (providerResult.error) {
+      logServerError("Error fetching provider market sparklines:", providerResult.error)
+    }
+    const payload = historyResult.data as {
       exchange_rates?: ExchangeRate[]
       crypto?: { latest_timestamp?: string | null; prices?: CryptoPrice[]; sparklines?: Record<string, { usd: number[]; ars: number[] }> }
     } | null
     if (!payload || !Array.isArray(payload.exchange_rates) || !payload.crypto) {
       return { success: false, data: empty, error: "Historial de mercado inválido" }
     }
+    const providerPayload = providerResult.data as { exchange?: unknown; crypto?: unknown } | null
     return {
       success: true,
       data: {
@@ -279,6 +305,8 @@ export async function getDashboardMarketHistory(): Promise<{
         cryptoPrices: Array.isArray(payload.crypto.prices) ? payload.crypto.prices : [],
         cryptoSparklines: payload.crypto.sparklines ?? {},
         cryptoLatestTimestamp: payload.crypto.latest_timestamp ?? null,
+        providerExchangeSparklines: parseSeriesMap(providerPayload?.exchange),
+        providerCryptoSparklines: parseSeriesMap(providerPayload?.crypto),
       },
     }
   } catch (error: unknown) {

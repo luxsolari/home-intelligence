@@ -357,6 +357,8 @@ export default async function DashboardPage() {
               cryptoPrices={marketHistoryResult.success ? marketHistoryResult.data.cryptoPrices : []}
               cryptoLatestTimestamp={marketHistoryResult.success ? marketHistoryResult.data.cryptoLatestTimestamp : null}
               cryptoSparklineFallback={marketHistoryResult.success ? marketHistoryResult.data.cryptoSparklines : {}}
+              providerExchangeSparklines={marketHistoryResult.success ? marketHistoryResult.data.providerExchangeSparklines ?? {} : {}}
+              providerCryptoSparklines={marketHistoryResult.success ? marketHistoryResult.data.providerCryptoSparklines ?? {} : {}}
               trackedCryptosSetting={trackedCryptosSetting}
               customCryptosSetting={customCryptosSetting}
               refreshInterval={refreshInterval}
