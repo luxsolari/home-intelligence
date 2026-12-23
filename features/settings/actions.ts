@@ -299,24 +299,24 @@ export async function getDataStats(): Promise<Record<string, number>> {
     { key: "assets", table: "assets" },
   ]
 
-  for (const { key, table } of tables) {
-    const { count } = await supabase.from(table).select("*", { count: "exact", head: true })
-    stats[key] = count || 0
-  }
+  const results = await Promise.all([
+    ...tables.map(({ table }) => supabase.from(table).select("*", { count: "exact", head: true })),
+    supabase
+      .from("transactions")
+      .select("*", { count: "exact", head: true })
+      .is("category_id", null)
+      .eq("is_account_opening_balance", false),
+    supabase
+      .from("accounts")
+      .select("*", { count: "exact", head: true })
+      .eq("is_active", false),
+  ])
 
-  // Indicadores de salud de datos
-  const { count: nullCat } = await supabase
-    .from("transactions")
-    .select("*", { count: "exact", head: true })
-    .is("category_id", null)
-    .eq("is_account_opening_balance", false)
-  stats.null_category_transactions = nullCat || 0
-
-  const { count: inactiveAcc } = await supabase
-    .from("accounts")
-    .select("*", { count: "exact", head: true })
-    .eq("is_active", false)
-  stats.inactive_accounts = inactiveAcc || 0
+  tables.forEach(({ key }, index) => {
+    stats[key] = results[index]?.count || 0
+  })
+  stats.null_category_transactions = results[tables.length]?.count || 0
+  stats.inactive_accounts = results[tables.length + 1]?.count || 0
 
   return stats
 }

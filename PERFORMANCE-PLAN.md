@@ -158,10 +158,13 @@ Status: not started
       false` on the SWR pollers; consider pausing while dialogs are open.
       (Default now 60 s and settings UI default updated accordingly; refresh
       skips while a dialog is open; both SWR pollers respect tab visibility.)
-- [ ] Defer `/api/notifications` until the popover opens (or return a
-      lightweight count) and batch resource-label lookups.
-- [ ] Parallelize `getDataStats` counts and batch `upsertSettingsAdmin`
-      writes.
+- [x] Defer `/api/notifications` until the popover opens (or return a
+      lightweight count) and batch resource-label lookups. (Kept the initial
+      badge fetch to avoid hiding the badge; batched resource labels with
+      `.in(...)` and parallelized subscription/rate/balance reads instead.)
+- [x] Parallelize `getDataStats` counts and batch `upsertSettingsAdmin`
+      writes. (All count queries run in one `Promise.all`; sync state writes
+      use one upsert on `key`.)
 
 ## Phase 2 - SQL and data-access changes
 

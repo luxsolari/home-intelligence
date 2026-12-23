@@ -64,17 +64,11 @@ async function getSettingAdmin(key: string) {
 
 async function upsertSettingsAdmin(entries: Array<{ key: string; value: string }>) {
   const supabase = createAdminClient()
-  for (const entry of entries) {
-    const { data: existing, error: lookupError } = await supabase.from("settings").select("id").eq("key", entry.key).maybeSingle()
-    if (lookupError) throw new Error("No se pudo leer el estado de sincronización")
-    if (existing) {
-      const { error } = await supabase.from("settings").update({ value: entry.value, updated_at: new Date().toISOString() }).eq("key", entry.key)
-      if (error) throw new Error("No se pudo guardar el estado de sincronización")
-    } else {
-      const { error } = await supabase.from("settings").insert({ key: entry.key, value: entry.value })
-      if (error) throw new Error("No se pudo guardar el estado de sincronización")
-    }
-  }
+  const updatedAt = new Date().toISOString()
+  const { error } = await supabase
+    .from("settings")
+    .upsert(entries.map((entry) => ({ ...entry, updated_at: updatedAt })), { onConflict: "key" })
+  if (error) throw new Error("No se pudo guardar el estado de sincronización")
 }
 
 async function shouldSyncByInterval(lastSyncKey: string, refreshIntervalMinutes: number) {
