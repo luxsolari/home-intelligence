@@ -151,9 +151,12 @@ Status: not started
       concurrency if kept server-side. (Bounded to 2 concurrent CoinGecko
       workers and exchange fetch starts with the initial batch; Suspense /
       sync move remains for Phase 3.)
-- [ ] Dynamic-import `ValuationChart`, `SubscriptionProjectionChart`, the
+- [x] Dynamic-import `ValuationChart`, `SubscriptionProjectionChart`, the
       profile avatar cropper/browser Supabase client, and heavy form dialog
-      bodies.
+      bodies. (`ValuationChart` and `SubscriptionProjectionChart` are split
+      into client chunks with fallbacks; avatar cropper and browser Supabase
+      client load on demand. Remaining form-dialog splitting continues in
+      Phase 3.)
 - [x] Raise or scope the `AutoRefresh` default; set `refreshWhenHidden:
       false` on the SWR pollers; consider pausing while dialogs are open.
       (Default now 60 s and settings UI default updated accordingly; refresh

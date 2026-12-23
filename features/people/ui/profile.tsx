@@ -1,144 +1,16 @@
 "use client"
 
-import { useCallback, useRef, useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import Cropper, { type Area } from "react-easy-crop"
-import { Camera, KeyRound, Loader2, Palette, Save, X, ZoomIn } from "lucide-react"
+import { Camera, KeyRound, Loader2, Palette, Save, X } from "lucide-react"
 import { Button, LoadingOverlay, Label, Input } from "@/components/ui/form-basics"
-import { Slider } from "@/components/ui/selections"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Card, RoleBadge } from "@/components/ui/display"
 import { changePassword, saveAvatarUrl, updateOwnProfile, type Profile } from "@/features/people/profiles"
 import { isDemoMode, MIN_PASSWORD_LENGTH } from "@/lib/constants"
-import { createClient } from "@/lib/supabase/client"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
-
-// Avatar crop and upload preparation
-const OUTPUT_SIZE = 400
-
-async function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<File> {
-  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new window.Image()
-    img.addEventListener("load", () => resolve(img))
-    img.addEventListener("error", reject)
-    img.src = imageSrc
-  })
-
-  const canvas = document.createElement("canvas")
-  canvas.width = OUTPUT_SIZE
-  canvas.height = OUTPUT_SIZE
-  const ctx = canvas.getContext("2d")!
-
-  ctx.drawImage(
-    image,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    OUTPUT_SIZE,
-    OUTPUT_SIZE,
-  )
-
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(new File([blob], "avatar.jpg", { type: "image/jpeg" }))
-      else reject(new Error("Canvas vacío"))
-    }, "image/jpeg", 0.9)
-  })
-}
-
-interface AvatarCropDialogProps {
-  imageSrc: string
-  open: boolean
-  onClose: () => void
-  onConfirm: (file: File, previewUrl: string) => void
-}
-
-export function AvatarCropDialog({ imageSrc, open, onClose, onConfirm }: AvatarCropDialogProps) {
-  const [crop, setCrop] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
-  const [isProcessing, setIsProcessing] = useState(false)
-
-  const handleCropComplete = useCallback((_: Area, pixels: Area) => {
-    setCroppedAreaPixels(pixels)
-  }, [])
-
-  const handleConfirm = async () => {
-    if (!croppedAreaPixels) return
-    setIsProcessing(true)
-    try {
-      const file = await getCroppedBlob(imageSrc, croppedAreaPixels)
-      const url = URL.createObjectURL(file)
-      onConfirm(file, url)
-    } finally {
-      setIsProcessing(false)
-    }
-  }
-
-  const handleOpenChange = (open: boolean) => {
-    if (!open) onClose()
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Recortar foto de perfil</DialogTitle>
-          <DialogDescription>Ajustá el encuadre y el nivel de zoom antes de guardar la imagen.</DialogDescription>
-        </DialogHeader>
-
-        {/* Crop area */}
-        <div className="relative h-72 w-full overflow-hidden bg-black">
-          <Cropper
-            image={imageSrc}
-            crop={crop}
-            zoom={zoom}
-            aspect={1}
-            cropShape="round"
-            showGrid={false}
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onCropComplete={handleCropComplete}
-          />
-        </div>
-
-        {/* Zoom slider */}
-        <div className="flex items-center gap-3 px-1">
-          <ZoomIn className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Slider
-            min={1}
-            max={3}
-            step={0.01}
-            value={[zoom]}
-            onValueChange={([v]) => setZoom(v)}
-            className="flex-1"
-          />
-        </div>
-
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={isProcessing}>
-            Cancelar
-          </Button>
-          <Button pending={isProcessing} onClick={handleConfirm} disabled={isProcessing}>
-            Usar esta foto
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 // Password change
 export function ChangePasswordCard() {
@@ -461,6 +333,7 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
       if (pendingFile) {
         setIsUploadingAvatar(true)
         try {
+          const { createClient } = await import("@/lib/supabase/client")
           const supabase = createClient()
           const fileExt = pendingFile.name.split(".").pop()
           const filePath = `${profile.id}/avatar.${fileExt}`
@@ -710,3 +583,8 @@ export function ProfileForm({ profile, email }: ProfileFormProps) {
     </>
   )
 }
+
+const AvatarCropDialog = dynamic(
+  () => import("./avatar-crop-dialog").then((mod) => mod.AvatarCropDialog),
+  { ssr: false },
+)
