@@ -14,7 +14,7 @@ import { getCurrentProfile } from "@/features/people/profiles"
 import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/features/transactions/actions"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { getDataScope } from "@/features/settings/actions"
-import { PROJECTED_PAGE_SIZE } from "@/features/projections/rules"
+import { normalizePageSize, type PageSize } from "@/lib/pagination"
 
 export type ProjectedTransactionRow = Transaction & {
   category: { id: string; name: string; type: string; color: string; icon: string } | null
@@ -39,16 +39,17 @@ function getMonthYearFromDateString(dateStr: string) {
 
 // ─── GET ─────────────────────────────────────────────────────────────────────
 
-export async function getProjectedTransactions(month: number, year: number, requestedPage = 1): Promise<{
+export async function getProjectedTransactions(month: number, year: number, requestedPage = 1, requestedPageSize?: number): Promise<{
   success: boolean
   transactions: ProjectedTransactionRow[]
   summary: Transaction[]
   totalCount: number
   page: number
-  pageSize: number
+  pageSize: PageSize
   error?: string
 }> {
-  const empty = { success: false, transactions: [] as ProjectedTransactionRow[], summary: [] as Transaction[], totalCount: 0, page: 1, pageSize: PROJECTED_PAGE_SIZE }
+  const pageSize = normalizePageSize(requestedPageSize)
+  const empty = { success: false, transactions: [] as ProjectedTransactionRow[], summary: [] as Transaction[], totalCount: 0, page: 1, pageSize }
   try {
     if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1 || year > 9999) {
       return { ...empty, error: "El período de proyecciones no es válido" }
@@ -57,7 +58,6 @@ export async function getProjectedTransactions(month: number, year: number, requ
     const profile = await getCurrentProfile()
     if (!profile) return { ...empty, error: "No autenticado" }
     const scope = await getDataScope()
-    const pageSize = PROJECTED_PAGE_SIZE
     const requested = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1_000_000) : 1
 
     const fetchPage = (pageNumber: number) => {

@@ -747,6 +747,7 @@ export function TransactionsFilters({
   function pushParams(mutate: (params: URLSearchParams) => void) {
     const params = new URLSearchParams(searchParams.toString())
     params.delete("after")
+    params.delete("page")
     mutate(params)
     const query = params.toString()
     startTransition(() => {

@@ -6,11 +6,16 @@ vi.mock("@/features/projections/actions", () => ({ getProjectedTransactions: moc
 vi.mock("@/features/transactions/categories", () => ({ getCategories: async () => [] }))
 vi.mock("@/features/accounts/actions", () => ({ getAccounts: async () => ({ data: [] }) }))
 vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () => ({ data: [] }) }))
-vi.mock("@/features/settings/actions", () => ({ getHouseholdTimezone: async () => "America/Argentina/Buenos_Aires" }))
+vi.mock("@/features/settings/actions", () => ({
+  getHouseholdTimezone: async () => "America/Argentina/Buenos_Aires",
+  getPageSize: async () => 25,
+  setPageSize: async () => ({ success: true }),
+}))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 vi.mock("next/link", async () => {
   const React = await import("react")
-  return { default: (props: { href: string; children: React.ReactNode }) => React.createElement("a", { href: props.href }, props.children) }
+  return { default: (props: { href: string; children: React.ReactNode; "aria-label"?: string; "aria-current"?: string }) => React.createElement("a", props, props.children) }
 })
 vi.mock("@/features/projections/ui/projection-screen", async () => {
   const React = await import("react")
@@ -39,9 +44,11 @@ describe("projection page paging", () => {
 
   it("renders only the requested page and preserves the month in page links", async () => {
     const html = renderToStaticMarkup(await ProyeccionesPage({ searchParams: Promise.resolve({ month: "2", year: "2027", page: "2" }) }))
-    expect(mocks.projected).toHaveBeenCalledWith(2, 2027, 2)
+    expect(mocks.projected).toHaveBeenCalledWith(2, 2027, 2, 25)
     expect(html).toContain('data-rows="row-a,row-b"')
+    expect(html.match(/aria-label="Páginas de proyecciones"/g)).toHaveLength(2)
     expect(html).toContain("51 proyecciones")
+    expect(html).toContain("Mostrando 26–50 de 51 proyecciones")
     expect(html).toContain("Página 2 de 3")
     expect(html).toContain('href="/proyecciones?month=2&amp;year=2027"')
     expect(html).toContain('href="/proyecciones?month=2&amp;year=2027&amp;page=3"')

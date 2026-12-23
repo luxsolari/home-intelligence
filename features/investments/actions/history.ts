@@ -3,8 +3,9 @@
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentProfile } from "@/features/people/profiles"
 import { getScopeUserId } from "@/features/investments/read-model"
-import { INVESTMENT_HISTORY_LABELS, INVESTMENT_HISTORY_PAGE_SIZE } from "@/features/investments/rules"
+import { INVESTMENT_HISTORY_LABELS } from "@/features/investments/rules"
 import { logServerError } from "@/lib/utils"
+import { normalizePageSize, type PageSize } from "@/lib/pagination"
 import type { InvestmentHistoryPage } from "@/lib/types"
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -22,6 +23,7 @@ function parseDateFilter(value: string | undefined): { value: string | null } | 
 
 export interface InvestmentHistoryQuery {
   page?: number
+  pageSize?: PageSize
   query?: string
   type?: string
   assetId?: string
@@ -38,6 +40,7 @@ export async function getInvestmentAccountHistoryPage(
     if (!(await getCurrentProfile())) return { success: false, error: "No autenticado" }
 
     const page = Number.isSafeInteger(filters.page) && (filters.page ?? 0) > 0 ? filters.page! : 1
+    const pageSize = normalizePageSize(filters.pageSize)
     const query = typeof filters.query === "string" ? filters.query.trim().slice(0, 200) : ""
     const type = typeof filters.type === "string" ? filters.type.trim() : ""
     if (type && !Object.hasOwn(INVESTMENT_HISTORY_LABELS, type)) {
@@ -60,7 +63,7 @@ export async function getInvestmentAccountHistoryPage(
     const { data, error } = await client.rpc("investment_account_history_page", {
       p_account_id: accountId,
       p_page: page,
-      p_page_size: INVESTMENT_HISTORY_PAGE_SIZE,
+      p_page_size: pageSize,
       p_query: query || null,
       p_type: type || null,
       p_asset_id: assetId || null,

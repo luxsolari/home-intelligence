@@ -4,8 +4,6 @@ import type { Account, Transaction } from "@/lib/types"
 export type ProjectionModel = "prorated_current" | "actual_to_date" | "last_month"
 export type ProjectionSensitivity = "conservative" | "normal" | "aggressive"
 
-export const PROJECTED_PAGE_SIZE = 25
-
 export function calculateMonthOverMonthChange(current: number, previous: number): number | null {
   if (previous === 0) {
     if (current === 0) return 0

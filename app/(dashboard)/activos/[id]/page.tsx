@@ -8,7 +8,7 @@ import { getInvestmentAccountDetail, getAccountValuationHistory } from "@/featur
 import { getInvestmentAccountHistoryPage } from "@/features/investments/actions/history"
 import { getAccounts } from "@/features/accounts/actions"
 import { getCurrentProfile } from "@/features/people/profiles"
-import { getMemberPermissions } from "@/features/settings/actions"
+import { getMemberPermissions, getPageSize } from "@/features/settings/actions"
 import { resolveEditMode } from "@/lib/permission-utils"
 import { getCategories } from "@/features/transactions/categories"
 import { CarteraDetailClient } from "@/features/investments/ui/cartera-detail-client"
@@ -16,6 +16,7 @@ import type { Account } from "@/lib/types"
 
 export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const historyPromise = getPageSize().then((pageSize) => getInvestmentAccountHistoryPage(id, { pageSize }))
   const [detailResult, accountsResult, profile, valuationHistoryResult, activeCategories, permissionsResult, historyResult] = await Promise.all([
     getInvestmentAccountDetail(id),
     getAccounts(),
@@ -23,7 +24,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
     getAccountValuationHistory(id),
     getCategories(),
     getMemberPermissions(),
-    getInvestmentAccountHistoryPage(id),
+    historyPromise,
   ])
   const expenseCategories = activeCategories.filter((category) => category.type === "expense")
   const incomeCategories = activeCategories.filter((category) => category.type === "income")
