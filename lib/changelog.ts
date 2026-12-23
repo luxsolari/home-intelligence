@@ -12,11 +12,20 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.47.1";
+export const APP_VERSION = "0.48.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.48.0",
+    date: "2026-12-23",
+    title: "Carga Ligera",
+    changes: [
+      { type: "improved", title: "Resumen más rápido", description: "El resumen, los balances y los movimientos cargan bastante más rápido. Los gráficos de cotizaciones usan el historial guardado y podés elegir cuántos días conservar desde Configuración." },
+      { type: "improved", title: "Detalles más ágiles", description: "Los detalles de movimientos y las correcciones de inversiones se cargan solo cuando los abrís, sin demorar la página." },
+    ],
+  },
   {
     version: "0.47.1",
     date: "2026-12-04",
