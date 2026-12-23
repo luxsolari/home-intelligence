@@ -69,7 +69,7 @@ export function ExchangeRateForm({ currentRates, refreshInterval = 5, canManageR
       refreshInterval: refreshInterval * 60 * 1000,
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
-      refreshWhenHidden: true,
+      refreshWhenHidden: false,
       refreshWhenOffline: true,
       onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         setTimeout(() => revalidate({ retryCount }), refreshInterval * 60 * 1000)

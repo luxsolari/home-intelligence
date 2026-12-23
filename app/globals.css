@@ -107,7 +107,6 @@
 @theme inline {
   --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --font-serif: var(--font-zilla-slab), Georgia, serif;
   --font-display: var(--font-space-mono), ui-monospace, monospace;
 
   --color-background: var(--background);

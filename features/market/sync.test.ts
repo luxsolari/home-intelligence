@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   sessionClient: vi.fn(),
   scope: vi.fn(),
   rpc: vi.fn(),
+  history: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
@@ -27,6 +28,7 @@ vi.mock("@/features/settings/actions", () => ({
 vi.mock("@/features/investments/access", () => ({
   getErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback,
 }))
+vi.mock("@/features/market/history", () => ({ syncProviderMarketHistory: mocks.history }))
 vi.mock("@/lib/utils", () => ({ logServerError: vi.fn() }))
 
 type Row = Record<string, unknown>
@@ -123,6 +125,7 @@ beforeEach(() => {
   mocks.rpc.mockImplementation(async (name: string) => ({
     data: name === "try_start_price_sync" ? { acquired: true } : true, error: null,
   }))
+  mocks.history.mockResolvedValue({ success: true, skipped: true, points: 0 })
   tables = {
     accounts: [
       { id: "own", type: "investment", name: "Own portfolio", created_by: "admin" },
@@ -134,6 +137,7 @@ beforeEach(() => {
     ],
     settings: [
       { id: "interval", key: "rates_refresh_interval", value: "5" },
+      { id: "history", key: "last_market_history_sync", value: new Date().toISOString() },
       ...["exchange_rates", "crypto_prices", "market_prices", "fci_prices"].map((key) => ({
         id: key, key: `last_${key}_sync`, value: new Date().toISOString(),
       })),
@@ -254,6 +258,34 @@ describe("HTTP sync authorization", () => {
     ]))
     expect(writes.every((write) => write.client === "admin")).toBe(true)
     expect(mocks.rpc).toHaveBeenLastCalledWith("finish_price_sync", { p_token: expect.any(String) })
+  })
+
+  it("records successful provider history sync without changing core price status", async () => {
+    mocks.history.mockResolvedValue({ success: true, points: 12, exchangeSeries: 4, cryptoSeries: 2 })
+    const response = await POST(request({ force: true }))
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload).toMatchObject({
+      success: true,
+      marketHistory: { success: true, points: 12, exchangeSeries: 4, cryptoSeries: 2 },
+    })
+    expect(mocks.history).toHaveBeenCalledWith({ retentionDays: 90, coinIds: undefined })
+    const settingsWrite = writes.find((write) => write.table === "settings")
+    expect(settingsWrite?.payload).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: "last_market_history_sync" }),
+    ]))
+  })
+
+  it("keeps core sync successful when best-effort provider history fails", async () => {
+    mocks.history.mockResolvedValue({ success: false, error: "history unavailable" })
+    const response = await POST(request({ force: true }))
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload).toMatchObject({ success: true, marketHistory: { success: false, error: "history unavailable" } })
+    const settingsWrite = writes.find((write) => write.table === "settings")
+    expect(settingsWrite?.payload).toEqual(expect.not.arrayContaining([
+      expect.objectContaining({ key: "last_market_history_sync" }),
+    ]))
   })
 
   it.each([

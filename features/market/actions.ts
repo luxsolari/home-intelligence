@@ -37,34 +37,14 @@ export async function getLatestExchangeRates(): Promise<{ success: boolean; data
   try {
     const supabase = await createClient()
 
-    // Get the most recent rates for each type
-    const { data, error } = await supabase
-      .from("exchange_rates")
-      .select("*")
-      .order("recorded_at", { ascending: false })
-      .order("created_at", { ascending: false })
+    const { data, error } = await supabase.rpc("latest_exchange_rates")
 
     if (error) {
       logServerError("Error fetching exchange rates:", error)
       return { success: false, data: [], error: error.message }
     }
 
-    if (!data || data.length === 0) {
-      return { success: true, data: [] }
-    }
-
-    // Only track these canonical rate types
-    const validTypes = ["usd_oficial", "usd_crypto", "usd_tarjeta", "usd_mep"]
-
-    // Get only the latest rate for each valid type
-    const latestByType = new Map<string, ExchangeRate>()
-    data.forEach((rate) => {
-      if (validTypes.includes(rate.rate_type) && !latestByType.has(rate.rate_type)) {
-        latestByType.set(rate.rate_type, rate as ExchangeRate)
-      }
-    })
-
-    return { success: true, data: Array.from(latestByType.values()) }
+    return { success: true, data: (data ?? []) as ExchangeRate[] }
   } catch (error) {
     logServerError("Exception fetching exchange rates:", error)
     return { success: false, data: [], error: "Error inesperado al cargar cotizaciones" }
@@ -171,12 +151,12 @@ export async function getTrackedCryptoOptions(): Promise<{
 
     const resolvedMeta = { ...COIN_META, ...customMeta }
 
-    // Load latest prices from DB for value computation
-    const { data: priceRows } = await supabase
-      .from("crypto_prices")
-      .select("*")
-      .order("symbol", { ascending: true })
-      .order("created_at", { ascending: false })
+    // Load latest prices from DB for value computation.
+    const { data: priceRows, error: priceError } = await supabase.rpc("latest_crypto_prices")
+    if (priceError) {
+      logServerError("Error fetching latest crypto prices:", priceError)
+      return { success: false, data: [], error: "Error inesperado al cargar precios" }
+    }
 
     const priceByCoinId = new Map<string, CryptoPrice>()
     for (const row of (priceRows ?? []) as CryptoPrice[]) {
@@ -239,21 +219,21 @@ export async function getLatestCryptoPrices(): Promise<{
 }> {
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
-      .from("crypto_prices")
-      .select("*")
-      .order("symbol", { ascending: true })
-      .order("created_at", { ascending: false })
+    const { data, error } = await supabase.rpc("latest_crypto_prices")
 
     if (error) {
       logServerError("Error fetching latest crypto prices:", error)
       return { success: false, data: [], error: error.message }
     }
 
-    // Keep only the most recent row per symbol
+    // Keep only the most recent row per symbol.
+    const rows = [...((data ?? []) as CryptoPrice[])].sort((a, b) => {
+      if (a.symbol !== b.symbol) return a.symbol.localeCompare(b.symbol)
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })
     const seen = new Set<string>()
     const latest: CryptoPrice[] = []
-    for (const row of (data ?? []) as CryptoPrice[]) {
+    for (const row of rows) {
       if (!seen.has(row.symbol)) {
         seen.add(row.symbol)
         latest.push(row)
@@ -264,6 +244,74 @@ export async function getLatestCryptoPrices(): Promise<{
   } catch (error: unknown) {
     logServerError("Exception fetching latest crypto prices:", error)
     return { success: false, data: [], error: "Error inesperado al cargar precios" }
+  }
+}
+
+export async function getDashboardMarketHistory(): Promise<{
+  success: boolean
+  data: {
+    exchangeRates: ExchangeRate[]
+    cryptoPrices: CryptoPrice[]
+    cryptoSparklines: Record<string, { usd: number[]; ars: number[] }>
+    cryptoLatestTimestamp: string | null
+    providerExchangeSparklines: Record<string, number[]>
+    providerCryptoSparklines: Record<string, number[]>
+  }
+  error?: string
+}> {
+  const empty = {
+    exchangeRates: [] as ExchangeRate[],
+    cryptoPrices: [] as CryptoPrice[],
+    cryptoSparklines: {} as Record<string, { usd: number[]; ars: number[] }>,
+    cryptoLatestTimestamp: null as string | null,
+    providerExchangeSparklines: {} as Record<string, number[]>,
+    providerCryptoSparklines: {} as Record<string, number[]>,
+  }
+  const parseSeriesMap = (value: unknown): Record<string, number[]> => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).flatMap(([key, raw]) => {
+        if (!Array.isArray(raw)) return []
+        const values = raw.map(Number).filter((n) => Number.isFinite(n))
+        return [[key, values]]
+      }),
+    )
+  }
+  try {
+    const supabase = await createClient()
+    const [historyResult, providerResult] = await Promise.all([
+      supabase.rpc("dashboard_market_history"),
+      supabase.rpc("provider_market_sparklines"),
+    ])
+    if (historyResult.error) {
+      logServerError("Error fetching dashboard market history:", historyResult.error)
+      return { success: false, data: empty, error: historyResult.error.message }
+    }
+    if (providerResult.error) {
+      logServerError("Error fetching provider market sparklines:", providerResult.error)
+    }
+    const payload = historyResult.data as {
+      exchange_rates?: ExchangeRate[]
+      crypto?: { latest_timestamp?: string | null; prices?: CryptoPrice[]; sparklines?: Record<string, { usd: number[]; ars: number[] }> }
+    } | null
+    if (!payload || !Array.isArray(payload.exchange_rates) || !payload.crypto) {
+      return { success: false, data: empty, error: "Historial de mercado inválido" }
+    }
+    const providerPayload = providerResult.data as { exchange?: unknown; crypto?: unknown } | null
+    return {
+      success: true,
+      data: {
+        exchangeRates: payload.exchange_rates,
+        cryptoPrices: Array.isArray(payload.crypto.prices) ? payload.crypto.prices : [],
+        cryptoSparklines: payload.crypto.sparklines ?? {},
+        cryptoLatestTimestamp: payload.crypto.latest_timestamp ?? null,
+        providerExchangeSparklines: parseSeriesMap(providerPayload?.exchange),
+        providerCryptoSparklines: parseSeriesMap(providerPayload?.crypto),
+      },
+    }
+  } catch (error: unknown) {
+    logServerError("Exception fetching dashboard market history:", error)
+    return { success: false, data: empty, error: "Error inesperado al cargar historial de mercado" }
   }
 }
 

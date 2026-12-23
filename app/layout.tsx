@@ -6,7 +6,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { ThemeProvider } from "@/components/providers/preferences"
 import { Toaster as SonnerToaster } from "@/lib/toast"
 import { ButtonFeedback } from "@/components/ui/form-basics"
-import { Space_Grotesk, Space_Mono, Zilla_Slab } from "next/font/google"
+import { Space_Grotesk, Space_Mono } from "next/font/google"
 import { VersionChecker, SiteBackdrop } from "@/components/layout/app-effects"
 import { APP_VERSION } from "@/lib/changelog"
 import "./globals.css"
@@ -28,13 +28,6 @@ const spaceMono = Space_Mono({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-space-mono",
-})
-
-const zillaSlab = Zilla_Slab({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-zilla-slab",
 })
 
 export const metadata: Metadata = {
@@ -75,7 +68,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${spaceGrotesk.variable} ${spaceMono.variable} ${zillaSlab.variable} font-sans antialiased`}>
+      <body className={`${spaceGrotesk.variable} ${spaceMono.variable} font-sans antialiased`}>
         <ThemeProvider>
           <ButtonFeedback />
           <SiteBackdrop />

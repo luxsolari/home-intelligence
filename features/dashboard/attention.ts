@@ -33,6 +33,41 @@ export interface AppNotification {
   }
 }
 
+async function loadResourceLabels(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  rows: Array<{ resource_type: string; resource_id: string }>,
+): Promise<Map<string, string>> {
+  const labels = new Map<string, string>()
+  const transactionIds = [...new Set(rows.filter((row) => row.resource_type === "transaction").map((row) => row.resource_id))]
+  const assetIds = [...new Set(rows.filter((row) => row.resource_type === "asset").map((row) => row.resource_id))]
+  const subscriptionIds = [...new Set(rows.filter((row) => row.resource_type === "subscription").map((row) => row.resource_id))]
+  const dualIds = [...new Set(rows.filter((row) => row.resource_type === "dual_investment").map((row) => row.resource_id))]
+
+  const [transactions, assets, subscriptions, duals] = await Promise.all([
+    transactionIds.length ? supabase.from("transactions").select("id, description").in("id", transactionIds) : Promise.resolve({ data: [] }),
+    assetIds.length ? supabase.from("assets").select("id, name").in("id", assetIds) : Promise.resolve({ data: [] }),
+    subscriptionIds.length ? supabase.from("subscriptions").select("id, service_name").in("id", subscriptionIds) : Promise.resolve({ data: [] }),
+    dualIds.length ? supabase.from("dual_investments").select("id, source_asset_id").in("id", dualIds) : Promise.resolve({ data: [] }),
+  ])
+
+  for (const row of transactions.data ?? []) labels.set(`transaction:${row.id}`, row.description || "una transacción")
+  for (const row of assets.data ?? []) labels.set(`asset:${row.id}`, row.name || "un activo")
+  for (const row of subscriptions.data ?? []) labels.set(`subscription:${row.id}`, row.service_name || "una suscripción")
+
+  const dualRows = duals.data ?? []
+  const dualAssetIds = [...new Set(dualRows.map((row) => row.source_asset_id).filter((id): id is string => Boolean(id)))]
+  const dualAssets = dualAssetIds.length
+    ? await supabase.from("assets").select("id, name, ticker").in("id", dualAssetIds)
+    : { data: [] }
+  const assetLabelById = new Map((dualAssets.data ?? []).map((asset) => [asset.id, asset.ticker || asset.name]))
+  for (const row of dualRows) {
+    const sourceLabel = row.source_asset_id ? assetLabelById.get(row.source_asset_id) : null
+    labels.set(`dual_investment:${row.id}`, sourceLabel ? `Inversión dual: ${sourceLabel}` : "una inversión dual")
+  }
+
+  return labels
+}
+
 export async function getNotifications(): Promise<AppNotification[]> {
   const supabase = await createClient()
   const notifications: AppNotification[] = []
@@ -41,35 +76,6 @@ export async function getNotifications(): Promise<AppNotification[]> {
   try {
     const { data: { user } } = await supabase.auth.getUser()
     if (user) {
-      // Fetch resource labels helper
-      async function getResourceLabel(
-        resourceType: string,
-        resourceId: string,
-      ): Promise<string> {
-        if (resourceType === "transaction") {
-          const { data } = await supabase.from("transactions").select("description").eq("id", resourceId).single()
-          return data?.description || "una transacción"
-        }
-        if (resourceType === "asset") {
-          const { data } = await supabase.from("assets").select("name").eq("id", resourceId).single()
-          return data?.name || "un activo"
-        }
-        if (resourceType === "subscription") {
-          const { data } = await supabase.from("subscriptions").select("service_name").eq("id", resourceId).single()
-          return data?.service_name || "una suscripción"
-        }
-        if (resourceType === "dual_investment") {
-          const { data: di } = await supabase.from("dual_investments").select("source_asset_id").eq("id", resourceId).single()
-          if (di?.source_asset_id) {
-            const { data: asset } = await supabase.from("assets").select("name, ticker").eq("id", di.source_asset_id).single()
-            const label = asset?.ticker || asset?.name
-            if (label) return `Inversión dual: ${label}`
-          }
-          return "una inversión dual"
-        }
-        return "un registro"
-      }
-
       const RESOURCE_ROUTE: Record<string, string> = {
         transaction: "/transacciones",
         subscription: "/suscripciones",
@@ -91,9 +97,13 @@ export async function getNotifications(): Promise<AppNotification[]> {
           .in("status", ["approved", "rejected"])
           .is("member_notified_at", null),
       ])
+      const labels = await loadResourceLabels(supabase, [
+        ...(unresolvedDeletions || []),
+        ...(unresolvedEdits || []),
+      ])
 
       for (const row of (unresolvedDeletions || [])) {
-        const label = await getResourceLabel(row.resource_type, row.resource_id)
+        const label = labels.get(`${row.resource_type}:${row.resource_id}`) || "un registro"
         const approved = row.status === "approved"
         notifications.push({
           id: `deletion-resolved-${row.id}`,
@@ -107,7 +117,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
       }
 
       for (const row of (unresolvedEdits || [])) {
-        const label = await getResourceLabel(row.resource_type, row.resource_id)
+        const label = labels.get(`${row.resource_type}:${row.resource_id}`) || "un registro"
         const approved = row.status === "approved"
         notifications.push({
           id: `edit-resolved-${row.id}`,
@@ -141,6 +151,43 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   const verazInterval = parseInt(settings.veraz_interval_days || "90")
   const subAlertDays = parseInt(settings.subscription_alert_days || "7")
+
+  const loadSubscriptions = async () => {
+    try {
+      const { data } = await supabase
+        .from("subscriptions")
+        .select("id, service_name, renewal_date, renewal_at, status, trial_end_date, trial_end_at")
+        .neq("status", "inactivo")
+      return data
+    } catch { return null }
+  }
+  const loadLatestRate = async () => {
+    try {
+      const { data } = await supabase
+        .from("exchange_rates")
+        .select("recorded_at")
+        .order("recorded_at", { ascending: false })
+        .limit(1)
+        .single()
+      return data
+    } catch { return null }
+  }
+  const loadMonthTransactions = async () => {
+    try {
+      const { data } = await supabase
+        .from("transactions")
+        .select("transaction_type, amount_ars")
+        .eq("is_projected", false)
+        .eq("month", today.month)
+        .eq("year", today.year)
+      return data
+    } catch { return null }
+  }
+  const [subscriptions, latestRate, monthTransactions] = await Promise.all([
+    subsEnabled ? loadSubscriptions() : Promise.resolve(null),
+    ratesEnabled ? loadLatestRate() : Promise.resolve(null),
+    balanceEnabled ? loadMonthTransactions() : Promise.resolve(null),
+  ])
 
   // 1. Check Veraz
   if (verazEnabled) try {
@@ -181,11 +228,6 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   // 2. Check subscriptions nearing renewal
   if (subsEnabled) try {
-    const { data: subscriptions } = await supabase
-      .from("subscriptions")
-      .select("id, service_name, renewal_date, renewal_at, status, trial_end_date, trial_end_at")
-      .neq("status", "inactivo")
-
     if (subscriptions) {
       for (const sub of subscriptions) {
         // Trial ending soon
@@ -231,13 +273,6 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   // 3. Check if exchange rates are outdated (>2 days old)
   if (ratesEnabled) try {
-    const { data: latestRate } = await supabase
-      .from("exchange_rates")
-      .select("recorded_at")
-      .order("recorded_at", { ascending: false })
-      .limit(1)
-      .single()
-
     if (latestRate) {
       const lastRecorded = new Date(latestRate.recorded_at)
       const daysSince = Math.floor((now.getTime() - lastRecorded.getTime()) / (1000 * 60 * 60 * 24))
@@ -267,16 +302,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
 
   // 4. Check if current month has negative balance
   if (balanceEnabled) try {
-    const currentMonth = today.month
-    const currentYear = today.year
     const balanceThreshold = parseInt(settings.notify_balance_threshold || "0")
-
-    const { data: monthTransactions } = await supabase
-      .from("transactions")
-      .select("transaction_type, amount_ars")
-      .eq("is_projected", false)
-      .eq("month", currentMonth)
-      .eq("year", currentYear)
 
     if (monthTransactions && monthTransactions.length > 0) {
       let income = 0
@@ -370,7 +396,25 @@ export async function getUpcomingMilestones(options?: {
       .select("id, service_name, category, cost_ars, cost_usd, renewal_at, renewal_date, status")
       .neq("status", "inactivo")
     if (scopeUserId) subsQuery = subsQuery.eq("created_by", scopeUserId)
-    const { data: subs } = await subsQuery
+
+    // 2. Movimientos ya programados (Bola de Cristal)
+    let projectedQuery = supabase
+      .from("transactions")
+      .select("id, description, amount_ars, transaction_date, transaction_type, category:categories(name)")
+      .eq("is_projected", true)
+      .gte("transaction_date", today)
+      .lte("transaction_date", horizon)
+    if (scopeUserId) projectedQuery = projectedQuery.eq("created_by", scopeUserId)
+
+    // 3. Liquidaciones de inversiones duales abiertas
+    let dualQuery = supabase
+      .from("dual_investments")
+      .select("id, direction, settlement_date, status, source_asset:assets!dual_investments_source_asset_id_fkey(name)")
+      .eq("status", "open")
+      .lte("settlement_date", horizon)
+    if (scopeUserId) dualQuery = dualQuery.eq("created_by", scopeUserId)
+
+    const [{ data: subs }, { data: projected }, { data: duals }] = await Promise.all([subsQuery, projectedQuery, dualQuery])
 
     for (const sub of subs ?? []) {
       const date = toDateOnly(sub.renewal_at ?? sub.renewal_date, timezone)
@@ -387,16 +431,6 @@ export async function getUpcomingMilestones(options?: {
       })
     }
 
-    // 2. Movimientos ya programados (Bola de Cristal)
-    let projectedQuery = supabase
-      .from("transactions")
-      .select("id, description, amount_ars, transaction_date, transaction_type, category:categories(name)")
-      .eq("is_projected", true)
-      .gte("transaction_date", today)
-      .lte("transaction_date", horizon)
-    if (scopeUserId) projectedQuery = projectedQuery.eq("created_by", scopeUserId)
-    const { data: projected } = await projectedQuery
-
     for (const tx of projected ?? []) {
       const date = toDateOnly(tx.transaction_date, timezone)
       if (!date) continue
@@ -411,15 +445,6 @@ export async function getUpcomingMilestones(options?: {
         href: "/proyecciones",
       })
     }
-
-    // 3. Liquidaciones de inversiones duales abiertas
-    let dualQuery = supabase
-      .from("dual_investments")
-      .select("id, direction, settlement_date, status, source_asset:assets!dual_investments_source_asset_id_fkey(name)")
-      .eq("status", "open")
-      .lte("settlement_date", horizon)
-    if (scopeUserId) dualQuery = dualQuery.eq("created_by", scopeUserId)
-    const { data: duals } = await dualQuery
 
     for (const dual of duals ?? []) {
       const date = toDateOnly(dual.settlement_date, timezone)

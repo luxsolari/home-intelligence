@@ -6,6 +6,12 @@ import { AlertCircle, ExternalLink, Loader2, Plus, RotateCcw, Save, Trash2 } fro
 import { Button, LoadingOverlay, Label, Input } from "@/components/ui/form-basics"
 import { Switch, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/selections"
 import { upsertMultipleGlobalSettings, upsertMultipleSettings } from "@/features/settings/actions"
+import {
+  DEFAULT_MARKET_HISTORY_RETENTION_DAYS,
+  MARKET_HISTORY_RETENTION_KEY,
+  MARKET_HISTORY_RETENTION_OPTIONS,
+  normalizeMarketHistoryRetentionDays,
+} from "@/features/market/retention"
 
 interface SettingsProjectionsProps {
   settings: Record<string, string>
@@ -318,6 +324,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
   )
 
   const [refreshInterval, setRefreshInterval] = useState(settings.rates_refresh_interval || DEFAULT_REFRESH_INTERVAL)
+  const [retentionDays, setRetentionDays] = useState(String(normalizeMarketHistoryRetentionDays(settings[MARKET_HISTORY_RETENTION_KEY])))
   const [trackedTypes, setTrackedTypes] = useState<string[]>(
     settings.tracked_rate_types ? settings.tracked_rate_types.split(",") : RATE_TYPES.map((r) => r.key),
   )
@@ -398,6 +405,13 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
         setSaveError(result.error || "No se pudieron guardar los cambios")
         return
       }
+      const retentionResult = await upsertMultipleGlobalSettings([
+        { key: MARKET_HISTORY_RETENTION_KEY, value: retentionDays },
+      ])
+      if (!retentionResult.success) {
+        setSaveError(retentionResult.error || "No se pudo guardar la retención del historial")
+        return
+      }
 
       setExpectedTracking({ tracked_cryptos: trackedCryptos.join(","), custom_cryptos: JSON.stringify(customCryptos) })
       const syncResponse = await fetch("/api/sync/all-prices", {
@@ -436,6 +450,7 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
     setNewCoinName("")
     setCustomCryptoValidated(null)
     setRefreshInterval(DEFAULT_REFRESH_INTERVAL)
+    setRetentionDays(String(DEFAULT_MARKET_HISTORY_RETENTION_DAYS))
     setTrackedTypes(defaultTrackedTypes)
     setTrackedCryptos(defaultTrackedCryptos)
     try {
@@ -449,6 +464,13 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
       if (!result.success) {
         setTrackingConflict(Boolean(result.conflict))
         setSaveError(result.error || "No se pudieron restaurar los valores")
+        return
+      }
+      const retentionResult = await upsertMultipleGlobalSettings([
+        { key: MARKET_HISTORY_RETENTION_KEY, value: String(DEFAULT_MARKET_HISTORY_RETENTION_DAYS) },
+      ])
+      if (!retentionResult.success) {
+        setSaveError(retentionResult.error || "No se pudo restaurar la retención del historial")
         return
       }
 
@@ -584,6 +606,22 @@ export function SettingsRates({ settings }: SettingsRatesProps) {
           </Select>
           <p className="text-xs text-muted-foreground">
             Actualiza cotizaciones al cargar el dashboard, solo si han pasado los minutos configurados desde la última actualización.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label>Retención del historial de mercado</Label>
+          <Select value={retentionDays} onValueChange={setRetentionDays}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MARKET_HISTORY_RETENTION_OPTIONS.map((days) => (
+                <SelectItem key={days} value={String(days)}>{days} días</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Días de historial de proveedores que se conservan para los gráficos de cotizaciones.
           </p>
         </div>
       </div>

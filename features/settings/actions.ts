@@ -1,5 +1,6 @@
 "use server"
 
+import { cache } from "react"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { getCurrentProfile, getCurrentUser } from "@/features/people/profiles"
@@ -10,67 +11,49 @@ import { logServerError } from "@/lib/utils"
 import { createClient, createServerClient } from "@/lib/supabase/server"
 import type { DataScope, EditMode, MemberPermission, Setting } from "@/lib/types"
 
-export async function getSetting(key: string): Promise<string | null> {
+const loadSettingsState = cache(async () => {
   const supabase = await createClient()
-
   const user = await getCurrentUser()
+  const [globalResult, userResult] = await Promise.all([
+    supabase.from("settings").select("*"),
+    user
+      ? supabase.from("user_settings").select("*").eq("user_id", user.id)
+      : Promise.resolve({ data: [], error: null }),
+  ])
 
-  // First try to fetch from user overrides
-  if (user) {
-    const { data: userData, error: userError } = await supabase
-      .from("user_settings")
-      .select("value")
-      .eq("key", key)
-      .eq("user_id", user.id)
-      .maybeSingle()
+  const globals = (globalResult.data ?? []) as Setting[]
+  const userRows = (userResult.data ?? []) as Array<{ key: string; value: string | null; user_id: string; id?: string }>
+  const globalById = new Map(globals.map((row) => [row.key, row.value]))
+  const mergedById = new Map(globalById)
+  for (const row of userRows) mergedById.set(row.key, row.value)
 
-    if (!userError && userData) {
-      return userData.value || null
-    }
+  const mergedRows = new Map(globals.map((row) => [row.key, row]))
+  for (const row of userRows) {
+    mergedRows.set(row.key, { ...row, id: `user-${row.user_id}-${row.key}` } as unknown as Setting)
   }
 
-  // Fallback to global settings
-  const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
-
-  if (error) {
-    console.error("Error fetching setting:", error)
-    return null
+  return {
+    globals: globalById,
+    merged: mergedById,
+    all: Array.from(mergedRows.values()),
   }
+})
 
-  return data?.value || null
+export async function getSetting(key: string): Promise<string | null> {
+  const { merged } = await loadSettingsState()
+  return merged.get(key) || null
 }
 
 export async function getAllSettings(): Promise<Setting[]> {
-  const supabase = await createClient()
-
-  const { data: globalData } = await supabase.from("settings").select("*")
-  const globals = globalData || []
-
-  const user = await getCurrentUser()
-  if (user) {
-    const { data: userData } = await supabase
-      .from("user_settings")
-      .select("*")
-      .eq("user_id", user.id)
-
-    if (userData && userData.length > 0) {
-      // Merge: override globals with user-specific keys
-      const map = new Map(globals.map((s) => [s.key, s]))
-      for (const u of userData) {
-        map.set(u.key, { ...u, id: `user-${u.user_id}-${u.key}` } as Setting)
-      }
-      return Array.from(map.values()) as Setting[]
-    }
-  }
-
-  return globals as Setting[]
+  const { all } = await loadSettingsState()
+  return all
 }
 
 export async function getSettingsMap(): Promise<Record<string, string>> {
-  const settings = await getAllSettings()
+  const { merged } = await loadSettingsState()
   const map: Record<string, string> = {}
-  for (const s of settings) {
-    if (s.value !== null) map[s.key] = s.value
+  for (const [key, value] of merged) {
+    if (value !== null) map[key] = value
   }
   return map
 }
@@ -143,10 +126,8 @@ export async function upsertMultipleSettings(
 }
 
 export async function getGlobalSetting(key: string): Promise<string | null> {
-  const supabase = await createClient()
-  const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle()
-  if (error) return null
-  return data?.value || null
+  const { globals } = await loadSettingsState()
+  return globals.get(key) || null
 }
 
 /** Use the global zone for household-wide DateOnly writes. */
@@ -318,24 +299,24 @@ export async function getDataStats(): Promise<Record<string, number>> {
     { key: "assets", table: "assets" },
   ]
 
-  for (const { key, table } of tables) {
-    const { count } = await supabase.from(table).select("*", { count: "exact", head: true })
-    stats[key] = count || 0
-  }
+  const results = await Promise.all([
+    ...tables.map(({ table }) => supabase.from(table).select("*", { count: "exact", head: true })),
+    supabase
+      .from("transactions")
+      .select("*", { count: "exact", head: true })
+      .is("category_id", null)
+      .eq("is_account_opening_balance", false),
+    supabase
+      .from("accounts")
+      .select("*", { count: "exact", head: true })
+      .eq("is_active", false),
+  ])
 
-  // Indicadores de salud de datos
-  const { count: nullCat } = await supabase
-    .from("transactions")
-    .select("*", { count: "exact", head: true })
-    .is("category_id", null)
-    .eq("is_account_opening_balance", false)
-  stats.null_category_transactions = nullCat || 0
-
-  const { count: inactiveAcc } = await supabase
-    .from("accounts")
-    .select("*", { count: "exact", head: true })
-    .eq("is_active", false)
-  stats.inactive_accounts = inactiveAcc || 0
+  tables.forEach(({ key }, index) => {
+    stats[key] = results[index]?.count || 0
+  })
+  stats.null_category_transactions = results[tables.length]?.count || 0
+  stats.inactive_accounts = results[tables.length + 1]?.count || 0
 
   return stats
 }
