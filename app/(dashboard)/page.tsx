@@ -15,7 +15,7 @@ import {
   getTopTransactionsByAmount,
   getTransactions,
 } from "@/features/transactions/queries"
-import { getExchangeRateHistory, getCryptoPriceHistory } from "@/features/market/actions"
+import { getDashboardMarketHistory } from "@/features/market/actions"
 import { getUpcomingMilestones } from "@/features/dashboard/attention"
 import { getBalancePageSnapshot } from "@/lib/balance-page"
 import { previousClosingDate } from "@/features/dashboard/partial-diagnostics"
@@ -43,12 +43,10 @@ import {
 } from "@/lib/date-utils"
 import {
   DOLAR_CASA_TO_RATE_TYPE,
-  buildCryptoSparklineByCoin,
   buildExchangeSparklineByType,
   fetchLiveCryptoFallbackByIds,
   fetchProviderCryptoSparklines,
   fetchProviderExchangeSparklines,
-  getLatestCryptoSnapshot,
 } from "@/features/market/dashboard-price-series"
 
 const CRYPTO_COLORS: Record<string, string> = {
@@ -98,8 +96,7 @@ export default async function DashboardPage() {
   const [
     recentTransactions,
     financialSnapshotResult,
-    exchangeHistoryResult,
-    cryptoHistoryResult,
+    marketHistoryResult,
     upcomingMilestonesResult,
   ] = await Promise.all([
     getTransactions({ limit: 5 }),
@@ -107,8 +104,7 @@ export default async function DashboardPage() {
       (snapshot) => ({ snapshot, reviewRequired: false }),
       (error: unknown) => ({ snapshot: null, reviewRequired: error instanceof Error && error.message.includes("revisión manual") }),
     ),
-    getExchangeRateHistory(5000),
-    getCryptoPriceHistory(5000),
+    getDashboardMarketHistory(),
     getUpcomingMilestones({ limit: 6 }),
   ])
 
@@ -176,8 +172,11 @@ export default async function DashboardPage() {
   })()
 
   const exchangeRates = investmentOverview.exchangeRates
-  const exchangeHistory = exchangeHistoryResult.success ? exchangeHistoryResult.data : []
-  const cryptoHistory = cryptoHistoryResult.success ? cryptoHistoryResult.data : []
+  const exchangeHistory = marketHistoryResult.success ? marketHistoryResult.data.exchangeRates : []
+  const latestCryptoSnapshot = {
+    prices: marketHistoryResult.success ? marketHistoryResult.data.cryptoPrices : [],
+    latestTimestamp: marketHistoryResult.success ? marketHistoryResult.data.cryptoLatestTimestamp : null,
+  }
 
   // Calculate KPI data
   const currentIncome = currentMonthTotals?.income.ars || 0
@@ -376,7 +375,6 @@ export default async function DashboardPage() {
     ? formatDateTimeInTZ(latestExchangeTimestamp, userTimezone)
     : "-"
 
-  const latestCryptoSnapshot = getLatestCryptoSnapshot(cryptoHistory)
   const filteredLatestCryptoPrices =
     trackedCoinIds.length > 0
       ? latestCryptoSnapshot.prices.filter((price) => trackedCoinIds.includes(price.coin_id))
@@ -393,7 +391,7 @@ export default async function DashboardPage() {
   )
 
   const exchangeSparklineFallback = buildExchangeSparklineByType(exchangeHistory, latestExchangeTimestamp)
-  const cryptoSparklineFallback = buildCryptoSparklineByCoin(cryptoHistory, latestCryptoSnapshot.latestTimestamp)
+  const cryptoSparklineFallback = marketHistoryResult.success ? marketHistoryResult.data.cryptoSparklines : {}
 
   const [exchangeSparklineProvider, cryptoSparklineProvider] = await Promise.all([
     fetchProviderExchangeSparklines(),

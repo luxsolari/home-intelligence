@@ -135,9 +135,12 @@ Status: not started
   - replace dashboard `getSetting` calls with one settings map.
   (`loadSettingsState` now loads globals + user overrides in parallel once
   per request; dashboard reads one map instead of 8 keys.)
-- [ ] Replace unbounded latest/history reads with SQL `DISTINCT ON` or
+- [x] Replace unbounded latest/history reads with SQL `DISTINCT ON` or
       bounded snapshot RPCs; return sampled sparkline points instead of
-      5,000-row histories.
+      5,000-row histories. (`latest_exchange_rates`, `latest_crypto_prices`,
+      `dashboard_market_history`; local RPC measured 6.2 ms / 1,767 buffers
+      and returns 30-day exchange representatives plus sampled crypto
+      points.)
 - [ ] Parallelize independent awaits on the dashboard: top transactions,
       milestones, missing live prices, and provider sparklines.
 - [ ] Move provider sparkline fetching off the blocking path with Suspense,

@@ -15,9 +15,9 @@ vi.mock("@/features/market/ui/price-panels", () => ({ CryptoPricesPanel: () => n
 vi.mock("@/components/providers/preferences", () => ({ useTimezone: () => "America/Argentina/Buenos_Aires", useTimeFormat: () => "24h" }))
 vi.mock("@/features/transactions/ui/transaction-details-modal", () => ({ TransactionDetailsModal: () => null }))
 vi.mock("@/features/transactions/queries", () => ({ getTransactions: async () => [], getTopTransactionsByAmount: (...args: unknown[]) => calls.top(...args) }))
-vi.mock("@/features/market/actions", () => ({ getExchangeRateHistory: async () => ({ success: true, data: [] }), getCryptoPriceHistory: async () => ({ success: true, data: [] }) }))
+vi.mock("@/features/market/actions", () => ({ getDashboardMarketHistory: async () => ({ success: true, data: { exchangeRates: [], cryptoPrices: [], cryptoSparklines: {}, cryptoLatestTimestamp: null } }) }))
 vi.mock("@/features/dashboard/attention", () => ({ getUpcomingMilestones: async () => ({ data: [] }) }))
-vi.mock("@/features/settings/actions", () => ({ getSetting: async () => null }))
+vi.mock("@/features/settings/actions", () => ({ getSetting: async () => null, getSettingsMap: async () => ({}), getHouseholdTimezone: async () => "America/Argentina/Buenos_Aires" }))
 vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: async () => ({ role: "viewer" }) }))
 vi.mock("@/features/market/dashboard-price-series", () => ({ DOLAR_CASA_TO_RATE_TYPE: {}, buildCryptoSparklineByCoin: () => ({}), buildExchangeSparklineByType: () => ({}), fetchLiveCryptoFallbackByIds: async () => [], fetchProviderCryptoSparklines: async () => ({}), fetchProviderExchangeSparklines: async () => ({}), getLatestCryptoSnapshot: () => ({ prices: [], latestTimestamp: null }) }))
 import DashboardPage from "@/app/(dashboard)/page"

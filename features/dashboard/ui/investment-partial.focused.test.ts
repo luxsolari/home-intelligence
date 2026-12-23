@@ -3,14 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }))
-vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => "mine", getSetting: async () => null, getHouseholdTimezone: async () => "UTC", upsertSetting: vi.fn() }))
+vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => "mine", getSetting: async () => null, getSettingsMap: async () => ({}), getHouseholdTimezone: async () => "UTC", upsertSetting: vi.fn() }))
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: mocks.rpc, auth: { getUser: async () => ({ data: { user: { id: "user" } }, error: null }) } }) }))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
 vi.mock("@/components/layout/app-effects", () => ({ DashboardRetryButton: () => null, AutoSyncOnOnLoad: () => null, AutoSyncOnLoad: () => null }))
 vi.mock("@/features/dashboard/ui/transaction-panels", () => ({ RecentTransactions: () => null, TopTransactions: () => null }))
 vi.mock("@/features/market/ui/price-panels", () => ({ CryptoPricesPanel: () => null }))
 vi.mock("@/features/transactions/queries", () => ({ getTransactions: async () => [], getTopTransactionsByAmount: async () => [] }))
-vi.mock("@/features/market/actions", () => ({ getExchangeRateHistory: async () => ({ success: true, data: [] }), getCryptoPriceHistory: async () => ({ success: true, data: [] }) }))
+vi.mock("@/features/market/actions", () => ({ getDashboardMarketHistory: async () => ({ success: true, data: { exchangeRates: [], cryptoPrices: [], cryptoSparklines: {}, cryptoLatestTimestamp: null } }) }))
 vi.mock("@/features/dashboard/attention", () => ({ getUpcomingMilestones: async () => ({ data: [] }) }))
 vi.mock("@/features/people/profiles", () => ({ getCurrentProfile: async () => ({ role: "viewer" }) }))
 vi.mock("@/features/market/dashboard-price-series", () => ({ DOLAR_CASA_TO_RATE_TYPE: {}, buildCryptoSparklineByCoin: () => ({}), buildExchangeSparklineByType: () => ({}), fetchLiveCryptoFallbackByIds: async () => [], fetchProviderCryptoSparklines: async () => ({}), fetchProviderExchangeSparklines: async () => ({}), getLatestCryptoSnapshot: () => ({ prices: [], latestTimestamp: null }) }))
