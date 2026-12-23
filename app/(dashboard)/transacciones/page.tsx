@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { Header } from "@/components/layout/navigation"
 import { TransactionsTable, TransactionsFilters } from "@/features/transactions/ui/transactions-list"
-import { TransactionFormButton } from "@/features/transactions/ui/transaction-form"
+import { TransactionFormButton } from "@/features/transactions/ui/transaction-form-button"
 import { getTransactions, getLargeAmountThreshold } from "@/features/transactions/queries"
 import { getCategories } from "@/features/transactions/categories"
 import { getAllProfiles, getCurrentProfile } from "@/features/people/profiles"

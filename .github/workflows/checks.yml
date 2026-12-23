@@ -68,6 +68,7 @@ jobs:
           python3 scripts/test_household_audit.py
           python3 scripts/test_investment_valuation_history_focused.py
           python3 scripts/test_investment_valuation_history_postgrest_focused.py
+          python3 scripts/test_investment_history_page_focused.py
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15

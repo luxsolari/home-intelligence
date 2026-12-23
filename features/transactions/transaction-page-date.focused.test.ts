@@ -10,7 +10,7 @@ vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () =
 vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => "all", getHouseholdTimezone: mocks.timezone }))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
 vi.mock("@/features/transactions/ui/transactions-list", () => ({ TransactionsTable: () => null, TransactionsFilters: () => null }))
-vi.mock("@/features/transactions/ui/transaction-form", () => ({ TransactionFormButton: () => null }))
+vi.mock("@/features/transactions/ui/transaction-form-button", () => ({ TransactionFormButton: () => null }))
 
 import TransaccionesPage from "@/app/(dashboard)/transacciones/page"
 

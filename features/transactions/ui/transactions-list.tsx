@@ -56,13 +56,15 @@ import type { DateRange } from "react-day-picker"
 import { useTimeFormat, useTimezone } from "@/components/providers/preferences"
 import type { Profile } from "@/features/people/profiles"
 import { deleteMultipleTransactions, deleteTransaction } from "@/features/transactions/actions"
-import { TransactionForm } from "@/features/transactions/ui/transaction-form"
 import { formatDateOnlyCompactAR, formatDateTimeInTZ } from "@/lib/date-utils"
 import type { SnapshotDayEndBalance } from "@/lib/money-utils"
 
 const loadTransactionDetailsModal = () =>
   import("@/features/transactions/ui/transaction-details-modal").then((mod) => ({ default: mod.TransactionDetailsModal }))
 const TransactionDetailsModal = lazy(loadTransactionDetailsModal)
+const loadTransactionForm = () =>
+  import("@/features/transactions/ui/transaction-form").then((mod) => ({ default: mod.TransactionForm }))
+const TransactionForm = lazy(loadTransactionForm)
 import { toast } from "@/lib/toast"
 import type { Account, Category, ExchangeRate, Transaction } from "@/lib/types"
 import { ACCOUNT_TYPE_BADGE_CLASS, cn, getTransactionTypeBadgeStyle, getUserBadgeStyle } from "@/lib/utils"
@@ -523,7 +525,11 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {transaction.operation_id ? <DropdownMenuItem onClick={(event) => { event.stopPropagation(); router.push(transaction.account?.type === "investment" ? `/activos/${transaction.account_id}` : transaction.destination_account?.type === "investment" ? `/activos/${transaction.destination_account_id}` : "/activos") }}>Revisar operación completa en Activos</DropdownMenuItem> : <>
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditingTransaction(transaction) }}>
+                          <DropdownMenuItem
+                            onPointerEnter={() => void loadTransactionForm()}
+                            onFocus={() => void loadTransactionForm()}
+                            onClick={(e) => { e.stopPropagation(); void loadTransactionForm(); setEditingTransaction(transaction) }}
+                          >
                             <Pencil className="mr-2 h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
@@ -589,14 +595,16 @@ export function TransactionsTable({ transactions, categories, accounts = [], lar
       </AlertDialog>
 
       {editingTransaction && (
-        <TransactionForm
-          open={!!editingTransaction}
-          onOpenChange={(open) => !open && setEditingTransaction(null)}
-          categories={categories}
-          accounts={accounts}
-          transaction={editingTransaction}
-          exchangeRates={exchangeRates}
-        />
+        <Suspense fallback={null}>
+          <TransactionForm
+            open
+            onOpenChange={(open) => !open && setEditingTransaction(null)}
+            categories={categories}
+            accounts={accounts}
+            transaction={editingTransaction}
+            exchangeRates={exchangeRates}
+          />
+        </Suspense>
       )}
 
       {selectedTransaction && (

@@ -12,11 +12,20 @@ export interface ChangelogVersion {
   changes: ChangelogChange[];
 }
 
-export const APP_VERSION = "0.48.0";
+export const APP_VERSION = "0.49.0";
 
 export const APP_NAME = "Home Intelligence";
 
 export const CHANGELOG: ChangelogVersion[] = [
+  {
+    version: "0.49.0",
+    date: "2026-12-23",
+    title: "Listas Ligeras",
+    changes: [
+      { type: "improved", title: "Movimientos por página", description: "Las proyecciones y el historial de inversiones muestran 25 movimientos por página, con filtros y búsqueda que se aplican del lado del servidor. Así las listas siguen siendo rápidas aunque haya muchos registros." },
+      { type: "improved", title: "Formularios bajo demanda", description: "Los formularios para crear o editar movimientos y proyecciones se cargan solo cuando los abrís, sin demorar la carga de la página." },
+    ],
+  },
   {
     version: "0.48.0",
     date: "2026-12-23",

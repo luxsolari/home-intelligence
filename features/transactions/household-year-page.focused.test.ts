@@ -13,7 +13,7 @@ vi.mock("@/features/transactions/ui/transactions-list", async () => {
   const React = await import("react")
   return { TransactionsTable: () => null, TransactionsFilters: ({ householdYear }: { householdYear: number }) => React.createElement("span", { "data-household-year": householdYear }) }
 })
-vi.mock("@/features/transactions/ui/transaction-form", () => ({ TransactionFormButton: () => null }))
+vi.mock("@/features/transactions/ui/transaction-form-button", () => ({ TransactionFormButton: () => null }))
 
 import TransaccionesPage from "@/app/(dashboard)/transacciones/page"
 

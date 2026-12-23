@@ -15,7 +15,7 @@ vi.mock("@/features/market/actions", () => ({ getLatestExchangeRates: async () =
 vi.mock("@/features/settings/actions", () => ({ getDataScope: async () => "all", getSetting: async () => null, getHouseholdTimezone: async () => "America/Argentina/Buenos_Aires" }))
 vi.mock("@/components/layout/navigation", () => ({ Header: () => null }))
 vi.mock("@/features/transactions/ui/transactions-list", async () => { const React = await import("react"); return { TransactionsTable: ({ transactions }: { transactions: unknown[] }) => React.createElement("div", null, transactions.length ? "Filas" : "No hay transacciones registradas"), TransactionsFilters: () => null } })
-vi.mock("@/features/transactions/ui/transaction-form", () => ({ TransactionFormButton: () => null }))
+vi.mock("@/features/transactions/ui/transaction-form-button", () => ({ TransactionFormButton: () => null }))
 vi.mock("next/link", async () => { const React = await import("react"); return { default: (props: { href: string; children: React.ReactNode; className?: string }) => React.createElement("a", props, props.children) } })
 
 import TransaccionesPage from "@/app/(dashboard)/transacciones/page"

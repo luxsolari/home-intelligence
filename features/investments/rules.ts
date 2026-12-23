@@ -25,25 +25,13 @@ export const INVESTMENT_HISTORY_LABELS: Record<string, string> = {
   income: "Ingreso", dual_lock: "Bloqueo inversión dual", dual_settle: "Liquidación inversión dual",
 }
 
+export const INVESTMENT_HISTORY_PAGE_SIZE = 25
+
 export function compareInvestmentHistory(a: InvestmentHistoryEntry, b: InvestmentHistoryEntry) {
   return (b.date ?? "").localeCompare(a.date ?? "")
     || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")
     || (b.created_at ?? "").localeCompare(a.created_at ?? "")
     || b.id.localeCompare(a.id)
-}
-
-export function filterInvestmentHistory(entries: InvestmentHistoryEntry[], filters: {
-  query: string; type: string; assetId: string; from: string; to: string
-}) {
-  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-AR")
-  const terms = normalize(filters.query.trim()).split(/\s+/).filter(Boolean)
-  return entries.filter((entry) => {
-    if (filters.type && entry.type !== filters.type) return false
-    if (filters.assetId && entry.asset_id !== filters.assetId && entry.counter_asset_id !== filters.assetId) return false
-    if ((filters.from || filters.to) && (!entry.date || (filters.from && entry.date < filters.from) || (filters.to && entry.date > filters.to))) return false
-    const text = normalize([INVESTMENT_HISTORY_LABELS[entry.type] ?? entry.type, entry.asset_name, entry.counter_asset_name, entry.category_name, entry.description, entry.fee_terms?.coverage === "free" ? "sin cargo gratis bonificada" : entry.fee_terms?.coverage === "subsidized" ? "bonificada subsidiada" : ""].filter(Boolean).join(" "))
-    return terms.every((term) => text.includes(term))
-  }).sort(compareInvestmentHistory)
 }
 
 export const INVESTMENT_CATEGORY_IDS = {

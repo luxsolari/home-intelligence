@@ -14,6 +14,13 @@ import { getCurrentProfile } from "@/features/people/profiles"
 import { buildTransactionUpdateData, validateTransactionAccountSelection } from "@/features/transactions/actions"
 import type { Transaction, TransactionType } from "@/lib/types"
 import { getDataScope } from "@/features/settings/actions"
+import { PROJECTED_PAGE_SIZE } from "@/features/projections/rules"
+
+export type ProjectedTransactionRow = Transaction & {
+  category: { id: string; name: string; type: string; color: string; icon: string } | null
+  creator: { full_name: string; avatar_color: string } | null
+  updater: { full_name: string; avatar_color: string } | null
+}
 
 function parseBooleanFormValue(value: FormDataEntryValue | null) {
   if (!value) return false
@@ -32,45 +39,89 @@ function getMonthYearFromDateString(dateStr: string) {
 
 // ─── GET ─────────────────────────────────────────────────────────────────────
 
-export async function getProjectedTransactions(month: number, year: number) {
+export async function getProjectedTransactions(month: number, year: number, requestedPage = 1): Promise<{
+  success: boolean
+  transactions: ProjectedTransactionRow[]
+  summary: Transaction[]
+  totalCount: number
+  page: number
+  pageSize: number
+  error?: string
+}> {
+  const empty = { success: false, transactions: [] as ProjectedTransactionRow[], summary: [] as Transaction[], totalCount: 0, page: 1, pageSize: PROJECTED_PAGE_SIZE }
   try {
+    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1 || year > 9999) {
+      return { ...empty, error: "El período de proyecciones no es válido" }
+    }
     const supabase = await createClient()
     const profile = await getCurrentProfile()
-    if (!profile) return []
+    if (!profile) return { ...empty, error: "No autenticado" }
+    const scope = await getDataScope()
+    const pageSize = PROJECTED_PAGE_SIZE
+    const requested = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1_000_000) : 1
 
-    let query = supabase
+    const fetchPage = (pageNumber: number) => {
+      let query = supabase
+        .from("transactions")
+        .select(`
+          *,
+          category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
+          account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
+          destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
+          creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
+          updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
+        `, { count: "exact" })
+        .eq("is_projected", true)
+        .eq("month", month)
+        .eq("year", year)
+        .order("transaction_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range((pageNumber - 1) * pageSize, pageNumber * pageSize - 1)
+      if (scope === "mine") query = query.eq("created_by", profile.id)
+      return query
+    }
+
+    let summaryQuery = supabase
       .from("transactions")
-      .select(`
-        *,
-        category:categories(id, name, type, color, icon, balance_deducting_default, is_savings_transfer),
-        account:accounts!transactions_account_id_fkey(id, name, type, color, currency),
-        destination_account:accounts!transactions_destination_account_id_fkey(id, name, type, color, currency),
-        creator:profiles!transactions_created_by_fkey(full_name, avatar_color),
-        updater:profiles!transactions_updated_by_fkey(full_name, avatar_color)
-      `)
+      .select("id, transaction_type, amount_ars, amount_usd_oficial, amount_usd_crypto, account_id, destination_account_id, is_account_opening_balance, is_balance_deducting, category:categories(is_savings_transfer)")
       .eq("is_projected", true)
       .eq("month", month)
       .eq("year", year)
-      .order("transaction_date", { ascending: true })
+      .order("id", { ascending: true })
+    if (scope === "mine") summaryQuery = summaryQuery.eq("created_by", profile.id)
 
-    if (await getDataScope() === "mine") {
-      query = query.eq("created_by", profile.id)
+    const [pageResult, summaryResult] = await Promise.all([fetchPage(requested), summaryQuery])
+    if (summaryResult.error) {
+      logServerError("Error fetching projected transaction summary:", summaryResult.error)
+      return { ...empty, error: "No se pudieron cargar las proyecciones" }
     }
-
-    const { data, error } = await query
+    const summary = (summaryResult.data ?? []) as unknown as Transaction[]
+    const totalCount = summary.length
+    const lastPage = Math.max(1, Math.ceil(totalCount / pageSize))
+    const currentPage = Math.min(requested, lastPage)
+    let rows = pageResult.data
+    let error = pageResult.error
+    if (currentPage !== requested && totalCount > 0) {
+      const corrected = await fetchPage(currentPage)
+      rows = corrected.data
+      error = corrected.error
+    }
     if (error) {
       logServerError("Error fetching projected transactions:", error)
-      return []
+      return { ...empty, error: "No se pudieron cargar las proyecciones" }
     }
 
-    return data as (Transaction & {
-      category: { id: string; name: string; type: string; color: string; icon: string } | null
-      creator: { full_name: string; avatar_color: string } | null
-      updater: { full_name: string; avatar_color: string } | null
-    })[]
+    return {
+      success: true,
+      transactions: (rows ?? []) as ProjectedTransactionRow[],
+      summary,
+      totalCount,
+      page: currentPage,
+      pageSize,
+    }
   } catch (err) {
     logServerError("Exception in getProjectedTransactions:", err)
-    return []
+    return { ...empty, error: "No se pudieron cargar las proyecciones" }
   }
 }
 
