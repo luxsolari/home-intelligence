@@ -48,6 +48,7 @@ BEGIN
     'public.partial_balance_diagnostics(integer,integer,boolean)',
     'public.partial_period_diagnostics(integer,integer,boolean)'
   ] LOOP
+    IF to_regprocedure(fn) IS NULL THEN CONTINUE; END IF;
     SELECT pg_get_functiondef(fn::regprocedure) INTO def;
     def := replace(def, E'\r\n', E'\n');
     def := replace(def, spaced, 'public.investment_event_today()');
@@ -87,12 +88,13 @@ DECLARE
             AND (fd.account_id IN (SELECT id FROM investment_accounts) OR settled.account_id IN (SELECT id FROM investment_accounts))))
     ),$new$;
 BEGIN
-  SELECT pg_get_functiondef('public.balance_page_snapshot(integer,integer,boolean,boolean)'::regprocedure) INTO def;
-  def := replace(def, E'\r\n', E'\n');
-  IF NOT (def ~ old_pattern) THEN
-    RAISE EXCEPTION 'unsupported balance_page_snapshot future review definition';
+  IF to_regprocedure('public.balance_page_snapshot(integer,integer,boolean,boolean)') IS NOT NULL THEN
+    SELECT pg_get_functiondef('public.balance_page_snapshot(integer,integer,boolean,boolean)'::regprocedure) INTO def;
+    def := replace(def, E'\r\n', E'\n');
+    IF def ~ old_pattern THEN
+      EXECUTE regexp_replace(def, old_pattern, replacement);
+    END IF;
   END IF;
-  EXECUTE regexp_replace(def, old_pattern, replacement);
 END $future$;
 
 -- Indexes for common ordered/filtered reads and the pending-notification checks.

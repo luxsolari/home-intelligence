@@ -24,7 +24,7 @@ class ReleaseCutover(unittest.TestCase):
         self.addCleanup(db.doClassCleanups)
         original = Path.glob
         def old_only(path, pattern):
-            return (p for p in original(path, pattern) if not p.name.startswith('20261107'))
+            return (p for p in original(path, pattern) if p.name < '20261107000000')
         with patch.object(Path, 'glob', old_only):
             db.setUpClass()
         print('disposable container:', db.container, flush=True)
